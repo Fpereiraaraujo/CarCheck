@@ -225,3 +225,54 @@ Em desenvolvimento, a tela "Cenários de demonstração" escolhe o simulador ou 
 - [ ] Validação da heurística de códigos apagados com dados reais.
 
 **Classificação proposta pelo autor:** nenhum P0 conhecido. O teste físico ausente é P1 até ser feito. Os débitos dos itens 11 e 14 são P2 e P3.
+
+---
+
+# Rodada 2 — correções do parecer independente (commit 9f59134)
+
+Data: 2026-12-15 · Commits: `7e43a6c` (P1-01 a P1-03) e `5720e6f` (P1-04, P2, ADR 0008) · Branch `m1/interface` · Autor: Claude
+
+Diff desta rodada: `https://github.com/Fpereiraaraujo/CarCheck/compare/9f59134...5720e6f`
+
+## P1 corrigidos
+
+| Item                                        | Correção                                                                                                                                                                                                                                                                                                                                                                                         | Regressões                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P1-01** família dos códigos sem ATDP      | `parseFrames` devolve a família usada de fato (ou `null`). Sem família, `dtcFamilyFromShape` decide só por forma inequívoca: todas as positivas com 7 bytes → legado; todas pares com 2+2·quantidade → CAN. Ambíguo → consulta `INVALID`, sem inventar código. Removido o fallback `LEGACY ? LEGACY : CAN` de `engine.ts`.                                                                       | `packages/obd-sim/test/review-m2m4.test.ts`: ISO 9141 com e sem ATDP dá os mesmos P0171/P0420; ISO 9141 sem ATDP e sem cabeçalhos; CAN `clone-limitado` continua lendo; forma ambígua `43 05 01 33` → `INVALID`.                                                                                                                                                                                         |
+| **P1-02** respostas negativas               | Novo `QueryStatus` `REFUSED` (7F com motivo diferente de 11/12, ou negativa truncada) e `PARTIAL` (parte das centrais respondeu). Só 11/12 em todas as centrais é `UNSUPPORTED` (conclusivo apenas no 0A, ADR 0006). Negativa de uma central que também respondeu positivo (78 seguido de resposta) é ignorada.                                                                                  | 0A com 22 e 78 → `REFUSED`/`PARTIAL`; 0A com 11 e 12 → `UNSUPPORTED`/`COMPLETE`; negativa truncada; 03 com 22 → `REFUSED`/`UNKNOWN`; 7E8 vazio + 7E9 22 → `PARTIAL`; P0171 + 7E9 22 mantém o código; 78 + resposta → `ANSWERED`; PID 0105 e 0101 com 22.                                                                                                                                                 |
+| **P1-03** dados ao vivo sem velocidade      | `readLiveSnapshot` lê a velocidade (0D) antes de qualquer outro PID, com uma nova tentativa, e de novo a cada 2 leituras. Sem 0D, sem resposta válida ou acima de 3 km/h → para (`SPEED_UNAVAILABLE` ou `MOVING`) antes da leitura seguinte. App mostra "pausado: sem velocidade".                                                                                                               | Carro sem 0D não escreve nada além de 010D; NO_DATA duas vezes → `['010D','010D']`; falha seguida de OK segue; velocidade perdida no meio para; movimento no meio para; teste de app (`SessionObdService.test.ts`) com `PAUSED_NO_SPEED`.                                                                                                                                                                |
+| **P1-04** resposta atrasada após a carência | Se a carência acaba sem `>`, a fila se encerra (`lostReason = 'LOST_SYNC'`) e devolve `DISCONNECTED` ao pedido seguinte e a todos os outros; a sessão vai para `ERROR CONNECTION_LOST` e exige reconexão. Falha de escrita também encerra (`WRITE_FAILED`). Na inicialização, ATZ mudo de vez vira `ADAPTER_NOT_RESPONDING`; ATZ que chega dentro da carência é descartado e o app pergunta ATI. | `packages/obd-core/test/queue.test.ts`: comandos diferentes, mesmo comando, cancelamento sem resposta posterior, cancelamento com resposta na carência, falha de escrita. `protocol.test.ts`: ATZ mudo (só `ATZ` escrito) e ATZ atrasado. `review-m2m4.test.ts`: atraso de 4000 ms no 0105 encerra a sessão sem escrever mais nada; o cenário `timeout-e-atraso` (dentro da carência) continua completo. |
+
+Prova de que os testes pegam os defeitos: com a correção do obd-core guardada (`git stash`), 10 dos testes de P1-01/P1-02 falharam; os 3 testes antigos da fila e do ATZ que assumiam "segue após a carência" falharam com a correção do P1-04 e foram reescritos com a expectativa nova.
+
+## P2 corrigidos
+
+- **Jest com zero testes:** `apps/mobile/jest.config.js` usa `roots: ['<rootDir>/__tests__']` e `testMatch: ['**/*.test.ts?(x)']` (sem caminho absoluto no glob, que no Windows tem `\` e espaços), `passWithNoTests: false` e o reporter `jest/requireTests.js`, que reprova quando nenhum teste foi executado (pega também filtro que não casa nada). Conferido aqui: filtro vazio → código 1; pasta sem testes → código 1; execução normal → 0. Num worktree em `/tmp/cx/.codex/wt` (Linux) os 23 arquivos rodaram; o caso do Windows precisa ser confirmado no PC.
+- **`BLUETOOTH_SCAN`:** `cancelDiscovery()` agora só roda dentro de `cancelDiscoveryIfAllowed`, que confere `BLUETOOTH_SCAN` (Android 12+) ou `BLUETOOTH_ADMIN` (antes) e captura `SecurityException`. Checagem estática em `__tests__/obd/classic/nativePermissions.test.ts`. O Kotlin ainda não foi compilado: a nuvem não tem Android SDK; vai no próximo build nativo do PC.
+- **Relatório:** a allowlist da seção 5 agora inclui o 0A, e a cobertura está como linhas (62,56%) e instruções (63,45%).
+
+## ADR nova
+
+- [ADR 0008](../adr/0008-bluetooth-classico.md) — módulo próprio de Bluetooth clássico: motivo, alternativas, restrições do Android, permissões, cancelamento e prazo, manutenção e condições da conexão insegura (só depois de a segura falhar, mesmo aparelho pareado, mesmo UUID; risco de leitura adulterada aceito no MVP e registrado).
+
+## Resultados (executados nesta rodada)
+
+```
+npm run check   → código 0 (format, versões Expo, lint, typecheck, testes)
+obd-core        → 155 testes, 8 arquivos
+obd-sim         → 159 testes, 5 arquivos
+app (jest-expo) → 211 testes, 25 arquivos
+gitleaks        → no leaks found
+Cobertura obd-core (só testes do próprio pacote):
+  Lines 60,95% (409/671) · Statements 61,37% · Branches 55,77%
+```
+
+A cobertura do obd-core caiu um pouco porque o código novo (formas de DTC, velocidade, negativas) é exercitado principalmente pelos testes do obd-sim, que não entram nessa medição.
+
+## Pendências desta rodada
+
+- Rebuild nativo no PC para compilar o Kotlin (P2 do `BLUETOOTH_SCAN`) e aplicar o `allowBackup: false` do commit `780db53`.
+- Rodar o `repro.cjs` do revisor contra `5720e6f`.
+- Cancelamento no meio de `socket.connect()` do Bluetooth clássico continua sem interrupção (registrado na ADR 0008).
+
+**Classificação proposta pelo autor:** os quatro P1 do parecer corrigidos com regressão. Sem P0 conhecido. O teste físico no Cerato continua pendente (scanner não chegou).
