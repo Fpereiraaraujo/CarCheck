@@ -14,3 +14,6 @@ export function parseHexBytes(text: string): number[] | null {
   }
   return bytes;
 }
+
+import { View } from 'react-native';
+export const proofLint = View;
