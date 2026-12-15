@@ -44,6 +44,22 @@ export function Appear({
   );
 }
 
+/** Flutua devagar para cima e para baixo (carro do Início). Parado com "remover animações". */
+export function Float({ children, distance = 4 }: { children: ReactNode; distance?: number }) {
+  const reduced = useReducedMotion();
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) return;
+    t.set(
+      withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true),
+    );
+  }, [t, reduced]);
+  const animated = useAnimatedStyle(() => ({
+    transform: [{ translateY: -distance * t.get() }],
+  }));
+  return <Animated.View style={animated}>{children}</Animated.View>;
+}
+
 /** Ícone de destaque que "salta" ao aparecer (resultado da verificação). */
 export function PopIn({ children, delay = 120 }: { children: ReactNode; delay?: number }) {
   return (

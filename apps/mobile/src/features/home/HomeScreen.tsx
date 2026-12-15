@@ -16,7 +16,7 @@ import {
   StatusBadge,
 } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { Appear, ScalePressable } from '@/design-system/motion';
+import { Appear, Float, ScalePressable } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
@@ -94,13 +94,15 @@ export function HomeScreen() {
                 {copy.home.subtitle}
               </AppText>
             </View>
-            <Image
-              source={require('../../../assets/images/hero-car.png')}
-              style={styles.heroCar}
-              resizeMode="contain"
-              accessibilityIgnoresInvertColors
-              importantForAccessibility="no"
-            />
+            <Float>
+              <Image
+                source={require('../../../assets/images/hero-car.png')}
+                style={styles.heroCar}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+                importantForAccessibility="no"
+              />
+            </Float>
           </View>
           <Button
             label={copy.home.checkCar}
