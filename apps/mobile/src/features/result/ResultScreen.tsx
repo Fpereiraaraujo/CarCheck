@@ -22,6 +22,7 @@ import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
+import { usePurchaseDraft } from '../purchase/purchaseDraft';
 import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
@@ -65,6 +66,7 @@ export function ResultScreen() {
   const { state, service } = useObd();
   const result = state.lastResult;
   const { entries } = useHistory();
+  const purchase = usePurchaseDraft();
 
   if (!result) {
     return (
@@ -97,6 +99,14 @@ export function ResultScreen() {
       testID="result-screen"
       footer={
         <View style={styles.footer}>
+          {purchase && result.finishedAt >= purchase.startedAt ? (
+            <Button
+              label={copy.purchase.backToReport}
+              icon="document-text-outline"
+              onPress={() => router.replace('/comprar')}
+              testID="result-back-to-purchase"
+            />
+          ) : null}
           <Button label={copy.result.checkAgain} onPress={checkAgain} />
           <Button
             label={copy.common.backHome}

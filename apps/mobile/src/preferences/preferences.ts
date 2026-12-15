@@ -1,7 +1,8 @@
 /**
  * Preferências simples do app, guardadas só no celular. Nada pessoal: só se as boas-vindas
  * já foram vistas, qual scanner foi usado por último (nome e id do aparelho Bluetooth) e o
- * modelo do carro (marca, modelo, ano, motor), sem placa, chassi ou VIN.
+ * modelo do carro (marca, modelo, ano, motor), sem placa, chassi ou VIN, e o rascunho do laudo
+ * de compra (carro avaliado e respostas do comprador, também sem placa ou chassi).
  */
 export interface Preferences {
   get(key: PreferenceKey): string | null;
@@ -9,7 +10,8 @@ export interface Preferences {
   remove(key: PreferenceKey): void;
 }
 
-export type PreferenceKey = 'onboarding.done' | 'scanner.last' | 'vehicle' | 'appearance';
+export type PreferenceKey =
+  'onboarding.done' | 'scanner.last' | 'vehicle' | 'appearance' | 'purchase.draft';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

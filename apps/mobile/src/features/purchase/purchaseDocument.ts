@@ -1,0 +1,160 @@
+import { copy } from '@/copy/pt-BR';
+import { formatDateTime } from '@/design-system/format';
+
+import {
+  carName,
+  formatKm,
+  PURCHASE_CHECKS,
+  type FindingTone,
+  type PurchaseReport,
+} from './purchaseReport';
+
+/** Escapa texto para HTML: tudo o que entra no PDF passa por aqui (inclusive o que o usuário digitou). */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const p = copy.purchase;
+
+function dtcStates(states: readonly string[]): string {
+  return states
+    .map((s) => copy.dtcStates[s as keyof typeof copy.dtcStates].label.toLowerCase())
+    .join(', ');
+}
+
+function answerLabel(report: PurchaseReport, id: (typeof PURCHASE_CHECKS)[number]): string {
+  const a = report.answers[id];
+  return a === 'GOOD' ? p.checks[id].good : a === 'BAD' ? p.checks[id].bad : p.notChecked;
+}
+
+/** Texto do laudo para WhatsApp ou e-mail (o mesmo conteúdo do PDF, sem formatação). */
+export function buildPurchaseText(report: PurchaseReport, generatedAt: number): string {
+  const lines: string[] = [p.reportTitle];
+  if (report.origin !== 'REAL') lines.push(p.simulated);
+  lines.push(carName(report.car) ?? p.carUnknown);
+  if (report.car.odometerKm !== null) lines.push(p.odometerValue(formatKm(report.car.odometerKm)));
+  lines.push(
+    p.checkAt(formatDateTime(report.checkedAt)),
+    p.generatedAt(formatDateTime(generatedAt)),
+  );
+
+  lines.push('', `${p.summaryTitle}: ${p.summary(report.serious, report.attention)}`);
+  if (report.findings.length > 0) {
+    lines.push('', `${p.findingsTitle}:`);
+    for (const f of report.findings) lines.push(`- [${p.tones[f.tone]}] ${f.text}`);
+  }
+
+  lines.push('', `${p.codesTitle}:`);
+  if (report.codes.length === 0) lines.push(p.noCodes);
+  for (const dtc of report.codes) lines.push(`- ${dtc.code} (${dtcStates(dtc.states)})`);
+
+  if (report.readiness && report.readiness.total > 0) {
+    lines.push(
+      '',
+      `${p.readinessTitle}: ${copy.readiness.summary(report.readiness.done, report.readiness.total)}`,
+    );
+  }
+
+  lines.push('', `${p.readingsTitle}:`);
+  for (const r of report.readings) lines.push(`- ${r.label}: ${r.text}`);
+
+  lines.push('', `${p.checksReportTitle} (${p.checksReportHint})`);
+  for (const id of PURCHASE_CHECKS)
+    lines.push(`- ${p.checks[id].question} ${answerLabel(report, id)}`);
+
+  lines.push('', p.scope, p.disclaimer, p.footer(report.resultId));
+  return lines.join('\n');
+}
+
+const TONE_COLOR: Record<FindingTone, { bg: string; fg: string }> = {
+  serious: { bg: '#FDECEC', fg: '#A11B1B' },
+  attention: { bg: '#FFF4E0', fg: '#8A4B00' },
+  info: { bg: '#EAF1FF', fg: '#1D4ED8' },
+};
+
+/**
+ * HTML do laudo para o expo-print (A4). Sem imagens nem fontes externas: o PDF é gerado
+ * sem internet. Todo texto passa por `escapeHtml`.
+ */
+export function buildPurchaseHtml(report: PurchaseReport, generatedAt: number): string {
+  const e = escapeHtml;
+  const car = carName(report.car) ?? p.carUnknown;
+  const findings = report.findings
+    .map((f) => {
+      const c = TONE_COLOR[f.tone];
+      return `<li class="finding" style="background:${c.bg}"><span class="tag" style="color:${c.fg}">${e(p.tones[f.tone])}</span> ${e(f.text)}</li>`;
+    })
+    .join('');
+  const codes =
+    report.codes.length === 0
+      ? `<p>${e(p.noCodes)}</p>`
+      : `<table><tbody>${report.codes
+          .map((d) => {
+            const title = copy.fault.explain(d.code)?.title;
+            return `<tr><td class="code">${e(d.code)}</td><td>${e(title ?? '')}</td><td>${e(dtcStates(d.states))}</td></tr>`;
+          })
+          .join('')}</tbody></table>`;
+  const readiness =
+    report.readiness && report.readiness.total > 0
+      ? `<h2>${e(p.readinessTitle)}</h2><p>${e(copy.readiness.summary(report.readiness.done, report.readiness.total))}</p><table><tbody>${report.readiness.monitors
+          .map(
+            (m) =>
+              `<tr><td>${e(copy.readiness.monitors[m.id])}</td><td>${e(m.complete ? copy.readiness.complete : copy.readiness.incomplete)}</td></tr>`,
+          )
+          .join('')}</tbody></table>`
+      : '';
+  const readings = report.readings
+    .map((r) => `<tr><td>${e(r.label)}</td><td>${e(r.text)}</td></tr>`)
+    .join('');
+  const checks = PURCHASE_CHECKS.map(
+    (id) =>
+      `<tr><td>${e(p.checks[id].question)}</td><td class="answer">${e(answerLabel(report, id))}</td></tr>`,
+  ).join('');
+
+  return `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>${e(p.reportTitle)}</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  body { font-family: -apple-system, Roboto, "Segoe UI", Arial, sans-serif; color: #111827; font-size: 11pt; line-height: 1.4; }
+  h1 { font-size: 18pt; margin: 0 0 4px; color: #3B1FD1; }
+  h2 { font-size: 13pt; margin: 18px 0 6px; border-bottom: 1px solid #E5E7EB; padding-bottom: 3px; }
+  .meta { color: #4B5563; margin: 0; }
+  .car { font-size: 13pt; font-weight: 700; margin: 8px 0 2px; }
+  .simulated { background: #111827; color: #fff; font-weight: 700; padding: 8px 10px; border-radius: 6px; margin: 10px 0; }
+  .summary { font-weight: 700; font-size: 12pt; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  .finding { padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; }
+  .tag { font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; }
+  td { border-bottom: 1px solid #F0F0F0; padding: 5px 4px; vertical-align: top; }
+  .code { font-weight: 700; white-space: nowrap; }
+  .answer { white-space: nowrap; font-weight: 600; }
+  .hint { color: #4B5563; font-size: 9.5pt; margin: 0 0 4px; }
+  .disclaimer { margin-top: 18px; padding: 10px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 9.5pt; color: #374151; }
+  .footer { margin-top: 10px; font-size: 8.5pt; color: #6B7280; }
+</style></head><body>
+<h1>${e(p.reportTitle)}</h1>
+${report.origin !== 'REAL' ? `<div class="simulated">${e(p.simulated)}</div>` : ''}
+<p class="car">${e(car)}</p>
+${report.car.odometerKm !== null ? `<p class="meta">${e(p.odometerValue(formatKm(report.car.odometerKm)))}</p>` : ''}
+<p class="meta">${e(p.checkAt(formatDateTime(report.checkedAt)))} · ${e(p.generatedAt(formatDateTime(generatedAt)))}</p>
+<h2>${e(p.summaryTitle)}</h2>
+<p class="summary">${e(p.summary(report.serious, report.attention))}</p>
+${findings ? `<h2>${e(p.findingsTitle)}</h2><ul>${findings}</ul>` : ''}
+<h2>${e(p.codesTitle)}</h2>
+${codes}
+${readiness}
+<h2>${e(p.readingsTitle)}</h2>
+<table><tbody>${readings}</tbody></table>
+<h2>${e(p.checksReportTitle)}</h2>
+<p class="hint">${e(p.checksReportHint)}</p>
+<table><tbody>${checks}</tbody></table>
+<div class="disclaimer"><p>${e(p.scope)}</p><p>${e(p.disclaimer)}</p></div>
+<p class="footer">${e(p.footer(report.resultId))}</p>
+</body></html>`;
+}

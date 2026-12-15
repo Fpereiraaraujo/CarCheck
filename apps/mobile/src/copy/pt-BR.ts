@@ -182,6 +182,158 @@ export const copy = {
     notFound: 'Esta verificação não está mais no histórico.',
   },
 
+  purchase: {
+    title: 'Vou comprar este carro',
+    tile: 'Vou comprar um carro',
+    tileHint: 'Laudo em PDF para levar na negociação',
+    intro:
+      'Um roteiro para avaliar um carro usado antes de fechar negócio: você confere alguns pontos, o scanner lê a central e o app monta um laudo em PDF.',
+    notCautelar:
+      'É um indicativo. Não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
+    carTitle: 'O carro avaliado',
+    carHint: 'Opcional. Não pedimos placa nem chassi.',
+    make: 'Marca',
+    model: 'Modelo',
+    year: 'Ano',
+    odometer: 'Quilometragem no painel',
+    odometerHint: 'Como aparece no painel, só números',
+    badOdometer: 'Digite só números (até 9.999.999 km).',
+    checksTitle: 'Confira antes e durante a partida',
+    checksHint: 'Faça com o carro parado. Se não deu para conferir, deixe em branco.',
+    checks: {
+      BULB_CHECK: {
+        question:
+          'Com a chave ligada e o motor ainda desligado, a luz da injeção acendeu no painel?',
+        good: 'Acendeu',
+        bad: 'Não acendeu',
+        finding:
+          'A luz da injeção não acendeu no teste da chave. A lâmpada pode estar queimada ou ter sido desligada, e aí uma falha não aparece no painel.',
+        findingMilOff:
+          'A luz da injeção não acendeu no teste da chave, e a central diz que ela está apagada. A lâmpada pode ter sido retirada ou desligada para esconder uma falha.',
+      },
+      COLD_START: {
+        question: 'O motor estava frio quando você chegou (capô frio)?',
+        good: 'Estava frio',
+        bad: 'Já estava quente',
+        finding:
+          'O motor já estava quente na sua chegada. Isso pode esconder problemas de partida a frio: se puder, volte e ligue com o motor frio.',
+      },
+      OTHER_LIGHTS: {
+        question:
+          'Depois de ligar o motor, alguma outra luz de alerta ficou acesa (ABS, airbag, óleo, bateria, temperatura)?',
+        good: 'Nenhuma',
+        bad: 'Ficou acesa',
+        finding:
+          'Outra luz de alerta ficou acesa no painel. O scanner genérico não lê ABS, airbag nem câmbio: peça a avaliação de um mecânico.',
+      },
+      SMOKE: {
+        question: 'Saiu fumaça azulada, branca ou preta do escapamento depois de aquecer?',
+        good: 'Não saiu',
+        bad: 'Saiu fumaça',
+        finding:
+          'Saiu fumaça do escapamento depois de aquecer. Pode indicar consumo de óleo, mistura de água ou excesso de combustível.',
+      },
+      NOISE: {
+        question: 'Ouviu batidas, chiados ou barulho metálico no motor?',
+        good: 'Não ouvi',
+        bad: 'Ouvi barulho',
+        finding: 'Você ouviu barulho estranho no motor. Vale levar a um mecânico antes de fechar.',
+      },
+      LEAKS: {
+        question: 'Viu vazamento de óleo, água ou fluido embaixo do carro ou no motor?',
+        good: 'Não vi',
+        bad: 'Vi vazamento',
+        finding: 'Você viu vazamento. Peça para um mecânico identificar de onde vem.',
+      },
+      CAUTELAR: {
+        question: 'O vendedor aceita fazer a vistoria cautelar (ou já mostrou uma recente)?',
+        good: 'Aceita ou mostrou',
+        bad: 'Não aceita',
+        finding:
+          'O vendedor não aceita a vistoria cautelar. Ela confere chassi, motor e histórico de leilão ou sinistro, que o scanner não vê.',
+      },
+      RECALL: {
+        question: 'Você consultou recalls pendentes no site da Senatran?',
+        good: 'Consultei',
+        bad: 'Não consultei',
+        finding:
+          'Recalls não consultados. O site da Senatran mostra os recalls pendentes pela placa ou pelo chassi.',
+      },
+    },
+    checkTitle: 'Verificação com o scanner',
+    checkNone: 'Ainda não há verificação deste carro. Conecte o scanner no carro avaliado.',
+    checkStale: (when: string) =>
+      `A última verificação é de ${when}, antes de você começar este laudo. Faça uma nova no carro avaliado.`,
+    checkUsing: (when: string) => `Usando a verificação de ${when}.`,
+    runCheck: 'Verificar este carro agora',
+    runAgain: 'Verificar de novo',
+    generate: 'Gerar laudo em PDF',
+    generating: 'Gerando o PDF…',
+    shareText: 'Compartilhar como texto',
+    needCheck: 'Faça a verificação com o scanner para gerar o laudo.',
+    pdfUnavailable:
+      'Esta versão do app ainda não gera PDF. O laudo foi compartilhado como texto. Atualize o app para ter o PDF.',
+    pdfFailed: 'Não foi possível gerar o PDF agora. Tente de novo ou compartilhe como texto.',
+    restart: 'Começar outro laudo',
+    backToReport: 'Voltar ao laudo de compra',
+    restartTitle: 'Começar outro laudo?',
+    restartBody: 'As respostas e os dados do carro deste laudo serão apagados do celular.',
+    // Laudo (tela, texto e PDF)
+    reportTitle: 'Laudo de compra (indicativo)',
+    reportFile: 'laudo-carcheck',
+    generatedAt: (when: string) => `Gerado em ${when}`,
+    checkAt: (when: string) => `Verificação com o scanner em ${when}`,
+    carUnknown: 'Carro não informado',
+    odometerValue: (km: string) => `${km} km no painel (informado pelo comprador)`,
+    simulated:
+      'DADOS SIMULADOS: nenhum carro de verdade foi lido. Este laudo serve só para demonstração.',
+    summaryTitle: 'Resumo',
+    summary: (serious: number, attention: number) =>
+      serious + attention === 0
+        ? 'Nenhum ponto de atenção nas leituras e conferências feitas. Isso não garante o estado do carro.'
+        : [
+            serious > 0
+              ? `${serious} ${serious === 1 ? 'ponto importante' : 'pontos importantes'}`
+              : '',
+            attention > 0
+              ? `${attention} ${attention === 1 ? 'ponto de atenção' : 'pontos de atenção'}`
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' e ') + '. Veja abaixo antes de negociar.',
+    findingsTitle: 'O que encontramos',
+    tones: { serious: 'Importante', attention: 'Atenção', info: 'Para saber' },
+    findings: {
+      milOn:
+        'A luz da injeção está acesa segundo a central. Há uma falha ativa do motor ou das emissões.',
+      milUnknown: 'Não foi possível saber se a luz da injeção está acesa.',
+      permanent: (code: string, title: string | null) =>
+        `${code}${title ? ` (${title})` : ''}: código permanente. A central ainda não confirmou que o defeito foi resolvido, e ele não some quando alguém zera a memória de falhas.`,
+      stored: (code: string, title: string | null) =>
+        `${code}${title ? ` (${title})` : ''}: falha confirmada pela central.`,
+      pending: (code: string, title: string | null) =>
+        `${code}${title ? ` (${title})` : ''}: falha em observação (apareceu, mas ainda não foi confirmada).`,
+      recentlyCleared: (incomplete: number) =>
+        `${incomplete} autotestes da central não terminaram. É o que acontece logo depois que os códigos são apagados ou a bateria é desligada. Pergunte ao vendedor e, se puder, verifique de novo depois de alguns dias de uso.`,
+      readinessUnknown:
+        'Os autotestes da central não foram lidos. Não dá para saber se os códigos foram apagados há pouco.',
+      incomplete: (what: string) => `Não foi possível ler: ${what}. O laudo fica incompleto.`,
+      interrupted: 'A verificação não chegou ao fim. O laudo fica incompleto.',
+    },
+    codesTitle: 'Códigos de falha',
+    noCodes: 'Nenhum código lido nas consultas que responderam.',
+    readinessTitle: 'Autotestes da central',
+    readingsTitle: 'Leituras no momento da verificação',
+    checksReportTitle: 'Conferido pelo comprador',
+    checksReportHint: 'Respostas informadas por quem fez a avaliação, não lidas pelo scanner.',
+    notChecked: 'Não conferido',
+    scope:
+      'Leitura genérica OBD2 do motor e das emissões. ABS, airbag, câmbio, quilometragem gravada nos módulos e histórico de leilão ou sinistro não foram consultados.',
+    disclaimer:
+      'Este laudo é um indicativo feito com um scanner OBD2 genérico e com o que o comprador conferiu. Não diz que o carro está bom ou seguro e não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
+    footer: (id: string) => `CarCheck · verificação ${id}`,
+  },
+
   home: {
     greeting: 'Olá!',
     subtitle: 'Vamos cuidar do seu carro hoje?',

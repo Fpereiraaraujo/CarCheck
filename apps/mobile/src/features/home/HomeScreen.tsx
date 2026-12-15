@@ -182,7 +182,28 @@ export function HomeScreen() {
         </Card>
       </Appear>
 
-      <Appear index={4} style={styles.grid}>
+      <Appear index={4}>
+        <Card>
+          <View style={styles.purchaseRow}>
+            <IconBadge name="pricetag-outline" />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">{copy.purchase.tile}</AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {copy.purchase.tileHint}
+              </AppText>
+            </View>
+          </View>
+          <Button
+            label={copy.purchase.title}
+            variant="secondary"
+            icon="document-text-outline"
+            onPress={() => router.push('/comprar')}
+            testID="home-purchase"
+          />
+        </Card>
+      </Appear>
+
+      <Appear index={5} style={styles.grid}>
         <ActionTile
           icon="pulse"
           label={copy.home.tiles.live}
@@ -219,6 +240,7 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  purchaseRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1, gap: spacing.xs },
   heroCar: { width: 132, height: 88 },
   vehicle: {
