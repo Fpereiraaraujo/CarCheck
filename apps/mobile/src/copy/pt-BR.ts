@@ -11,6 +11,8 @@ import type {
   TroubleCode,
 } from '@carcheck/obd-core';
 
+import { explainDtc, isManufacturerSpecific } from './dtcCatalog';
+
 /**
  * Todos os textos exibidos ao usuário ficam aqui, para revisão em um só lugar.
  * Regras (CLAUDE.md): nada de "100% saudável", "seguro para dirigir" ou nota 0–100;
@@ -329,6 +331,14 @@ export const copy = {
     technicalEcu: 'Módulo',
     unknownEcu: 'Não informado',
     notFound: 'Não encontramos esta falha na última verificação.',
+    meaningTitle: 'O que significa',
+    causesTitle: 'Causas comuns',
+    causesNote: 'São causas que costumam aparecer. Só um mecânico, examinando o carro, diz qual é.',
+    manufacturerSpecific:
+      'Este código é definido pela fabricante do carro, e o significado muda de marca para marca. Mostre-o a um mecânico que tenha o equipamento da marca.',
+    catalogNote: 'Explicação geral do CarCheck, ainda não revisada por mecânico.',
+    explain: explainDtc,
+    isManufacturerSpecific,
   },
 
   help: {

@@ -158,6 +158,9 @@ export function ResultBody({
           result.dtcs.map((dtc) => (
             <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
               <AppText variant="bodyStrong">{copy.result.faultCode(dtc.code)}</AppText>
+              {copy.fault.explain(dtc.code) ? (
+                <AppText>{copy.fault.explain(dtc.code)?.title}</AppText>
+              ) : null}
               <AppText color={colors.textSecondary}>
                 {copy.fault.heading(copy.dtcSystems[dtc.system])}
               </AppText>

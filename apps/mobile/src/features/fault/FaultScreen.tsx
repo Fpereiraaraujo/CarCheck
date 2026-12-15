@@ -41,6 +41,7 @@ export function FaultScreen() {
     );
   }
 
+  const explanation = copy.fault.explain(dtc.code);
   return (
     <Screen
       title={copy.fault.heading(copy.dtcSystems[dtc.system])}
@@ -48,10 +49,38 @@ export function FaultScreen() {
       onBack={goBack}
       testID="fault-screen"
     >
-      <Card>
+      <Card testID="fault-meaning">
         <AppText variant="subtitle">{copy.result.faultCode(dtc.code)}</AppText>
-        <AppText color={colors.textSecondary}>{copy.fault.noCatalog}</AppText>
+        {explanation ? (
+          <>
+            <AppText variant="bodyStrong">{explanation.title}</AppText>
+            <AppText>{explanation.explanation}</AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {copy.fault.catalogNote}
+            </AppText>
+          </>
+        ) : (
+          <AppText color={colors.textSecondary}>
+            {copy.fault.isManufacturerSpecific(dtc.code)
+              ? copy.fault.manufacturerSpecific
+              : copy.fault.noCatalog}
+          </AppText>
+        )}
       </Card>
+
+      {explanation ? (
+        <Card>
+          <AppText variant="subtitle" accessibilityRole="header">
+            {copy.fault.causesTitle}
+          </AppText>
+          {explanation.causes.map((cause) => (
+            <AppText key={cause}>{`• ${cause}`}</AppText>
+          ))}
+          <AppText variant="caption" color={colors.textSecondary}>
+            {copy.fault.causesNote}
+          </AppText>
+        </Card>
+      ) : null}
 
       {dtc.states.map((st) => (
         <Card key={st}>
