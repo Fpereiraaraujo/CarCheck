@@ -25,8 +25,14 @@ docs/reviews         Relatórios de cada marco para revisão
 
 Variáveis de ambiente do usuário:
 
-- `ANDROID_HOME` = `%LOCALAPPDATA%\Android\Sdk`
-- Adicionar ao `PATH`: `%LOCALAPPDATA%\Android\Sdk\platform-tools`
+- `ANDROID_HOME` = pasta do SDK (recomendado `C:\Android\Sdk`, sem espaços)
+- Adicionar ao `PATH`: `%ANDROID_HOME%\platform-tools`
+
+**Obrigatório no Windows** (sem isso o build nativo falha):
+
+- Ligar caminhos longos (Terminal como Administrador): `New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force`. Um arquivo gerado pelo `react-native-gesture-handler` passa de 260 caracteres mesmo em pasta curta.
+- Android SDK num caminho **sem espaços** (ex.: `C:\Android\Sdk`), apontado por `ANDROID_HOME`.
+- Clonar o projeto numa pasta curta, ex.: `C:\dev\CarCheck`.
 
 Confira com `java -version`, `adb --version` e `node -v`.
 

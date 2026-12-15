@@ -91,7 +91,7 @@ gitleaks dir . / gitleaks git .          # sem vazamentos
 
 ## 10. Evidências visuais
 
-Nenhuma ainda. O ambiente de desenvolvimento do Claude não tem Android SDK nem dispositivo, então o development build não foi gerado nem aberto. Validado até onde o ambiente permite: o bundle JS do Android compila e o `prebuild` gera o projeto nativo. A captura de tela depende da execução do README pelo Fernando.
+Captura da tela inicial no emulador: `C:\dev\carcheck-tela-inicial.png` no PC do Fernando (a anexar). Histórico anterior: nenhuma. O ambiente de desenvolvimento do Claude não tem Android SDK nem dispositivo, então o development build não foi gerado nem aberto. Validado até onde o ambiente permite: o bundle JS do Android compila e o `prebuild` gera o projeto nativo. A captura de tela depende da execução do README pelo Fernando.
 
 ## 11. Limitações
 
@@ -136,9 +136,9 @@ Branch [`m0/fundacao`](https://github.com/Fpereiraaraujo/CarCheck/tree/m0/fundac
 - [x] Lint falha se o `obd-core` importar React/React Native/Expo (teste automatizado).
 - [x] Toda dependência direta listada no README com versão e motivo.
 - [x] ADRs 0001–0005 e CLAUDE.md commitados.
+- [x] Development build aberto no emulador Android (CarCheck_Pixel) no PC Windows do Fernando em 15/12/2026: `BUILD SUCCESSFUL` em 2m35s, tela inicial exibida. Captura salva no PC do Fernando em `C:\dev\carcheck-tela-inicial.png` (a anexar em `docs/reviews/`).
+- [x] Projeto clonado, instalado e verificado (`npm run check`) no PC do Fernando. Ajustes de ambiente necessários foram documentados no README (caminhos longos, SDK sem espaços, pasta curta).
 
 ## 18. Critérios ainda não atendidos
 
-- [ ] Development build aberto no Android, com captura de tela. Depende do Fernando.
-- [ ] README executado pelo Fernando na máquina dele. Depende do Fernando.
 - [ ] Critério "último run da `main` verde": a `main` ainda só tem o commit base, sem workflow. Será atendido quando `m0/fundacao` for integrada.
