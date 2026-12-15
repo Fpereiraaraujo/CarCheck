@@ -120,8 +120,39 @@ export const copy = {
 
   tabs: {
     home: 'Início',
+    vehicle: 'Meu carro',
     history: 'Histórico',
     help: 'Ajuda',
+  },
+
+  vehicle: {
+    title: 'Meu carro',
+    intro: 'Fica salvo só no seu celular. O app não pede placa, chassi nem nome.',
+    make: 'Marca',
+    makeHint: 'Ex.: Kia',
+    model: 'Modelo',
+    modelHint: 'Ex.: Cerato',
+    year: 'Ano do modelo',
+    yearHint: 'Ex.: 2011',
+    engine: 'Motor',
+    engineHint: 'Ex.: 1.6',
+    transmission: 'Câmbio',
+    transmissions: { MANUAL: 'Manual', AUTOMATIC: 'Automático', CVT: 'CVT' },
+    fuel: 'Combustível',
+    fuels: { FLEX: 'Flex', GASOLINE: 'Gasolina', ETHANOL: 'Etanol', DIESEL: 'Diesel' },
+    save: 'Salvar',
+    cancel: 'Cancelar',
+    edit: 'Editar dados do carro',
+    remove: 'Remover carro',
+    removeTitle: 'Remover o carro?',
+    removeBody: 'Os dados do carro saem do celular. O histórico de verificações continua.',
+    emptyTitle: 'Nenhum carro cadastrado',
+    emptyBody:
+      'Cadastrar é opcional. Com o modelo salvo, o app mostra qual carro você está verificando.',
+    add: 'Cadastrar meu carro',
+    needName: 'Preencha a marca ou o modelo.',
+    badYear: (min: number, max: number) => `Use um ano entre ${min} e ${max}.`,
+    engineLabel: (engine: string) => `Motor ${engine}`,
   },
 
   history: {
@@ -148,7 +179,16 @@ export const copy = {
 
   home: {
     greeting: 'Olá!',
-    subtitle: 'Vamos ver como está o seu carro?',
+    subtitle: 'Vamos cuidar do seu carro hoje?',
+    tiles: {
+      live: 'Dados ao vivo',
+      history: 'Histórico',
+      vehicle: 'Meu carro',
+      help: 'Ajuda e glossário',
+    },
+    vehicleEmpty: 'Cadastre o seu carro',
+    vehicleEmptyHint: 'Opcional, fica só no celular',
+    openVehicle: (name: string) => `Meu carro: ${name}`,
     checkCar: 'Verificar meu carro',
     help: 'Ajuda',
     scannerTitle: 'Scanner',

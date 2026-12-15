@@ -30,7 +30,7 @@ export function OnboardingScreen() {
         <Card key={item.title}>
           <View style={styles.row}>
             <View style={styles.icon}>
-              <Ionicons name={item.icon as IconName} size={26} color={colors.primary} />
+              <Ionicons name={item.icon as IconName} size={26} color={colors.accent} />
             </View>
             <View style={styles.text}>
               <AppText variant="subtitle" accessibilityRole="header">

@@ -43,7 +43,7 @@ async function pressBack() {
 
 /** Toca numa aba da barra de baixo. */
 async function openTab(title: string) {
-  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${title}`) }));
+  await fireEvent.press(screen.getByTestId(`tab-${title}`));
 }
 
 async function connectAndRun(router: { getPathname(): string }) {

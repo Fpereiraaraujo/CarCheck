@@ -26,7 +26,7 @@ const markers = ({
     color: statusPalette.ok.foreground,
     background: statusPalette.ok.background,
   },
-  current: { icon: 'ellipsis-horizontal', color: colors.primary, background: colors.primarySoft },
+  current: { icon: 'ellipsis-horizontal', color: colors.accent, background: colors.primarySoft },
   pending: {
     icon: 'ellipse-outline',
     color: colors.textSecondary,

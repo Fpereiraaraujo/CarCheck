@@ -120,7 +120,7 @@ export function LiveScreen() {
           </>
         ) : live.status === 'RUNNING' ? (
           <View style={styles.loading}>
-            <ActivityIndicator color={colors.primary} />
+            <ActivityIndicator color={colors.accent} />
             <AppText color={colors.textSecondary}>{copy.live.starting}</AppText>
           </View>
         ) : (

@@ -20,7 +20,7 @@ export function HelpScreen() {
         </AppText>
         {copy.help.guide.map((line, index) => (
           <View key={line} style={styles.step}>
-            <AppText variant="bodyStrong" color={colors.primary}>{`${index + 1}.`}</AppText>
+            <AppText variant="bodyStrong" color={colors.accent}>{`${index + 1}.`}</AppText>
             <AppText style={styles.flex}>{line}</AppText>
           </View>
         ))}

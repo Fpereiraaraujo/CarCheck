@@ -1,6 +1,6 @@
 /**
  * Tokens do design system do CarCheck (M1).
- * Tema claro e escuro (segue o celular), azul como cor de ação (decisão D7), estados sempre com ícone + texto + cor.
+ * Tema claro e escuro (segue o celular). Identidade roxo-índigo (substitui o azul da D7, pedido do Fernando em 15/12), estados sempre com ícone + texto + cor.
  * Pares de contraste verificados em __tests__/design-system/contrast.test.ts.
  */
 
@@ -8,46 +8,58 @@ import type Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 
 export const lightColors = {
-  background: '#F5F7FA',
+  background: '#F6F5FF',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF2F6',
-  border: '#D5DCE4',
+  surfaceMuted: '#EFEDFB',
+  border: '#DCD8F5',
 
-  text: '#111827',
-  textSecondary: '#4B5563',
+  text: '#14112B',
+  textSecondary: '#4E4A6B',
   textOnPrimary: '#FFFFFF',
 
-  primary: '#1D4ED8',
-  primaryPressed: '#1E40AF',
-  primarySoft: '#DBEAFE',
-  /** Texto secundário sobre o azul principal (contraste verificado). */
-  onPrimarySoft: '#DBEAFE',
+  /** Fundo dos botões principais (texto branco por cima). */
+  primary: '#5B3DF5',
+  primaryPressed: '#4A2DE0',
+  primarySoft: '#EAE5FF',
+  /** Roxo para texto, ícone e borda sobre fundo e cartão (links, botões secundários). */
+  accent: '#5235E8',
+  /** Degradê do cartão de destaque do Início; texto branco ou `onPrimarySoft` por cima. */
+  heroStart: '#5B3DF5',
+  heroEnd: '#3A1FB8',
+  /** Texto secundário sobre o roxo (contraste verificado nas duas pontas do degradê). */
+  onPrimarySoft: '#E4DEFF',
+  /** Brilho dos cartões de destaque. */
+  glow: '#5B3DF5',
 
-  focus: '#1D4ED8',
+  focus: '#5235E8',
 };
 
 export type Palette = Record<keyof typeof lightColors, string>;
 
 /**
- * Tema escuro: o azul de ação fica mais claro e o texto sobre ele fica escuro, para manter
- * o contraste AA dos dois lados (botão e link).
+ * Tema escuro (o visual principal da marca): fundo índigo profundo, botões roxos com texto
+ * branco e `accent` lilás para texto e ícones sobre o fundo.
  */
 export const darkColors: Palette = {
-  background: '#0B1220',
-  surface: '#131C2E',
-  surfaceMuted: '#1C2740',
-  border: '#2C3A57',
+  background: '#0A0B1E',
+  surface: '#141633',
+  surfaceMuted: '#1D2048',
+  border: '#2E2F66',
 
-  text: '#F3F4F6',
-  textSecondary: '#AAB4C5',
-  textOnPrimary: '#0B1220',
+  text: '#F5F5FF',
+  textSecondary: '#B3B5D6',
+  textOnPrimary: '#FFFFFF',
 
-  primary: '#60A5FA',
-  primaryPressed: '#93C5FD',
-  primarySoft: '#1E3A5F',
-  onPrimarySoft: '#172554',
+  primary: '#6D4AFF',
+  primaryPressed: '#5A38F0',
+  primarySoft: '#2A2370',
+  accent: '#A594FF',
+  heroStart: '#5B3DF5',
+  heroEnd: '#3A1FB8',
+  onPrimarySoft: '#E4DEFF',
+  glow: '#7C5CFF',
 
-  focus: '#93C5FD',
+  focus: '#A594FF',
 };
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -74,12 +86,12 @@ export const lightStatus: Record<StatusTone, StatusStyle> = {
 };
 
 export const darkStatus: Record<StatusTone, StatusStyle> = {
-  ok: { background: '#0F2E1C', foreground: '#86EFAC', icon: 'checkmark-circle' },
-  attention: { background: '#33250A', foreground: '#FCD34D', icon: 'alert-circle' },
-  serious: { background: '#3A1414', foreground: '#FCA5A5', icon: 'warning' },
-  neutral: { background: '#273244', foreground: '#E5E7EB', icon: 'help-circle' },
-  info: { background: '#13274A', foreground: '#93C5FD', icon: 'information-circle' },
-  simulated: { background: '#2A1B4D', foreground: '#DDD6FE', icon: 'flask' },
+  ok: { background: '#0E2E25', foreground: '#6EE7B7', icon: 'checkmark-circle' },
+  attention: { background: '#33260A', foreground: '#FCD34D', icon: 'alert-circle' },
+  serious: { background: '#3A1420', foreground: '#FDA4AF', icon: 'warning' },
+  neutral: { background: '#24264D', foreground: '#E4E5F5', icon: 'help-circle' },
+  info: { background: '#18244F', foreground: '#A5B8FF', icon: 'information-circle' },
+  simulated: { background: '#2E1F5E', foreground: '#DDD6FE', icon: 'flask' },
 };
 
 export const spacing = {
@@ -92,9 +104,9 @@ export const spacing = {
 } as const;
 
 export const radius = {
-  sm: 8,
+  sm: 10,
   md: 16,
-  lg: 24,
+  lg: 22,
   pill: 999,
 } as const;
 

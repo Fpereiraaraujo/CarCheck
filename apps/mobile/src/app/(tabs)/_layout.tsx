@@ -36,7 +36,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
         tabBarLabelStyle: { fontSize: typography.caption.fontSize - 2, fontWeight: '600' },
@@ -45,16 +45,33 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: copy.tabs.home, tabBarIcon: tabIcon('car-sport', 'car-sport-outline') }}
+        options={{
+          title: copy.tabs.home,
+          tabBarButtonTestID: `tab-${copy.tabs.home}`,
+          tabBarIcon: tabIcon('home', 'home-outline'),
+        }}
+      />
+      <Tabs.Screen
+        name="meu-carro"
+        options={{
+          title: copy.tabs.vehicle,
+          tabBarButtonTestID: `tab-${copy.tabs.vehicle}`,
+          tabBarIcon: tabIcon('car', 'car-outline'),
+        }}
       />
       <Tabs.Screen
         name="historico"
-        options={{ title: copy.tabs.history, tabBarIcon: tabIcon('time', 'time-outline') }}
+        options={{
+          title: copy.tabs.history,
+          tabBarButtonTestID: `tab-${copy.tabs.history}`,
+          tabBarIcon: tabIcon('time', 'time-outline'),
+        }}
       />
       <Tabs.Screen
         name="ajuda"
         options={{
           title: copy.tabs.help,
+          tabBarButtonTestID: `tab-${copy.tabs.help}`,
           tabBarIcon: tabIcon('help-circle', 'help-circle-outline'),
         }}
       />

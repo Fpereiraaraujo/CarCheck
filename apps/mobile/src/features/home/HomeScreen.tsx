@@ -1,18 +1,29 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import {
+  ActionTile,
+  AppText,
+  Button,
+  Card,
+  HeroCard,
+  IconBadge,
+  Screen,
+  StatusBadge,
+} from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
+import { radius, spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
+import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { assessmentBadges } from '../result/assessmentView';
+import { vehicleDetails } from '../vehicle/vehicleText';
 
 export function HomeScreen() {
   const { colors } = useTheme();
@@ -20,6 +31,7 @@ export function HomeScreen() {
   const router = useRouter();
   const { state, service } = useObd();
   const { entries } = useHistory();
+  const vehicle = useVehicle();
   const { connection } = state;
   // A última verificação vem do histórico (sobrevive a fechar o app).
   const last = entries[0] ?? null;
@@ -39,24 +51,79 @@ export function HomeScreen() {
 
   if (!onboarded) return <Redirect href="/boas-vindas" />;
 
+  const name = vehicle ? vehicleName(vehicle) : null;
+  const details = vehicle ? vehicleDetails(vehicle) : '';
+
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Ionicons name="car-sport" size={36} color={colors.primary} />
+      <View style={styles.brand} accessibilityRole="header" accessibilityLabel="CarCheck">
+        <Ionicons name="car-sport-outline" size={26} color={colors.accent} />
+        <AppText variant="subtitle">CarCheck</AppText>
+      </View>
+
+      <HeroCard testID="home-hero">
+        <View style={styles.heroRow}>
+          <View style={styles.flex}>
+            <AppText variant="display" accessibilityRole="header" color={colors.textOnPrimary}>
+              {copy.home.greeting}
+            </AppText>
+            <AppText variant="subtitle" color={colors.onPrimarySoft}>
+              {copy.home.subtitle}
+            </AppText>
+          </View>
+          <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
+            <Ionicons name="car-sport" size={44} color={colors.textOnPrimary} />
+          </View>
         </View>
-        <AppText variant="display" accessibilityRole="header" color={colors.textOnPrimary}>
-          {copy.home.greeting}
-        </AppText>
-        <AppText variant="subtitle" color={colors.onPrimarySoft}>
-          {copy.home.subtitle}
-        </AppText>
         <Button
           label={copy.home.checkCar}
           onPress={startCheck}
           testID="home-check"
           variant="onPrimary"
-          icon="speedometer-outline"
+          icon={connected ? 'speedometer-outline' : 'bluetooth'}
+        />
+      </HeroCard>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={name ? copy.home.openVehicle(name) : copy.home.vehicleEmpty}
+        onPress={() => router.navigate('/meu-carro')}
+        style={({ pressed }) => [
+          styles.vehicle,
+          pressed && { backgroundColor: colors.primarySoft },
+        ]}
+        testID="home-vehicle"
+      >
+        <IconBadge name="car-sport" size={52} />
+        <View style={styles.flex}>
+          <AppText variant="bodyStrong">{name ?? copy.home.vehicleEmpty}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {name ? details : copy.home.vehicleEmptyHint}
+          </AppText>
+        </View>
+        <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
+      </Pressable>
+
+      <View style={styles.grid}>
+        <ActionTile
+          icon="pulse"
+          label={copy.home.tiles.live}
+          onPress={() => router.push('/ao-vivo')}
+        />
+        <ActionTile
+          icon="time-outline"
+          label={copy.home.tiles.history}
+          onPress={() => router.navigate('/historico')}
+        />
+        <ActionTile
+          icon="car-outline"
+          label={copy.home.tiles.vehicle}
+          onPress={() => router.navigate('/meu-carro')}
+        />
+        <ActionTile
+          icon="help-buoy-outline"
+          label={copy.home.tiles.help}
+          onPress={() => router.navigate('/ajuda')}
         />
       </View>
 
@@ -65,14 +132,7 @@ export function HomeScreen() {
           {copy.home.scannerTitle}
         </AppText>
         {connected ? (
-          <>
-            <StatusBadge tone="ok" label={copy.home.scannerConnected(connection.device.name)} />
-            <Button
-              label={copy.live.open}
-              variant="secondary"
-              onPress={() => router.push('/ao-vivo')}
-            />
-          </>
+          <StatusBadge tone="ok" label={copy.home.scannerConnected(connection.device.name)} />
         ) : (
           <StatusBadge tone="neutral" label={copy.home.scannerDisconnected} />
         )}
@@ -108,23 +168,28 @@ export function HomeScreen() {
   );
 }
 
-const useStyles = makeStyles(({ colors, shadows }) => ({
-  hero: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-    padding: spacing.lg,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primary,
-    ...shadows.card,
-  },
+const useStyles = makeStyles(({ colors }) => ({
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  flex: { flex: 1, gap: spacing.xs },
   heroIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    marginBottom: spacing.xs,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
+  vehicle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 }));

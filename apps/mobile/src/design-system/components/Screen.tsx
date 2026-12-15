@@ -55,8 +55,8 @@ export function Screen({
               hitSlop={8}
               style={styles.back}
             >
-              <Ionicons name="chevron-back" size={22} color={colors.primary} />
-              <AppText variant="bodyStrong" color={colors.primary}>
+              <Ionicons name="chevron-back" size={22} color={colors.accent} />
+              <AppText variant="bodyStrong" color={colors.accent}>
                 {copy.common.back}
               </AppText>
             </Pressable>

@@ -82,9 +82,9 @@ export function DiagnosticScreen() {
       <Card>
         <View style={styles.reading}>
           <View style={styles.readingIcon}>
-            <Ionicons name="pulse" size={32} color={colors.primary} />
+            <Ionicons name="pulse" size={32} color={colors.accent} />
           </View>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.accent} />
         </View>
         <ProgressBar
           done={progress.done}

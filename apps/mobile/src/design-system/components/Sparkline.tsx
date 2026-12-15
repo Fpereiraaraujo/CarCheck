@@ -49,6 +49,6 @@ export function Sparkline({
 
 const useStyles = makeStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'flex-end', height: HEIGHT, gap: 1 },
-  bar: { flex: 1, borderRadius: 1, backgroundColor: colors.primary, opacity: 0.6 },
+  bar: { flex: 1, borderRadius: 1, backgroundColor: colors.accent, opacity: 0.7 },
   gap: { height: 0 },
 }));

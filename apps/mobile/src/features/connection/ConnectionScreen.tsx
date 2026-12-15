@@ -103,7 +103,7 @@ export function ConnectionScreen() {
         <AppText>{copy.connection.instructionsIntro}</AppText>
         {copy.connection.instructions.map((line, index) => (
           <View key={line} style={styles.instruction}>
-            <AppText variant="bodyStrong" color={colors.primary}>{`${index + 1}.`}</AppText>
+            <AppText variant="bodyStrong" color={colors.accent}>{`${index + 1}.`}</AppText>
             <AppText style={styles.flex}>{line}</AppText>
           </View>
         ))}
@@ -146,7 +146,7 @@ export function ConnectionScreen() {
     body = (
       <Card>
         <View style={styles.scanning} accessible accessibilityLabel={copy.connection.scanning}>
-          <ActivityIndicator color={colors.primary} size="large" />
+          <ActivityIndicator color={colors.accent} size="large" />
           <AppText variant="bodyStrong" style={styles.flex}>
             {copy.connection.scanning}
           </AppText>

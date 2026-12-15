@@ -43,7 +43,7 @@ export function DevScenariosScreen() {
                 {scenario.label}
               </AppText>
               {selected ? (
-                <AppText variant="caption" color={colors.primary}>
+                <AppText variant="caption" color={colors.accent}>
                   {`✓ ${copy.devScenarios.selected}`}
                 </AppText>
               ) : null}

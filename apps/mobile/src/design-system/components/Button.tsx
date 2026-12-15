@@ -5,7 +5,7 @@ import { radius, spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 
-/** onPrimary: botão claro para usar sobre fundo azul. */
+/** onPrimary: botão claro para usar sobre o degradê roxo. */
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'onPrimary';
 
 export interface ButtonProps {
@@ -32,7 +32,13 @@ export function Button({
   const { colors } = useTheme();
   const styles = useStyles();
   const textColor =
-    variant === 'primary' ? colors.textOnPrimary : disabled ? colors.textSecondary : colors.primary;
+    variant === 'primary'
+      ? colors.textOnPrimary
+      : variant === 'onPrimary'
+        ? colors.heroEnd
+        : disabled
+          ? colors.textSecondary
+          : colors.accent;
   return (
     <Pressable
       testID={testID}
@@ -44,16 +50,18 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
-        variant === 'primary' && {
-          backgroundColor: pressed ? colors.primaryPressed : colors.primary,
-        },
+        variant === 'primary' && [
+          styles.primary,
+          { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
+        ],
         variant === 'secondary' && [
           styles.secondary,
           pressed && { backgroundColor: colors.primarySoft },
         ],
         variant === 'ghost' && pressed && { backgroundColor: colors.surfaceMuted },
         variant === 'onPrimary' && {
-          backgroundColor: pressed ? colors.primarySoft : colors.surface,
+          // Branco nos dois temas: o botão fica sobre o degradê roxo.
+          backgroundColor: pressed ? '#EAE5FF' : '#FFFFFF',
         },
         disabled && styles.disabled,
       ]}
@@ -80,10 +88,13 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  primary: {
+    boxShadow: `0 6px 18px ${colors.glow}55`,
+  },
   secondary: {
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.primary,
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: colors.accent,
   },
   disabled: {
     opacity: 0.5,
