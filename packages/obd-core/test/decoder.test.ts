@@ -56,6 +56,27 @@ describe('valores de referência (SAE J1979)', () => {
       value: 14.1,
     });
   });
+  it('ADR 0009: 41 21 00 2A → 42 km com a luz acesa', () => {
+    expect(decodePid(msgs(['41 21 00 2A']), PID_SPECS.DISTANCE_WITH_MIL)).toMatchObject({
+      status: 'OK',
+      value: 42,
+    });
+    expect(PID_SPECS.DISTANCE_WITH_MIL.unit).toBe('km');
+  });
+  it('ADR 0009: 41 31 01 2C → 300 km desde a limpeza', () => {
+    expect(decodePid(msgs(['41 31 01 2C']), PID_SPECS.DISTANCE_SINCE_CLEAR)).toMatchObject({
+      value: 300,
+    });
+  });
+  it('ADR 0009: 41 4E FF FF → 65.535 min (o contador para no máximo)', () => {
+    expect(decodePid(msgs(['41 4E FF FF']), PID_SPECS.TIME_SINCE_CLEAR)).toMatchObject({
+      value: 65535,
+    });
+    expect(PID_SPECS.TIME_SINCE_CLEAR.unit).toBe('minutes');
+  });
+  it('ADR 0009: resposta com um byte a menos é inválida, nunca zero', () => {
+    expect(decodePid(msgs(['41 31 01']), PID_SPECS.DISTANCE_SINCE_CLEAR).status).toBe('INVALID');
+  });
 });
 
 describe('decodePid: nunca inventa valor', () => {

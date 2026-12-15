@@ -10,7 +10,7 @@ describe('CommandPolicy (ADR 0004)', () => {
     expect(CommandPolicy.ecu('CONTROL_MODULE_VOLTAGE').text).toBe('0142');
   });
 
-  it('a allowlist é exatamente a da ADR 0004', () => {
+  it('a allowlist é exatamente a da ADR 0004 mais as três leituras da ADR 0009', () => {
     expect([...CommandPolicy.allowedTexts()].sort()).toEqual(
       [
         'ATZ',
@@ -33,6 +33,9 @@ describe('CommandPolicy (ADR 0004)', () => {
         '010D',
         '0111',
         '0142',
+        '0121',
+        '0131',
+        '014E',
         '03',
         '07',
         '0A',

@@ -37,6 +37,9 @@ const READING_ORDER = [
   'ENGINE_LOAD',
   'THROTTLE_POS',
   'CONTROL_MODULE_VOLTAGE',
+  'DISTANCE_SINCE_CLEAR',
+  'TIME_SINCE_CLEAR',
+  'DISTANCE_WITH_MIL',
 ] as const;
 
 function milText(mil: DiagnosticResult['mil']): string {

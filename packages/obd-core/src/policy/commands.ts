@@ -31,6 +31,10 @@ export const ECU_REQUESTS = {
   VEHICLE_SPEED: '010D',
   THROTTLE_POS: '0111',
   CONTROL_MODULE_VOLTAGE: '0142',
+  // ADR 0009 (aprovada pelo Fernando em 15/12/2026): só leitura, para o laudo de compra.
+  DISTANCE_WITH_MIL: '0121',
+  DISTANCE_SINCE_CLEAR: '0131',
+  TIME_SINCE_CLEAR: '014E',
   STORED_DTCS: '03',
   PENDING_DTCS: '07',
   PERMANENT_DTCS: '0A',

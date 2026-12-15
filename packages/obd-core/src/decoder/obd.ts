@@ -66,6 +66,12 @@ export const PID_SPECS = {
     kind: 'MEASURED',
     decode: (b) => ab(b) / 1000,
   },
+  /** 0x21 Distância percorrida com a luz da injeção acesa: 256A + B (km). ADR 0009. */
+  DISTANCE_WITH_MIL: { pid: 0x21, length: 2, unit: 'km', kind: 'MEASURED', decode: ab },
+  /** 0x31 Distância desde que os códigos foram apagados: 256A + B (km). ADR 0009. */
+  DISTANCE_SINCE_CLEAR: { pid: 0x31, length: 2, unit: 'km', kind: 'MEASURED', decode: ab },
+  /** 0x4E Tempo de motor ligado desde que os códigos foram apagados: 256A + B (min). ADR 0009. */
+  TIME_SINCE_CLEAR: { pid: 0x4e, length: 2, unit: 'minutes', kind: 'MEASURED', decode: ab },
 } as const satisfies Record<string, PidSpec>;
 
 export type PidReading =

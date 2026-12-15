@@ -66,6 +66,15 @@ const BAD_TONE: Record<PurchaseCheckId, FindingTone> = {
   RECALL: 'info',
 };
 
+/**
+ * Abaixo disto, a memória de falhas foi zerada "há pouco" (ADR 0009). Proposta sem validação
+ * com dados reais: revisar depois do teste no Cerato.
+ */
+export const RECENT_CLEAR_MAX_KM = 200;
+export const RECENT_CLEAR_MAX_MINUTES = 300;
+/** Contadores de 16 bits param aqui (SAE J1979). */
+const COUNTER_MAX = 0xffff;
+
 const TONE_ORDER: Record<FindingTone, number> = { serious: 0, attention: 1, info: 2 };
 
 function codeTitle(code: string): string | null {
@@ -134,6 +143,8 @@ export function buildPurchaseReport(
     });
   }
 
+  findings.push(...counterFindings(result));
+
   const { assessment } = result;
   if (assessment.incomplete.length > 0) {
     const what = assessment.incomplete
@@ -178,7 +189,63 @@ export function buildPurchaseReport(
   };
 }
 
-const READINGS = ['COOLANT_TEMP', 'ENGINE_RPM', 'ENGINE_LOAD', 'THROTTLE_POS'] as const;
+function okValue(
+  result: DiagnosticResult,
+  request: keyof DiagnosticResult['readings'],
+): number | null {
+  const r = result.readings[request];
+  return r?.status === 'OK' ? r.value : null;
+}
+
+export function kmText(km: number): string {
+  return copy.purchase.km(formatKm(km), km >= COUNTER_MAX);
+}
+
+export function engineTimeText(minutes: number): string {
+  return copy.purchase.engineTime(Math.floor(minutes / 60), minutes % 60, minutes >= COUNTER_MAX);
+}
+
+/** ADR 0009: distância e tempo desde que a memória de falhas foi zerada, e km com a luz acesa. */
+function counterFindings(result: DiagnosticResult): Finding[] {
+  const out: Finding[] = [];
+  const km = okValue(result, 'DISTANCE_SINCE_CLEAR');
+  const minutes = okValue(result, 'TIME_SINCE_CLEAR');
+  const since = [km !== null ? kmText(km) : null, minutes !== null ? engineTimeText(minutes) : null]
+    .filter((t): t is string => t !== null)
+    .join(' e ');
+  if (since) {
+    const recent =
+      (km !== null && km < RECENT_CLEAR_MAX_KM) ||
+      (minutes !== null && minutes < RECENT_CLEAR_MAX_MINUTES);
+    out.push(
+      recent
+        ? {
+            tone: 'attention',
+            source: 'SCANNER',
+            text: copy.purchase.findings.recentlyClearedCounters(since),
+          }
+        : { tone: 'info', source: 'SCANNER', text: copy.purchase.findings.clearedLongAgo(since) },
+    );
+  }
+  const milKm = okValue(result, 'DISTANCE_WITH_MIL');
+  if (milKm !== null && milKm > 0)
+    out.push({
+      tone: 'attention',
+      source: 'SCANNER',
+      text: copy.purchase.findings.distanceWithMil(kmText(milKm)),
+    });
+  return out;
+}
+
+const READINGS = [
+  'COOLANT_TEMP',
+  'ENGINE_RPM',
+  'ENGINE_LOAD',
+  'THROTTLE_POS',
+  'DISTANCE_SINCE_CLEAR',
+  'TIME_SINCE_CLEAR',
+  'DISTANCE_WITH_MIL',
+] as const;
 
 function reportReadings(result: DiagnosticResult): { label: string; text: string }[] {
   const rows = READINGS.flatMap((r) => {

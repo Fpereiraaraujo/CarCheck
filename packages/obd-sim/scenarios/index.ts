@@ -15,12 +15,25 @@ const ADAPTER: SimScenario['adapter'] = {
 
 const CAN = { reachable: true, family: 'CAN11', description: 'ISO 15765-4 (CAN 11/500)' } as const;
 
+/** 0x21/0x31/0x4E (ADR 0009): nenhum km com a luz acesa; códigos apagados há muito tempo. */
+const ENGINE_VALUES: SimEcu['values'] = {
+  0x04: 20,
+  0x05: 92,
+  0x0c: 850,
+  0x0d: 0,
+  0x11: 15,
+  0x21: 0,
+  0x31: 12400,
+  0x42: 14.1,
+  0x4e: 21000,
+};
+
 /** Central do motor de referência: 850 rpm, 92 °C, parado, 14,1 V. */
 function engine(overrides: Partial<SimEcu> = {}): SimEcu {
   return {
     address: '7E8',
-    supportedPids: [0x01, 0x04, 0x05, 0x0c, 0x0d, 0x11, 0x42],
-    values: { 0x04: 20, 0x05: 92, 0x0c: 850, 0x0d: 0, 0x11: 15, 0x42: 14.1 },
+    supportedPids: [0x01, 0x04, 0x05, 0x0c, 0x0d, 0x11, 0x21, 0x31, 0x42, 0x4e],
+    values: ENGINE_VALUES,
     dtcs: { stored: [], pending: [], permanent: [] },
     ...overrides,
   };
@@ -50,7 +63,13 @@ export const SCENARIOS: SimScenario[] = [
     adapter: ADAPTER,
     vehicle: {
       ...CAN,
-      ecus: [engine({ milOn: true, dtcs: { stored: ['P0301'], pending: [], permanent: [] } })],
+      ecus: [
+        engine({
+          milOn: true,
+          dtcs: { stored: ['P0301'], pending: [], permanent: [] },
+          values: { ...ENGINE_VALUES, 0x21: 230 }, // rodou 230 km com a luz acesa (ADR 0009)
+        }),
+      ],
     },
     transport: TIMING,
     expected: {
@@ -64,9 +83,18 @@ export const SCENARIOS: SimScenario[] = [
     id: 'codigos-apagados',
     label: 'Códigos apagados há pouco',
     description:
-      'Sem códigos e luz apagada, mas 5 monitores de prontidão incompletos (como logo após apagar os códigos).',
+      'Sem códigos e luz apagada, mas 5 monitores de prontidão incompletos e só 18 km desde a limpeza dos códigos.',
     adapter: ADAPTER,
-    vehicle: { ...CAN, ecus: [engine({ readiness: [0x07, 0xe5, 0xe5] })] },
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({
+          readiness: [0x07, 0xe5, 0xe5],
+          // Apagados há 18 km e 34 minutos de motor ligado (ADR 0009).
+          values: { ...ENGINE_VALUES, 0x31: 18, 0x4e: 34 },
+        }),
+      ],
+    },
     transport: TIMING,
     expected: {
       connection: 'READY',

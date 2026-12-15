@@ -319,6 +319,12 @@ export const copy = {
         'Os autotestes da central não foram lidos. Não dá para saber se os códigos foram apagados há pouco.',
       incomplete: (what: string) => `Não foi possível ler: ${what}. O laudo fica incompleto.`,
       interrupted: 'A verificação não chegou ao fim. O laudo fica incompleto.',
+      recentlyClearedCounters: (since: string) =>
+        `A memória de falhas da central foi zerada há pouco: ${since}. Pode ter sido para esconder um defeito. Trocar ou desligar a bateria também zera esses contadores em alguns carros, então pergunte ao vendedor.`,
+      clearedLongAgo: (since: string) =>
+        `A memória de falhas foi zerada pela última vez há ${since}.`,
+      distanceWithMil: (km: string) =>
+        `O carro rodou ${km} com a luz da injeção acesa desde a última vez que a memória de falhas foi zerada.`,
     },
     codesTitle: 'Códigos de falha',
     noCodes: 'Nenhum código lido nas consultas que responderam.',
@@ -332,6 +338,9 @@ export const copy = {
     disclaimer:
       'Este laudo é um indicativo feito com um scanner OBD2 genérico e com o que o comprador conferiu. Não diz que o carro está bom ou seguro e não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
     footer: (id: string) => `CarCheck · verificação ${id}`,
+    km: (km: string, saturated: boolean) => (saturated ? `${km} km ou mais` : `${km} km`),
+    engineTime: (hours: number, minutes: number, saturated: boolean) =>
+      `${hours > 0 ? `${hours} h ` : ''}${minutes} min de motor ligado${saturated ? ' ou mais' : ''}`,
   },
 
   home: {
@@ -413,6 +422,9 @@ export const copy = {
     VEHICLE_SPEED: 'Lendo a velocidade',
     THROTTLE_POS: 'Lendo o acelerador',
     CONTROL_MODULE_VOLTAGE: 'Lendo a tensão elétrica',
+    DISTANCE_WITH_MIL: 'Lendo a distância com a luz acesa',
+    DISTANCE_SINCE_CLEAR: 'Lendo desde quando a memória de falhas foi zerada',
+    TIME_SINCE_CLEAR: 'Lendo desde quando a memória de falhas foi zerada',
     STORED_DTCS: 'Procurando falhas confirmadas',
     PENDING_DTCS: 'Procurando falhas pendentes',
     PERMANENT_DTCS: 'Procurando falhas permanentes',
@@ -527,6 +539,9 @@ export const copy = {
       ENGINE_LOAD: 'Carga do motor',
       THROTTLE_POS: 'Acelerador',
       CONTROL_MODULE_VOLTAGE: 'Tensão da central do motor',
+      DISTANCE_WITH_MIL: 'Distância rodada com a luz da injeção acesa',
+      DISTANCE_SINCE_CLEAR: 'Distância desde que a memória de falhas foi zerada',
+      TIME_SINCE_CLEAR: 'Motor ligado desde que a memória de falhas foi zerada',
     } as Partial<Record<EcuRequestId, string>>,
     batteryVoltage: 'Tensão da bateria (medida pelo scanner)',
     incompleteTitle: 'O que não foi concluído',

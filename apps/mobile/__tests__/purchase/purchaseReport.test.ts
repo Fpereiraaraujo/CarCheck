@@ -120,6 +120,53 @@ describe('laudo de compra', () => {
   });
 });
 
+describe('laudo de compra: leituras da ADR 0009', () => {
+  it('memória de falhas zerada há 18 km: ponto de atenção com km e tempo', async () => {
+    const report = buildPurchaseReport(await resultOf('codigos-apagados'), CAR, {});
+    expect(report.findings).toContainEqual({
+      tone: 'attention',
+      source: 'SCANNER',
+      text: p.findings.recentlyClearedCounters('18 km e 34 min de motor ligado'),
+    });
+  });
+
+  it('zerada há muito tempo: só informação, não conta como ponto de atenção', async () => {
+    const report = buildPurchaseReport(await resultOf('sem-falhas'), CAR, {});
+    expect(report.findings).toEqual([
+      {
+        tone: 'info',
+        source: 'SCANNER',
+        text: p.findings.clearedLongAgo('12.400 km e 350 h 0 min de motor ligado'),
+      },
+    ]);
+    expect(report.serious + report.attention).toBe(0);
+  });
+
+  it('rodou com a luz acesa: ponto de atenção com a distância', async () => {
+    const report = buildPurchaseReport(await resultOf('falha-combustao'), CAR, {});
+    expect(report.findings.map((f) => f.text)).toContain(p.findings.distanceWithMil('230 km'));
+  });
+
+  it('carro que não informa os contadores: nenhum achado inventado', async () => {
+    const report = buildPurchaseReport(await resultOf('sem-velocidade'), CAR, {});
+    expect(report.findings.some((f) => f.text.includes('memória de falhas foi zerada'))).toBe(
+      false,
+    );
+  });
+
+  it('contador no máximo (65.535) aparece como "ou mais"', async () => {
+    const result = await resultOf('sem-falhas');
+    const ok = result.readings.DISTANCE_SINCE_CLEAR;
+    if (ok?.status !== 'OK') throw new Error('esperava leitura OK');
+    const saturated = {
+      ...result,
+      readings: { ...result.readings, DISTANCE_SINCE_CLEAR: { ...ok, value: 65535 } },
+    };
+    const report = buildPurchaseReport(saturated, CAR, {});
+    expect(report.findings[0]?.text).toContain('65.535 km ou mais');
+  });
+});
+
 describe('rascunho do laudo', () => {
   it('lê o rascunho sem confiar nele', () => {
     expect(parseDraft(null)).toBeNull();

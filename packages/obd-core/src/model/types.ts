@@ -17,6 +17,9 @@ export type EcuRequestId =
   | 'VEHICLE_SPEED'
   | 'THROTTLE_POS'
   | 'CONTROL_MODULE_VOLTAGE'
+  | 'DISTANCE_WITH_MIL'
+  | 'DISTANCE_SINCE_CLEAR'
+  | 'TIME_SINCE_CLEAR'
   | 'STORED_DTCS'
   | 'PENDING_DTCS'
   | 'PERMANENT_DTCS';
@@ -26,7 +29,7 @@ export type ReadingStatus =
 
 export type ValueKind = 'MEASURED' | 'CALCULATED' | 'ESTIMATED';
 
-export type Unit = 'rpm' | 'celsius' | 'km/h' | 'volt' | 'percent' | 'none';
+export type Unit = 'rpm' | 'celsius' | 'km/h' | 'volt' | 'percent' | 'km' | 'minutes' | 'none';
 
 /**
  * Uma leitura sempre carrega seu estado. Valor só existe quando `status` é OK ou STALE:

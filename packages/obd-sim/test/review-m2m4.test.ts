@@ -266,3 +266,34 @@ describe('P1-04: resposta que chega depois da carência', () => {
     expect(run.result?.assessment.execution).toBe('COMPLETED');
   });
 });
+
+describe('ADR 0009: distância e tempo desde a limpeza dos códigos', () => {
+  it('lê 0121, 0131 e 014E quando a tabela de suportados anuncia', async () => {
+    const run = await runScenario(findScenario('codigos-apagados'));
+    expect(run.result?.readings.DISTANCE_SINCE_CLEAR).toMatchObject({
+      status: 'OK',
+      value: 18,
+      unit: 'km',
+    });
+    expect(run.result?.readings.TIME_SINCE_CLEAR).toMatchObject({
+      status: 'OK',
+      value: 34,
+      unit: 'minutes',
+    });
+    expect(run.result?.readings.DISTANCE_WITH_MIL).toMatchObject({ status: 'OK', value: 0 });
+    for (const line of ['0121', '0131', '014E']) expect(run.transport.writtenLines).toContain(line);
+  });
+
+  it('carro sem esses PIDs: não envia e marca como não suportado (nunca zero)', async () => {
+    const run = await runScenario(findScenario('sem-velocidade'));
+    for (const line of ['0121', '0131', '014E'])
+      expect(run.transport.writtenLines).not.toContain(line);
+    expect(run.result?.readings.DISTANCE_SINCE_CLEAR?.status).toBe('UNSUPPORTED');
+    expect(run.result?.assessment.completeness).toBe('COMPLETE');
+  });
+
+  it('as leituras novas não mudam a gravidade', async () => {
+    const run = await runScenario(findScenario('codigos-apagados'));
+    expect(run.result?.assessment.severity).toBe('NO_CODES_DETECTED');
+  });
+});

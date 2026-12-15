@@ -25,7 +25,7 @@ import { CommandPolicy } from '../policy/commands';
 import type { CancelToken, Clock } from '../transport/types';
 import { assessDiagnostic } from './assessment';
 
-export const RULES_VERSION = 'm2-1';
+export const RULES_VERSION = 'm4-2';
 
 /** Consultas da verificação, na ordem. Todas na allowlist (ADR 0004). */
 export const DIAGNOSTIC_PLAN = [
@@ -36,6 +36,9 @@ export const DIAGNOSTIC_PLAN = [
   'ENGINE_LOAD',
   'THROTTLE_POS',
   'CONTROL_MODULE_VOLTAGE',
+  'DISTANCE_WITH_MIL',
+  'DISTANCE_SINCE_CLEAR',
+  'TIME_SINCE_CLEAR',
   'STORED_DTCS',
   'PENDING_DTCS',
   'PERMANENT_DTCS',
@@ -55,6 +58,9 @@ export const PID_OF: Record<PidRequest | 'MONITOR_STATUS', number> = {
   ENGINE_LOAD: PID_SPECS.ENGINE_LOAD.pid,
   THROTTLE_POS: PID_SPECS.THROTTLE_POS.pid,
   CONTROL_MODULE_VOLTAGE: PID_SPECS.CONTROL_MODULE_VOLTAGE.pid,
+  DISTANCE_WITH_MIL: PID_SPECS.DISTANCE_WITH_MIL.pid,
+  DISTANCE_SINCE_CLEAR: PID_SPECS.DISTANCE_SINCE_CLEAR.pid,
+  TIME_SINCE_CLEAR: PID_SPECS.TIME_SINCE_CLEAR.pid,
 };
 
 export interface EngineContext {

@@ -1,6 +1,6 @@
 # ADR 0009 — Três leituras novas do modo 01 para o laudo de compra
 
-**Status:** Proposta (15/12/2026). **Não implementada**: a allowlist só muda depois da aprovação do Fernando e da revisão (ADR 0004).
+**Status:** Aprovada pelo Fernando em 15/12/2026 e implementada na branch `m4/laudo-compra`. Falta a revisão independente antes do merge (ADR 0004).
 
 ## Contexto
 
@@ -20,7 +20,7 @@ O padrão SAE J1979 tem três leituras do modo 01, só de leitura, que respondem
 2. Pedir cada uma só quando a tabela de PIDs suportados (`0120`, `0140`) disser que existe. Sem suporte, a leitura fica `UNSUPPORTED`, nunca zero (ADR 0005).
 3. Ler só na verificação completa, não em dados ao vivo (são valores que mudam devagar).
 4. No laudo de compra e no resultado:
-   - `0131` e `014E` abaixo de um limite (proposta inicial: menos de 200 km **ou** menos de 300 minutos) viram ponto de atenção: "os códigos foram apagados há pouco (X km atrás)". O texto lembra que trocar ou desligar a bateria também zera esses contadores em alguns carros.
+   - `0131` e `014E` abaixo de um limite (`RECENT_CLEAR_MAX_KM = 200` **ou** `RECENT_CLEAR_MAX_MINUTES = 300`, em `apps/mobile/src/features/purchase/purchaseReport.ts`) viram ponto de atenção: "os códigos foram apagados há pouco (X km atrás)". O texto lembra que trocar ou desligar a bateria também zera esses contadores em alguns carros.
    - `0121` acima de zero vira ponto de atenção: "o carro rodou X km com a luz da injeção acesa".
    - Valor em 65.535 é mostrado como "65.535 km ou mais" (o contador para no máximo).
    - Nada disso muda a gravidade da verificação (ADR 0006): é informação para quem compra.

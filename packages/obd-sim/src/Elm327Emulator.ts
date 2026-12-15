@@ -206,6 +206,11 @@ export class Elm327Emulator {
         return [[0x41, pid, Math.round(value) & 0xff]];
       case 0x42:
         return [[0x41, pid, ...two(Math.round(value * 1000))]];
+      case 0x21:
+      case 0x31:
+      case 0x4e:
+        // ADR 0009: contadores de 16 bits que param no máximo.
+        return [[0x41, pid, ...two(Math.min(Math.max(Math.round(value), 0), 0xffff))]];
       default:
         return null;
     }
