@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -11,6 +11,7 @@ import {
   Card,
   HeroCard,
   IconBadge,
+  MetricTile,
   Screen,
   StatusBadge,
 } from '@/design-system/components';
@@ -23,6 +24,7 @@ import { preferences } from '@/preferences/preferences';
 import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { assessmentBadges } from '../result/assessmentView';
+import { summaryMetrics } from '../result/summaryMetrics';
 import { vehicleDetails } from '../vehicle/vehicleText';
 
 export function HomeScreen() {
@@ -56,9 +58,19 @@ export function HomeScreen() {
 
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">
-      <View style={styles.brand} accessibilityRole="header" accessibilityLabel="CarCheck">
-        <Ionicons name="car-sport-outline" size={26} color={colors.accent} />
-        <AppText variant="subtitle">CarCheck</AppText>
+      <View style={styles.topBar}>
+        <View style={styles.brand} accessibilityRole="header" accessibilityLabel="CarCheck">
+          <Ionicons name="car-sport" size={26} color={colors.accent} />
+          <AppText variant="title">CarCheck</AppText>
+        </View>
+        <StatusBadge
+          tone={connected ? 'ok' : 'neutral'}
+          label={
+            connected
+              ? copy.home.scannerConnected(connection.device.name)
+              : copy.home.scannerDisconnected
+          }
+        />
       </View>
 
       <HeroCard testID="home-hero">
@@ -71,9 +83,13 @@ export function HomeScreen() {
               {copy.home.subtitle}
             </AppText>
           </View>
-          <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
-            <Ionicons name="car-sport" size={44} color={colors.textOnPrimary} />
-          </View>
+          <Image
+            source={require('../../../assets/images/hero-car.png')}
+            style={styles.heroCar}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+            importantForAccessibility="no"
+          />
         </View>
         <Button
           label={copy.home.checkCar}
@@ -104,6 +120,49 @@ export function HomeScreen() {
         <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
       </Pressable>
 
+      <Card glow testID="home-summary">
+        <AppText variant="subtitle" accessibilityRole="header">
+          {lastResult ? copy.summary.title : copy.home.lastCheckTitle}
+        </AppText>
+        {lastResult ? (
+          <>
+            <View style={styles.badges}>
+              {lastResult.origin !== 'REAL' ? (
+                <StatusBadge tone="simulated" label={copy.history.simulated} />
+              ) : null}
+              {assessmentBadges(lastResult.assessment).map((b) => (
+                <StatusBadge key={b.label} tone={b.tone} label={b.label} />
+              ))}
+            </View>
+            <View style={styles.grid}>
+              {summaryMetrics(lastResult).map((m) => (
+                <MetricTile
+                  key={m.key}
+                  icon={m.icon}
+                  label={m.label}
+                  value={m.value}
+                  tone={m.tone}
+                  testID={`summary-${m.key}`}
+                />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {copy.home.lastCheckAt(formatDateTime(lastResult.finishedAt))}
+            </AppText>
+            <Button
+              label={copy.home.seeResult}
+              variant="secondary"
+              icon="document-text-outline"
+              onPress={() =>
+                last && router.push({ pathname: '/historico/[id]', params: { id: last.id } })
+              }
+            />
+          </>
+        ) : (
+          <AppText color={colors.textSecondary}>{copy.home.lastCheckEmpty}</AppText>
+        )}
+      </Card>
+
       <View style={styles.grid}>
         <ActionTile
           icon="pulse"
@@ -126,63 +185,23 @@ export function HomeScreen() {
           onPress={() => router.navigate('/ajuda')}
         />
       </View>
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.home.scannerTitle}
-        </AppText>
-        {connected ? (
-          <StatusBadge tone="ok" label={copy.home.scannerConnected(connection.device.name)} />
-        ) : (
-          <StatusBadge tone="neutral" label={copy.home.scannerDisconnected} />
-        )}
-      </Card>
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.home.lastCheckTitle}
-        </AppText>
-        {lastResult ? (
-          <>
-            <View style={styles.badges}>
-              {lastResult.origin !== 'REAL' ? (
-                <StatusBadge tone="simulated" label={copy.history.simulated} />
-              ) : null}
-              {assessmentBadges(lastResult.assessment).map((b) => (
-                <StatusBadge key={b.label} tone={b.tone} label={b.label} />
-              ))}
-            </View>
-            <AppText color={colors.textSecondary}>
-              {copy.home.lastCheckAt(formatDateTime(lastResult.finishedAt))}
-            </AppText>
-            <Button
-              label={copy.home.seeResult}
-              variant="secondary"
-              onPress={() =>
-                last && router.push({ pathname: '/historico/[id]', params: { id: last.id } })
-              }
-            />
-          </>
-        ) : (
-          <AppText color={colors.textSecondary}>{copy.home.lastCheckEmpty}</AppText>
-        )}
-      </Card>
     </Screen>
   );
 }
 
 const useStyles = makeStyles(({ colors }) => ({
-  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+  topBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1, gap: spacing.xs },
-  heroIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.16)',
-  },
+  heroCar: { width: 132, height: 88 },
   vehicle: {
     flexDirection: 'row',
     alignItems: 'center',

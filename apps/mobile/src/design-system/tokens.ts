@@ -30,6 +30,8 @@ export const lightColors = {
   onPrimarySoft: '#E4DEFF',
   /** Brilho dos cartões de destaque. */
   glow: '#5B3DF5',
+  /** Luz difusa no topo das telas (por cima do `background`). */
+  backdrop: 'radial-gradient(circle at 50% 0%, #E4DCFF 0%, #F6F5FF 55%)',
 
   focus: '#5235E8',
 };
@@ -58,6 +60,7 @@ export const darkColors: Palette = {
   heroEnd: '#3A1FB8',
   onPrimarySoft: '#E4DEFF',
   glow: '#7C5CFF',
+  backdrop: 'radial-gradient(circle at 50% 0%, #2B2180 0%, #0A0B1E 60%)',
 
   focus: '#A594FF',
 };
@@ -112,12 +115,16 @@ export const radius = {
 
 /** Tamanhos em pontos; o sistema multiplica pela escala de fonte do aparelho. */
 export const typography = {
-  display: { fontSize: 30, lineHeight: 38, fontWeight: '700' },
-  title: { fontSize: 24, lineHeight: 32, fontWeight: '700' },
-  subtitle: { fontSize: 20, lineHeight: 28, fontWeight: '600' },
-  body: { fontSize: 18, lineHeight: 26, fontWeight: '400' },
-  bodyStrong: { fontSize: 18, lineHeight: 26, fontWeight: '600' },
-  caption: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
+  display: { fontSize: 30, lineHeight: 36, fontWeight: '800' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  subtitle: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  body: { fontSize: 16, lineHeight: 23, fontWeight: '400' },
+  bodyStrong: { fontSize: 16, lineHeight: 23, fontWeight: '600' },
+  caption: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
+  /** Rótulo curto de bloco de dado (ex.: "Bateria"). */
+  label: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
+  /** Número em destaque (ex.: "14,1 V"). */
+  metric: { fontSize: 24, lineHeight: 30, fontWeight: '800' },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

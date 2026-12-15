@@ -82,6 +82,7 @@ const useStyles = makeStyles(({ colors }) => ({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
+    backgroundImage: colors.backdrop,
   },
   content: {
     flexGrow: 1,

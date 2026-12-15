@@ -4,7 +4,16 @@ import { useRouter } from 'expo-router';
 import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ReadingRow, Screen, StatusBadge } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ReadingRow,
+  Screen,
+  SectionTitle,
+  StatusBadge,
+  StatusRow,
+} from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -16,6 +25,7 @@ import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
 import { buildShareText } from './shareText';
+import { systemRows } from './summaryMetrics';
 
 const READING_ORDER = [
   'COOLANT_TEMP',
@@ -155,6 +165,13 @@ export function ResultBody({
         </View>
       </Card>
 
+      <Card testID="systems-status">
+        <SectionTitle icon="layers-outline">{copy.summary.systemsTitle}</SectionTitle>
+        {systemRows(result).map((row) => (
+          <StatusRow key={row.title} title={row.title} status={row.status} tone={row.tone} />
+        ))}
+      </Card>
+
       {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
         <Card testID={`completeness-${assessment.completeness}`}>
           <AppText variant="subtitle" accessibilityRole="header">
@@ -266,17 +283,6 @@ export function ResultBody({
           ) : null;
         })}
         <ReadingRow label={copy.result.batteryVoltage} reading={result.batteryVoltage} />
-      </Card>
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.result.queriedTitle}
-        </AppText>
-        <Bullets items={[copy.result.queriedSystems]} />
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.result.notQueriedTitle}
-        </AppText>
-        <Bullets items={result.systemsNotQueried.map((s) => copy.systems[s.system])} />
       </Card>
 
       {result.limitations.length > 0 ? (

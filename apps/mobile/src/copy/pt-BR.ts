@@ -386,6 +386,23 @@ export const copy = {
     emptyBody: 'Faça uma verificação para ver o resultado aqui.',
   },
 
+  summary: {
+    title: 'Resumo da última verificação',
+    codes: 'Códigos de falha',
+    codesNone: 'Nenhum',
+    codesUnread: 'Não lidos',
+    mil: 'Luz de injeção',
+    readiness: 'Autotestes',
+    readinessValue: (done: number, total: number) => `${done} de ${total}`,
+    battery: 'Bateria',
+    unknown: 'Não informado',
+    systemsTitle: 'Status dos sistemas',
+    engine: 'Motor e emissões',
+    engineNone: 'Nenhum código',
+    engineCodes: (n: number) => (n === 1 ? '1 código' : `${n} códigos`),
+    notQueried: 'Não consultado nesta versão do app',
+  },
+
   readiness: {
     title: 'Autotestes da central',
     intro:
