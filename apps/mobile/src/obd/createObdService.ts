@@ -54,10 +54,37 @@ export function createObdService(
   scenarioId: string,
   deps: ObdDependencies = defaultDependencies,
 ): ObdService {
-  if (isDemoAllowed(env) && scenarioId !== REAL_SCANNER_ID) {
-    return createSimulatedObdService(env, scenarioId);
-  }
-  return createLiveObdService(deps);
+  if (!isDemoAllowed(env)) return createLiveObdService(deps);
+  if (scenarioId === REAL_SCANNER_ID) return createRecordedLiveObdService(env, deps);
+  return createSimulatedObdService(env, scenarioId);
+}
+
+/**
+ * Só em desenvolvimento: scanner real com gravação da conversa (trace). Ao fim de cada
+ * verificação o trace sai no log do Metro com o prefixo [carcheck-trace], para virar
+ * teste de replay. Contém só comandos da allowlist e respostas; sem VIN, placa ou local,
+ * e o endereço Bluetooth do aparelho é trocado por "scanner".
+ */
+function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies): ObdService {
+  const sim = env.isDev ? loadSimulator() : null;
+  const driver = deps.loadBleDriver();
+  if (!sim || !driver) return new UnavailableObdService();
+  const transport = new BleTransport(driver, systemClock);
+  const recorder = new sim.TraceRecorder(transport, systemClock);
+  return new SessionObdService(
+    new ObdSession(recorder, systemClock),
+    'LIVE',
+    () => transport.dispose(),
+    (state) => {
+      const name =
+        state.connection.step === 'READY' ? state.connection.device.name : 'desconhecido';
+      const trace = recorder.toTrace(
+        { id: 'scanner', name },
+        `Leitura real ${new Date(systemClock.now()).toISOString().slice(0, 10)}`,
+      );
+      console.log(`[carcheck-trace] ${JSON.stringify(trace)}`);
+    },
+  );
 }
 
 /** Scanner real por Bluetooth (origem REAL). Sem módulo nativo, serviço indisponível. */

@@ -21,6 +21,7 @@ export class SessionObdService implements ObdService {
     private readonly session: ObdSession,
     mode: ObdServiceMode,
     private readonly onDispose: () => void = () => undefined,
+    private readonly onFinished: (state: ObdViewState) => void = () => undefined,
   ) {
     this.state = {
       mode,
@@ -77,6 +78,7 @@ export class SessionObdService implements ObdService {
             : { status: 'DONE', result },
           lastResult: result,
         });
+        this.onFinished(this.state);
       });
   }
 
