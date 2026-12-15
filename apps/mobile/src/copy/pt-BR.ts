@@ -163,6 +163,7 @@ export const copy = {
     devicesTitle: 'Encontramos estes aparelhos',
     devicesHint: 'Toque no seu scanner. Só conectamos no aparelho que você escolher.',
     connectTo: (name: string) => `Conectar a ${name}`,
+    lastUsed: (name: string) => `${name} (usado da última vez)`,
     progressTitle: 'Conectando',
     steps: {
       found: 'Scanner encontrado',

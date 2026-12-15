@@ -1,4 +1,4 @@
-import { stepsFor } from '@/features/connection/ConnectionScreen';
+import { orderDevices, stepsFor } from '@/features/connection/ConnectionScreen';
 
 const device = { id: 'd', name: 'OBDII' };
 
@@ -37,5 +37,14 @@ describe('etapas da conexão', () => {
       'pending',
       'pending',
     ]);
+  });
+});
+
+describe('último scanner usado', () => {
+  it('vem primeiro na lista, sem mudar a ordem dos outros', () => {
+    const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+    expect(orderDevices(list, 'c').map((d) => d.id)).toEqual(['c', 'a', 'b']);
+    expect(orderDevices(list, 'x').map((d) => d.id)).toEqual(['a', 'b', 'c']);
+    expect(orderDevices(list, null).map((d) => d.id)).toEqual(['a', 'b', 'c']);
   });
 });

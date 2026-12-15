@@ -1,6 +1,6 @@
 import type { ConnectionState } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -15,6 +15,7 @@ import {
 } from '@/design-system/components';
 import { colors, spacing } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
+import { preferences } from '@/preferences/preferences';
 
 import { connectionErrorAction } from '../shared/connectionError';
 import { useGoBack } from '../shared/navigation';
@@ -35,6 +36,25 @@ const STEP_LABELS = [
   copy.connection.steps.ecu,
   copy.connection.steps.ready,
 ];
+
+/** Último scanner que chegou a ficar pronto. Só id e nome do aparelho, nada pessoal. */
+export function lastScannerId(): string | null {
+  try {
+    const saved = preferences().get('scanner.last');
+    return saved ? ((JSON.parse(saved) as { id?: string }).id ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** O último scanner usado vem primeiro; a ordem dos outros não muda. */
+export function orderDevices<T extends { id: string }>(
+  devices: readonly T[],
+  lastId: string | null,
+): T[] {
+  const last = devices.find((d) => d.id === lastId);
+  return last ? [last, ...devices.filter((d) => d !== last)] : [...devices];
+}
 
 /**
  * Etapas mostradas em ordem; nenhuma é marcada como concluída antes de acontecer.
@@ -63,6 +83,13 @@ export function ConnectionScreen() {
   };
 
   const goHome = () => router.replace('/');
+
+  useEffect(() => {
+    if (connection.step === 'READY') {
+      const { id, name } = connection.device;
+      preferences().set('scanner.last', JSON.stringify({ id, name }));
+    }
+  }, [connection]);
 
   let body: React.ReactNode;
   let footer: React.ReactNode = null;
@@ -132,10 +159,14 @@ export function ConnectionScreen() {
         </AppText>
         <AppText color={colors.textSecondary}>{copy.connection.devicesHint}</AppText>
         <View style={styles.devices}>
-          {connection.devices.map((device) => (
+          {orderDevices(connection.devices, lastScannerId()).map((device, index) => (
             <Button
               key={device.id}
-              label={device.name}
+              label={
+                index === 0 && device.id === lastScannerId()
+                  ? copy.connection.lastUsed(device.name)
+                  : device.name
+              }
               variant="secondary"
               accessibilityHint={copy.connection.connectTo(device.name)}
               onPress={() => {
