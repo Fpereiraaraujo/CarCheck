@@ -1,0 +1,51 @@
+import type { ObdService, ObdViewState } from './ObdService';
+
+/**
+ * Usado quando não há transporte de scanner e a demonstração não é permitida (build de
+ * produção antes do M3). Nunca gera resultado: qualquer tentativa termina em
+ * TRANSPORT_UNAVAILABLE, para que nenhum diagnóstico fictício pareça vir de um carro.
+ */
+export class UnavailableObdService implements ObdService {
+  private state: ObdViewState = {
+    mode: 'UNAVAILABLE',
+    origin: 'REAL',
+    connection: { step: 'IDLE' },
+    diagnostic: { status: 'IDLE' },
+    lastResult: null,
+  };
+  private readonly listeners = new Set<() => void>();
+
+  getState = (): ObdViewState => this.state;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  startScan(): void {
+    this.state = {
+      ...this.state,
+      connection: { step: 'ERROR', code: 'TRANSPORT_UNAVAILABLE', recoverable: false },
+    };
+    for (const listener of this.listeners) listener();
+  }
+
+  connect(): void {
+    this.startScan();
+  }
+
+  runDiagnostic(): void {
+    this.startScan();
+  }
+
+  cancel(): void {}
+
+  disconnect(): void {
+    this.state = { ...this.state, connection: { step: 'IDLE' } };
+    for (const listener of this.listeners) listener();
+  }
+
+  dispose(): void {
+    this.listeners.clear();
+  }
+}

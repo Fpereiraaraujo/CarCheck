@@ -9,39 +9,41 @@ import {
   type ReactNode,
 } from 'react';
 
-import { DemoObdService } from './demo/DemoObdService';
-import { DEFAULT_SCENARIO_ID, findScenario } from './demo/scenarios';
+import { createObdService, isDemoAllowed } from './createObdService';
+import { DEFAULT_SCENARIO_ID } from './demo/scenarios';
 import type { ObdService, ObdViewState } from './ObdService';
 
 interface ObdContextValue {
   service: ObdService;
-  scenarioId: string;
-  setScenario: (id: string) => void;
+  demo: { scenarioId: string; setScenario: (id: string) => void } | null;
 }
 
 const ObdContext = createContext<ObdContextValue | null>(null);
 
 /**
- * Raiz de composição: o único lugar que escolhe a implementação do serviço.
- * No M1 é sempre a demonstração.
+ * Fornece o serviço OBD às telas. A escolha da implementação fica em `createObdService`.
+ * `isDev` e `service` existem para testes; no app vêm de `__DEV__` e da fábrica.
  */
 export function ObdProvider({
   children,
   service: injected,
+  isDev = __DEV__,
 }: {
   children: ReactNode;
   service?: ObdService;
+  isDev?: boolean;
 }) {
   const [scenarioId, setScenarioId] = useState(DEFAULT_SCENARIO_ID);
   const service = useMemo(
-    () => injected ?? new DemoObdService(findScenario(scenarioId)),
-    [injected, scenarioId],
+    () => injected ?? createObdService({ isDev }, scenarioId),
+    [injected, isDev, scenarioId],
   );
   useEffect(() => () => service.dispose(), [service]);
   const setScenario = useCallback((id: string) => setScenarioId(id), []);
-  const value = useMemo(
-    () => ({ service, scenarioId, setScenario }),
-    [service, scenarioId, setScenario],
+  const demoAllowed = isDemoAllowed({ isDev });
+  const value = useMemo<ObdContextValue>(
+    () => ({ service, demo: demoAllowed ? { scenarioId, setScenario } : null }),
+    [service, demoAllowed, scenarioId, setScenario],
   );
   return <ObdContext.Provider value={value}>{children}</ObdContext.Provider>;
 }
@@ -58,7 +60,7 @@ export function useObd(): { state: ObdViewState; service: ObdService } {
   return { state, service };
 }
 
-export function useDemoScenario(): Pick<ObdContextValue, 'scenarioId' | 'setScenario'> {
-  const { scenarioId, setScenario } = useObdContext();
-  return { scenarioId, setScenario };
+/** Controle dos cenários de demonstração; `null` quando a demonstração não é permitida. */
+export function useDemoScenario(): ObdContextValue['demo'] {
+  return useObdContext().demo;
 }

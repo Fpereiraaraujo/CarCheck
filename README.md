@@ -72,7 +72,7 @@ A pasta `apps/mobile/android/` é gerada pelo build e **não** é versionada.
 | `npm run typecheck`                       | TypeScript `--noEmit` em todos os workspaces |
 | `npm test`                                | Vitest no `obd-core` e Jest no app           |
 
-Se o `typecheck` reclamar de rotas (`TS2345`/`TS2322` em `router.push`) num clone que já rodou o Metro, apague `apps/mobile/.expo/types/` (tipos de rota gerados e ignorados pelo git) e rode de novo.
+O `typecheck` do app primeiro regenera os tipos de rota do Expo Router (`expo customize tsconfig.json`, sem rede) e só depois roda o `tsc`. Assim, local e CI conferem as rotas contra o que existe em `src/app`, e tipos velhos de outra branch nunca são usados. O arquivo `src/app-routes.typecheck.ts` garante isso: uma rota inexistente precisa dar erro de compilação.
 
 ## Dependências diretas
 

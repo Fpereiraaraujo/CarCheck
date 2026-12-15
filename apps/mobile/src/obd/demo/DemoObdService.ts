@@ -1,11 +1,12 @@
 import {
-  deriveOutcome,
+  assessDiagnostic,
   type ConnectionErrorCode,
   type ConnectionState,
   type DeviceCandidate,
   type DiagnosticResult,
   type EcuRequestId,
-  type ReadingStatus,
+  type ExecutionStatus,
+  type QueryStatus,
 } from '@carcheck/obd-core';
 
 import type { ObdService, ObdViewState } from '../ObdService';
@@ -33,7 +34,7 @@ const DEMO_DEVICES: DeviceCandidate[] = [
   { id: 'demo-fone', name: 'Fone de ouvido (simulado)' },
 ];
 
-const RULES_VERSION = 'm1-estrutural';
+const RULES_VERSION = 'm1-avaliacao-3d';
 
 /**
  * Serviço de demonstração do M1: percorre os estados reais de conexão e diagnóstico com
@@ -42,6 +43,7 @@ const RULES_VERSION = 'm1-estrutural';
  */
 export class DemoObdService implements ObdService {
   private state: ObdViewState = {
+    mode: 'DEMO',
     origin: 'SIMULATED',
     connection: { step: 'IDLE' },
     diagnostic: { status: 'IDLE' },
@@ -50,11 +52,17 @@ export class DemoObdService implements ObdService {
   private readonly listeners = new Set<() => void>();
   private pending: unknown = null;
   private device: DeviceCandidate | null = null;
+  private startedAt: number | null = null;
 
   constructor(
     private readonly scenario: DemoScenario,
-    private readonly options: { stepMs?: number; scheduler?: Scheduler } = {},
-  ) {}
+    private readonly options: { stepMs?: number; scheduler?: Scheduler; isDev?: boolean } = {},
+  ) {
+    // Segunda barreira, além de createObdService: a demonstração não nasce fora do desenvolvimento.
+    if (!(options.isDev ?? __DEV__)) {
+      throw new Error('DemoObdService só pode ser usado em build de desenvolvimento (D8).');
+    }
+  }
 
   getState = (): ObdViewState => this.state;
 
@@ -112,24 +120,28 @@ export class DemoObdService implements ObdService {
     if (this.state.connection.step !== 'READY') return;
     this.clearPending();
     const startedAt = this.now();
+    this.startedAt = startedAt;
     const done: EcuRequestId[] = [];
     const total = DIAGNOSTIC_REQUESTS.length;
 
     const next = () => {
       const current = DIAGNOSTIC_REQUESTS[done.length];
       if (current === undefined) {
-        this.finish(startedAt, done, false);
+        this.finish(startedAt, done, 'COMPLETED');
         return;
       }
       this.setDiagnostic({ status: 'RUNNING', progress: { done: done.length, total, current } });
       this.after(() => {
         if (this.scenario.failure?.at === 'DIAGNOSTIC' && done.length === 4) {
-          this.setDiagnostic({ status: 'FAILED', code: this.scenario.failure.code });
-          this.setConnection({
-            step: 'ERROR',
-            code: this.scenario.failure.code,
-            recoverable: true,
-          });
+          const { code } = this.scenario.failure;
+          const result = this.buildResult(startedAt, done, 'FAILED');
+          this.state = {
+            ...this.state,
+            connection: { step: 'ERROR', code, recoverable: true },
+            diagnostic: { status: 'FAILED', code, result },
+            lastResult: result,
+          };
+          this.emit();
           return;
         }
         done.push(current);
@@ -145,7 +157,7 @@ export class DemoObdService implements ObdService {
     this.clearPending();
     if (diagnostic.status === 'RUNNING') {
       const done = DIAGNOSTIC_REQUESTS.slice(0, diagnostic.progress.done);
-      this.finish(this.now(), done, true);
+      this.finish(this.startedAt ?? this.now(), done, 'CANCELLED');
       return;
     }
     if (connection.step !== 'READY' && connection.step !== 'IDLE') {
@@ -165,13 +177,24 @@ export class DemoObdService implements ObdService {
     this.listeners.clear();
   }
 
-  private finish(startedAt: number, done: EcuRequestId[], cancelled: boolean): void {
+  private finish(startedAt: number, done: EcuRequestId[], execution: ExecutionStatus): void {
+    const result = this.buildResult(startedAt, done, execution);
+    this.state = { ...this.state, diagnostic: { status: 'DONE', result }, lastResult: result };
+    this.emit();
+  }
+
+  private buildResult(
+    startedAt: number,
+    done: EcuRequestId[],
+    execution: ExecutionStatus,
+  ): DiagnosticResult {
     const at = this.now();
     const s = this.scenario;
-    const status = (r: EcuRequestId): ReadingStatus => s.queryStatus?.[r] ?? 'OK';
+    const status = (r: EcuRequestId): QueryStatus => s.queryStatus?.[r] ?? 'ANSWERED';
     const queries = done.map((request) => ({ request, status: status(request) }));
-    const answered = (r: EcuRequestId) => done.includes(r) && status(r) === 'OK';
+    const answered = (r: EcuRequestId) => done.includes(r) && status(r) === 'ANSWERED';
 
+    // Só aparecem códigos de consultas que de fato responderam.
     const dtcs = s.dtcs
       .map((d) => ({
         ...d,
@@ -208,27 +231,25 @@ export class DemoObdService implements ObdService {
       };
     }
 
-    const limitations = [...s.limitations];
-    if (cancelled) limitations.push('CANCELLED_BY_USER');
-
-    const base = { queries, dtcs, mil, cancelled };
-    const result: DiagnosticResult = {
+    const planned = [...DIAGNOSTIC_REQUESTS];
+    return {
       id: `demo-${at}`,
       origin: 'SIMULATED',
       rulesVersion: RULES_VERSION,
       startedAt,
       finishedAt: at,
-      outcome: deriveOutcome(base),
+      planned,
+      queries,
+      assessment: assessDiagnostic({ planned, queries, dtcs, mil, execution }),
       systemsNotQueried: (['ABS', 'AIRBAG', 'TRANSMISSION', 'BODY'] as const).map((system) => ({
         system,
         reason: 'OUT_OF_SCOPE' as const,
       })),
+      mil,
+      dtcs,
       readings,
-      limitations,
-      ...base,
+      limitations: [...s.limitations],
     };
-    this.state = { ...this.state, diagnostic: { status: 'DONE', result }, lastResult: result };
-    this.emit();
   }
 
   private fails(point: DemoFailurePoint): boolean {

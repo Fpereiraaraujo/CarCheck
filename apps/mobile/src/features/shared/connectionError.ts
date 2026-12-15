@@ -16,6 +16,7 @@ export function connectionErrorAction(
         void Linking.openSettings();
       };
     case 'CANCELLED':
+    case 'TRANSPORT_UNAVAILABLE':
       return () => {
         service.disconnect();
         goHome();

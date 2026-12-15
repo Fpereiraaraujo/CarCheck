@@ -2,8 +2,8 @@ import type {
   ConnectionErrorCode,
   EcuRequestId,
   LimitationCode,
+  QueryStatus,
   Reading,
-  ReadingStatus,
   TroubleCode,
 } from '@carcheck/obd-core';
 
@@ -14,8 +14,8 @@ export interface DemoScenario {
   id: string;
   label: string;
   failure?: { at: DemoFailurePoint; code: ConnectionErrorCode };
-  /** Status de cada consulta; ausente = OK. */
-  queryStatus?: Partial<Record<EcuRequestId, ReadingStatus>>;
+  /** Como cada consulta termina; ausente = ANSWERED. */
+  queryStatus?: Partial<Record<EcuRequestId, QueryStatus>>;
   dtcs: TroubleCode[];
   milOn: boolean;
   readings: Partial<Record<EcuRequestId, number | 'UNSUPPORTED'>>;
@@ -96,16 +96,33 @@ export const DEMO_SCENARIOS: DemoScenario[] = [
     dtcs: [],
     milOn: false,
     readings: NORMAL_READINGS,
-    limitations: ['GENERIC_OBD_ONLY', 'PENDING_DTCS_UNAVAILABLE'],
+    limitations: ['GENERIC_OBD_ONLY'],
+  },
+  {
+    id: 'code-and-partial',
+    label: 'Código encontrado + leitura parcial',
+    queryStatus: { PENDING_DTCS: 'NO_DATA' },
+    dtcs: [dtc('P0301', ['STORED'])],
+    milOn: true,
+    readings: NORMAL_READINGS,
+    limitations: ['GENERIC_OBD_ONLY'],
+  },
+  {
+    id: 'mil-no-codes',
+    label: 'Luz acesa sem códigos',
+    dtcs: [],
+    milOn: true,
+    readings: NORMAL_READINGS,
+    limitations: ['GENERIC_OBD_ONLY'],
   },
   {
     id: 'inconclusive',
     label: 'Inconclusivo (códigos sem resposta)',
-    queryStatus: { STORED_DTCS: 'TIMEOUT', PENDING_DTCS: 'TIMEOUT', PERMANENT_DTCS: 'TIMEOUT' },
+    queryStatus: { STORED_DTCS: 'TIMEOUT', PENDING_DTCS: 'NO_DATA', PERMANENT_DTCS: 'INVALID' },
     dtcs: [],
     milOn: false,
     readings: NORMAL_READINGS,
-    limitations: ['GENERIC_OBD_ONLY', 'STORED_DTCS_UNAVAILABLE', 'PENDING_DTCS_UNAVAILABLE'],
+    limitations: ['GENERIC_OBD_ONLY'],
   },
   ...(
     [

@@ -9,6 +9,7 @@ import { colors, spacing } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
+import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 
 const READING_ORDER = ['COOLANT_TEMP', 'ENGINE_RPM', 'CONTROL_MODULE_VOLTAGE'] as const;
 
@@ -50,7 +51,8 @@ export function ResultScreen() {
     );
   }
 
-  const outcome = copy.outcomes[result.outcome];
+  const { assessment } = result;
+  const severity = copy.severity[assessment.severity];
   const checkAgain = () => {
     if (state.connection.step === 'READY') {
       service.runDiagnostic();
@@ -77,16 +79,45 @@ export function ResultScreen() {
         </View>
       }
     >
-      <Card testID={`outcome-${result.outcome}`}>
-        <StatusBadge tone={outcome.tone} label={outcome.label} />
+      <Card testID={`severity-${assessment.severity}`}>
+        <View style={styles.badges}>
+          {assessmentBadges(assessment).map((b) => (
+            <StatusBadge key={b.label} tone={b.tone} label={b.label} />
+          ))}
+        </View>
         <AppText variant="subtitle" accessibilityRole="header">
-          {outcome.title}
+          {severity.title}
         </AppText>
-        <AppText color={colors.textSecondary}>{outcome.summary}</AppText>
+        <AppText color={colors.textSecondary}>{assessmentSummary(assessment)}</AppText>
         <AppText variant="caption" color={colors.textSecondary}>
           {copy.result.readAt(formatDateTime(result.finishedAt))}
         </AppText>
       </Card>
+
+      {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
+        <Card testID={`completeness-${assessment.completeness}`}>
+          <AppText variant="subtitle" accessibilityRole="header">
+            {copy.result.incompleteTitle}
+          </AppText>
+          {assessment.completeness !== 'COMPLETE' ? (
+            <AppText>{copy.completeness[assessment.completeness].body}</AppText>
+          ) : null}
+          {assessment.execution !== 'COMPLETED' ? (
+            <AppText>{copy.execution[assessment.execution].body}</AppText>
+          ) : null}
+          {assessment.incomplete.map(({ request, status }) => (
+            <View
+              key={request}
+              style={styles.row}
+              accessible
+              accessibilityLabel={`${copy.faultQueries[request] ?? request}: ${copy.queryStatus[status]}`}
+            >
+              <AppText>{copy.faultQueries[request] ?? request}</AppText>
+              <AppText variant="bodyStrong">{copy.queryStatus[status]}</AppText>
+            </View>
+          ))}
+        </Card>
+      ) : null}
 
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
@@ -131,7 +162,7 @@ export function ResultScreen() {
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.result.nextStepsTitle}
         </AppText>
-        <Bullets items={copy.nextSteps[result.outcome]} />
+        <Bullets items={nextStepsFor(assessment)} />
       </Card>
 
       <Card>

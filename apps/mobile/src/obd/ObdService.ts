@@ -10,9 +10,18 @@ export type DiagnosticRunState =
   | { status: 'IDLE' }
   | { status: 'RUNNING'; progress: DiagnosticProgress }
   | { status: 'DONE'; result: DiagnosticResult }
-  | { status: 'FAILED'; code: ConnectionErrorCode };
+  /** Falhou no meio: `result` traz o que chegou a ser lido (execução FAILED), se houver. */
+  | { status: 'FAILED'; code: ConnectionErrorCode; result: DiagnosticResult | null };
+
+/**
+ * DEMO: dados fictícios (só em build de desenvolvimento).
+ * UNAVAILABLE: build sem transporte de scanner; nunca produz resultado.
+ * LIVE (M3): scanner real.
+ */
+export type ObdServiceMode = 'DEMO' | 'UNAVAILABLE' | 'LIVE';
 
 export interface ObdViewState {
+  mode: ObdServiceMode;
   /** Origem dos dados deste serviço (ADR 0005). A UI mostra a faixa de simulação a partir daqui. */
   origin: DataOrigin;
   connection: ConnectionState;

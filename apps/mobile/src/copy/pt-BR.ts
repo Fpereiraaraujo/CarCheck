@@ -1,10 +1,13 @@
 import type {
+  Completeness,
   ConnectionErrorCode,
-  DiagnosticOutcome,
   DtcState,
   EcuRequestId,
+  ExecutionStatus,
   LimitationCode,
   NotQueriedSystem,
+  QueryStatus,
+  Severity,
   TroubleCode,
 } from '@carcheck/obd-core';
 
@@ -20,7 +23,7 @@ export interface MessageWithAction {
   action: string;
 }
 
-/** As 12 situações da seção 11 do briefing. */
+/** As 12 situações da seção 11 do briefing, mais cancelamento e build sem scanner. */
 export type ProblemSituation =
   | ConnectionErrorCode
   | 'COMMUNICATION_FAILURE'
@@ -35,13 +38,14 @@ export const copy = {
     backHome: 'Voltar ao início',
     cancel: 'Cancelar',
     tryAgain: 'Tentar de novo',
-    simulatedBanner: 'Dados simulados. Nenhum carro de verdade foi lido.',
+    simulatedBanner: 'Modo demonstração: dados simulados. Nenhum carro de verdade foi lido.',
     replayBanner: 'Dados de uma gravação. Não é uma leitura ao vivo do carro.',
     stale: 'leitura antiga',
     unavailable: 'Indisponível',
     noResponse: 'Sem resposta',
     invalid: 'Resposta inválida',
     notRequested: 'Não consultado',
+    noData: 'Sem resposta do carro',
   },
 
   home: {
@@ -99,6 +103,7 @@ export const copy = {
     notConnectedTitle: 'O scanner não está conectado',
     notConnectedBody: 'Conecte o scanner antes de verificar o carro.',
     goConnect: 'Conectar o scanner',
+    seeWhatWasRead: 'Ver o que foi lido',
   },
 
   requests: {
@@ -117,53 +122,74 @@ export const copy = {
     PERMANENT_DTCS: 'Procurando falhas permanentes',
   } satisfies Record<EcuRequestId, string>,
 
-  outcomes: {
-    NO_FAULTS_FOUND: {
+  /** Gravidade: o que foi encontrado. Nunca diz nada sobre o que deixou de ser lido. */
+  severity: {
+    NO_CODES_DETECTED: {
       label: 'Sem códigos de falha',
-      title: 'Nenhuma falha encontrada nos sistemas consultados.',
+      title: 'Nenhum código de falha encontrado nos sistemas consultados.',
       summary:
         'Isso não garante que o carro esteja sem problemas mecânicos ou eletrônicos. Barulhos, vazamentos e desgaste não aparecem nesta leitura.',
-      tone: 'ok',
     },
     ATTENTION: {
       label: 'Atenção',
       title: 'Encontramos sinais que merecem atenção.',
-      summary:
-        'O carro registrou pelo menos um código de falha ou está com a luz de injeção acesa.',
-      tone: 'attention',
+      summary: 'O carro registrou pelo menos um código de falha.',
     },
     POTENTIALLY_SERIOUS: {
       label: 'Potencialmente grave',
       title: 'Encontramos sinais potencialmente graves.',
       summary: 'Procure um mecânico de confiança o quanto antes.',
-      tone: 'serious',
     },
-    PARTIAL: {
-      label: 'Leitura parcial',
-      title: 'Conseguimos ler só uma parte do carro.',
+    UNKNOWN: {
+      label: 'Não foi possível concluir',
+      title: 'Não dá para afirmar se há falhas.',
       summary:
-        'Algumas consultas não responderam. O que não foi lido pode ter falhas que não aparecem aqui.',
-      tone: 'neutral',
+        'Algumas consultas de falhas não responderam. Ausência de resposta não quer dizer ausência de falhas.',
+    },
+  } satisfies Record<Severity, { label: string; title: string; summary: string }>,
+
+  milOnWithoutCodes:
+    'A luz de injeção está acesa, mas o carro não informou nenhum código. Leve a um mecânico de confiança.',
+
+  /** Completude: quanto foi lido. Só aparece quando não está completa. */
+  completeness: {
+    PARTIAL: {
+      label: 'Leitura incompleta',
+      body: 'Parte das consultas não foi concluída. O que não foi lido pode ter falhas que não aparecem aqui.',
     },
     INCONCLUSIVE: {
-      label: 'Inconclusivo',
-      title: 'Não conseguimos concluir a verificação.',
-      summary:
-        'A central do carro não respondeu às consultas de falhas. Isso não quer dizer que o carro esteja sem falhas.',
-      tone: 'neutral',
+      label: 'Leitura inconclusiva',
+      body: 'O carro não respondeu às consultas de códigos de falha.',
     },
-  } satisfies Record<
-    DiagnosticOutcome,
-    {
-      label: string;
-      title: string;
-      summary: string;
-      tone: 'ok' | 'attention' | 'serious' | 'neutral';
-    }
-  >,
+  } satisfies Record<Exclude<Completeness, 'COMPLETE'>, { label: string; body: string }>,
+
+  /** Execução: como terminou. Só aparece quando não terminou normalmente. */
+  execution: {
+    CANCELLED: { label: 'Cancelada', body: 'A verificação foi cancelada antes do fim.' },
+    FAILED: {
+      label: 'Conexão perdida',
+      body: 'A conexão com o scanner caiu durante a verificação.',
+    },
+  } satisfies Record<Exclude<ExecutionStatus, 'COMPLETED'>, { label: string; body: string }>,
+
+  queryStatus: {
+    ANSWERED: 'Respondida',
+    UNSUPPORTED: 'Não disponível neste carro',
+    NO_DATA: 'Sem resposta do carro',
+    TIMEOUT: 'Tempo esgotado',
+    INVALID: 'Resposta que não conseguimos entender',
+    NOT_RUN: 'Não chegou a ser feita',
+  } satisfies Record<QueryStatus, string>,
+
+  faultQueries: {
+    MONITOR_STATUS: 'Luz de injeção',
+    STORED_DTCS: 'Falhas confirmadas',
+    PENDING_DTCS: 'Falhas pendentes',
+    PERMANENT_DTCS: 'Falhas permanentes',
+  } as Partial<Record<EcuRequestId, string>>,
 
   nextSteps: {
-    NO_FAULTS_FOUND: [
+    NO_CODES_DETECTED: [
       'Continue com as revisões do manual do carro.',
       'Se notar algo diferente ao dirigir, faça uma nova verificação e procure um mecânico.',
     ],
@@ -176,15 +202,12 @@ export const copy = {
       'Procure um mecânico de confiança o quanto antes.',
       'Se o carro falhar, aquecer ou fizer barulho anormal, evite rodar e peça ajuda.',
     ],
-    PARTIAL: [
-      'Tente verificar de novo com a ignição ligada e o scanner bem encaixado.',
-      'Se o problema continuar, leve o carro a um mecânico para uma avaliação completa.',
-    ],
-    INCONCLUSIVE: [
+    UNKNOWN: [
       'Confira se a ignição está ligada e se o scanner está bem encaixado, e tente de novo.',
       'Sem essa leitura, a avaliação de um mecânico é o caminho mais seguro.',
     ],
-  } satisfies Record<DiagnosticOutcome, string[]>,
+  } satisfies Record<Severity, string[]>,
+  nextStepIncomplete: 'Tente verificar de novo para ler o que ficou de fora.',
 
   result: {
     screenTitle: 'Resultado',
@@ -198,6 +221,7 @@ export const copy = {
       ENGINE_RPM: 'Rotação do motor',
       CONTROL_MODULE_VOLTAGE: 'Tensão elétrica',
     } as Partial<Record<EcuRequestId, string>>,
+    incompleteTitle: 'O que não foi concluído',
     queriedTitle: 'O que foi consultado',
     queriedSystems: 'Motor e emissões (padrão OBD2)',
     notQueriedTitle: 'O que não foi consultado',
@@ -223,11 +247,7 @@ export const copy = {
   limitations: {
     GENERIC_OBD_ONLY: 'Lemos só o padrão OBD2 genérico, que cobre motor e emissões.',
     PERMANENT_DTCS_UNSUPPORTED: 'Este carro não informa falhas permanentes.',
-    PENDING_DTCS_UNAVAILABLE: 'Não foi possível ler as falhas pendentes.',
-    STORED_DTCS_UNAVAILABLE: 'Não foi possível ler as falhas confirmadas.',
     SOME_READINGS_UNAVAILABLE: 'Algumas leituras não estão disponíveis neste carro.',
-    CANCELLED_BY_USER: 'A verificação foi cancelada antes do fim.',
-    CONNECTION_LOST: 'A conexão com o scanner caiu durante a leitura.',
   } satisfies Record<LimitationCode, string>,
 
   dtcStates: {
@@ -370,6 +390,11 @@ export const copy = {
       title: 'Você está sem internet',
       body: 'Sem problema: a verificação do carro funciona sem internet.',
       action: 'Continuar',
+    },
+    TRANSPORT_UNAVAILABLE: {
+      title: 'Conexão com scanner ainda não disponível',
+      body: 'Esta versão do aplicativo ainda não conecta a um scanner de verdade. Nenhum carro foi lido.',
+      action: 'Voltar ao início',
     },
     DATA_UNAVAILABLE: {
       title: 'Informação indisponível',

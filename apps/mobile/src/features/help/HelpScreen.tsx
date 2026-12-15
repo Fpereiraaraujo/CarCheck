@@ -3,12 +3,14 @@ import { useRouter } from 'expo-router';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen } from '@/design-system/components';
 import { colors } from '@/design-system/tokens';
+import { useDemoScenario } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
 
 export function HelpScreen() {
   const router = useRouter();
   const goBack = useGoBack();
+  const demo = useDemoScenario();
   return (
     <Screen title={copy.help.title} onBack={goBack} testID="help-screen">
       {copy.help.items.map((item) => (
@@ -19,7 +21,7 @@ export function HelpScreen() {
           <AppText color={colors.textSecondary}>{item.a}</AppText>
         </Card>
       ))}
-      {__DEV__ ? (
+      {demo ? (
         <Button
           label={copy.help.devScenarios}
           variant="secondary"

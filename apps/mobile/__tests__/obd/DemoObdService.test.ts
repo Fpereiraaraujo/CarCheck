@@ -34,7 +34,10 @@ function manualScheduler() {
 
 function setup(scenarioId: string) {
   const s = manualScheduler();
-  const service = new DemoObdService(findScenario(scenarioId), { scheduler: s.scheduler });
+  const service = new DemoObdService(findScenario(scenarioId), {
+    scheduler: s.scheduler,
+    isDev: true,
+  });
   const steps: ConnectionStep[] = [];
   service.subscribe(() => {
     const step = service.getState().connection.step;
@@ -95,19 +98,31 @@ describe('DemoObdService', () => {
   });
 
   it.each([
-    ['no-faults', 'NO_FAULTS_FOUND'],
-    ['misfire', 'ATTENTION'],
-    ['multiple', 'ATTENTION'],
-    ['pending', 'ATTENTION'],
-    ['unavailable-sensors', 'NO_FAULTS_FOUND'],
-    ['partial', 'PARTIAL'],
-    ['inconclusive', 'INCONCLUSIVE'],
-  ])('cenário %s termina como %s', (id, outcome) => {
-    expect(connectAndRun(id).outcome).toBe(outcome);
+    ['no-faults', 'NO_CODES_DETECTED', 'COMPLETE'],
+    ['misfire', 'ATTENTION', 'COMPLETE'],
+    ['multiple', 'ATTENTION', 'COMPLETE'],
+    ['pending', 'ATTENTION', 'COMPLETE'],
+    ['unavailable-sensors', 'NO_CODES_DETECTED', 'COMPLETE'],
+    ['partial', 'UNKNOWN', 'PARTIAL'],
+    ['code-and-partial', 'ATTENTION', 'PARTIAL'],
+    ['mil-no-codes', 'ATTENTION', 'COMPLETE'],
+    ['inconclusive', 'UNKNOWN', 'INCONCLUSIVE'],
+  ])('cenário %s termina com gravidade %s e completude %s', (id, severity, completeness) => {
+    expect(connectAndRun(id).assessment).toMatchObject({
+      severity,
+      completeness,
+      execution: 'COMPLETED',
+    });
+  });
+
+  it('código encontrado não esconde a consulta que não respondeu', () => {
+    expect(connectAndRun('code-and-partial').assessment.incomplete).toEqual([
+      { request: 'PENDING_DTCS', status: 'NO_DATA' },
+    ]);
   });
 
   it('todo resultado da demonstração é marcado como SIMULATED', () => {
-    for (const id of ['no-faults', 'misfire', 'partial']) {
+    for (const id of DEMO_SCENARIOS.filter((sc) => !sc.failure).map((sc) => sc.id)) {
       const r = connectAndRun(id);
       expect(r.origin).toBe('SIMULATED');
       expect(r.mil.origin).toBe('SIMULATED');
@@ -143,9 +158,10 @@ describe('DemoObdService', () => {
     const d = service.getState().diagnostic;
     expect(d.status).toBe('DONE');
     if (d.status !== 'DONE') return;
-    expect(d.result.cancelled).toBe(true);
-    expect(d.result.limitations).toContain('CANCELLED_BY_USER');
-    expect(d.result.outcome).not.toBe('NO_FAULTS_FOUND');
+    expect(d.result.assessment.execution).toBe('CANCELLED');
+    expect(d.result.assessment.completeness).not.toBe('COMPLETE');
+    expect(d.result.assessment.severity).not.toBe('NO_CODES_DETECTED');
+    expect(d.result.origin).toBe('SIMULATED');
     expect(tick()).toBe(false);
   });
 
@@ -185,6 +201,36 @@ describe('DemoObdService', () => {
       });
     },
   );
+
+  it('queda de conexão guarda o que foi lido, com execução FAILED e leitura parcial', () => {
+    const { service, flush } = setup('connection-lost');
+    service.startScan();
+    flush();
+    service.connect('demo-obdii');
+    flush();
+    service.runDiagnostic();
+    flush();
+    const d = service.getState().diagnostic;
+    expect(d.status).toBe('FAILED');
+    if (d.status !== 'FAILED') return;
+    expect(d.result?.assessment).toMatchObject({
+      execution: 'FAILED',
+      completeness: 'INCONCLUSIVE',
+    });
+    expect(d.result?.origin).toBe('SIMULATED');
+    expect(service.getState().lastResult).toBe(d.result);
+  });
+
+  it('não pode ser criado fora do desenvolvimento', () => {
+    expect(() => new DemoObdService(findScenario('no-faults'), { isDev: false })).toThrow(
+      /desenvolvimento/,
+    );
+  });
+
+  it('o estado da demonstração se identifica como DEMO e SIMULATED', () => {
+    const { service } = setup('no-faults');
+    expect(service.getState()).toMatchObject({ mode: 'DEMO', origin: 'SIMULATED' });
+  });
 
   it('dispose cancela passos pendentes', () => {
     const { service, tick } = setup('no-faults');

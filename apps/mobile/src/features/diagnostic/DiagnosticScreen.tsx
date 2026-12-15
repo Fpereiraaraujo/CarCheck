@@ -36,7 +36,14 @@ export function DiagnosticScreen() {
             connectionErrorAction(diagnostic.code, service, goHome)();
             router.replace('/conexao');
           }}
-          secondary={{ label: copy.common.backHome, onPress: goHome }}
+          secondary={
+            diagnostic.result
+              ? {
+                  label: copy.diagnostic.seeWhatWasRead,
+                  onPress: () => router.replace('/resultado'),
+                }
+              : { label: copy.common.backHome, onPress: goHome }
+          }
         />
       </Screen>
     );

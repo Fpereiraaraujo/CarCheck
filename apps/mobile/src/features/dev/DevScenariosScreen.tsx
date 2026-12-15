@@ -1,5 +1,5 @@
 import type { ProblemSituation } from '@/copy/pt-BR';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -17,7 +17,10 @@ export function DevScenariosScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const { state } = useObd();
-  const { scenarioId, setScenario } = useDemoScenario();
+  const demo = useDemoScenario();
+  // Fora do desenvolvimento não há demonstração: a tela não existe nem por link direto.
+  if (!demo) return <Redirect href="/" />;
+  const { scenarioId, setScenario } = demo;
 
   return (
     <Screen title={copy.devScenarios.title} origin={state.origin} onBack={goBack}>

@@ -40,9 +40,9 @@ describe('textos do app', () => {
     expect(visible).toEqual([]);
   });
 
-  it('cobre as 12 situações da seção 11 mais o cancelamento, com título, explicação e ação', () => {
+  it('cobre as 12 situações da seção 11, o cancelamento e o build sem scanner', () => {
     const entries = Object.entries(copy.problems);
-    expect(entries).toHaveLength(13);
+    expect(entries).toHaveLength(14);
     for (const [, m] of entries) {
       expect(m.title.trim()).not.toBe('');
       expect(m.body.trim()).not.toBe('');
@@ -50,9 +50,15 @@ describe('textos do app', () => {
     }
   });
 
-  it('o resultado sem falhas sempre avisa que não é garantia', () => {
-    expect(copy.outcomes.NO_FAULTS_FOUND.title).toMatch(/nos sistemas consultados/);
-    expect(copy.outcomes.NO_FAULTS_FOUND.summary).toMatch(/não garante/);
+  it('o resultado sem códigos sempre avisa que não é garantia', () => {
+    expect(copy.severity.NO_CODES_DETECTED.title).toMatch(/nos sistemas consultados/);
+    expect(copy.severity.NO_CODES_DETECTED.summary).toMatch(/não garante/);
+  });
+
+  it('gravidade desconhecida deixa claro que ausência de resposta não é ausência de falhas', () => {
+    expect(copy.severity.UNKNOWN.summary).toMatch(
+      /Ausência de resposta não quer dizer ausência de falhas/,
+    );
   });
 
   it('todo resultado tem próximos passos', () => {

@@ -33,6 +33,8 @@ export function formatReading(reading: Reading<number>): { text: string; availab
       return { text: copy.common.unavailable, available: false };
     case 'TIMEOUT':
       return { text: copy.common.noResponse, available: false };
+    case 'NO_DATA':
+      return { text: copy.common.noData, available: false };
     case 'INVALID':
       return { text: copy.common.invalid, available: false };
     case 'NOT_REQUESTED':

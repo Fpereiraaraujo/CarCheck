@@ -7,6 +7,8 @@ import { formatDateTime } from '@/design-system/format';
 import { colors, spacing } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
 
+import { assessmentBadges } from '../result/assessmentView';
+
 export function HomeScreen() {
   const router = useRouter();
   const { state, service } = useObd();
@@ -52,10 +54,11 @@ export function HomeScreen() {
         </AppText>
         {lastResult ? (
           <>
-            <StatusBadge
-              tone={copy.outcomes[lastResult.outcome].tone}
-              label={copy.outcomes[lastResult.outcome].label}
-            />
+            <View style={styles.badges}>
+              {assessmentBadges(lastResult.assessment).map((b) => (
+                <StatusBadge key={b.label} tone={b.tone} label={b.label} />
+              ))}
+            </View>
             <AppText color={colors.textSecondary}>
               {copy.home.lastCheckAt(formatDateTime(lastResult.finishedAt))}
             </AppText>
@@ -77,4 +80,5 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   hero: { gap: spacing.xs, marginTop: spacing.md },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });
