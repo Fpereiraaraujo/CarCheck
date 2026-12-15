@@ -1,6 +1,7 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -12,7 +13,7 @@ import {
   Screen,
   StatusBadge,
 } from '@/design-system/components';
-import { colors, spacing } from '@/design-system/tokens';
+import { colors, radius, spacing } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
 
 import { connectionErrorAction } from '../shared/connectionError';
@@ -78,6 +79,12 @@ export function DiagnosticScreen() {
       }
     >
       <Card>
+        <View style={styles.reading}>
+          <View style={styles.readingIcon}>
+            <Ionicons name="pulse" size={32} color={colors.primary} />
+          </View>
+          <ActivityIndicator color={colors.primary} />
+        </View>
         <ProgressBar
           done={progress.done}
           total={progress.total}
@@ -96,4 +103,13 @@ export function DiagnosticScreen() {
 
 const styles = StyleSheet.create({
   current: { marginTop: spacing.sm },
+  reading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  readingIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+  },
 });

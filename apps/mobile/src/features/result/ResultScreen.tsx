@@ -1,11 +1,12 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ReadingRow, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { colors, spacing } from '@/design-system/tokens';
+import { colors, radius, spacing, statusPalette } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
@@ -102,9 +103,18 @@ export function ResultBody({
 }) {
   const { assessment } = result;
   const severity = copy.severity[assessment.severity];
+  const heroTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   return (
     <>
       <Card testID={`severity-${assessment.severity}`}>
+        <View style={[styles.heroIcon, { backgroundColor: statusPalette[heroTone].background }]}>
+          <Ionicons
+            name={statusPalette[heroTone].icon}
+            size={36}
+            color={statusPalette[heroTone].foreground}
+            importantForAccessibility="no"
+          />
+        </View>
         <View style={styles.badges}>
           {assessmentBadges(assessment).map((b) => (
             <StatusBadge key={b.label} tone={b.tone} label={b.label} />
@@ -241,4 +251,11 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  heroIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
