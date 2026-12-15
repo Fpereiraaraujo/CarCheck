@@ -7,6 +7,8 @@ import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ReadingRow, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { colors, radius, spacing, statusPalette } from '@/design-system/tokens';
+import { compareWithPrevious, type Comparison } from '@/history/compare';
+import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
@@ -45,6 +47,7 @@ export function ResultScreen() {
   const goBack = useGoBack();
   const { state, service } = useObd();
   const result = state.lastResult;
+  const { entries } = useHistory();
 
   if (!result) {
     return (
@@ -88,6 +91,7 @@ export function ResultScreen() {
     >
       <ResultBody
         result={result}
+        comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
       />
     </Screen>
@@ -98,9 +102,11 @@ export function ResultScreen() {
 export function ResultBody({
   result,
   onOpenFault,
+  comparison = null,
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
+  comparison?: Comparison | null;
 }) {
   const { assessment } = result;
   const severity = copy.severity[assessment.severity];
@@ -176,6 +182,9 @@ export function ResultBody({
                 {copy.fault.heading(copy.dtcSystems[dtc.system])}
               </AppText>
               <View style={styles.badges}>
+                {comparison?.newCodes.has(dtc.code) ? (
+                  <StatusBadge tone="info" label={copy.compare.newCode} />
+                ) : null}
                 {dtc.states.map((st) => (
                   <StatusBadge
                     key={st}
@@ -194,6 +203,28 @@ export function ResultBody({
           ))
         )}
       </Card>
+
+      {comparison ? (
+        <Card testID="comparison">
+          <AppText variant="subtitle" accessibilityRole="header">
+            {copy.compare.title(formatDateTime(comparison.previous.result.finishedAt))}
+          </AppText>
+          {comparison.newCodes.size === 0 && comparison.missingCodes.length === 0 ? (
+            <AppText>{copy.compare.noChange}</AppText>
+          ) : null}
+          {comparison.newCodes.size > 0 ? (
+            <AppText>{copy.compare.newCount(comparison.newCodes.size)}</AppText>
+          ) : null}
+          {comparison.missingCodes.length > 0 ? (
+            <>
+              <AppText>{copy.compare.missing(comparison.missingCodes.join(', '))}</AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {copy.compare.missingNote}
+              </AppText>
+            </>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">

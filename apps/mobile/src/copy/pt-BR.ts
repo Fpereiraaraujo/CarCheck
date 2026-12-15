@@ -73,6 +73,17 @@ export const copy = {
     start: 'Entendi, vamos começar',
   },
 
+  compare: {
+    newCode: 'Novo desde a última verificação',
+    title: (when: string) => `Comparado com a verificação de ${when}`,
+    noChange: 'Os mesmos códigos da verificação anterior.',
+    newCount: (n: number) =>
+      n === 1 ? '1 código novo nesta leitura.' : `${n} códigos novos nesta leitura.`,
+    missing: (codes: string) => `Não apareceram desta vez: ${codes}.`,
+    missingNote:
+      'Um código que sumiu não quer dizer que o problema foi resolvido. Alguns voltam depois de alguns trajetos.',
+  },
+
   share: {
     button: 'Compartilhar resultado',
     heading: (when: string) => `CarCheck: verificação de ${when}`,

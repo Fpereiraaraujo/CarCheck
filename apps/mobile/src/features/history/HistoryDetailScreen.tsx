@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
+import { compareWithPrevious } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 
 import { ResultBody } from '../result/ResultScreen';
@@ -47,6 +48,7 @@ export function HistoryDetailScreen() {
     >
       <ResultBody
         result={result}
+        comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) =>
           router.push({ pathname: '/falha/[codigo]', params: { codigo, verificacao: entry.id } })
         }
