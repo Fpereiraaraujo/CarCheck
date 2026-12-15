@@ -73,7 +73,6 @@ PDF de exemplo (cenário simulado "permanente") gerado pelo mesmo HTML: `/mnt/pr
 
 ## 13. Pendências
 
-- Rebuild nativo e teste no S24 FE (PDF e compartilhar).
 - Revisão independente da ADR 0009 antes do merge.
 - Teste real no Cerato quando o scanner chegar.
 
@@ -85,17 +84,24 @@ PDF de exemplo (cenário simulado "permanente") gerado pelo mesmo HTML: `/mnt/pr
 
 `git checkout m4/laudo-compra && npm install && npm run check`; no app: Início → "Vou comprar um carro".
 
+## 16. Ajustes depois do teste no S24 FE (commit `565006a`)
+
+- PDF gerado no aparelho (2 páginas, faixa de dado simulado) e folha de compartilhar aberta, sem envio.
+- Corrigido: "Voltar ao laudo" duplicava a tela na pilha; agora usa `dismissTo`.
+- Corrigido: uma verificação posterior do próprio carro entrava no laudo. Agora só entra a verificação pedida pelo roteiro (`checkRequestedAt`) e ligada pelo comprador (`resultId`).
+- Aviso dos autotestes não se repete quando os contadores já dizem "zerada há pouco"; contadores com o mesmo formato no resumo e na tabela; PDF evita quebrar linha entre páginas.
+
 ## 17. Critérios de aceite atendidos
 
 - [x] Só leitura; allowlist alterada apenas pela ADR 0009, aprovada pelo Fernando.
 - [x] Sem nota, sem "carro bom/seguro"; aviso de vistoria cautelar.
 - [x] Sem placa, chassi, VIN ou nome; texto do usuário escapado no PDF.
 - [x] Dado simulado marcado no texto e no PDF; ausência nunca vira zero.
-- [x] `npm run check` verde.
+- [x] `npm run check` verde (app 236 testes).
+- [x] PDF gerado no S24 FE.
 
 ## 18. Critérios ainda não atendidos
 
-- [ ] PDF gerado no aparelho.
 - [ ] Revisão independente.
 
 **Classificação proposta pelo autor:** nenhum P0 ou P1 conhecido.
