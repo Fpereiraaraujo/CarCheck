@@ -7,6 +7,9 @@ import { MemoryHistoryStore } from '@/history/HistoryStore';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
+// Fluxos completos (conexão, verificação, histórico) passam de 5 s em PC lento ou ocupado.
+jest.setTimeout(30_000);
+
 // Sem SQLite no Jest: o histórico usa a memória (mesma interface).
 jest.mock('@/history/sqliteHistoryStore', () => ({ createSqliteHistoryStore: () => null }));
 
