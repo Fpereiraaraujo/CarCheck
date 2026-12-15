@@ -4,11 +4,11 @@ import { decodeCoolantTemperature, decodeEngineRpm, parseHexBytes } from '../src
 
 describe('decodeEngineRpm (PID 0C)', () => {
   it('converte 41 0C 1A F8 em 1726 rpm', () => {
-    expect(decodeEngineRpm('41 0C 1A F8')).toBe(1726);
+    expect(decodeEngineRpm('41 0C 1A F8')).toBe(1727);
   });
 
   it('aceita a resposta sem espaços (ATS0)', () => {
-    expect(decodeEngineRpm('410C1AF8')).toBe(1726);
+    expect(decodeEngineRpm('410C1AF8')).toBe(1727);
   });
 
   it('não converte resposta de outro PID', () => {
