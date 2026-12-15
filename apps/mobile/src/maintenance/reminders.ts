@@ -1,4 +1,5 @@
 import { copy } from '@/copy/pt-BR';
+import { hasNativeModule } from '@/native/optionalModules';
 import { preferences } from '@/preferences/preferences';
 import { getGarage, vehicleName, type Garage } from '@/vehicle/vehicle';
 
@@ -61,6 +62,7 @@ export function planReminders(
 type NotificationsModule = typeof import('expo-notifications');
 
 function loadNotifications(): NotificationsModule | null {
+  if (!hasNativeModule('ExpoNotificationScheduler')) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- módulo nativo opcional
     return require('expo-notifications') as NotificationsModule;

@@ -1,5 +1,7 @@
 import { Share } from 'react-native';
 
+import { hasNativeModule } from '@/native/optionalModules';
+
 export type ConversationShareOutcome = 'FILE' | 'TEXT_FALLBACK' | 'FAILED';
 
 /**
@@ -11,6 +13,7 @@ export async function shareConversation(
   fileName: string,
   dialogTitle: string,
 ): Promise<ConversationShareOutcome> {
+  if (!hasNativeModule('FileSystem') || !hasNativeModule('ExpoSharing')) return shareText(text);
   let FS: typeof import('expo-file-system');
   let Sharing: typeof import('expo-sharing');
   try {

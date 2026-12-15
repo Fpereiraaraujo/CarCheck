@@ -1,5 +1,7 @@
 import { Share } from 'react-native';
 
+import { hasNativeModule } from '@/native/optionalModules';
+
 /** Tamanho A4 em pontos (72 por polegada), que é o que o expo-print espera. */
 const A4 = { width: 595, height: 842 };
 
@@ -15,6 +17,8 @@ export async function shareReportPdf(
   fallbackText: string,
   dialogTitle: string,
 ): Promise<ShareOutcome> {
+  if (!hasNativeModule('ExpoPrint') || !hasNativeModule('ExpoSharing'))
+    return shareText(fallbackText);
   let Print: typeof import('expo-print');
   let Sharing: typeof import('expo-sharing');
   try {

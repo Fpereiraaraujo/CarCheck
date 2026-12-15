@@ -9,6 +9,7 @@ import {
   type ObdSession,
 } from '@carcheck/obd-core';
 
+import type { ConversationStore } from './conversationStore';
 import type { ObdService, ObdServiceMode, ObdViewState } from './ObdService';
 import { systemClock } from './systemClock';
 
@@ -21,7 +22,12 @@ export interface SessionObdServiceOptions {
   onFinished?: (state: ObdViewState) => void;
   /** Gravador que envolve o transporte desta sessão (tela "Testar o scanner"). */
   recorder?: ConversationRecorder;
+  /** Guarda a última gravação fora da memória (ao parar, a cada CHECKPOINT_STEPS). */
+  store?: ConversationStore;
 }
+
+/** Durante leituras longas (dados ao vivo), salva a gravação a cada tantos comandos. */
+export const CHECKPOINT_STEPS = 200;
 
 /**
  * Adapta a sessão do núcleo (ObdSession) à porta que as telas usam. A origem vem do
@@ -35,6 +41,7 @@ export class SessionObdService implements ObdService {
   private readonly offSession: () => void;
   private readonly clock: Clock;
   private lastDevice: DeviceCandidate | null = null;
+  private savedSteps = 0;
 
   constructor(
     private readonly session: ObdSession,
@@ -146,7 +153,11 @@ export class SessionObdService implements ObdService {
 
   exportConversation(): Trace | null {
     const recorder = this.options.recorder;
-    if (!recorder || recorder.stepCount === 0) return null;
+    if (!recorder || recorder.stepCount === 0) return this.options.store?.load() ?? null;
+    return this.currentTrace(recorder);
+  }
+
+  private currentTrace(recorder: ConversationRecorder): Trace {
     const date = new Date(this.clock.now()).toISOString().slice(0, 10);
     return recorder.toTrace(
       { id: 'scanner', name: this.lastDevice?.name ?? 'desconhecido' },
@@ -197,6 +208,26 @@ export class SessionObdService implements ObdService {
 
   private update(patch: Partial<ObdViewState> & { connection?: ConnectionState }): void {
     this.state = { ...this.state, ...patch };
+    this.checkpoint();
     for (const listener of this.listeners) listener();
+  }
+
+  /**
+   * Salva a gravação quando a conversa para (pronto, erro, fim da verificação ou dos dados ao
+   * vivo) e, no meio de leituras longas, a cada CHECKPOINT_STEPS comandos.
+   */
+  private checkpoint(): void {
+    const { recorder, store } = this.options;
+    if (!recorder || !store) return;
+    if (this.state.connection.step === 'LINK_CONNECTED') this.savedSteps = 0;
+    const total = recorder.stepCount + recorder.droppedSteps;
+    if (total === 0 || total === this.savedSteps) return;
+    const settled =
+      ['READY', 'ERROR', 'IDLE'].includes(this.state.connection.step) &&
+      this.state.diagnostic.status !== 'RUNNING' &&
+      this.state.live.status !== 'RUNNING';
+    if (!settled && total - this.savedSteps < CHECKPOINT_STEPS) return;
+    this.savedSteps = total;
+    store.save(this.currentTrace(recorder));
   }
 }

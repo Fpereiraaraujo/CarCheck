@@ -565,7 +565,7 @@ export const copy = {
     },
     conversationTitle: 'Gravação da conversa',
     conversationBody:
-      'Tem só os comandos de leitura que o app enviou e o que o scanner respondeu. Sem placa, chassi, localização ou o endereço do scanner. Fica só na memória até a próxima conexão.',
+      'Tem só os comandos de leitura que o app enviou e o que o scanner respondeu. Sem placa, chassi, localização ou o endereço do scanner. A última fica guardada no celular até a próxima conexão.',
     conversationEmpty: 'Nada gravado ainda. Conecte ao scanner primeiro.',
     conversationStats: (commands: number, carRequests: number) =>
       `${commands} comandos, ${carRequests} pedidos ao carro`,

@@ -11,7 +11,7 @@ Objetivo: confirmar que o scanner conecta, que o Cerato responde e gravar a conv
 
 ## Antes de ir ao carro
 
-1. Celular carregado, Bluetooth ligado, app atualizado.
+1. Celular carregado, Bluetooth ligado e com a **versão que funciona sem o PC** (release). A versão de desenvolvimento só abre ligada ao PC e, nela, a conexão usa o scanner simulado até escolher "Scanner real (Bluetooth)" em Ajuda > Cenários.
 2. Se o scanner for Bluetooth comum (pede senha), parear antes em Configurações > Bluetooth. Senha comum: 1234 ou 0000.
 3. Anotar o nome do scanner e de onde ele veio (marca, loja).
 
@@ -37,4 +37,4 @@ Objetivo: confirmar que o scanner conecta, que o Cerato responde e gravar a conv
 
 ## O que a gravação contém
 
-Só os comandos de leitura enviados e as respostas do scanner, com o tempo de cada uma. Não tem placa, chassi (o modo 09 não está na allowlist), localização nem o endereço Bluetooth do scanner. A gravação fica só na memória do app até a próxima conexão.
+Só os comandos de leitura enviados e as respostas do scanner, com o tempo de cada uma. Não tem placa, chassi (o modo 09 não está na allowlist), localização nem o endereço Bluetooth do scanner. A última gravação também fica salva no celular (sobrevive se o Android fechar o app) até a próxima conexão.

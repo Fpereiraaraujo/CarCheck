@@ -53,7 +53,7 @@ export function buildConversationText(input: {
   if (adapter) {
     lines.push(`${t.reportedId}: ${adapter.reportedId ?? t.unknown}`);
     lines.push(
-      `${t.voltage}: ${adapter.voltage !== null ? t.voltageValue(adapter.voltage.toFixed(1)) : t.unknown}`,
+      `${t.voltage}: ${adapter.voltage !== null ? t.voltageValue(adapter.voltage.toFixed(1).replace('.', ',')) : t.unknown}`,
     );
     lines.push(`${t.headers}: ${adapter.headersEnabled ? t.yes : t.no}`);
   }

@@ -18,6 +18,7 @@ export type PreferenceKey =
   | 'maintenance'
   | 'expenses'
   | 'reminders'
+  | 'conversation.last'
   | 'appearance'
   | 'purchase.draft';
 

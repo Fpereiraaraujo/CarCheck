@@ -8,6 +8,7 @@ import type { BleDriver } from './ble/types';
 import { createClassicSerialDriver } from './classic/classicSerialDriver';
 import { ClassicTransport } from './classic/ClassicTransport';
 import type { ClassicDriver } from './classic/types';
+import { preferencesConversationStore } from './conversationStore';
 import { DualTransport } from './DualTransport';
 import type { ObdService } from './ObdService';
 import { SessionObdService } from './SessionObdService';
@@ -93,6 +94,7 @@ function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies
   const recorder = new ConversationRecorder(transport, systemClock);
   return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
     recorder,
+    store: preferencesConversationStore,
     onDispose: () => transport.dispose(),
     onFinished: (state) => {
       const name =
@@ -114,6 +116,7 @@ export function createLiveObdService(deps: ObdDependencies = defaultDependencies
   const recorder = new ConversationRecorder(transport, systemClock);
   return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
     recorder,
+    store: preferencesConversationStore,
     onDispose: () => transport.dispose(),
   });
 }

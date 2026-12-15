@@ -86,7 +86,9 @@ export function ScannerTestScreen() {
             <Row
               label={t.voltage}
               value={
-                adapter.voltage !== null ? t.voltageValue(adapter.voltage.toFixed(1)) : t.unknown
+                adapter.voltage !== null
+                  ? t.voltageValue(adapter.voltage.toFixed(1).replace('.', ','))
+                  : t.unknown
               }
             />
             <Row label={t.headers} value={adapter.headersEnabled ? t.yes : t.no} />

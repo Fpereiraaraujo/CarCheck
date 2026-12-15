@@ -4,19 +4,20 @@ import { Share } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { buildConversationText, summaryLines } from '@/features/scannerTest/conversationReport';
+import { parseStoredTrace, type ConversationStore } from '@/obd/conversationStore';
 import type { ObdViewState } from '@/obd/ObdService';
 import { SessionObdService } from '@/obd/SessionObdService';
 
 const t = copy.scannerTest;
 
-function build(withRecorder: boolean) {
+function build(withRecorder: boolean, store?: ConversationStore) {
   const clock = new VirtualClock();
   const transport = new MockTransport(findScenario('sem-falhas'), clock);
   const recorder = new ConversationRecorder(transport, clock);
   const service = new SessionObdService(
     new ObdSession(withRecorder ? recorder : transport, clock),
     'DEMO',
-    withRecorder ? { clock, recorder } : { clock },
+    withRecorder ? { clock, recorder, ...(store ? { store } : {}) } : { clock },
   );
   const until = async (done: (s: ObdViewState) => boolean) => {
     for (let ms = 0; ms <= 60_000; ms += 50) {
@@ -52,6 +53,41 @@ describe('gravação da conversa no serviço', () => {
     expect(trace?.steps.every((st) => /^(AT[A-Z0-9]+|0[0-9A-F]+)$/.test(st.tx))).toBe(true);
     expect(JSON.stringify(trace)).not.toContain('sim-obdii');
     expect(summarizeTrace(trace!).ecuRequests).toBeGreaterThan(0);
+  });
+
+  it('salva a gravação quando a conversa para e a recupera se o app reabrir', async () => {
+    let saved: Trace | null = null;
+    const store: ConversationStore = {
+      save: jest.fn((trace: Trace) => {
+        saved = trace;
+      }),
+      load: () => saved,
+    };
+    const h = build(true, store);
+    await connect(h);
+    expect(store.save).toHaveBeenCalled();
+    h.service.runDiagnostic();
+    await h.until((s) => s.diagnostic.status === 'DONE');
+    const finalSteps = h.service.exportConversation()?.steps.length;
+    expect(saved!.steps.length).toBe(finalSteps);
+    // App reaberto: gravador vazio, a última gravação vem do armazenamento.
+    const reopened = build(true, store);
+    expect(reopened.service.exportConversation()?.steps.length).toBe(finalSteps);
+  });
+
+  it('leitura da gravação salva não confia nos dados', () => {
+    expect(parseStoredTrace(null)).toBeNull();
+    expect(parseStoredTrace('{')).toBeNull();
+    expect(parseStoredTrace(JSON.stringify({ format: 'outro', version: 1, steps: [] }))).toBeNull();
+    const ok = {
+      format: 'carcheck-trace',
+      version: 1,
+      device: { id: 'scanner', name: 'x' },
+      note: '',
+      steps: [{ tx: 'ATZ', rx: [{ afterMs: 1, data: '>' }] }],
+    };
+    expect(parseStoredTrace(JSON.stringify(ok))).toEqual(ok);
+    expect(parseStoredTrace(JSON.stringify({ ...ok, steps: [{ tx: 1, rx: [] }] }))).toBeNull();
   });
 
   it('sem gravador não há o que exportar', async () => {
@@ -93,7 +129,7 @@ describe('texto da gravação para compartilhar', () => {
       appVersion: '0.1.0',
     });
     expect(text).toContain(t.reportHeader);
-    expect(text).toContain(t.voltageValue('12.4'));
+    expect(text).toContain(t.voltageValue('12,4'));
     expect(text).toContain(`${t.requests.ENGINE_RPM}: ${t.supported}`);
     expect(text).toContain(`${t.requests.COOLANT_TEMP}: ${t.notSupported}`);
     expect(text).toContain(t.firstReply('2,1 s'));
@@ -144,6 +180,21 @@ describe('compartilhar a gravação', () => {
       mimeType: 'text/plain',
       dialogTitle: 'Gravação',
     });
+  });
+
+  it('build sem o módulo nativo: nem tenta carregar, compartilha como texto', async () => {
+    jest.doMock('@/native/optionalModules', () => ({ hasNativeModule: () => false }));
+    const fs = jest.fn();
+    jest.doMock('expo-file-system', () => {
+      fs();
+      return {};
+    });
+    const spy = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+    expect(await load().shareConversation('conteúdo', 'g.txt', 'Gravação')).toBe('TEXT_FALLBACK');
+    expect(fs).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith({ message: 'conteúdo' });
   });
 
   it('sem os módulos nativos: compartilha como texto', async () => {
