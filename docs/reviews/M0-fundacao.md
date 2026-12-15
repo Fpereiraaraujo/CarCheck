@@ -51,7 +51,8 @@ Decisões menores tomadas no M0:
 - O CI roda em `push` de qualquer branch e por acionamento manual. Não há gatilho de `pull_request`, para não duplicar execuções. Revisar se o fluxo passar a usar PRs de forks.
 - ESLint fixado em `~9.39`: os plugins do `eslint-config-expo` 58 resolvem para o ESLint 9.
 - Identificador Android provisório `br.carcheck.app`, a confirmar antes de publicar na loja.
-- Removidos do template os pacotes que o M0 não usa: `@expo/ui`, `expo-device`, `expo-font`, `expo-glass-effect`, `expo-image`, `expo-symbols`, `expo-web-browser`, `react-dom`, `react-native-web`, `react-native-gesture-handler`, `react-native-reanimated` e `react-native-worklets`. O Reanimated volta no M1 se as animações o justificarem.
+- Removidos do template os pacotes que o M0 não usa: `@expo/ui`, `expo-device`, `expo-font`, `expo-glass-effect`, `expo-image`, `expo-symbols`, `expo-web-browser`, `react-dom` e `react-native-web`.
+- **Correção pós-entrega (15/12/2026):** a primeira versão também removia `react-native-gesture-handler`, `react-native-reanimated` e `react-native-worklets`. Como o Expo Router os exige (via `react-native-drawer-layout`), o npm instalou versões mais novas e incompatíveis com o SDK 58 (3.5.1 / 4.8.1 / 0.14.1), além de uma segunda cópia do React (19.3.1). Isso só apareceu no build nativo no Windows. Corrigido declarando as versões do SDK, fixando `react` 19.3.0 com `overrides` e adicionando `npm run check:expo-versions` ao `check` e ao CI. Classificação: P1 (funcionamento), resolvido.
 
 ## 6. Dependências adicionadas
 

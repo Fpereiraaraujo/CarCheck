@@ -2,7 +2,7 @@
   "name": "carcheck",
   "version": "0.1.0",
   "private": true,
-  "description": "CarCheck — diagnóstico automotivo com scanner OBD2 e linguagem simples",
+  "description": "CarCheck \u2014 diagn\u00f3stico automotivo com scanner OBD2 e linguagem simples",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -16,11 +16,16 @@
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
+    "check": "npm run format:check && npm run check:expo-versions && npm run lint && npm run typecheck && npm run test",
+    "check:expo-versions": "node scripts/check-expo-versions.mjs"
   },
   "devDependencies": {
     "eslint": "~9.39.5",
     "eslint-config-expo": "~58.0.4",
     "prettier": "~3.10.3"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }
