@@ -3,8 +3,17 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
-import { spacing } from '@/design-system/tokens';
+import {
+  AppText,
+  BulletList,
+  Button,
+  Card,
+  IconBadge,
+  Screen,
+  SectionTitle,
+  StatusBadge,
+} from '@/design-system/components';
+import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
@@ -23,7 +32,7 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 export function FaultScreen() {
-  const { colors } = useTheme();
+  const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const goBack = useGoBack();
   const { codigo, verificacao } = useLocalSearchParams<{ codigo: string; verificacao?: string }>();
@@ -54,11 +63,35 @@ export function FaultScreen() {
       onBack={goBack}
       testID="fault-screen"
     >
-      <Card testID="fault-meaning">
-        <AppText variant="subtitle">{copy.result.faultCode(dtc.code)}</AppText>
+      <Card glow testID="fault-meaning">
+        <View style={styles.top}>
+          <IconBadge
+            name="warning-outline"
+            size={64}
+            color={statusPalette.attention.foreground}
+            background={statusPalette.attention.background}
+          />
+          <View
+            style={[styles.codePill, { borderColor: statusPalette.attention.foreground }]}
+            accessible
+            accessibilityLabel={copy.result.faultCode(dtc.code)}
+          >
+            <AppText variant="title" color={statusPalette.attention.foreground}>
+              {dtc.code}
+            </AppText>
+          </View>
+          {explanation ? (
+            <AppText variant="bodyStrong" style={styles.center}>
+              {explanation.title}
+            </AppText>
+          ) : null}
+        </View>
+      </Card>
+
+      <Card>
+        <SectionTitle icon="information-circle-outline">{copy.fault.meaningTitle}</SectionTitle>
         {explanation ? (
           <>
-            <AppText variant="bodyStrong">{explanation.title}</AppText>
             <AppText>{explanation.explanation}</AppText>
             <AppText variant="caption" color={colors.textSecondary}>
               {copy.fault.catalogNote}
@@ -75,12 +108,10 @@ export function FaultScreen() {
 
       {explanation ? (
         <Card>
-          <AppText variant="subtitle" accessibilityRole="header">
+          <SectionTitle icon="alert-circle-outline" color={statusPalette.attention.foreground}>
             {copy.fault.causesTitle}
-          </AppText>
-          {explanation.causes.map((cause) => (
-            <AppText key={cause}>{`• ${cause}`}</AppText>
-          ))}
+          </SectionTitle>
+          <BulletList items={explanation.causes} dotColor={statusPalette.attention.foreground} />
           <AppText variant="caption" color={colors.textSecondary}>
             {copy.fault.causesNote}
           </AppText>
@@ -98,12 +129,8 @@ export function FaultScreen() {
       ))}
 
       <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.fault.whatToDoTitle}
-        </AppText>
-        {copy.fault.whatToDo.map((line) => (
-          <AppText key={line}>{`• ${line}`}</AppText>
-        ))}
+        <SectionTitle icon="construct-outline">{copy.fault.whatToDoTitle}</SectionTitle>
+        <BulletList items={copy.fault.whatToDo} />
       </Card>
 
       <Card>
@@ -132,6 +159,14 @@ export function FaultScreen() {
 }
 
 const useStyles = makeStyles(() => ({
+  top: { alignItems: 'center', gap: spacing.sm },
+  center: { textAlign: 'center' },
+  codePill: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+  },
   technical: { gap: spacing.sm },
   detail: {
     flexDirection: 'row',

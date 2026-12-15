@@ -1,4 +1,5 @@
 import { LIVE_READINGS, type Reading } from '@carcheck/obd-core';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -6,7 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ErrorState, Screen, Sparkline } from '@/design-system/components';
 import { formatReading } from '@/design-system/format';
-import { radius, spacing } from '@/design-system/tokens';
+import { radius, spacing, type IconName } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
 
@@ -19,12 +20,23 @@ const clockTime = (ms: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
+const LIVE_ICONS: Record<(typeof LIVE_READINGS)[number], IconName> = {
+  ENGINE_RPM: 'sync-outline',
+  VEHICLE_SPEED: 'speedometer-outline',
+  COOLANT_TEMP: 'thermometer-outline',
+  ENGINE_LOAD: 'barbell-outline',
+  THROTTLE_POS: 'trending-up-outline',
+  CONTROL_MODULE_VOLTAGE: 'battery-charging-outline',
+};
+
 function LiveTile({
+  icon,
   label,
   reading,
   trend,
   testID,
 }: {
+  icon: IconName;
   label: string;
   reading: Reading<number> | undefined;
   trend: readonly (number | null)[];
@@ -37,9 +49,12 @@ function LiveTile({
     : { text: copy.common.notRequested, available: false };
   return (
     <View style={styles.tile} accessible accessibilityLabel={`${label}: ${text}`}>
-      <AppText variant="caption" color={colors.textSecondary}>
-        {label}
-      </AppText>
+      <View style={styles.tileHead}>
+        <Ionicons name={icon} size={20} color={colors.accent} importantForAccessibility="no" />
+        <AppText variant="caption" color={colors.textSecondary} style={styles.flex}>
+          {label}
+        </AppText>
+      </View>
       <AppText
         variant={available ? 'title' : 'body'}
         color={available ? colors.text : colors.textSecondary}
@@ -107,6 +122,7 @@ export function LiveScreen() {
               {LIVE_READINGS.map((request) => (
                 <LiveTile
                   key={request}
+                  icon={LIVE_ICONS[request]}
                   label={copy.result.readings[request] ?? request}
                   reading={snapshot.readings[request]}
                   trend={history.series[request] ?? []}
@@ -164,5 +180,7 @@ const useStyles = makeStyles(({ colors }) => ({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  flex: { flex: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 }));

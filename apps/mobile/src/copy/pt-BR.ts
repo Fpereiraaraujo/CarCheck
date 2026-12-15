@@ -475,8 +475,8 @@ export const copy = {
     technicalEcu: 'Módulo',
     unknownEcu: 'Não informado',
     notFound: 'Não encontramos esta falha na última verificação.',
-    meaningTitle: 'O que significa',
-    causesTitle: 'Causas comuns',
+    meaningTitle: 'O que significa?',
+    causesTitle: 'Possíveis causas',
     causesNote: 'São causas que costumam aparecer. Só um mecânico, examinando o carro, diz qual é.',
     manufacturerSpecific:
       'Este código é definido pela fabricante do carro, e o significado muda de marca para marca. Mostre-o a um mecânico que tenha o equipamento da marca.',

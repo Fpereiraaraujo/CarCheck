@@ -8,6 +8,7 @@ import {
   AppText,
   Button,
   Card,
+  IconBadge,
   ErrorState,
   Screen,
   StepList,
@@ -99,7 +100,10 @@ export function ConnectionScreen() {
 
   if (phase === 'instructions') {
     body = (
-      <Card>
+      <Card glow>
+        <View style={styles.illustration}>
+          <IconBadge name="bluetooth" size={96} />
+        </View>
         <AppText>{copy.connection.instructionsIntro}</AppText>
         {copy.connection.instructions.map((line, index) => (
           <View key={line} style={styles.instruction}>
@@ -114,7 +118,10 @@ export function ConnectionScreen() {
     );
   } else if (phase === 'permission') {
     body = (
-      <Card>
+      <Card glow>
+        <View style={styles.illustration}>
+          <IconBadge name="shield-checkmark-outline" size={96} />
+        </View>
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.connection.permissionTitle}
         </AppText>
@@ -227,6 +234,7 @@ export function ConnectionScreen() {
 }
 
 const useStyles = makeStyles(() => ({
+  illustration: { alignItems: 'center', paddingVertical: spacing.sm },
   instruction: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   scanning: {

@@ -120,27 +120,39 @@ export function ResultBody({
   const heroTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   return (
     <>
-      <Card testID={`severity-${assessment.severity}`}>
-        <View style={[styles.heroIcon, { backgroundColor: statusPalette[heroTone].background }]}>
-          <Ionicons
-            name={statusPalette[heroTone].icon}
-            size={36}
-            color={statusPalette[heroTone].foreground}
-            importantForAccessibility="no"
-          />
+      <Card glow testID={`severity-${assessment.severity}`}>
+        <View style={styles.hero}>
+          <View
+            style={[
+              styles.heroIcon,
+              {
+                backgroundColor: statusPalette[heroTone].background,
+                boxShadow: `0 0 28px ${statusPalette[heroTone].foreground}55`,
+              },
+            ]}
+          >
+            <Ionicons
+              name={statusPalette[heroTone].icon}
+              size={56}
+              color={statusPalette[heroTone].foreground}
+              importantForAccessibility="no"
+            />
+          </View>
+          <AppText variant="title" accessibilityRole="header" style={styles.center}>
+            {severity.title}
+          </AppText>
+          <AppText color={colors.textSecondary} style={styles.center}>
+            {assessmentSummary(assessment)}
+          </AppText>
+          <View style={[styles.badges, styles.centerRow]}>
+            {assessmentBadges(assessment).map((b) => (
+              <StatusBadge key={b.label} tone={b.tone} label={b.label} />
+            ))}
+          </View>
+          <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
+            {copy.result.readAt(formatDateTime(result.finishedAt))}
+          </AppText>
         </View>
-        <View style={styles.badges}>
-          {assessmentBadges(assessment).map((b) => (
-            <StatusBadge key={b.label} tone={b.tone} label={b.label} />
-          ))}
-        </View>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {severity.title}
-        </AppText>
-        <AppText color={colors.textSecondary}>{assessmentSummary(assessment)}</AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {copy.result.readAt(formatDateTime(result.finishedAt))}
-        </AppText>
       </Card>
 
       {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
@@ -299,11 +311,15 @@ const useStyles = makeStyles(({ colors }) => ({
     borderTopColor: colors.border,
   },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  center: { textAlign: 'center' },
+  centerRow: { justifyContent: 'center' },
   heroIcon: {
-    width: 64,
-    height: 64,
+    width: 104,
+    height: 104,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: spacing.xs,
   },
 }));

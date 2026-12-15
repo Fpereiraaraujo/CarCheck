@@ -1,5 +1,6 @@
 export { ActionTile } from './ActionTile';
 export { AppText } from './AppText';
+export { BulletList } from './BulletList';
 export { Button } from './Button';
 export { Card } from './Card';
 export { ChoiceChips } from './ChoiceChips';
@@ -9,6 +10,7 @@ export { IconBadge } from './IconBadge';
 export { ProgressBar } from './ProgressBar';
 export { ReadingRow } from './ReadingRow';
 export { Screen } from './Screen';
+export { SectionTitle } from './SectionTitle';
 export { SimulatedDataBanner } from './SimulatedDataBanner';
 export { Sparkline } from './Sparkline';
 export { StatusBadge } from './StatusBadge';
