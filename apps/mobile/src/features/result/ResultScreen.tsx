@@ -167,7 +167,7 @@ export function ResultBody({
                   color={statusPalette.info.foreground}
                   importantForAccessibility="no"
                 />
-                <AppText style={styles.flex}>{copy.readiness.recentlyClearedTop}</AppText>
+                <AppText style={styles.hintText}>{copy.readiness.recentlyClearedTop}</AppText>
               </View>
             ) : null}
             <AppText color={colors.textSecondary} style={styles.center}>
@@ -343,9 +343,13 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   center: { textAlign: 'center' },
+  // flexShrink (não flex: 1): no Android, flex: 1 numa linha dentro de coluna centralizada
+  // media o texto sem quebra e deixava um vão embaixo.
+  hintText: { flexShrink: 1 },
   topHint: {
     flexDirection: 'row',
     alignSelf: 'stretch',
+    alignItems: 'flex-start',
     gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.sm,
