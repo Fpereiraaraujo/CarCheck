@@ -293,7 +293,7 @@ export const copy = {
       'Se notar algo diferente ao dirigir, faça uma nova verificação e procure um mecânico.',
     ],
     ATTENTION: [
-      'Mostre os códigos abaixo a um mecânico de confiança.',
+      'Mostre os códigos de falha desta tela a um mecânico de confiança.',
       'Não troque peças só por causa do código: ele indica onde investigar, não qual peça está ruim.',
       'Se a luz de injeção estiver piscando, ou o carro falhar ou aquecer, evite rodar e procure ajuda.',
     ],

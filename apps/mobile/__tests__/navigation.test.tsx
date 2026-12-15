@@ -146,6 +146,18 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByRole('button', { name: copy.live.resume })).toBeTruthy();
   });
 
+  it('depois de verificar, o scanner continua conectado e "Verificar de novo" começa direto', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
+    await connectAndRun(router);
+    await fireEvent.press(screen.getByRole('button', { name: copy.result.checkAgain }));
+    expect(router.getPathname()).toBe('/diagnostico');
+    expect(screen.queryByText(copy.diagnostic.notConnectedTitle)).toBeNull();
+    await advanceUntil(() => router.getPathname() === '/resultado');
+    await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
+    expect(screen.getByText(copy.home.scannerConnected('OBDII (simulado)'))).toBeTruthy();
+  });
+
   it('erro de conexão mostra mensagem com ação', async () => {
     await renderRouter(APP_DIR, { initialUrl: '/dev-cenarios' });
     await fireEvent.press(

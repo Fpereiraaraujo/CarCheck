@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { Redirect, useRouter } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -24,9 +23,8 @@ export function DiagnosticScreen() {
   const { diagnostic, connection } = state;
   const goHome = () => router.replace('/');
 
-  useEffect(() => {
-    if (diagnostic.status === 'DONE') router.replace('/resultado');
-  }, [diagnostic.status, router]);
+  // Terminou: vai direto para o resultado, sem mostrar por um instante a tela de "conecte".
+  if (diagnostic.status === 'DONE') return <Redirect href="/resultado" />;
 
   if (diagnostic.status === 'FAILED') {
     return (

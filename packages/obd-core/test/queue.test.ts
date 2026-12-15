@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CancelToken, CommandPolicy, CommandQueue } from '../src';
+import { TIMEOUT_SETTLE_MS } from '../src/elm327/queue';
 import { ScriptedTransport, TestClock } from './support';
 
 const ATZ = CommandPolicy.adapter('RESET');
@@ -31,7 +32,7 @@ describe('CommandQueue', () => {
     const t = new ScriptedTransport(clock, () => null);
     const q = new CommandQueue(t, clock, 500);
     const first = q.send(TEMP, { timeoutMs: 100 });
-    await clock.advance(100);
+    await clock.advance(100 + TIMEOUT_SETTLE_MS);
     expect(await first).toEqual({ status: 'TIMEOUT' });
 
     const second = q.send(RPM, { timeoutMs: 100 });
@@ -47,12 +48,23 @@ describe('CommandQueue', () => {
     expect(n).toBe(1);
   });
 
+  it('resposta que chega logo depois do prazo (celular travado) ainda vale', async () => {
+    const clock = new TestClock();
+    const t = new ScriptedTransport(clock, () => null);
+    const q = new CommandQueue(t, clock, 500);
+    const first = q.send(TEMP, { timeoutMs: 100 });
+    await clock.advance(100);
+    t.emit('41 05 84\r\r>');
+    await clock.advance(1);
+    expect(await first).toEqual({ status: 'FRAME', lines: ['41 05 84'] });
+  });
+
   it('se a resposta atrasada nunca vem, segue após a carência e descarta bytes soltos', async () => {
     const clock = new TestClock();
     const t = new ScriptedTransport(clock, () => null);
     const q = new CommandQueue(t, clock, 300);
     void q.send(TEMP, { timeoutMs: 100 });
-    await clock.advance(100);
+    await clock.advance(100 + TIMEOUT_SETTLE_MS);
     t.emit('41 05'); // pedaço incompleto da resposta atrasada
     const second = q.send(RPM, { timeoutMs: 100 });
     await clock.advance(300);

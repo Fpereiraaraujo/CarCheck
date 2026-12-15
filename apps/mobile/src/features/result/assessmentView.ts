@@ -46,7 +46,7 @@ export function assessmentSummary(a: DiagnosticAssessment): string {
 
 export function nextStepsFor(a: DiagnosticAssessment, codeCount: number): string[] {
   const steps = [...copy.nextSteps[a.severity]];
-  // Sem código na tela, "mostre os códigos abaixo" não faz sentido.
+  // Sem código na tela, "mostre os códigos desta tela" não faz sentido.
   if (a.severity === 'ATTENTION' && codeCount === 0) steps[0] = copy.nextStepMilWithoutCodes;
   if (a.completeness !== 'COMPLETE' && a.severity !== 'UNKNOWN')
     steps.push(copy.nextStepIncomplete);

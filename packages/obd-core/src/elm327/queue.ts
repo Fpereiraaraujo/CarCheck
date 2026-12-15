@@ -18,6 +18,9 @@ interface InFlight {
   finish: (result: QueueResult) => void;
 }
 
+/** Folga depois do prazo, para eventos de dados que já chegaram e ainda não foram tratados. */
+export const TIMEOUT_SETTLE_MS = 50;
+
 const encoder = (text: string): Uint8Array => {
   const bytes = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0x7f;
@@ -89,9 +92,13 @@ export class CommandQueue {
         resolve(result);
       };
       this.inFlight = { command, finish };
-      cancelTimer = this.clock.schedule(options.timeoutMs, () =>
-        finish({ status: 'TIMEOUT' }, true),
-      );
+      // Ao vencer o prazo, espera mais um instante antes de declarar TIMEOUT: se o celular
+      // travou por um momento, a resposta pode já estar na fila de eventos, atrás do timer.
+      cancelTimer = this.clock.schedule(options.timeoutMs, () => {
+        cancelTimer = this.clock.schedule(TIMEOUT_SETTLE_MS, () =>
+          finish({ status: 'TIMEOUT' }, true),
+        );
+      });
       if (options.signal) {
         offCancel = options.signal.onCancel(() => finish({ status: 'CANCELLED' }, true));
       }

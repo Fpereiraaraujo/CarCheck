@@ -51,8 +51,8 @@ describe('selos do resultado', () => {
     const a = { ...base, severity: 'ATTENTION' as const, milOnWithoutCodes: true };
     const steps = nextStepsFor(a, 0);
     expect(steps[0]).toBe(copy.nextStepMilWithoutCodes);
-    expect(steps.join(' ')).not.toMatch(/códigos abaixo/);
-    expect(nextStepsFor(a, 2)[0]).toMatch(/códigos abaixo/);
+    expect(steps.join(' ')).not.toMatch(/códigos de falha desta tela/);
+    expect(nextStepsFor(a, 2)[0]).toMatch(/códigos de falha desta tela/);
   });
 
   it('cancelado antes dos códigos não diz que o carro não informou código', () => {
