@@ -119,7 +119,7 @@ export const copy = {
 
   outcomes: {
     NO_FAULTS_FOUND: {
-      label: 'Nenhuma falha encontrada',
+      label: 'Sem códigos de falha',
       title: 'Nenhuma falha encontrada nos sistemas consultados.',
       summary:
         'Isso não garante que o carro esteja sem problemas mecânicos ou eletrônicos. Barulhos, vazamentos e desgaste não aparecem nesta leitura.',
@@ -188,7 +188,7 @@ export const copy = {
 
   result: {
     screenTitle: 'Resultado',
-    faultsTitle: 'Falhas encontradas',
+    faultsTitle: 'Códigos de falha',
     faultCode: (code: string) => `Código ${code}`,
     seeDetails: 'Ver detalhes',
     nextStepsTitle: 'Próximos passos',

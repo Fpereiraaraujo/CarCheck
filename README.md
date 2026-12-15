@@ -58,7 +58,7 @@ cd apps/mobile
 npx expo run:android
 ```
 
-O primeiro build demora (Gradle baixa dependências). Ao terminar, o app **CarCheck** abre no celular com a tela provisória do M0. Depois disso, basta `npm start` em `apps/mobile` para recarregar o código sem novo build, até que uma dependência nativa mude.
+O primeiro build demora (Gradle baixa dependências). Ao terminar, o app **CarCheck** abre no celular com dados de demonstração (faixa roxa "Dados simulados"). Para trocar o cenário: Ajuda → "Cenários de demonstração". Depois disso, basta `npm start` em `apps/mobile` para recarregar o código sem novo build, até que uma dependência nativa mude.
 
 A pasta `apps/mobile/android/` é gerada pelo build e **não** é versionada.
 
@@ -71,6 +71,8 @@ A pasta `apps/mobile/android/` é gerada pelo build e **não** é versionada.
 | `npm run lint`                            | ESLint em todos os workspaces                |
 | `npm run typecheck`                       | TypeScript `--noEmit` em todos os workspaces |
 | `npm test`                                | Vitest no `obd-core` e Jest no app           |
+
+Se o `typecheck` reclamar de rotas (`TS2345`/`TS2322` em `router.push`) num clone que já rodou o Metro, apague `apps/mobile/.expo/types/` (tipos de rota gerados e ignorados pelo git) e rode de novo.
 
 ## Dependências diretas
 
