@@ -117,6 +117,7 @@ export const copy = {
     notConnected: 'Conecte o scanner para ver os dados ao vivo.',
     connect: 'Conectar o scanner',
     updatedAt: (time: string) => `Atualizado às ${time}`,
+    frozenAt: (time: string) => `Leitura parada. Valores da última atualização, às ${time}.`,
   },
 
   tabs: {

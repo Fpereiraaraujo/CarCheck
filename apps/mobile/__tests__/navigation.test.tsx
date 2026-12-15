@@ -145,6 +145,9 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByLabelText(/^Rotação do motor: 850 rpm$/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
     expect(screen.getByRole('button', { name: copy.live.resume })).toBeTruthy();
+    // Parar congela a última leitura em vez de limpar a tela.
+    expect(screen.getByTestId('live-frozen')).toBeTruthy();
+    expect(screen.getByLabelText(/^Rotação do motor: 850 rpm$/)).toBeTruthy();
   });
 
   it('depois de verificar, o scanner continua conectado e "Verificar de novo" começa direto', async () => {

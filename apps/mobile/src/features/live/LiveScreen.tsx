@@ -169,8 +169,13 @@ export function LiveScreen() {
     return () => service.stopLive();
   }, [service]);
 
-  const snapshot =
+  const current =
     live.status === 'RUNNING' || live.status === 'PAUSED_MOVING' ? live.snapshot : null;
+  // Ao tocar em Parar, a última leitura fica congelada na tela, com a hora dela.
+  const [frozen, setFrozen] = useState(current);
+  if (current && current !== frozen) setFrozen(current);
+  const stopped = live.status === 'IDLE';
+  const snapshot = current ?? (stopped ? frozen : null);
 
   // Histórico curto para os mini-gráficos, atualizado durante a renderização quando chega
   // leitura nova (padrão do React para estado derivado de props).
@@ -233,8 +238,14 @@ export function LiveScreen() {
                 />
               ))}
             </View>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {copy.live.updatedAt(clockTime(snapshot.at))}
+            <AppText
+              variant="caption"
+              color={colors.textSecondary}
+              testID={stopped ? 'live-frozen' : undefined}
+            >
+              {stopped
+                ? copy.live.frozenAt(clockTime(snapshot.at))
+                : copy.live.updatedAt(clockTime(snapshot.at))}
             </AppText>
           </>
         ) : live.status === 'RUNNING' ? (

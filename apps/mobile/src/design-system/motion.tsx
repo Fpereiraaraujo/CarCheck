@@ -44,15 +44,16 @@ export function Appear({
   );
 }
 
-/** Flutua devagar para cima e para baixo (carro do Início). Parado com "remover animações". */
+/**
+ * Flutua devagar para cima e para baixo (carro do Início) por alguns segundos e para:
+ * animação sem fim gasta bateria e atrapalha leitor de tela. Parado com "remover animações".
+ */
 export function Float({ children, distance = 4 }: { children: ReactNode; distance?: number }) {
   const reduced = useReducedMotion();
   const t = useSharedValue(0);
   useEffect(() => {
     if (reduced) return;
-    t.set(
-      withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), -1, true),
-    );
+    t.set(withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }), 8, true));
   }, [t, reduced]);
   const animated = useAnimatedStyle(() => ({
     transform: [{ translateY: -distance * t.get() }],

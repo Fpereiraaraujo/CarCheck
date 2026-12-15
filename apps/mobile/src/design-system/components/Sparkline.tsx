@@ -5,8 +5,8 @@ import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 import { useTheme } from '../theme';
 
 const HEIGHT = 36;
-/** Margem para a linha e o ponto final não encostarem na borda. */
-const PAD = 4;
+/** Margem para a linha e o ponto final (raio 3,5) não serem cortados na borda. */
+const PAD = 6;
 
 interface Point {
   x: number;

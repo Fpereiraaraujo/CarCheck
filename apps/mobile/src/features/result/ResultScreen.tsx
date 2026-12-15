@@ -159,14 +159,6 @@ export function ResultBody({
             <AppText variant="title" accessibilityRole="header" style={styles.center}>
               {severity.title}
             </AppText>
-            <AppText color={colors.textSecondary} style={styles.center}>
-              {assessmentSummary(assessment)}
-            </AppText>
-            <View style={[styles.badges, styles.centerRow]}>
-              {assessmentBadges(assessment).map((b) => (
-                <StatusBadge key={b.label} tone={b.tone} label={b.label} />
-              ))}
-            </View>
             {recentlyCleared ? (
               <View style={styles.topHint} testID="result-recently-cleared">
                 <Ionicons
@@ -178,6 +170,14 @@ export function ResultBody({
                 <AppText style={styles.flex}>{copy.readiness.recentlyClearedTop}</AppText>
               </View>
             ) : null}
+            <AppText color={colors.textSecondary} style={styles.center}>
+              {assessmentSummary(assessment)}
+            </AppText>
+            <View style={[styles.badges, styles.centerRow]}>
+              {assessmentBadges(assessment).map((b, i) => (
+                <StatusBadge key={b.label} tone={i === 0 ? heroTone : b.tone} label={b.label} />
+              ))}
+            </View>
             <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
               {copy.result.readAt(formatDateTime(result.finishedAt))}
             </AppText>
