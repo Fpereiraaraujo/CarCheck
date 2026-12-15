@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy, type ProblemSituation } from '@/copy/pt-BR';
 
-import { colors, spacing, statusPalette } from '../tokens';
+import { spacing } from '../tokens';
+import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -16,6 +17,8 @@ export interface ErrorStateProps {
 
 /** Mensagem de problema: o que aconteceu, em linguagem simples, e o que fazer agora. */
 export function ErrorState({ situation, onAction, secondary }: ErrorStateProps) {
+  const { colors, statusPalette } = useTheme();
+  const styles = useStyles();
   const message = copy.problems[situation];
   const palette = statusPalette.attention;
   return (
@@ -37,7 +40,7 @@ export function ErrorState({ situation, onAction, secondary }: ErrorStateProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   icon: {
     width: 48,
     height: 48,
@@ -46,4 +49,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actions: { gap: spacing.sm, marginTop: spacing.sm },
-});
+}));

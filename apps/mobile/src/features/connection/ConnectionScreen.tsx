@@ -1,7 +1,7 @@
 import type { ConnectionState } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -13,7 +13,8 @@ import {
   StepList,
   type StepItem,
 } from '@/design-system/components';
-import { colors, spacing } from '@/design-system/tokens';
+import { spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
 
@@ -70,6 +71,8 @@ export function stepsFor(connection: ConnectionState): StepItem[] {
 }
 
 export function ConnectionScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
@@ -223,7 +226,7 @@ export function ConnectionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   instruction: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   scanning: {
@@ -233,4 +236,4 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   devices: { gap: spacing.sm },
-});
+}));

@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { colors, radius, spacing, touch } from '../tokens';
+import { radius, spacing, touch } from '../tokens';
+import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 /** onPrimary: botão claro para usar sobre fundo azul. */
@@ -28,6 +29,8 @@ export function Button({
   testID,
   icon,
 }: ButtonProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const textColor =
     variant === 'primary' ? colors.textOnPrimary : disabled ? colors.textSecondary : colors.primary;
   return (
@@ -67,7 +70,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   base: {
     minHeight: touch.buttonHeight,
     minWidth: touch.minSize,
@@ -95,4 +98,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     flexShrink: 1,
   },
-});
+}));

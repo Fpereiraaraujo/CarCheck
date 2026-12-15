@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { colors, radius, shadows, spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
@@ -14,6 +15,8 @@ import { preferences } from '@/preferences/preferences';
 import { assessmentBadges } from '../result/assessmentView';
 
 export function HomeScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
   const { entries } = useHistory();
@@ -105,7 +108,7 @@ export function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   hero: {
     gap: spacing.sm,
     marginTop: spacing.sm,
@@ -124,4 +127,4 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-});
+}));

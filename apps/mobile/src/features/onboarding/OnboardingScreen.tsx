@@ -1,16 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen } from '@/design-system/components';
-import { colors, radius, spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { preferences } from '@/preferences/preferences';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
 /** Primeira abertura: o que o app faz, o que não faz e como usar com segurança. */
 export function OnboardingScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const done = () => {
     preferences().set('onboarding.done', '1');
@@ -42,7 +45,7 @@ export function OnboardingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   row: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   icon: {
     width: 48,
@@ -53,4 +56,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
   },
   text: { flex: 1, gap: spacing.xs },
-});
+}));

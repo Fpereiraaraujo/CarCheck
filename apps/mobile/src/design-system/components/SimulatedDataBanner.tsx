@@ -1,10 +1,11 @@
 import type { DataOrigin } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 
-import { spacing, statusPalette } from '../tokens';
+import { spacing } from '../tokens';
+import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 /**
@@ -12,6 +13,8 @@ import { AppText } from './AppText';
  * Para origem REAL não mostra nada.
  */
 export function SimulatedDataBanner({ origin }: { origin: DataOrigin }) {
+  const { statusPalette } = useTheme();
+  const styles = useStyles();
   if (origin === 'REAL') return null;
   const palette = statusPalette.simulated;
   const text = origin === 'SIMULATED' ? copy.common.simulatedBanner : copy.common.replayBanner;
@@ -31,7 +34,7 @@ export function SimulatedDataBanner({ origin }: { origin: DataOrigin }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -43,4 +46,4 @@ const styles = StyleSheet.create({
     flex: 1,
     fontWeight: '600',
   },
-});
+}));

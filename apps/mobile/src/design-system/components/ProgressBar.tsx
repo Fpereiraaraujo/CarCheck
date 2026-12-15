@@ -1,6 +1,7 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors, radius } from '../tokens';
+import { radius } from '../tokens';
+import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 /** Progresso real (operações concluídas), nunca uma animação fingida. */
@@ -13,6 +14,8 @@ export function ProgressBar({
   total: number;
   label: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const ratio = total > 0 ? Math.min(Math.max(done / total, 0), 1) : 0;
   return (
     <View
@@ -32,7 +35,7 @@ export function ProgressBar({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   wrapper: { gap: 8 },
   track: {
     height: 12,
@@ -45,4 +48,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderRadius: radius.pill,
   },
-});
+}));

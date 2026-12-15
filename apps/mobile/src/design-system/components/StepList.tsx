@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 
-import { colors, spacing, statusPalette } from '../tokens';
+import { spacing, type Theme } from '../tokens';
+import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 
 export type StepState = 'done' | 'current' | 'pending';
@@ -13,10 +14,13 @@ export interface StepItem {
   state: StepState;
 }
 
-const marker: Record<
+const markers = ({
+  colors,
+  statusPalette,
+}: Theme): Record<
   StepState,
   { icon: keyof typeof Ionicons.glyphMap; color: string; background: string }
-> = {
+> => ({
   done: {
     icon: 'checkmark',
     color: statusPalette.ok.foreground,
@@ -28,7 +32,7 @@ const marker: Record<
     color: colors.textSecondary,
     background: colors.surfaceMuted,
   },
-};
+});
 
 const stateText: Record<StepState, string> = {
   done: copy.connection.stepDone,
@@ -38,6 +42,10 @@ const stateText: Record<StepState, string> = {
 
 /** Lista de etapas da conexão: cada etapa diz em texto se está concluída, em andamento ou aguardando. */
 export function StepList({ steps }: { steps: StepItem[] }) {
+  const theme = useTheme();
+  const { colors } = theme;
+  const styles = useStyles();
+  const marker = markers(theme);
   return (
     <View style={styles.list}>
       {steps.map((step) => {
@@ -71,7 +79,7 @@ export function StepList({ steps }: { steps: StepItem[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   list: { gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   marker: {
@@ -82,4 +90,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   text: { flex: 1 },
-});
+}));

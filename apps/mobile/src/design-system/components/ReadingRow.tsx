@@ -1,12 +1,15 @@
 import type { Reading } from '@carcheck/obd-core';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
-import { colors, spacing } from '../tokens';
+import { spacing } from '../tokens';
+import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { formatReading } from '../format';
 
 /** Uma leitura com rótulo. Valor ausente aparece como texto ("Sem resposta"), nunca como zero. */
 export function ReadingRow({ label, reading }: { label: string; reading: Reading<number> }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { text, available } = formatReading(reading);
   // Com fonte grande, rótulo e valor ficam sempre um embaixo do outro (layout consistente).
   const stacked = useWindowDimensions().fontScale >= 1.5;
@@ -28,7 +31,7 @@ export function ReadingRow({ label, reading }: { label: string; reading: Reading
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -41,4 +44,4 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: 'column', gap: 0 },
   label: { flexShrink: 1 },
   value: { textAlign: 'right' },
-});
+}));

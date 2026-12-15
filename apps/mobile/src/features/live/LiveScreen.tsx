@@ -1,12 +1,13 @@
 import { LIVE_READINGS, type Reading } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ErrorState, Screen, Sparkline } from '@/design-system/components';
 import { formatReading } from '@/design-system/format';
-import { colors, radius, spacing, statusPalette } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
@@ -29,6 +30,8 @@ function LiveTile({
   trend: readonly (number | null)[];
   testID: string;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { text, available } = reading
     ? formatReading(reading)
     : { text: copy.common.notRequested, available: false };
@@ -50,6 +53,8 @@ function LiveTile({
 
 /** Leituras do motor em tempo real, só com o carro parado. Valor ausente nunca vira zero. */
 export function LiveScreen() {
+  const { colors, statusPalette } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
@@ -146,7 +151,7 @@ export function LiveScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: {
     flexGrow: 1,
@@ -160,4 +165,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-});
+}));

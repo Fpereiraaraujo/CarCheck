@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, useRouter } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -12,12 +12,15 @@ import {
   Screen,
   StatusBadge,
 } from '@/design-system/components';
-import { colors, radius, spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
 
 import { connectionErrorAction } from '../shared/connectionError';
 
 export function DiagnosticScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
   const { diagnostic, connection } = state;
@@ -99,7 +102,7 @@ export function DiagnosticScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   current: { marginTop: spacing.sm },
   reading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   readingIcon: {
@@ -110,4 +113,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primarySoft,
   },
-});
+}));

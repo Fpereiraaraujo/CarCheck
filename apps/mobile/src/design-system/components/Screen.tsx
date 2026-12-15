@@ -1,12 +1,13 @@
 import type { DataOrigin } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
 
-import { colors, spacing, touch } from '../tokens';
+import { spacing, touch } from '../tokens';
+import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { SimulatedDataBanner } from './SimulatedDataBanner';
 
@@ -35,6 +36,8 @@ export function Screen({
   testID,
   inTabs = false,
 }: ScreenProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <SafeAreaView
       style={styles.safeArea}
@@ -75,7 +78,7 @@ export function Screen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
@@ -107,4 +110,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: 'center',
   },
-});
+}));

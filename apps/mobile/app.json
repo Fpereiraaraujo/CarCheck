@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "carcheck",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "platforms": ["android"],
     "android": {
       "package": "br.carcheck.app",
@@ -25,7 +25,10 @@
         {
           "backgroundColor": "#F7F8FA",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 76,
+          "dark": {
+            "backgroundColor": "#0B1220"
+          }
         }
       ],
       [

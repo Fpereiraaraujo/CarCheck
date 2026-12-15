@@ -1,16 +1,19 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
-import { colors, spacing } from '@/design-system/tokens';
+import { spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
 
 function Detail({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.detail} accessible accessibilityLabel={`${label}: ${value}`}>
       <AppText color={colors.textSecondary}>{label}</AppText>
@@ -20,6 +23,8 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 export function FaultScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const goBack = useGoBack();
   const { codigo, verificacao } = useLocalSearchParams<{ codigo: string; verificacao?: string }>();
   const { state } = useObd();
@@ -126,7 +131,7 @@ export function FaultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   technical: { gap: spacing.sm },
   detail: {
     flexDirection: 'row',
@@ -134,4 +139,4 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-});
+}));

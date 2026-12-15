@@ -1,6 +1,6 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors } from '../tokens';
+import { makeStyles } from '../theme';
 
 const HEIGHT = 28;
 const MIN_BAR = 3;
@@ -16,6 +16,7 @@ export function Sparkline({
   values: readonly (number | null)[];
   testID?: string;
 }) {
+  const styles = useStyles();
   const present = values.filter((v): v is number => v !== null);
   if (present.length < 2) return null;
   const min = Math.min(...present);
@@ -46,8 +47,8 @@ export function Sparkline({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   row: { flexDirection: 'row', alignItems: 'flex-end', height: HEIGHT, gap: 1 },
   bar: { flex: 1, borderRadius: 1, backgroundColor: colors.primary, opacity: 0.6 },
   gap: { height: 0 },
-});
+}));

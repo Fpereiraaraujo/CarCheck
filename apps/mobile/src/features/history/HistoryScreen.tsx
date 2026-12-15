@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { colors, radius, shadows, spacing, touch } from '@/design-system/tokens';
+import { radius, spacing, touch } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import type { HistoryEntry } from '@/history/HistoryStore';
 import { useHistory } from '@/history/HistoryProvider';
 
@@ -19,6 +20,8 @@ export function confirmDestructive(title: string, body: string, onConfirm: () =>
 }
 
 function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { result } = entry;
   const when = formatDateTime(result.finishedAt);
   return (
@@ -56,6 +59,7 @@ function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => v
 }
 
 export function HistoryScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const { entries, loaded, clear } = useHistory();
   return (
@@ -91,7 +95,7 @@ export function HistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors, shadows }) => ({
   item: {
     minHeight: touch.minSize,
     flexDirection: 'row',
@@ -107,4 +111,4 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.surfaceMuted },
   itemBody: { flex: 1, gap: spacing.sm },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-});
+}));

@@ -1,10 +1,11 @@
 import type { ProblemSituation } from '@/copy/pt-BR';
 import { Redirect, useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Card, Screen } from '@/design-system/components';
-import { colors, radius, spacing, touch } from '@/design-system/tokens';
+import { radius, spacing, touch } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { useDemoScenario, useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
@@ -13,6 +14,8 @@ export const PROBLEM_SITUATIONS = Object.keys(copy.problems) as ProblemSituation
 
 /** Só para desenvolvimento: escolhe o cenário da demonstração e mostra as 12 mensagens de erro. */
 export function DevScenariosScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const goBack = useGoBack();
   const { state } = useObd();
@@ -67,7 +70,7 @@ export function DevScenariosScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   option: {
     minHeight: touch.minSize,
     flexDirection: 'row',
@@ -81,4 +84,4 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: colors.primarySoft },
   flex: { flex: 1 },
   errors: { gap: spacing.sm },
-});
+}));

@@ -1,10 +1,13 @@
 import { contrastRatio } from '@/design-system/contrast';
-import { colors, statusPalette } from '@/design-system/tokens';
+import { darkTheme, lightTheme } from '@/design-system/tokens';
 
 /** WCAG AA para texto normal: 4,5:1. */
 const AA = 4.5;
 
-describe('contraste das cores (WCAG AA)', () => {
+describe.each([
+  ['claro', lightTheme],
+  ['escuro', darkTheme],
+] as const)('contraste das cores no tema %s (WCAG AA)', (_tema, { colors, statusPalette }) => {
   const pairs: [string, string, string][] = [
     ['texto sobre fundo', colors.text, colors.background],
     ['texto sobre cartão', colors.text, colors.surface],

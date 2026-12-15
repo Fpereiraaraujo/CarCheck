@@ -3,7 +3,8 @@ import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { colors, typography } from '@/design-system/tokens';
+import { useTheme } from '@/design-system/theme';
+import { typography } from '@/design-system/tokens';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -30,6 +31,7 @@ function tabIcon(active: IconName, idle: IconName) {
 
 /** Abas principais. Conexão, verificação e resultado abrem por cima, sem as abas. */
 export default function TabsLayout() {
+  const { colors } = useTheme();
   return (
     <Tabs
       screenOptions={{
@@ -38,6 +40,7 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
         tabBarLabelStyle: { fontSize: typography.caption.fontSize - 2, fontWeight: '600' },
+        sceneStyle: { backgroundColor: colors.background },
       }}
     >
       <Tabs.Screen

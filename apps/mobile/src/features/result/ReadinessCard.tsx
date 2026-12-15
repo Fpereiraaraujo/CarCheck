@@ -1,10 +1,11 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Card, StatusBadge } from '@/design-system/components';
-import { colors, radius, spacing, statusPalette } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 
 import { readinessView } from './readinessView';
 
@@ -14,6 +15,8 @@ export function ReadinessCard({
 }: {
   readiness: DiagnosticResult['readiness'] | undefined;
 }) {
+  const { colors, statusPalette } = useTheme();
+  const styles = useStyles();
   if (!readiness || readiness.status === 'NOT_REQUESTED') return null;
   const view = readinessView(readiness);
   return (
@@ -78,7 +81,7 @@ export function ReadinessCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ statusPalette }) => ({
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
@@ -89,4 +92,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: statusPalette.info.background,
   },
-});
+}));

@@ -1,12 +1,15 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen } from '@/design-system/components';
-import { colors, spacing } from '@/design-system/tokens';
+import { spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { useDemoScenario } from '@/obd/ObdProvider';
 
 export function HelpScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const demo = useDemoScenario();
   return (
@@ -67,8 +70,8 @@ export function HelpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(() => ({
   step: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   term: { gap: spacing.xs, paddingTop: spacing.sm },
-});
+}));

@@ -1,10 +1,13 @@
 /**
  * Tokens do design system do CarCheck (M1).
- * Fundo claro, azul como cor de ação (decisão D7), estados sempre com ícone + texto + cor.
+ * Tema claro e escuro (segue o celular), azul como cor de ação (decisão D7), estados sempre com ícone + texto + cor.
  * Pares de contraste verificados em __tests__/design-system/contrast.test.ts.
  */
 
-export const colors = {
+import type Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps } from 'react';
+
+export const lightColors = {
   background: '#F5F7FA',
   surface: '#FFFFFF',
   surfaceMuted: '#EEF2F6',
@@ -21,22 +24,63 @@ export const colors = {
   onPrimarySoft: '#DBEAFE',
 
   focus: '#1D4ED8',
-} as const;
+};
+
+export type Palette = Record<keyof typeof lightColors, string>;
+
+/**
+ * Tema escuro: o azul de ação fica mais claro e o texto sobre ele fica escuro, para manter
+ * o contraste AA dos dois lados (botão e link).
+ */
+export const darkColors: Palette = {
+  background: '#0B1220',
+  surface: '#131C2E',
+  surfaceMuted: '#1C2740',
+  border: '#2C3A57',
+
+  text: '#F3F4F6',
+  textSecondary: '#AAB4C5',
+  textOnPrimary: '#0B1220',
+
+  primary: '#60A5FA',
+  primaryPressed: '#93C5FD',
+  primarySoft: '#1E3A5F',
+  onPrimarySoft: '#172554',
+
+  focus: '#93C5FD',
+};
+
+export type IconName = ComponentProps<typeof Ionicons>['name'];
+
+export interface StatusStyle {
+  background: string;
+  foreground: string;
+  icon: IconName;
+}
+
+export type StatusTone = 'ok' | 'attention' | 'serious' | 'neutral' | 'info' | 'simulated';
 
 /**
  * Cada estado tem cor de fundo, cor de texto/ícone, ícone (Ionicons) e rótulo próprio.
  * Os ícones são diferentes entre si: o estado nunca depende só da cor.
  */
-export const statusPalette = {
+export const lightStatus: Record<StatusTone, StatusStyle> = {
   ok: { background: '#DCFCE7', foreground: '#14532D', icon: 'checkmark-circle' },
   attention: { background: '#FEF3C7', foreground: '#78350F', icon: 'alert-circle' },
   serious: { background: '#FEE2E2', foreground: '#7F1D1D', icon: 'warning' },
   neutral: { background: '#E5E7EB', foreground: '#1F2937', icon: 'help-circle' },
   info: { background: '#DBEAFE', foreground: '#1E3A8A', icon: 'information-circle' },
   simulated: { background: '#EDE9FE', foreground: '#3B0764', icon: 'flask' },
-} as const;
+};
 
-export type StatusTone = keyof typeof statusPalette;
+export const darkStatus: Record<StatusTone, StatusStyle> = {
+  ok: { background: '#0F2E1C', foreground: '#86EFAC', icon: 'checkmark-circle' },
+  attention: { background: '#33250A', foreground: '#FCD34D', icon: 'alert-circle' },
+  serious: { background: '#3A1414', foreground: '#FCA5A5', icon: 'warning' },
+  neutral: { background: '#273244', foreground: '#E5E7EB', icon: 'help-circle' },
+  info: { background: '#13274A', foreground: '#93C5FD', icon: 'information-circle' },
+  simulated: { background: '#2A1B4D', foreground: '#DDD6FE', icon: 'flask' },
+};
 
 export const spacing = {
   xs: 4,
@@ -66,7 +110,15 @@ export const typography = {
 
 export type TypographyVariant = keyof typeof typography;
 
-export const shadows = {
+export interface CardShadow {
+  shadowColor: string;
+  shadowOpacity: number;
+  shadowRadius: number;
+  shadowOffset: { width: number; height: number };
+  elevation: number;
+}
+
+const lightShadows: { card: CardShadow } = {
   card: {
     shadowColor: '#0F172A',
     shadowOpacity: 0.06,
@@ -74,10 +126,42 @@ export const shadows = {
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
-} as const;
+};
 
 /** Área mínima de toque (Android recomenda 48 dp). Usamos 56 para os botões principais. */
 export const touch = {
   minSize: 48,
   buttonHeight: 56,
 } as const;
+
+/** Em fundo escuro a sombra quase não aparece; a borda do cartão faz a separação. */
+const darkShadows: { card: CardShadow } = {
+  card: {
+    shadowColor: '#000000',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+};
+
+export interface Theme {
+  scheme: 'light' | 'dark';
+  colors: Palette;
+  statusPalette: Record<StatusTone, StatusStyle>;
+  shadows: { card: CardShadow };
+}
+
+export const lightTheme: Theme = {
+  scheme: 'light',
+  colors: lightColors,
+  statusPalette: lightStatus,
+  shadows: lightShadows,
+};
+
+export const darkTheme: Theme = {
+  scheme: 'dark',
+  colors: darkColors,
+  statusPalette: darkStatus,
+  shadows: darkShadows,
+};

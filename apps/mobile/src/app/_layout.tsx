@@ -1,22 +1,36 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { ThemeProvider, useTheme } from '@/design-system/theme';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { ObdProvider } from '@/obd/ObdProvider';
 
+function ThemedStack() {
+  const { scheme, colors } = useTheme();
+  return (
+    <>
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Protected guard={__DEV__}>
+          <Stack.Screen name="dev-cenarios" />
+          <Stack.Screen name="dev-erro" />
+        </Stack.Protected>
+      </Stack>
+    </>
+  );
+}
+
 export default function RootLayout() {
   return (
-    <ObdProvider>
-      <HistoryProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Protected guard={__DEV__}>
-            <Stack.Screen name="dev-cenarios" />
-            <Stack.Screen name="dev-erro" />
-          </Stack.Protected>
-        </Stack>
-      </HistoryProvider>
-    </ObdProvider>
+    <ThemeProvider>
+      <ObdProvider>
+        <HistoryProvider>
+          <ThemedStack />
+        </HistoryProvider>
+      </ObdProvider>
+    </ThemeProvider>
   );
 }

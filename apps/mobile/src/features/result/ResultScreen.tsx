@@ -1,12 +1,13 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { Share, StyleSheet, View } from 'react-native';
+import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ReadingRow, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { colors, radius, spacing, statusPalette } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
 import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
@@ -31,6 +32,7 @@ function milText(mil: DiagnosticResult['mil']): string {
 }
 
 function Bullets({ items }: { items: readonly string[] }) {
+  const styles = useStyles();
   return (
     <View style={styles.bullets}>
       {items.map((item) => (
@@ -44,6 +46,8 @@ function Bullets({ items }: { items: readonly string[] }) {
 }
 
 export function ResultScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
@@ -109,6 +113,8 @@ export function ResultBody({
   onOpenFault: (code: string) => void;
   comparison?: Comparison | null;
 }) {
+  const { colors, statusPalette } = useTheme();
+  const styles = useStyles();
   const { assessment } = result;
   const severity = copy.severity[assessment.severity];
   const heroTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
@@ -280,7 +286,7 @@ export function ResultBody({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(({ colors }) => ({
   footer: { gap: spacing.sm },
   bullets: { gap: spacing.sm },
   bullet: { flexDirection: 'row', gap: spacing.sm },
@@ -300,4 +306,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));
