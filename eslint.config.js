@@ -16,9 +16,9 @@ module.exports = defineConfig([
   },
   expoConfig,
   {
-    files: ['packages/obd-core/**/*.ts'],
+    files: ['packages/obd-core/**/*.ts', 'packages/obd-sim/**/*.ts'],
     rules: {
-      // ADR 0003: o núcleo OBD não pode depender de React, React Native ou Expo.
+      // ADR 0003: núcleo e simulador não podem depender de React, React Native ou Expo.
       'no-restricted-imports': [
         'error',
         {
@@ -35,6 +35,25 @@ module.exports = defineConfig([
         },
       ],
       '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
+  {
+    files: ['apps/mobile/src/**/*.{ts,tsx}'],
+    ignores: ['apps/mobile/src/obd/createObdService.ts'],
+    rules: {
+      // ADR 0007: só a raiz de composição carrega o simulador (e só em desenvolvimento).
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^@carcheck/obd-sim($|/)',
+              message:
+                'O simulador só pode ser carregado por src/obd/createObdService.ts (ADR 0007).',
+            },
+          ],
+        },
+      ],
     },
   },
 ]);

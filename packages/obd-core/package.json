@@ -2,16 +2,17 @@
   "name": "@carcheck/obd-core",
   "version": "0.1.0",
   "private": true,
-  "description": "N\u00facleo OBD do CarCheck: TypeScript puro, sem depend\u00eancia de React, React Native ou Expo.",
+  "description": "Núcleo OBD do CarCheck: TypeScript puro, sem dependência de React, React Native ou Expo.",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "~5.1.2",
     "typescript": "~6.0.3",
     "vitest": "~5.1.2"
   }

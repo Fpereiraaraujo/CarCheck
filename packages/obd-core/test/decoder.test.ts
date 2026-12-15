@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  decodeDtcBytes,
+  decodeDtcs,
+  decodeMonitorStatus,
+  decodePid,
+  decodeSupportedPids,
+  familyFromDescription,
+  mergeDtcs,
+  parseAdapterVoltage,
+  parseFrames,
+  PID_SPECS,
+  type EcuMessage,
+} from '../src';
+
+const msgs = (
+  lines: string[],
+  headers = false,
+  family: 'CAN11' | 'CAN29' | 'LEGACY' | null = null,
+) => {
+  const r = parseFrames(lines, { headers, family });
+  if (!r.ok) throw new Error(r.reason);
+  return r.messages;
+};
+
+describe('valores de referência (SAE J1979)', () => {
+  it('41 0C 1A F8 → 1726 rpm', () => {
+    expect(decodePid(msgs(['41 0C 1A F8']), PID_SPECS.ENGINE_RPM)).toMatchObject({
+      status: 'OK',
+      value: 1726,
+    });
+  });
+  it('41 05 84 → 92 °C', () => {
+    expect(decodePid(msgs(['41 05 84']), PID_SPECS.COOLANT_TEMP)).toMatchObject({
+      status: 'OK',
+      value: 92,
+    });
+  });
+  it('41 0D 00 → 0 km/h, OK e medido', () => {
+    const r = decodePid(msgs(['41 0D 00']), PID_SPECS.VEHICLE_SPEED);
+    expect(r).toMatchObject({ status: 'OK', value: 0 });
+    expect(PID_SPECS.VEHICLE_SPEED.kind).toBe('MEASURED');
+  });
+  it('41 04 FF → 100 % (carga calculada)', () => {
+    expect(decodePid(msgs(['41 04 FF']), PID_SPECS.ENGINE_LOAD)).toMatchObject({ value: 100 });
+    expect(PID_SPECS.ENGINE_LOAD.kind).toBe('CALCULATED');
+  });
+  it('41 11 80 → 50,2 % (borboleta)', () => {
+    const r = decodePid(msgs(['41 11 80']), PID_SPECS.THROTTLE_POS);
+    expect(r.status === 'OK' && r.value).toBeCloseTo(50.196, 2);
+  });
+  it('41 42 37 14 → 14,1 V', () => {
+    expect(decodePid(msgs(['41 42 37 14']), PID_SPECS.CONTROL_MODULE_VOLTAGE)).toMatchObject({
+      value: 14.1,
+    });
+  });
+});
+
+describe('decodePid: nunca inventa valor', () => {
+  it('bytes faltando → INVALID', () => {
+    expect(decodePid(msgs(['41 0C 1A']), PID_SPECS.ENGINE_RPM).status).toBe('INVALID');
+  });
+  it('PID trocado → INVALID', () => {
+    expect(decodePid(msgs(['41 0D 00']), PID_SPECS.COOLANT_TEMP).status).toBe('INVALID');
+  });
+  it('negativa 7F 01 12 → UNSUPPORTED', () => {
+    expect(decodePid(msgs(['7F 01 12']), PID_SPECS.VEHICLE_SPEED).status).toBe('UNSUPPORTED');
+  });
+  it('várias centrais: prefere o motor (7E8)', () => {
+    const m = msgs(['7E9 03 41 05 78 AA AA AA AA', '7E8 03 41 05 84 00 00 00 00'], true, 'CAN11');
+    expect(decodePid(m, PID_SPECS.COOLANT_TEMP)).toMatchObject({ value: 92, ecu: '7E8' });
+  });
+});
+
+describe('tabela de PIDs suportados', () => {
+  it('0100 BE 3F A8 13', () => {
+    const s = decodeSupportedPids(msgs(['41 00 BE 3F A8 13']), 0x00)!;
+    expect([...s].sort((a, b) => a - b)).toEqual([
+      1, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 19, 21, 28, 31, 32,
+    ]);
+  });
+  it('resposta errada → null', () => {
+    expect(decodeSupportedPids(msgs(['41 20 00']), 0x00)).toBeNull();
+  });
+  it('união de várias centrais', () => {
+    const m: EcuMessage[] = [
+      { ecu: '7E8', data: [0x41, 0x00, 0x80, 0, 0, 0] },
+      { ecu: '7E9', data: [0x41, 0x00, 0x08, 0, 0, 0] },
+    ];
+    expect([...decodeSupportedPids(m, 0x00)!]).toEqual([1, 5]);
+  });
+});
+
+describe('status dos monitores (PID 01)', () => {
+  it('MIL acesa e 3 códigos', () => {
+    expect(decodeMonitorStatus(msgs(['41 01 83 07 E5 00']))).toMatchObject({
+      milOn: true,
+      dtcCount: 3,
+    });
+  });
+  it('MIL apagada', () => {
+    expect(decodeMonitorStatus(msgs(['41 01 00 07 E5 00']))).toMatchObject({
+      milOn: false,
+      dtcCount: 0,
+    });
+  });
+  it('curto → INVALID; negativa → UNSUPPORTED; outra coisa → INVALID', () => {
+    expect(decodeMonitorStatus(msgs(['41 01 83']))).toBe('INVALID');
+    expect(decodeMonitorStatus(msgs(['7F 01 12']))).toBe('UNSUPPORTED');
+    expect(decodeMonitorStatus(msgs(['41 05 84']))).toBe('INVALID');
+  });
+});
+
+describe('códigos de falha', () => {
+  it.each([
+    [0x01, 0x33, 'P0133'],
+    [0x03, 0x01, 'P0301'],
+    [0x44, 0x20, 'C0420'],
+    [0x91, 0x00, 'B1100'],
+    [0xc1, 0x00, 'U0100'],
+    [0x34, 0x20, 'P3420'],
+  ])('%i %i → %s', (h, l, code) => {
+    expect(decodeDtcBytes(h, l)).toBe(code);
+  });
+
+  it('CAN com byte de quantidade', () => {
+    expect(decodeDtcs(msgs(['43 02 03 01 04 20']), 'STORED', 'CAN')).toEqual({
+      status: 'OK',
+      codes: [
+        { code: 'P0301', ecu: null },
+        { code: 'P0420', ecu: null },
+      ],
+    });
+  });
+
+  it('CAN sem códigos', () => {
+    expect(decodeDtcs(msgs(['43 00']), 'STORED', 'CAN')).toEqual({ status: 'OK', codes: [] });
+  });
+
+  it('CAN com quantidade que não confere → INVALID', () => {
+    expect(decodeDtcs(msgs(['47 02 01 33']), 'PENDING', 'CAN').status).toBe('INVALID');
+  });
+
+  it('não CAN com preenchimento 0000, várias linhas', () => {
+    const m = msgs(
+      ['48 6B 10 43 01 71 04 20 00 00 9C', '48 6B 10 43 C1 00 00 00 00 00 C7'],
+      true,
+      'LEGACY',
+    );
+    expect(decodeDtcs(m, 'STORED', 'LEGACY')).toEqual({
+      status: 'OK',
+      codes: [
+        { code: 'P0171', ecu: '10' },
+        { code: 'P0420', ecu: '10' },
+        { code: 'U0100', ecu: '10' },
+      ],
+    });
+  });
+
+  it('negativa 7F 0A 11 → UNSUPPORTED; serviço errado → INVALID', () => {
+    expect(decodeDtcs(msgs(['7F 0A 11']), 'PERMANENT', 'CAN').status).toBe('UNSUPPORTED');
+    expect(decodeDtcs(msgs(['47 00']), 'STORED', 'CAN').status).toBe('INVALID');
+  });
+
+  it('legado com pares ímpares → INVALID', () => {
+    expect(decodeDtcs(msgs(['43 01 71 04 20']), 'STORED', 'LEGACY').status).toBe('OK');
+    expect(decodeDtcs(msgs(['43 01 71 04']), 'STORED', 'LEGACY').status).toBe('INVALID');
+  });
+
+  it('mergeDtcs junta estados do mesmo código e separa centrais', () => {
+    expect(
+      mergeDtcs({
+        STORED: [{ code: 'P0420', ecu: '7E8' }],
+        PERMANENT: [
+          { code: 'P0420', ecu: '7E8' },
+          { code: 'P0420', ecu: '7E9' },
+        ],
+      }),
+    ).toEqual([
+      { code: 'P0420', system: 'P', states: ['STORED', 'PERMANENT'], ecu: '7E8' },
+      { code: 'P0420', system: 'P', states: ['PERMANENT'], ecu: '7E9' },
+    ]);
+  });
+});
+
+describe('parseFrames', () => {
+  it('CAN 11 bits com cabeçalhos, quadro único com preenchimento', () => {
+    expect(msgs(['7E8 06 41 00 BE 3F A8 13 00'], true, 'CAN11')).toEqual([
+      { ecu: '7E8', data: [0x41, 0x00, 0xbe, 0x3f, 0xa8, 0x13] },
+    ]);
+  });
+
+  it('CAN multi-quadro (ISO-TP) com duas centrais intercaladas', () => {
+    const m = msgs(
+      ['7E8 10 08 43 03 03 00 01 71', '7E9 03 43 01 07 00 AA AA AA', '7E8 21 04 20 00 00 00 00 00'],
+      true,
+      'CAN11',
+    );
+    expect(m).toEqual([
+      { ecu: '7E8', data: [0x43, 0x03, 0x03, 0x00, 0x01, 0x71, 0x04, 0x20] },
+      { ecu: '7E9', data: [0x43, 0x01, 0x07] },
+    ]);
+  });
+
+  it('CAN 29 bits', () => {
+    expect(msgs(['18DAF110 03 41 05 84 00 00 00 00'], true, 'CAN29')).toEqual([
+      { ecu: '18DAF110', data: [0x41, 0x05, 0x84] },
+    ]);
+  });
+
+  it('sem cabeçalhos, formato 0:/1: do ELM327', () => {
+    expect(msgs(['008', '0: 43 03 03 00 01 71', '1: 04 20 00 00 00 00 00'])).toEqual([
+      { ecu: null, data: [0x43, 0x03, 0x03, 0x00, 0x01, 0x71, 0x04, 0x20] },
+    ]);
+  });
+
+  it('adivinha a família sem ATDP', () => {
+    expect(msgs(['7E8 03 41 05 84'], true, null)[0]?.ecu).toBe('7E8');
+    expect(msgs(['18DAF110 03 41 05 84 00 00'], true, null)[0]?.ecu).toBe('18DAF110');
+  });
+
+  it.each([
+    [['7E8 04 41 0C 1A F'], true, 'CAN11'],
+    [['7E8'], true, 'CAN11'],
+    [['7E8 07 41'], true, 'CAN11'],
+    [['7E8 21 00 00'], true, 'CAN11'],
+    [['7E8 10 0A 43 03 03 00 01 71'], true, 'CAN11'],
+    [['7E8 30 00 00'], true, 'CAN11'],
+    [['48 6B 10 41 0C 1A F8 00'], true, 'LEGACY'],
+    [['48 6B'], true, 'LEGACY'],
+    [['ZZ'], false, null],
+    [['00A', '0: 43 03'], false, null],
+    [['00A', '0: 4G'], false, null],
+    [[], false, null],
+  ] as const)('rejeita %j', (lines, headers, family) => {
+    expect(parseFrames([...lines], { headers, family }).ok).toBe(false);
+  });
+
+  it('família pela descrição do ATDP', () => {
+    expect(familyFromDescription('ISO 15765-4 (CAN 11/500)')).toBe('CAN11');
+    expect(familyFromDescription('ISO 15765-4 (CAN 29/500)')).toBe('CAN29');
+    expect(familyFromDescription('ISO 9141-2')).toBe('LEGACY');
+    expect(familyFromDescription('SAE J1850 PWM')).toBe('LEGACY');
+    expect(familyFromDescription('???')).toBeNull();
+    expect(familyFromDescription(null)).toBeNull();
+  });
+});
+
+describe('ATRV', () => {
+  it('lê a tensão', () => {
+    expect(parseAdapterVoltage(['12.6V'])).toBe(12.6);
+    expect(parseAdapterVoltage(['14V'])).toBe(14);
+    expect(parseAdapterVoltage(['?'])).toBeNull();
+  });
+});

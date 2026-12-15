@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Card, Screen } from '@/design-system/components';
 import { colors, radius, spacing, touch } from '@/design-system/tokens';
-import { DEMO_SCENARIOS } from '@/obd/demo/scenarios';
 import { useDemoScenario, useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
@@ -20,13 +19,13 @@ export function DevScenariosScreen() {
   const demo = useDemoScenario();
   // Fora do desenvolvimento não há demonstração: a tela não existe nem por link direto.
   if (!demo) return <Redirect href="/" />;
-  const { scenarioId, setScenario } = demo;
+  const { scenarioId, setScenario, scenarios } = demo;
 
   return (
     <Screen title={copy.devScenarios.title} origin={state.origin} onBack={goBack}>
       <AppText color={colors.textSecondary}>{copy.devScenarios.intro}</AppText>
       <Card>
-        {DEMO_SCENARIOS.map((scenario) => {
+        {scenarios.map((scenario) => {
           const selected = scenario.id === scenarioId;
           return (
             <Pressable

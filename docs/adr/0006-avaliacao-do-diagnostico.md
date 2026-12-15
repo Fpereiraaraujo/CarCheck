@@ -24,7 +24,7 @@ O M1 tinha um desfecho único (`NO_FAULTS_FOUND`, `ATTENTION`, `PARTIAL`, `INCON
 ### Dimensões do resultado (`DiagnosticAssessment`)
 
 - **Gravidade** (`severity`), o que foi encontrado:
-  - `ATTENTION`: algum código lido, ou luz de injeção acesa (`milOnWithoutCodes` sinaliza luz acesa sem código).
+  - `ATTENTION`: algum código lido, ou luz de injeção acesa. Luz acesa sem código lido tem dois casos distintos: `milOnWithoutCodes` (modos 03 e 07 responderam vazio) e `milOnCodesUnread` (03 ou 07 não concluído, por exemplo cancelado antes; não se sabe se há códigos). O texto nunca diz "o carro não informou códigos" no segundo caso.
   - `NO_CODES_DETECTED`: modos 03 e 07 respondidos sem códigos e luz não acesa.
   - `UNKNOWN`: nada encontrado, mas 03 ou 07 não foram respondidos.
   - `POTENTIALLY_SERIOUS`: reservado; nenhuma regra o emite até o catálogo revisado (M4).

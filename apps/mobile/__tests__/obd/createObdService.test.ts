@@ -1,5 +1,10 @@
-import { createObdService, isDemoAllowed } from '@/obd/createObdService';
-import { DemoObdService } from '@/obd/demo/DemoObdService';
+import {
+  createObdService,
+  createSimulatedObdService,
+  isDemoAllowed,
+  listDemoScenarios,
+} from '@/obd/createObdService';
+import { SessionObdService } from '@/obd/SessionObdService';
 import { UnavailableObdService } from '@/obd/UnavailableObdService';
 
 describe('escolha do serviço OBD', () => {
@@ -8,21 +13,34 @@ describe('escolha do serviço OBD', () => {
     expect(isDemoAllowed({ isDev: false })).toBe(false);
   });
 
-  it('em desenvolvimento usa a demonstração, marcada como DEMO/SIMULATED', () => {
-    const service = createObdService({ isDev: true }, 'no-faults');
-    expect(service).toBeInstanceOf(DemoObdService);
+  it('em desenvolvimento usa a sessão real do núcleo sobre o simulador, marcada DEMO/SIMULATED', () => {
+    const service = createObdService({ isDev: true }, 'sem-falhas');
+    expect(service).toBeInstanceOf(SessionObdService);
     expect(service.getState()).toMatchObject({ mode: 'DEMO', origin: 'SIMULATED' });
     service.dispose();
   });
 
   it('fora do desenvolvimento nunca usa a demonstração', () => {
-    const service = createObdService({ isDev: false }, 'misfire');
+    const service = createObdService({ isDev: false }, 'falha-combustao');
     expect(service).toBeInstanceOf(UnavailableObdService);
     expect(service.getState().mode).toBe('UNAVAILABLE');
+    expect(listDemoScenarios({ isDev: false })).toEqual([]);
+  });
+
+  it('o simulador recusa ser criado fora do desenvolvimento', () => {
+    expect(() => createSimulatedObdService({ isDev: false }, 'sem-falhas')).toThrow(
+      /desenvolvimento/,
+    );
+  });
+
+  it('lista os cenários do simulador em desenvolvimento', () => {
+    const ids = listDemoScenarios({ isDev: true }).map((s) => s.id);
+    expect(ids).toContain('sem-falhas');
+    expect(ids.length).toBeGreaterThanOrEqual(20);
   });
 
   it('serviço indisponível nunca gera resultado, nem pedindo diagnóstico direto', () => {
-    const service = createObdService({ isDev: false }, 'misfire');
+    const service = createObdService({ isDev: false }, 'falha-combustao');
     service.startScan();
     expect(service.getState().connection).toEqual({
       step: 'ERROR',

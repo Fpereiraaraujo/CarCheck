@@ -1,0 +1,236 @@
+import { decodeSupportedPids } from '../decoder/obd';
+import { familyFromDescription, parseFrames } from '../decoder/frames';
+import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
+import { CommandQueue } from '../elm327/queue';
+import { runDiagnostic, type EngineOutcome } from '../diagnostic/engine';
+import type {
+  AdapterProfile,
+  ConnectionErrorCode,
+  ConnectionState,
+  DeviceCandidate,
+  DiagnosticProgress,
+  EcuRequestId,
+} from '../model/types';
+import { CommandPolicy, ECU_REQUESTS } from '../policy/commands';
+import {
+  errorCodeOf,
+  type CancelToken,
+  type Clock,
+  type Transport,
+  type Unsubscribe,
+} from '../transport/types';
+
+interface ReadyContext {
+  profile: AdapterProfile;
+  profileReadAt: number;
+  protocolDescription: string | null;
+  supportedPids: Set<number>;
+}
+
+/**
+ * Sessão OBD (plano técnico, seção 7.7): conexão em etapas que não pulam umas às outras
+ * e verificação. A origem dos dados vem do transporte.
+ */
+export class ObdSession {
+  private current: ConnectionState = { step: 'IDLE' };
+  private readonly listeners = new Set<(s: ConnectionState) => void>();
+  private devices: DeviceCandidate[] = [];
+  private queue: CommandQueue | null = null;
+  private protocol: Elm327Protocol | null = null;
+  private ready: ReadyContext | null = null;
+  private busy = false;
+  private readonly offTransport: Unsubscribe;
+
+  constructor(
+    private readonly transport: Transport,
+    private readonly clock: Clock,
+    private readonly timeouts: ProtocolTimeouts = DEFAULT_TIMEOUTS,
+  ) {
+    this.offTransport = transport.onStateChange((state) => {
+      if (
+        state === 'DISCONNECTED' &&
+        this.current.step !== 'IDLE' &&
+        this.current.step !== 'ERROR' &&
+        !this.busy
+      ) {
+        this.fail('CONNECTION_LOST');
+      }
+    });
+  }
+
+  get origin() {
+    return this.transport.origin;
+  }
+
+  state(): ConnectionState {
+    return this.current;
+  }
+
+  subscribe(listener: (s: ConnectionState) => void): Unsubscribe {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  async scan(): Promise<DeviceCandidate[]> {
+    this.set({ step: 'SCANNING' });
+    try {
+      this.devices = await this.transport.scan();
+    } catch (error) {
+      this.fail(errorCodeOf(error, 'NO_DEVICE_FOUND'));
+      return [];
+    }
+    if (this.devices.length === 0) this.fail('NO_DEVICE_FOUND');
+    else this.set({ step: 'DEVICE_FOUND', devices: this.devices });
+    return this.devices;
+  }
+
+  async connect(deviceId: string, token: CancelToken): Promise<ConnectionState> {
+    const device = this.devices.find((d) => d.id === deviceId);
+    if (!device) return this.fail('NO_DEVICE_FOUND');
+    this.busy = true;
+    try {
+      try {
+        await this.transport.connect(deviceId);
+      } catch (error) {
+        return this.fail(errorCodeOf(error, 'ADAPTER_INCOMPATIBLE'));
+      }
+      if (token.cancelled) return this.abortConnect();
+      this.set({ step: 'LINK_CONNECTED', device });
+
+      this.queue?.close();
+      this.queue = new CommandQueue(this.transport, this.clock, this.timeouts.commandMs);
+      this.protocol = new Elm327Protocol(this.queue, this.timeouts);
+
+      const init = await this.protocol.initialize(token);
+      if (!init.ok) return init.code === 'CANCELLED' ? this.abortConnect() : this.fail(init.code);
+      const profileReadAt = this.clock.now();
+      this.set({ step: 'ADAPTER_RESPONDING', device, adapter: init.profile });
+
+      // Primeiro pedido à central: o adaptador procura o protocolo.
+      const first = await this.protocol.request(
+        CommandPolicy.ecu('PIDS_01_20'),
+        token,
+        this.timeouts.searchMs,
+      );
+      if (first.kind === 'CANCELLED') return this.abortConnect();
+      if (first.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
+      if (first.kind === 'TIMEOUT') return this.fail('TIMEOUT');
+      if (first.reply.kind !== 'DATA') return this.fail('VEHICLE_NOT_RESPONDING');
+
+      const description = await this.protocol.describeProtocol(token);
+      if (description.kind === 'CANCELLED') return this.abortConnect();
+      if (description.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
+      const protocolDescription = description.kind === 'DESCRIPTION' ? description.text : null;
+      const profile: AdapterProfile = {
+        ...init.profile,
+        supportsProtocolDescription: protocolDescription !== null,
+      };
+      const family = familyFromDescription(protocolDescription);
+      const frames = parseFrames(first.reply.lines, { headers: profile.headersEnabled, family });
+      const supported = frames.ok ? decodeSupportedPids(frames.messages, 0x00) : null;
+      if (!supported) return this.fail('VEHICLE_NOT_RESPONDING');
+      this.set({ step: 'ECU_RESPONDING', device, protocol: protocolDescription });
+
+      // Tabelas seguintes, só se a anterior disser que existem.
+      for (const [base, request] of [
+        [0x20, 'PIDS_21_40'],
+        [0x40, 'PIDS_41_60'],
+      ] as const) {
+        if (!supported.has(base)) break;
+        const r = await this.protocol.request(CommandPolicy.ecu(request), token);
+        if (r.kind === 'CANCELLED') return this.abortConnect();
+        if (r.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
+        if (r.kind !== 'REPLY' || r.reply.kind !== 'DATA') break;
+        const parsed = parseFrames(r.reply.lines, { headers: profile.headersEnabled, family });
+        const more = parsed.ok ? decodeSupportedPids(parsed.messages, base) : null;
+        if (!more) break;
+        for (const pid of more) supported.add(pid);
+      }
+
+      this.ready = { profile, profileReadAt, protocolDescription, supportedPids: supported };
+      return this.set({
+        step: 'READY',
+        device,
+        capabilities: {
+          protocol: protocolDescription,
+          supportedRequests: supportedRequests(supported),
+        },
+      });
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async runDiagnostic(
+    token: CancelToken,
+    onProgress: (p: DiagnosticProgress) => void,
+  ): Promise<EngineOutcome | null> {
+    if (this.current.step !== 'READY' || !this.ready || !this.protocol) return null;
+    this.busy = true;
+    try {
+      const outcome = await runDiagnostic(
+        {
+          protocol: this.protocol,
+          clock: this.clock,
+          origin: this.transport.origin,
+          ...this.ready,
+        },
+        token,
+        onProgress,
+      );
+      if (outcome.error) this.fail(outcome.error);
+      return outcome;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Desconecta e volta ao início, mantendo os assinantes. */
+  async disconnect(): Promise<void> {
+    this.queue?.close();
+    this.queue = null;
+    this.ready = null;
+    await this.transport.disconnect();
+    this.set({ step: 'IDLE' });
+  }
+
+  async close(): Promise<void> {
+    this.queue?.close();
+    this.queue = null;
+    this.ready = null;
+    this.offTransport();
+    await this.transport.disconnect();
+    this.set({ step: 'IDLE' });
+    this.listeners.clear();
+  }
+
+  private abortConnect(): ConnectionState {
+    this.queue?.close();
+    this.queue = null;
+    void this.transport.disconnect();
+    return this.set({ step: 'IDLE' });
+  }
+
+  private fail(code: ConnectionErrorCode): ConnectionState {
+    this.ready = null;
+    return this.set({ step: 'ERROR', code, recoverable: code !== 'TRANSPORT_UNAVAILABLE' });
+  }
+
+  private set(state: ConnectionState): ConnectionState {
+    this.current = state;
+    for (const listener of this.listeners) listener(state);
+    return state;
+  }
+}
+
+const PID_REQUESTS: [EcuRequestId, number][] = (
+  Object.entries(ECU_REQUESTS) as [EcuRequestId, string][]
+)
+  .filter(([, text]) => text.startsWith('01') && text !== '0100')
+  .map(([id, text]) => [id, Number.parseInt(text.slice(2), 16)]);
+
+function supportedRequests(supported: ReadonlySet<number>): EcuRequestId[] {
+  const ids: EcuRequestId[] = ['PIDS_01_20'];
+  for (const [id, pid] of PID_REQUESTS) if (supported.has(pid)) ids.push(id);
+  return [...ids, 'STORED_DTCS', 'PENDING_DTCS', 'PERMANENT_DTCS'];
+}

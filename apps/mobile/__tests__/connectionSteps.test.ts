@@ -8,7 +8,13 @@ describe('etapas da conexão', () => {
       stepsFor({
         step: 'ADAPTER_RESPONDING',
         device,
-        adapter: { reportedId: null, supportsVoltage: false },
+        adapter: {
+          reportedId: null,
+          supportsVoltage: false,
+          voltage: null,
+          headersEnabled: true,
+          supportsProtocolDescription: true,
+        },
       }).map((s) => s.state),
     ).toEqual(['done', 'done', 'done', 'current', 'pending']);
   });

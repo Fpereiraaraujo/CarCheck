@@ -1,9 +1,55 @@
 export { parseHexBytes } from './decoder/hex';
 export { decodeCoolantTemperature, decodeEngineRpm } from './decoder/pids';
 export {
+  decodeDtcBytes,
+  decodeDtcs,
+  decodeMonitorStatus,
+  decodePid,
+  decodeSupportedPids,
+  mergeDtcs,
+  parseAdapterVoltage,
+  PID_SPECS,
+} from './decoder/obd';
+export {
+  familyFromDescription,
+  parseFrames,
+  type EcuMessage,
+  type ProtocolFamily,
+} from './decoder/frames';
+export {
   assessDiagnostic,
   FAULT_QUERIES,
   isConcluded,
   type AssessmentInput,
 } from './diagnostic/assessment';
+export {
+  DIAGNOSTIC_PLAN,
+  RULES_VERSION,
+  runDiagnostic,
+  type EngineOutcome,
+} from './diagnostic/engine';
+export { cleanFrame, ResponseFramer } from './elm327/framer';
+export { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from './elm327/protocol';
+export { CommandQueue, type QueueResult } from './elm327/queue';
+export { classifyReply, type AdapterReply } from './elm327/response';
+export {
+  ADAPTER_COMMANDS,
+  CommandPolicy,
+  ECU_REQUESTS,
+  ForbiddenCommandError,
+  type AdapterCommandId,
+  type AllowedCommand,
+  type AllowedText,
+} from './policy/commands';
+export { ObdSession } from './session/ObdSession';
+export {
+  CancelToken,
+  errorCodeOf,
+  TransportError,
+  type Cancel,
+  type Clock,
+  type Transport,
+  type TransportState,
+  type Unsubscribe,
+} from './transport/types';
 export type * from './model/types';

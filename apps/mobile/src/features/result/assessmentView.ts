@@ -25,7 +25,11 @@ export function assessmentBadges(a: DiagnosticAssessment): AssessmentBadge[] {
   const badges: AssessmentBadge[] = [
     { tone: severityTone, label: copy.severity[a.severity].label },
   ];
-  if (a.completeness !== 'COMPLETE') {
+  // "Não foi possível concluir" já diz o mesmo que "Leitura inconclusiva": um selo só.
+  if (
+    a.completeness !== 'COMPLETE' &&
+    !(a.severity === 'UNKNOWN' && a.completeness === 'INCONCLUSIVE')
+  ) {
     badges.push({ tone: 'neutral', label: copy.completeness[a.completeness].label });
   }
   if (a.execution !== 'COMPLETED') {
@@ -35,11 +39,15 @@ export function assessmentBadges(a: DiagnosticAssessment): AssessmentBadge[] {
 }
 
 export function assessmentSummary(a: DiagnosticAssessment): string {
-  return a.milOnWithoutCodes ? copy.milOnWithoutCodes : copy.severity[a.severity].summary;
+  if (a.milOnWithoutCodes) return copy.milOnWithoutCodes;
+  if (a.milOnCodesUnread) return copy.milOnCodesUnread;
+  return copy.severity[a.severity].summary;
 }
 
-export function nextStepsFor(a: DiagnosticAssessment): string[] {
+export function nextStepsFor(a: DiagnosticAssessment, codeCount: number): string[] {
   const steps = [...copy.nextSteps[a.severity]];
+  // Sem código na tela, "mostre os códigos abaixo" não faz sentido.
+  if (a.severity === 'ATTENTION' && codeCount === 0) steps[0] = copy.nextStepMilWithoutCodes;
   if (a.completeness !== 'COMPLETE' && a.severity !== 'UNKNOWN')
     steps.push(copy.nextStepIncomplete);
   return steps;

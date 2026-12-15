@@ -68,12 +68,20 @@ export interface DeviceCandidate {
 }
 
 export interface AdapterProfile {
-  /** Identificação reportada pelo adaptador (ATI). Clones podem mentir: é só informativo. */
+  /** Identificação reportada pelo adaptador (ATZ/ATI). Clones podem mentir: é só informativo. */
   reportedId: string | null;
+  /** O adaptador entende ATRV (tensão no pino 16 da porta OBD2, ou seja, da bateria). */
   supportsVoltage: boolean;
+  /** Tensão lida pelo ATRV na conexão, em volts; null se não suportado. */
+  voltage: number | null;
+  /** O adaptador aceitou ATH1: dá para separar respostas de várias centrais. */
+  headersEnabled: boolean;
+  /** O adaptador entende ATDP (descrição do protocolo). */
+  supportsProtocolDescription: boolean;
 }
 
 export interface VehicleCapabilities {
+  /** Descrição do protocolo (ATDP), ex.: "ISO 15765-4 (CAN 11/500)". */
   protocol: string | null;
   supportedRequests: EcuRequestId[];
 }
@@ -114,10 +122,18 @@ export type ConnectionStep = ConnectionState['step'];
  * - TIMEOUT: nem o adaptador respondeu dentro do prazo.
  * - INVALID: veio algo que não conseguimos interpretar com segurança.
  * - NOT_RUN: planejada, mas não executada (cancelamento ou queda de conexão).
- * NO_DATA, TIMEOUT, INVALID e NOT_RUN são "indisponível": nunca significam "sem códigos".
+ * - BUS_ERROR: o adaptador relatou erro no barramento do carro.
+ * NO_DATA, TIMEOUT, INVALID, BUS_ERROR e NOT_RUN são "indisponível": nunca significam "sem códigos".
  */
 export type QueryStatus =
-  'ANSWERED' | 'UNSUPPORTED' | 'NO_DATA' | 'TIMEOUT' | 'INVALID' | 'NOT_RUN';
+  | 'ANSWERED'
+  | 'UNSUPPORTED'
+  | 'NO_DATA'
+  | 'TIMEOUT'
+  | 'INVALID'
+  /** Erro de barramento relatado pelo adaptador (ex.: `CAN ERROR`, `BUS INIT: ...ERROR`). */
+  | 'BUS_ERROR'
+  | 'NOT_RUN';
 
 /** O que foi encontrado. Não diz nada sobre o que deixou de ser lido (isso é `completeness`). */
 export type Severity =
@@ -147,8 +163,13 @@ export interface DiagnosticAssessment {
   execution: ExecutionStatus;
   /** Consultas de falha planejadas que não foram concluídas, com o motivo. */
   incomplete: { request: EcuRequestId; status: QueryStatus }[];
-  /** Luz de injeção acesa sem nenhum código lido: precisa de mensagem própria. */
+  /** Luz de injeção acesa e modos 03 e 07 respondidos sem nenhum código. */
   milOnWithoutCodes: boolean;
+  /**
+   * Luz de injeção acesa, nenhum código lido e o modo 03 ou o 07 não concluído (cancelado,
+   * sem resposta...). Diferente do caso acima: aqui não se sabe se há códigos.
+   */
+  milOnCodesUnread: boolean;
 }
 
 /**
@@ -175,6 +196,8 @@ export interface DiagnosticResult {
   mil: Reading<{ on: boolean; dtcCount: number }>;
   dtcs: TroubleCode[];
   readings: Partial<Record<EcuRequestId, Reading<number>>>;
+  /** Tensão na porta OBD2 lida pelo adaptador (ATRV), não pela central. */
+  batteryVoltage: Reading<number>;
   limitations: LimitationCode[];
 }
 

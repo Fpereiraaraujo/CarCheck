@@ -6,17 +6,25 @@ import { ObdProvider } from '@/obd/ObdProvider';
 
 /** Relativo à pasta do app (o Jest roda a partir de apps/mobile). */
 const APP_DIR = './src/app';
+const DEVICE = 'OBDII (simulado)';
 
 /**
- * Relógio falso do Jest: executa todos os passos agendados da demonstração sem esperar tempo
- * real e sem depender da duração de cada passo. Os passos param sozinhos onde a demonstração
- * espera uma ação do usuário (escolher aparelho, começar a verificação).
+ * Relógio falso do Jest. A sessão do núcleo encadeia promessas e timers (latência do
+ * simulador, timeouts dos comandos), então o relógio avança em passos curtos, deixando as
+ * promessas resolverem entre um passo e outro, até a tela esperada aparecer.
  */
-async function runPendingSteps() {
-  await act(async () => {
-    jest.runAllTimers();
-  });
+async function advanceUntil(done: () => boolean, maxMs = 60_000) {
+  for (let elapsed = 0; elapsed <= maxMs; elapsed += 25) {
+    if (done()) return;
+    await act(async () => {
+      jest.advanceTimersByTime(25);
+    });
+  }
+  throw new Error(`condição não atingida em ${maxMs} ms simulados`);
 }
+
+const visible = (text: string) => () => screen.queryByText(text) !== null;
+const button = (name: string) => () => screen.queryByRole('button', { name }) !== null;
 
 /** Toca no "Voltar" da tela do topo (as telas de baixo continuam montadas na pilha). */
 async function pressBack() {
@@ -24,14 +32,14 @@ async function pressBack() {
   await fireEvent.press(buttons[buttons.length - 1]!);
 }
 
-async function connectAndRun() {
+async function connectAndRun(router: { getPathname(): string }) {
   await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
   await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
-  await runPendingSteps();
-  await fireEvent.press(screen.getByRole('button', { name: 'OBDII (simulado)' }));
-  await runPendingSteps();
+  await advanceUntil(button(DEVICE));
+  await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
+  await advanceUntil(button(copy.connection.startCheck));
   await fireEvent.press(screen.getByRole('button', { name: copy.connection.startCheck }));
-  await runPendingSteps();
+  await advanceUntil(() => router.getPathname() === '/resultado');
 }
 
 describe('fluxo principal (demonstração)', () => {
@@ -51,18 +59,16 @@ describe('fluxo principal (demonstração)', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
     expect(screen.getByText(copy.connection.scanning)).toBeTruthy();
 
-    await runPendingSteps();
-    await fireEvent.press(screen.getByRole('button', { name: 'OBDII (simulado)' }));
-    await runPendingSteps();
-    expect(screen.getByText(copy.connection.readyTitle)).toBeTruthy();
+    await advanceUntil(button(DEVICE));
+    await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
+    await advanceUntil(visible(copy.connection.readyTitle));
 
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.startCheck }));
     expect(router.getPathname()).toBe('/diagnostico');
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     expect(screen.getByText(copy.diagnostic.keepParked)).toBeTruthy();
 
-    await runPendingSteps();
-    expect(router.getPathname()).toBe('/resultado');
+    await advanceUntil(() => router.getPathname() === '/resultado');
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     expect(screen.getByText(copy.severity.NO_CODES_DETECTED.title)).toBeTruthy();
     expect(screen.queryByTestId(/^completeness-/)).toBeNull();
@@ -80,7 +86,7 @@ describe('fluxo principal (demonstração)', () => {
     await pressBack();
     expect(router.getPathname()).toBe('/');
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
-    await connectAndRun();
+    await connectAndRun(router);
 
     expect(screen.getByText(copy.severity.ATTENTION.title)).toBeTruthy();
     expect(screen.getByLabelText(copy.completeness.PARTIAL.label)).toBeTruthy();
@@ -105,8 +111,7 @@ describe('fluxo principal (demonstração)', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
-    await runPendingSteps();
-    expect(screen.getByText(copy.problems.NO_DEVICE_FOUND.title)).toBeTruthy();
+    await advanceUntil(visible(copy.problems.NO_DEVICE_FOUND.title));
     expect(screen.getByRole('button', { name: copy.problems.NO_DEVICE_FOUND.action })).toBeTruthy();
   });
 });
@@ -135,9 +140,8 @@ describe('build sem demonstração (produção antes do M3)', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
-    await runPendingSteps();
-    expect(screen.getByText(copy.problems.TRANSPORT_UNAVAILABLE.title)).toBeTruthy();
-    expect(screen.queryByText('OBDII (simulado)')).toBeNull();
+    await advanceUntil(visible(copy.problems.TRANSPORT_UNAVAILABLE.title));
+    expect(screen.queryByText(DEVICE)).toBeNull();
   });
 
   it('cenários de demonstração não abrem nem por link direto', async () => {

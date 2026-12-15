@@ -11,7 +11,14 @@ import { useObd } from '@/obd/ObdProvider';
 import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 
-const READING_ORDER = ['COOLANT_TEMP', 'ENGINE_RPM', 'CONTROL_MODULE_VOLTAGE'] as const;
+const READING_ORDER = [
+  'COOLANT_TEMP',
+  'ENGINE_RPM',
+  'VEHICLE_SPEED',
+  'ENGINE_LOAD',
+  'THROTTLE_POS',
+  'CONTROL_MODULE_VOLTAGE',
+] as const;
 
 function milText(mil: DiagnosticResult['mil']): string {
   if (mil.status !== 'OK') return copy.result.milUnknown;
@@ -162,7 +169,7 @@ export function ResultScreen() {
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.result.nextStepsTitle}
         </AppText>
-        <Bullets items={nextStepsFor(assessment)} />
+        <Bullets items={nextStepsFor(assessment, result.dtcs.length)} />
       </Card>
 
       <Card>
@@ -176,6 +183,7 @@ export function ResultScreen() {
             <ReadingRow key={request} label={label} reading={reading} />
           ) : null;
         })}
+        <ReadingRow label={copy.result.batteryVoltage} reading={result.batteryVoltage} />
       </Card>
 
       <Card>

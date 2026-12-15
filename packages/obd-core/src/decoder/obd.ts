@@ -1,0 +1,220 @@
+import type { DtcState, TroubleCode, Unit, ValueKind } from '../model/types';
+import type { EcuMessage } from './frames';
+
+/**
+ * Decodificação dos modos 01, 03, 07 e 0A. Fórmulas da SAE J1979 / ISO 15031-5
+ * (fontes em docs/hardware/elm327-comandos.md). Nenhuma função inventa valor: resposta que
+ * não confere vira INVALID.
+ */
+
+export const NEGATIVE_RESPONSE = 0x7f;
+
+export interface PidSpec {
+  pid: number;
+  length: number;
+  unit: Unit;
+  kind: ValueKind;
+  decode: (bytes: number[]) => number;
+}
+
+const a = (b: number[]) => b[0] ?? 0;
+const ab = (b: number[]) => 256 * (b[0] ?? 0) + (b[1] ?? 0);
+
+/** PIDs do modo 01 na allowlist (ADR 0004). */
+export const PID_SPECS = {
+  /** 0x04 Carga calculada do motor: A × 100 / 255 (%). */
+  ENGINE_LOAD: {
+    pid: 0x04,
+    length: 1,
+    unit: 'percent',
+    kind: 'CALCULATED',
+    decode: (b) => (a(b) * 100) / 255,
+  },
+  /** 0x05 Temperatura do líquido de arrefecimento: A − 40 (°C). */
+  COOLANT_TEMP: {
+    pid: 0x05,
+    length: 1,
+    unit: 'celsius',
+    kind: 'MEASURED',
+    decode: (b) => a(b) - 40,
+  },
+  /** 0x0C Rotação do motor: (256A + B) / 4 (rpm). */
+  ENGINE_RPM: { pid: 0x0c, length: 2, unit: 'rpm', kind: 'MEASURED', decode: (b) => ab(b) / 4 },
+  /** 0x0D Velocidade do veículo: A (km/h). */
+  VEHICLE_SPEED: { pid: 0x0d, length: 1, unit: 'km/h', kind: 'MEASURED', decode: a },
+  /** 0x11 Posição absoluta da borboleta: A × 100 / 255 (%). */
+  THROTTLE_POS: {
+    pid: 0x11,
+    length: 1,
+    unit: 'percent',
+    kind: 'MEASURED',
+    decode: (b) => (a(b) * 100) / 255,
+  },
+  /** 0x42 Tensão do módulo de controle: (256A + B) / 1000 (V). */
+  CONTROL_MODULE_VOLTAGE: {
+    pid: 0x42,
+    length: 2,
+    unit: 'volt',
+    kind: 'MEASURED',
+    decode: (b) => ab(b) / 1000,
+  },
+} as const satisfies Record<string, PidSpec>;
+
+export type PidReading =
+  | { status: 'OK'; value: number; ecu: string | null; raw: string }
+  | { status: 'UNSUPPORTED' | 'INVALID'; ecu: string | null; detail: string };
+
+const hex = (bytes: number[]) =>
+  bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+
+function isNegative(message: EcuMessage, service: number): boolean {
+  return message.data[0] === NEGATIVE_RESPONSE && message.data[1] === service;
+}
+
+/**
+ * Escolhe a resposta da central do motor quando várias respondem: 7E8 (CAN 11 bits),
+ * 18DAF110 (CAN 29 bits) ou 10 (legado). Senão, a primeira.
+ */
+function preferEngine<T extends { ecu: string | null }>(items: T[]): T | undefined {
+  return items.find((i) => i.ecu === '7E8' || i.ecu === '18DAF110' || i.ecu === '10') ?? items[0];
+}
+
+export function decodePid(messages: EcuMessage[], spec: PidSpec): PidReading {
+  const positives = messages.filter((m) => m.data[0] === 0x41 && m.data[1] === spec.pid);
+  const chosen = preferEngine(positives);
+  if (chosen) {
+    if (chosen.data.length < 2 + spec.length) {
+      return { status: 'INVALID', ecu: chosen.ecu, detail: `faltam bytes: ${hex(chosen.data)}` };
+    }
+    const value = spec.decode(chosen.data.slice(2, 2 + spec.length));
+    return { status: 'OK', value, ecu: chosen.ecu, raw: hex(chosen.data) };
+  }
+  const negative = messages.find((m) => isNegative(m, 0x01));
+  if (negative) {
+    return { status: 'UNSUPPORTED', ecu: negative.ecu, detail: `negativa ${hex(negative.data)}` };
+  }
+  return { status: 'INVALID', ecu: messages[0]?.ecu ?? null, detail: 'PID não confere' };
+}
+
+/** Tabela de PIDs suportados (0100/0120/0140): cada bit liga um PID, do mais alto para o mais baixo. */
+export function decodeSupportedPids(messages: EcuMessage[], basePid: number): Set<number> | null {
+  const positives = messages.filter(
+    (m) => m.data[0] === 0x41 && m.data[1] === basePid && m.data.length >= 6,
+  );
+  if (positives.length === 0) return null;
+  const supported = new Set<number>();
+  for (const m of positives) {
+    for (let byteIndex = 0; byteIndex < 4; byteIndex++) {
+      const byte = m.data[2 + byteIndex] ?? 0;
+      for (let bit = 0; bit < 8; bit++) {
+        if (byte & (0x80 >> bit)) supported.add(basePid + byteIndex * 8 + bit + 1);
+      }
+    }
+  }
+  return supported;
+}
+
+export interface MonitorStatus {
+  milOn: boolean;
+  dtcCount: number;
+  ecu: string | null;
+  raw: string;
+}
+
+/** PID 0x01: bit 7 de A = luz de injeção (MIL); bits 0–6 = quantidade de códigos confirmados. */
+export function decodeMonitorStatus(
+  messages: EcuMessage[],
+): MonitorStatus | 'UNSUPPORTED' | 'INVALID' {
+  const positives = messages.filter((m) => m.data[0] === 0x41 && m.data[1] === 0x01);
+  if (positives.length === 0) {
+    return messages.some((m) => isNegative(m, 0x01)) ? 'UNSUPPORTED' : 'INVALID';
+  }
+  if (positives.some((m) => m.data.length < 6)) return 'INVALID';
+  // MIL acesa se qualquer central disser que está acesa; códigos somados.
+  const milOn = positives.some((m) => ((m.data[2] ?? 0) & 0x80) !== 0);
+  const dtcCount = positives.reduce((n, m) => n + ((m.data[2] ?? 0) & 0x7f), 0);
+  const chosen = preferEngine(positives);
+  return { milOn, dtcCount, ecu: chosen?.ecu ?? null, raw: hex(chosen?.data ?? []) };
+}
+
+const SYSTEMS = ['P', 'C', 'B', 'U'] as const;
+
+/** Dois bytes → código: 2 bits de sistema, 2 bits do 1º dígito, 3 dígitos hexadecimais. */
+export function decodeDtcBytes(high: number, low: number): string {
+  const system = SYSTEMS[(high >> 6) & 0x03] ?? 'P';
+  const first = (high >> 4) & 0x03;
+  const rest = ((high & 0x0f) << 8) | low;
+  return `${system}${first}${rest.toString(16).toUpperCase().padStart(3, '0')}`;
+}
+
+export type DtcDecode =
+  | { status: 'OK'; codes: { code: string; ecu: string | null }[] }
+  | { status: 'UNSUPPORTED' | 'INVALID'; detail: string };
+
+const DTC_SERVICES: Record<DtcState, number> = { STORED: 0x03, PENDING: 0x07, PERMANENT: 0x0a };
+
+/**
+ * Modos 03/07/0A. CAN: [0x43, quantidade, pares...]. Legado: [0x43, pares...] com 3 pares por
+ * linha e preenchimento 0000. Cada central é decodificada separadamente.
+ */
+export function decodeDtcs(
+  messages: EcuMessage[],
+  state: DtcState,
+  family: 'CAN' | 'LEGACY',
+): DtcDecode {
+  const service = DTC_SERVICES[state];
+  const positives = messages.filter((m) => m.data[0] === service + 0x40);
+  if (positives.length === 0) {
+    if (messages.some((m) => isNegative(m, service))) {
+      return { status: 'UNSUPPORTED', detail: 'resposta negativa' };
+    }
+    return { status: 'INVALID', detail: 'serviço não confere' };
+  }
+  const codes: { code: string; ecu: string | null }[] = [];
+  for (const m of positives) {
+    let pairs: number[];
+    if (family === 'CAN') {
+      const count = m.data[1];
+      if (count === undefined || m.data.length < 2 + count * 2) {
+        return { status: 'INVALID', detail: `quantidade não confere: ${hex(m.data)}` };
+      }
+      pairs = m.data.slice(2, 2 + count * 2);
+    } else {
+      pairs = m.data.slice(1);
+      if (pairs.length % 2 !== 0)
+        return { status: 'INVALID', detail: `pares ímpares: ${hex(m.data)}` };
+    }
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+      const high = pairs[i] ?? 0;
+      const low = pairs[i + 1] ?? 0;
+      if (high === 0 && low === 0) continue; // preenchimento
+      codes.push({ code: decodeDtcBytes(high, low), ecu: m.ecu });
+    }
+  }
+  return { status: 'OK', codes };
+}
+
+/** Junta os códigos dos três modos, um item por código + central, com todos os estados. */
+export function mergeDtcs(
+  byState: Partial<Record<DtcState, { code: string; ecu: string | null }[]>>,
+): TroubleCode[] {
+  const merged = new Map<string, TroubleCode>();
+  for (const state of ['STORED', 'PENDING', 'PERMANENT'] as const) {
+    for (const { code, ecu } of byState[state] ?? []) {
+      const key = `${ecu ?? '-'}:${code}`;
+      const existing = merged.get(key);
+      if (existing) {
+        if (!existing.states.includes(state)) existing.states.push(state);
+      } else {
+        merged.set(key, { code, system: code[0] as TroubleCode['system'], states: [state], ecu });
+      }
+    }
+  }
+  return [...merged.values()];
+}
+
+/** ATRV: "12.6V" → 12.6. Qualquer outra coisa → null. */
+export function parseAdapterVoltage(lines: string[]): number | null {
+  const match = /^(\d{1,2}(?:\.\d{1,2})?)\s*V$/i.exec(lines[0] ?? '');
+  return match ? Number(match[1]) : null;
+}

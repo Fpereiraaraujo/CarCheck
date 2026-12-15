@@ -1,0 +1,456 @@
+import type { SimEcu, SimScenario } from '../src/scenario';
+
+/**
+ * Cenários do simulador (plano técnico, seção 10.2). Veículos e valores fictícios;
+ * nenhum dado vem de carro real ou de outro projeto.
+ */
+
+const ADAPTER: SimScenario['adapter'] = {
+  identity: 'ELM327 v1.5',
+  understandsHeaders: true,
+  understandsRv: true,
+  understandsDp: true,
+  voltage: 14.1,
+};
+
+const CAN = { reachable: true, family: 'CAN11', description: 'ISO 15765-4 (CAN 11/500)' } as const;
+
+/** Central do motor de referência: 850 rpm, 92 °C, parado, 14,1 V. */
+function engine(overrides: Partial<SimEcu> = {}): SimEcu {
+  return {
+    address: '7E8',
+    supportedPids: [0x01, 0x04, 0x05, 0x0c, 0x0d, 0x11, 0x42],
+    values: { 0x04: 20, 0x05: 92, 0x0c: 850, 0x0d: 0, 0x11: 15, 0x42: 14.1 },
+    dtcs: { stored: [], pending: [], permanent: [] },
+    ...overrides,
+  };
+}
+
+const TIMING = { latencyMs: 60, chunkDelayMs: 2, searchingMs: 800 };
+
+export const SCENARIOS: SimScenario[] = [
+  {
+    id: 'sem-falhas',
+    label: 'Sem falhas',
+    description: 'Caminho feliz: 850 rpm, 92 °C, 0 km/h, ATRV 14,1 V.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'falha-combustao',
+    label: 'Falha de combustão (P0301)',
+    description: 'Modo 03 com P0301 e luz de injeção acesa.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ milOn: true, dtcs: { stored: ['P0301'], pending: [], permanent: [] } })],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'multiplos-codigos',
+    label: 'Vários códigos',
+    description: 'P0300, P0171 e P0420 no modo 03 (resposta CAN em vários quadros).',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({
+          milOn: true,
+          dtcs: { stored: ['P0300', 'P0171', 'P0420'], pending: [], permanent: [] },
+        }),
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'pendente',
+    label: 'Falha pendente (P0133)',
+    description: 'P0133 só no modo 07.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ dtcs: { stored: [], pending: ['P0133'], permanent: [] } })],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'permanente',
+    label: 'Falha permanente (P0420)',
+    description: 'P0420 nos modos 03 e 0A.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({ milOn: true, dtcs: { stored: ['P0420'], pending: [], permanent: ['P0420'] } }),
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'sem-modo-0a',
+    label: 'Carro sem falhas permanentes (modo 0A)',
+    description:
+      'O modo 0A recebe resposta negativa 7F 0A 11: limitação registrada, leitura completa.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ dtcs: { stored: [], pending: [], permanent: 'NEGATIVE' } })],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'sensores-variaveis',
+    label: 'Sensores variando',
+    description: 'Temperatura, rotação e tensão mudam com o tempo.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({
+          values: {
+            0x04: 20,
+            0x05: (t) => Math.min(92, 40 + t / 200),
+            0x0c: (t) => 800 + 100 * Math.sin(t / 500),
+            0x0d: 0,
+            0x11: 15,
+            0x42: (t) => 13.8 + 0.4 * Math.sin(t / 700),
+          },
+        }),
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'sensores-indisponiveis',
+    label: 'Sensores indisponíveis',
+    description: 'PIDs 0x42 e 0x11 fora da tabela de suportados: leituras UNSUPPORTED, nunca zero.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine({ supportedPids: [0x01, 0x04, 0x05, 0x0c, 0x0d] })] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'duas-ecus',
+    label: 'Motor e câmbio respondendo',
+    description:
+      'Duas centrais respondem ao mesmo pedido (cabeçalhos ligados): P0301 no motor, P0700 no câmbio.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({ milOn: true, dtcs: { stored: ['P0301'], pending: [], permanent: [] } }),
+        {
+          address: '7E9',
+          supportedPids: [0x01, 0x05],
+          values: { 0x05: 80 },
+          dtcs: { stored: ['P0700'], pending: [], permanent: [] },
+        },
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'legado-iso9141',
+    label: 'Protocolo antigo (ISO 9141)',
+    description:
+      'Carro não CAN: códigos em grupos de 3 com preenchimento 0000; modo 0A sem resposta.',
+    adapter: ADAPTER,
+    vehicle: {
+      reachable: true,
+      family: 'LEGACY',
+      description: 'ISO 9141-2',
+      ecus: [
+        engine({
+          address: '10',
+          milOn: true,
+          dtcs: { stored: ['P0171', 'P0420'], pending: [], permanent: 'NO_DATA' },
+        }),
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'PARTIAL',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'codigo-e-parcial',
+    label: 'Código encontrado + leitura parcial',
+    description:
+      'P0301 no modo 03 e o modo 07 sem resposta (NO DATA): atenção e leitura incompleta juntas.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ milOn: true, dtcs: { stored: ['P0301'], pending: [], permanent: [] } })],
+    },
+    faults: [{ command: '07', fault: { kind: 'NO_DATA' } }],
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'PARTIAL',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'luz-sem-codigos',
+    label: 'Luz acesa sem códigos',
+    description: 'Luz de injeção acesa, modos 03 e 07 vazios.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine({ milOn: true })] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'adaptador-mudo',
+    label: 'Scanner não responde',
+    description: 'Nada responde ao ATZ nem ao ATI.',
+    adapter: { ...ADAPTER, silent: true },
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: TIMING,
+    expected: { connection: 'ADAPTER_NOT_RESPONDING' },
+  },
+  {
+    id: 'ecu-sem-resposta',
+    label: 'Carro não responde',
+    description: 'Comandos AT ok; 0100 responde UNABLE TO CONNECT (ignição desligada).',
+    adapter: ADAPTER,
+    vehicle: { reachable: false, reply: 'UNABLE TO CONNECT' },
+    transport: TIMING,
+    expected: { connection: 'VEHICLE_NOT_RESPONDING' },
+  },
+  {
+    id: 'can-error',
+    label: 'Erro no barramento',
+    description: 'CAN ERROR intermitente no modo 07.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    faults: [{ command: '07', fault: { kind: 'CAN_ERROR' } }],
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'UNKNOWN',
+      completeness: 'PARTIAL',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'fragmentado',
+    label: 'Respostas em pedaços',
+    description: 'Toda resposta chega em pedaços de 1 a 5 bytes: resultado igual ao sem-falhas.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: { ...TIMING, chunk: [1, 5], seed: 42 },
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'malformado',
+    label: 'Respostas malformadas',
+    description: 'Hex ímpar, PID trocado e bytes faltando: leituras INVALID, modo 07 inválido.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    faults: [
+      { command: '010C', fault: { kind: 'RAW', lines: ['7E8 04 41 0C 1A F'] } },
+      { command: '0105', fault: { kind: 'RAW', lines: ['7E8 03 41 0D 00 00 00 00'] } },
+      { command: '0104', fault: { kind: 'RAW', lines: ['7E8 02 41 04 00 00 00 00'] } },
+      { command: '07', fault: { kind: 'RAW', lines: ['7E8 03 47 02 01 00 00 00'] } },
+    ],
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'UNKNOWN',
+      completeness: 'PARTIAL',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'timeout-e-atraso',
+    label: 'Resposta atrasada',
+    description:
+      'A temperatura responde depois do prazo: TIMEOUT, sem contaminar a consulta seguinte.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    faults: [{ command: '0105', fault: { kind: 'LATE', delayMs: 1800 } }],
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'desconexao',
+    label: 'Conexão cai durante a leitura',
+    description: 'O link cai no meio da resposta do modo 03.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    faults: [{ command: '03', fault: { kind: 'DISCONNECT' } }],
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'UNKNOWN',
+      completeness: 'INCONCLUSIVE',
+      execution: 'FAILED',
+      diagnosticError: 'CONNECTION_LOST',
+    },
+  },
+  {
+    id: 'cancelamento',
+    label: 'Cancelamento no 3º comando',
+    description: 'O usuário cancela ao começar a 3ª consulta.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'UNKNOWN',
+      completeness: 'INCONCLUSIVE',
+      execution: 'CANCELLED',
+      cancelAtQuery: 3,
+    },
+  },
+  {
+    id: 'clone-limitado',
+    label: 'Clone limitado',
+    description:
+      'ATH1, ATRV e ATDP respondem "?": a sessão segue sem cabeçalhos e registra as limitações.',
+    adapter: {
+      ...ADAPTER,
+      identity: 'ELM327 v2.1',
+      understandsHeaders: false,
+      understandsRv: false,
+      understandsDp: false,
+    },
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ milOn: true, dtcs: { stored: ['P0301'], pending: [], permanent: [] } })],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'negativa',
+    label: 'Resposta negativa',
+    description: 'O PID 0x0D, mesmo declarado, recebe 7F 01 12: leitura UNSUPPORTED.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine({ negativePids: [0x0d] })] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'bluetooth-desligado',
+    label: 'Bluetooth desligado',
+    description: 'A busca falha porque o Bluetooth está desligado.',
+    scan: { error: 'BLUETOOTH_OFF' },
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: TIMING,
+    expected: { connection: 'BLUETOOTH_OFF' },
+  },
+  {
+    id: 'permissao-negada',
+    label: 'Permissão negada',
+    description: 'A busca falha porque a permissão de Bluetooth foi negada.',
+    scan: { error: 'PERMISSION_DENIED' },
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: TIMING,
+    expected: { connection: 'PERMISSION_DENIED' },
+  },
+  {
+    id: 'sem-scanner',
+    label: 'Scanner não encontrado',
+    description: 'A busca não encontra nenhum aparelho.',
+    scan: { devices: [] },
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: TIMING,
+    expected: { connection: 'NO_DEVICE_FOUND' },
+  },
+];
+
+export const DEFAULT_SCENARIO_ID = 'sem-falhas';
+
+export function findScenario(id: string): SimScenario {
+  const scenario = SCENARIOS.find((s) => s.id === id);
+  if (!scenario) throw new Error(`Cenário desconhecido: ${id}`);
+  return scenario;
+}

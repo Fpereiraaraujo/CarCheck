@@ -55,10 +55,11 @@ export function assessDiagnostic(input: AssessmentInput): DiagnosticAssessment {
   const answered = (r: EcuRequestId) => statusOf(input, r) === 'ANSWERED';
   const milOn = input.mil.status === 'OK' && input.mil.value.on;
   const hasCodes = input.dtcs.length > 0;
+  const codesAnswered = answered('STORED_DTCS') && answered('PENDING_DTCS');
 
   let severity: Severity;
   if (hasCodes || milOn) severity = 'ATTENTION';
-  else if (answered('STORED_DTCS') && answered('PENDING_DTCS')) severity = 'NO_CODES_DETECTED';
+  else if (codesAnswered) severity = 'NO_CODES_DETECTED';
   else severity = 'UNKNOWN';
 
   let completeness: Completeness;
@@ -71,6 +72,7 @@ export function assessDiagnostic(input: AssessmentInput): DiagnosticAssessment {
     completeness,
     execution: input.execution,
     incomplete,
-    milOnWithoutCodes: milOn && !hasCodes,
+    milOnWithoutCodes: milOn && !hasCodes && codesAnswered,
+    milOnCodesUnread: milOn && !hasCodes && !codesAnswered,
   };
 }

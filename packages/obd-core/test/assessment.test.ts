@@ -45,6 +45,7 @@ describe('assessDiagnostic: semântica de cada consulta', () => {
       execution: 'COMPLETED',
       incomplete: [],
       milOnWithoutCodes: false,
+      milOnCodesUnread: false,
     });
   });
 
@@ -135,7 +136,8 @@ describe('assessDiagnostic: gravidade e completude são independentes', () => {
     expect(r).toMatchObject({
       severity: 'ATTENTION',
       completeness: 'INCONCLUSIVE',
-      milOnWithoutCodes: true,
+      milOnWithoutCodes: false,
+      milOnCodesUnread: true,
     });
   });
 
@@ -145,6 +147,23 @@ describe('assessDiagnostic: gravidade e completude são independentes', () => {
       severity: 'ATTENTION',
       completeness: 'COMPLETE',
       milOnWithoutCodes: true,
+      milOnCodesUnread: false,
+    });
+  });
+
+  it('cancelado depois da luz e antes dos códigos → não diz que o carro não informou códigos', () => {
+    const r = assessDiagnostic(
+      input(
+        { STORED_DTCS: 'NOT_RUN', PENDING_DTCS: 'NOT_RUN', PERMANENT_DTCS: 'NOT_RUN' },
+        { mil: milOn, execution: 'CANCELLED' },
+      ),
+    );
+    expect(r).toMatchObject({
+      severity: 'ATTENTION',
+      completeness: 'INCONCLUSIVE',
+      execution: 'CANCELLED',
+      milOnWithoutCodes: false,
+      milOnCodesUnread: true,
     });
   });
 

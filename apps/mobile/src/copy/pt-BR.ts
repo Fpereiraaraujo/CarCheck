@@ -150,6 +150,8 @@ export const copy = {
 
   milOnWithoutCodes:
     'A luz de injeção está acesa, mas o carro não informou nenhum código. Leve a um mecânico de confiança.',
+  milOnCodesUnread:
+    'A luz de injeção está acesa, e os códigos de falha não chegaram a ser lidos. Leve a um mecânico de confiança.',
 
   /** Completude: quanto foi lido. Só aparece quando não está completa. */
   completeness: {
@@ -159,7 +161,7 @@ export const copy = {
     },
     INCONCLUSIVE: {
       label: 'Leitura inconclusiva',
-      body: 'O carro não respondeu às consultas de códigos de falha.',
+      body: 'As consultas de códigos de falha não foram concluídas. Veja abaixo o motivo de cada uma.',
     },
   } satisfies Record<Exclude<Completeness, 'COMPLETE'>, { label: string; body: string }>,
 
@@ -178,6 +180,7 @@ export const copy = {
     NO_DATA: 'Sem resposta do carro',
     TIMEOUT: 'Tempo esgotado',
     INVALID: 'Resposta que não conseguimos entender',
+    BUS_ERROR: 'Erro de comunicação no carro',
     NOT_RUN: 'Não chegou a ser feita',
   } satisfies Record<QueryStatus, string>,
 
@@ -208,6 +211,9 @@ export const copy = {
     ],
   } satisfies Record<Severity, string[]>,
   nextStepIncomplete: 'Tente verificar de novo para ler o que ficou de fora.',
+  /** Substitui o primeiro passo de "Atenção" quando nenhum código foi lido (só a luz acesa). */
+  nextStepMilWithoutCodes:
+    'Leve o carro a um mecânico de confiança: a luz acesa indica que a central do motor percebeu algo, mesmo sem código aqui.',
 
   result: {
     screenTitle: 'Resultado',
@@ -219,8 +225,12 @@ export const copy = {
     readings: {
       COOLANT_TEMP: 'Temperatura do motor',
       ENGINE_RPM: 'Rotação do motor',
-      CONTROL_MODULE_VOLTAGE: 'Tensão elétrica',
+      VEHICLE_SPEED: 'Velocidade',
+      ENGINE_LOAD: 'Carga do motor',
+      THROTTLE_POS: 'Acelerador',
+      CONTROL_MODULE_VOLTAGE: 'Tensão da central do motor',
     } as Partial<Record<EcuRequestId, string>>,
+    batteryVoltage: 'Tensão da bateria (medida pelo scanner)',
     incompleteTitle: 'O que não foi concluído',
     queriedTitle: 'O que foi consultado',
     queriedSystems: 'Motor e emissões (padrão OBD2)',

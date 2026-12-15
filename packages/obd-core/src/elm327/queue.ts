@@ -1,0 +1,152 @@
+import { CommandPolicy, type AllowedCommand } from '../policy/commands';
+import type { Cancel, CancelToken, Clock, Transport, Unsubscribe } from '../transport/types';
+import { cleanFrame, ResponseFramer } from './framer';
+
+export type QueueResult =
+  | { status: 'FRAME'; lines: string[] }
+  | { status: 'TIMEOUT' }
+  | { status: 'CANCELLED' }
+  | { status: 'DISCONNECTED' };
+
+export interface SendOptions {
+  timeoutMs: number;
+  signal?: CancelToken;
+}
+
+interface InFlight {
+  command: AllowedCommand;
+  finish: (result: QueueResult) => void;
+}
+
+const encoder = (text: string): Uint8Array => {
+  const bytes = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0x7f;
+  return bytes;
+};
+
+/**
+ * Fila de comandos: um por vez, com timeout, cancelamento e descarte de resposta atrasada.
+ *
+ * - Antes de escrever, confere o texto exato contra a allowlist (ADR 0004).
+ * - Se o prazo acaba sem `>`, devolve TIMEOUT e entra em "dreno": a próxima resposta que
+ *   chegar (a atrasada) é descartada. O próximo comando espera o dreno terminar ou o prazo
+ *   de carência acabar, e então limpa o buffer. Assim bytes atrasados nunca entram na
+ *   resposta do comando seguinte.
+ * - Com o sinal abortado, nada mais é escrito.
+ */
+export class CommandQueue {
+  private readonly framer = new ResponseFramer();
+  private inFlight: InFlight | null = null;
+  private draining: { until: number; release: (() => void) | null } | null = null;
+  private tail: Promise<unknown> = Promise.resolve();
+  private connected = true;
+  private readonly unsubscribe: Unsubscribe[];
+
+  constructor(
+    private readonly transport: Transport,
+    private readonly clock: Clock,
+    private readonly drainGraceMs = 1000,
+  ) {
+    this.unsubscribe = [
+      transport.onData((chunk) => this.onData(chunk)),
+      transport.onStateChange((state) => {
+        if (state === 'DISCONNECTED') this.onDisconnected();
+      }),
+    ];
+  }
+
+  send(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
+    const run = this.tail.then(() => this.execute(command, options));
+    this.tail = run.catch(() => undefined);
+    return run;
+  }
+
+  close(): void {
+    for (const off of this.unsubscribe) off();
+    this.onDisconnected();
+  }
+
+  private async execute(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
+    if (options.signal?.cancelled) return { status: 'CANCELLED' };
+    if (!this.connected) return { status: 'DISCONNECTED' };
+    await this.waitForDrain();
+    if (options.signal?.cancelled) return { status: 'CANCELLED' };
+    if (!this.connected) return { status: 'DISCONNECTED' };
+
+    CommandPolicy.assertAllowedLine(command.text);
+
+    return new Promise<QueueResult>((resolve) => {
+      let settled = false;
+      let cancelTimer: Cancel = () => undefined;
+      let offCancel: () => void = () => undefined;
+      const finish = (result: QueueResult, expectLate = false) => {
+        if (settled) return;
+        settled = true;
+        cancelTimer();
+        offCancel();
+        this.inFlight = null;
+        if (expectLate) this.startDrain();
+        resolve(result);
+      };
+      this.inFlight = { command, finish };
+      cancelTimer = this.clock.schedule(options.timeoutMs, () =>
+        finish({ status: 'TIMEOUT' }, true),
+      );
+      if (options.signal) {
+        offCancel = options.signal.onCancel(() => finish({ status: 'CANCELLED' }, true));
+      }
+      this.transport.write(encoder(`${command.text}\r`)).catch(() => {
+        finish({ status: 'DISCONNECTED' });
+      });
+    });
+  }
+
+  private onData(chunk: Uint8Array): void {
+    for (const raw of this.framer.push(chunk)) {
+      if (this.draining) {
+        this.endDrain();
+        continue;
+      }
+      const current = this.inFlight;
+      if (!current) continue; // resposta sem pedido: descartada
+      current.finish({ status: 'FRAME', lines: cleanFrame(raw, current.command.text) });
+    }
+  }
+
+  private startDrain(): void {
+    this.draining = { until: this.clock.now() + this.drainGraceMs, release: null };
+  }
+
+  private endDrain(): void {
+    const release = this.draining?.release;
+    this.draining = null;
+    release?.();
+  }
+
+  private waitForDrain(): Promise<void> {
+    const drain = this.draining;
+    if (!drain) return Promise.resolve();
+    const remaining = drain.until - this.clock.now();
+    return new Promise<void>((resolve) => {
+      const cancel = this.clock.schedule(Math.max(remaining, 0), () => {
+        // A resposta atrasada não veio: descarta qualquer resto e segue.
+        if (this.draining === drain) {
+          this.draining = null;
+          this.framer.reset();
+        }
+        resolve();
+      });
+      drain.release = () => {
+        cancel();
+        this.framer.reset();
+        resolve();
+      };
+    });
+  }
+
+  private onDisconnected(): void {
+    this.connected = false;
+    this.inFlight?.finish({ status: 'DISCONNECTED' });
+    this.endDrain();
+  }
+}

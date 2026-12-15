@@ -1,0 +1,87 @@
+import type {
+  Completeness,
+  ConnectionErrorCode,
+  DeviceCandidate,
+  ExecutionStatus,
+  ProtocolFamily,
+  Severity,
+} from '@carcheck/obd-core';
+
+/** Valor fixo em unidade de engenharia, ou curva em função do tempo (ms desde a conexão). */
+export type SimValue = number | ((tMs: number) => number);
+
+export interface SimEcu {
+  /** Endereço de resposta: '7E8' (motor), '7E9' (câmbio), '18DAF110', ou '10' no legado. */
+  address: string;
+  /** PIDs do modo 01 que a central declara suportar (sem contar 00/20/40, derivados daqui). */
+  supportedPids: number[];
+  values: Partial<Record<number, SimValue>>;
+  milOn?: boolean;
+  dtcs: {
+    stored: string[];
+    pending: string[];
+    /** 'NEGATIVE' = responde 7F 0A 11; 'NO_DATA' = não responde ao modo 0A. */
+    permanent: string[] | 'NEGATIVE' | 'NO_DATA';
+  };
+  /** PIDs que, mesmo declarados, recebem resposta negativa 7F 01 12. */
+  negativePids?: number[];
+}
+
+export type SimFault =
+  | { kind: 'NO_DATA' }
+  | { kind: 'CAN_ERROR' }
+  | { kind: 'QUESTION' }
+  /** Linhas brutas no lugar da resposta (para respostas malformadas). */
+  | { kind: 'RAW'; lines: string[] }
+  /** Nada responde. */
+  | { kind: 'SILENT' }
+  /** Responde, mas depois do prazo do comando. */
+  | { kind: 'LATE'; delayMs: number }
+  /** Entrega parte da resposta e derruba o link. */
+  | { kind: 'DISCONNECT' };
+
+export interface SimScenario {
+  id: string;
+  label: string;
+  description: string;
+  scan?: { error?: ConnectionErrorCode; devices?: DeviceCandidate[] };
+  adapter: {
+    identity: string;
+    /** Não responde a nada (adaptador mudo). */
+    silent?: boolean;
+    understandsHeaders: boolean;
+    understandsRv: boolean;
+    understandsDp: boolean;
+    voltage: number;
+  };
+  vehicle:
+    | { reachable: true; family: ProtocolFamily; description: string; ecus: SimEcu[] }
+    | { reachable: false; reply: 'UNABLE TO CONNECT' | 'NO DATA' };
+  /** Falhas por comando exato (ex.: '07'). `times` limita quantas vezes acontece. */
+  faults?: { command: string; fault: SimFault; times?: number }[];
+  transport?: {
+    /** Tamanho mínimo e máximo de cada pedaço entregue, em bytes. */
+    chunk?: [number, number];
+    latencyMs?: number;
+    chunkDelayMs?: number;
+    /** Demora extra do primeiro pedido à central ("SEARCHING..."). */
+    searchingMs?: number;
+    seed?: number;
+  };
+  /** Resultado esperado: usado pelos testes de integração. */
+  expected: {
+    connection: 'READY' | ConnectionErrorCode;
+    severity?: Severity;
+    completeness?: Completeness;
+    execution?: ExecutionStatus;
+    /** O teste cancela ao começar esta consulta (1 = primeira). */
+    cancelAtQuery?: number;
+    /** Após o diagnóstico, a conexão termina em erro com este código. */
+    diagnosticError?: ConnectionErrorCode;
+  };
+}
+
+export const DEFAULT_DEVICES: DeviceCandidate[] = [
+  { id: 'sim-obdii', name: 'OBDII (simulado)' },
+  { id: 'sim-fone', name: 'Fone de ouvido (simulado)' },
+];

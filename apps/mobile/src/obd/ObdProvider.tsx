@@ -9,13 +9,21 @@ import {
   type ReactNode,
 } from 'react';
 
-import { createObdService, isDemoAllowed } from './createObdService';
-import { DEFAULT_SCENARIO_ID } from './demo/scenarios';
+import {
+  createObdService,
+  DEFAULT_DEMO_SCENARIO,
+  isDemoAllowed,
+  listDemoScenarios,
+} from './createObdService';
 import type { ObdService, ObdViewState } from './ObdService';
 
 interface ObdContextValue {
   service: ObdService;
-  demo: { scenarioId: string; setScenario: (id: string) => void } | null;
+  demo: {
+    scenarioId: string;
+    setScenario: (id: string) => void;
+    scenarios: { id: string; label: string }[];
+  } | null;
 }
 
 const ObdContext = createContext<ObdContextValue | null>(null);
@@ -33,7 +41,7 @@ export function ObdProvider({
   service?: ObdService;
   isDev?: boolean;
 }) {
-  const [scenarioId, setScenarioId] = useState(DEFAULT_SCENARIO_ID);
+  const [scenarioId, setScenarioId] = useState(DEFAULT_DEMO_SCENARIO);
   const service = useMemo(
     () => injected ?? createObdService({ isDev }, scenarioId),
     [injected, isDev, scenarioId],
@@ -41,9 +49,10 @@ export function ObdProvider({
   useEffect(() => () => service.dispose(), [service]);
   const setScenario = useCallback((id: string) => setScenarioId(id), []);
   const demoAllowed = isDemoAllowed({ isDev });
+  const scenarios = useMemo(() => listDemoScenarios({ isDev }), [isDev]);
   const value = useMemo<ObdContextValue>(
-    () => ({ service, demo: demoAllowed ? { scenarioId, setScenario } : null }),
-    [service, demoAllowed, scenarioId, setScenario],
+    () => ({ service, demo: demoAllowed ? { scenarioId, setScenario, scenarios } : null }),
+    [service, demoAllowed, scenarioId, setScenario, scenarios],
   );
   return <ObdContext.Provider value={value}>{children}</ObdContext.Provider>;
 }
