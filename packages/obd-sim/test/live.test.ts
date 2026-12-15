@@ -27,6 +27,15 @@ describe('dados ao vivo', () => {
     assertAllWritesAllowed(transport.writtenLines);
   });
 
+  it('cenário sem-velocidade: para antes de ler qualquer outro PID', async () => {
+    const { clock, transport, session } = await ready('sem-velocidade');
+    const before = transport.writtenLines.length;
+    const out = await clock.drive(session.readLive(new CancelToken()));
+    expect(out?.stop).toBe('SPEED_UNAVAILABLE');
+    expect(transport.writtenLines.slice(before)).toEqual([]); // 0D não suportado: nem pergunta
+    expect(session.state().step).toBe('READY');
+  });
+
   it('sensor que não responde vira status, nunca zero', async () => {
     const { clock, session } = await ready('sensores-indisponiveis');
     const out = await clock.drive(session.readLive(new CancelToken()));

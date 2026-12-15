@@ -220,6 +220,21 @@ export const SCENARIOS: SimScenario[] = [
     },
   },
   {
+    id: 'sem-velocidade',
+    label: 'Velocidade indisponível',
+    description:
+      'A central não informa a velocidade (sem PID 0D): a verificação funciona, mas os dados ao vivo não começam.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine({ supportedPids: [0x01, 0x04, 0x05, 0x0c, 0x11, 0x42] })] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
     id: 'legado-iso9141',
     label: 'Protocolo antigo (ISO 9141)',
     description:
