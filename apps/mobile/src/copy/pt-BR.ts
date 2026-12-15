@@ -419,7 +419,62 @@ export const copy = {
         q: 'Funciona sem internet?',
         a: 'Sim. A verificação funciona sem internet.',
       },
+      {
+        q: 'Posso apagar a luz de injeção pelo app?',
+        a: 'Não. O CarCheck só lê. Apagar o código não conserta o problema, e a luz volta se a causa continuar. Quem deve apagar é o mecânico, depois do reparo.',
+      },
+      {
+        q: 'Por que o app não lê ABS, airbag ou câmbio?',
+        a: 'Esta versão lê só o padrão OBD2 do motor e das emissões, que é igual entre as marcas. Os outros módulos usam comandos próprios de cada fabricante.',
+      },
     ],
+    guideTitle: 'Como fazer uma verificação',
+    guide: [
+      'Estacione, puxe o freio de mão e deixe o câmbio em P (ou ponto morto).',
+      'Encaixe o scanner na porta OBD2, embaixo do painel.',
+      'Vire a chave até a ignição (o painel acende). Não precisa ligar o motor.',
+      'No app, toque em "Verificar meu carro" e escolha o scanner na lista.',
+      'Espere a leitura terminar e veja o resultado. Se quiser, compartilhe com o seu mecânico.',
+    ],
+    scannerTitle: 'Que scanner usar?',
+    scannerBody:
+      'Um scanner OBD2 do tipo ELM327 com Bluetooth LE (BLE, às vezes chamado de "Bluetooth 4.0"). Os modelos que pedem PIN para parear nas configurações do Android são Bluetooth clássico e ainda não funcionam com o app.',
+    glossaryTitle: 'O que cada leitura quer dizer',
+    glossaryNote:
+      'Valores típicos de referência. Eles variam de carro para carro; o manual do seu carro vale mais.',
+    glossary: [
+      {
+        term: 'Temperatura do motor',
+        meaning:
+          'Temperatura do líquido de arrefecimento. Com o motor quente, costuma ficar entre 85 °C e 105 °C.',
+      },
+      {
+        term: 'Rotação do motor',
+        meaning:
+          'Voltas do motor por minuto (rpm). Em marcha lenta, com o motor quente, costuma ficar entre 650 e 950 rpm.',
+      },
+      {
+        term: 'Carga do motor',
+        meaning:
+          'Quanto do esforço possível o motor está fazendo, em porcentagem. Parado em marcha lenta, costuma ser baixa.',
+      },
+      {
+        term: 'Acelerador',
+        meaning:
+          'Quanto a borboleta de ar está aberta. Sem pisar no pedal, fica num valor baixo e estável.',
+      },
+      {
+        term: 'Tensão da bateria',
+        meaning:
+          'Com o motor desligado, uma bateria boa costuma marcar de 12,4 V a 12,7 V. Com o motor ligado, o alternador leva para algo entre 13,5 V e 14,5 V.',
+      },
+      {
+        term: 'Código confirmado, pendente ou permanente',
+        meaning:
+          'Confirmado: a central registrou a falha. Pendente: apareceu uma vez e está em observação. Permanente: só some depois que a central confirmar que o problema acabou.',
+      },
+    ],
+    faqTitle: 'Perguntas frequentes',
     devScenarios: 'Cenários de demonstração (desenvolvimento)',
   },
 
