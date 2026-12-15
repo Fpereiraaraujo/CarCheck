@@ -27,8 +27,8 @@ export function ActionTile({
       onPress={onPress}
       style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.primarySoft }]}
     >
-      <IconBadge name={icon} size={52} />
-      <AppText variant="bodyStrong" style={styles.label}>
+      <IconBadge name={icon} size={44} />
+      <AppText variant="bodyStrong" style={styles.label} numberOfLines={2}>
         {label}
       </AppText>
     </Pressable>
@@ -39,15 +39,17 @@ const useStyles = makeStyles(({ colors }) => ({
   tile: {
     flexGrow: 1,
     flexBasis: '45%',
-    minHeight: 128,
+    minHeight: 96,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    padding: spacing.md,
+    // Pelo topo: ícones alinhados na fileira mesmo se um rótulo quebrar em duas linhas.
+    justifyContent: 'flex-start',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  label: { textAlign: 'center' },
+  label: { textAlign: 'center', fontSize: 16, lineHeight: 22 },
 }));

@@ -39,7 +39,13 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: typography.caption.fontSize - 2, fontWeight: '600' },
+        // lineHeight e respiro embaixo: sem isso a perna do "j" de "Ajuda" era cortada.
+        tabBarLabelStyle: {
+          fontSize: typography.caption.fontSize - 2,
+          lineHeight: 20,
+          fontWeight: '600',
+          paddingBottom: 2,
+        },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >

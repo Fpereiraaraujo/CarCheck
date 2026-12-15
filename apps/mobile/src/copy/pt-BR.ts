@@ -184,7 +184,7 @@ export const copy = {
       live: 'Dados ao vivo',
       history: 'Histórico',
       vehicle: 'Meu carro',
-      help: 'Ajuda e glossário',
+      help: 'Ajuda',
     },
     vehicleEmpty: 'Cadastre o seu carro',
     vehicleEmptyHint: 'Opcional, fica só no celular',
@@ -487,6 +487,8 @@ export const copy = {
 
   help: {
     title: 'Ajuda',
+    appearanceTitle: 'Aparência',
+    appearances: { dark: 'Escuro', light: 'Claro', system: 'Igual ao celular' },
     items: [
       {
         q: 'Onde fica a porta OBD2?',

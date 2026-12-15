@@ -2,18 +2,29 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen } from '@/design-system/components';
+import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
+import { APPEARANCES, setAppearance, useAppearance } from '@/preferences/appearance';
 import { spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useDemoScenario } from '@/obd/ObdProvider';
 
 export function HelpScreen() {
+  const appearance = useAppearance();
   const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const demo = useDemoScenario();
   return (
     <Screen title={copy.help.title} inTabs testID="help-screen">
+      <Card>
+        <ChoiceChips
+          label={copy.help.appearanceTitle}
+          options={APPEARANCES.map((a) => ({ value: a, label: copy.help.appearances[a] }))}
+          value={appearance}
+          onChange={(a) => a && setAppearance(a)}
+          testID="appearance"
+        />
+      </Card>
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.help.guideTitle}

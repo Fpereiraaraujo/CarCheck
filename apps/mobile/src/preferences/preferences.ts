@@ -9,7 +9,7 @@ export interface Preferences {
   remove(key: PreferenceKey): void;
 }
 
-export type PreferenceKey = 'onboarding.done' | 'scanner.last' | 'vehicle';
+export type PreferenceKey = 'onboarding.done' | 'scanner.last' | 'vehicle' | 'appearance';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

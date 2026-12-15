@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '@/design-system/theme';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { ObdProvider } from '@/obd/ObdProvider';
+import { useAppearance } from '@/preferences/appearance';
 
 function ThemedStack() {
   const { scheme, colors } = useTheme();
@@ -24,8 +25,9 @@ function ThemedStack() {
 }
 
 export default function RootLayout() {
+  const appearance = useAppearance();
   return (
-    <ThemeProvider>
+    <ThemeProvider {...(appearance === 'system' ? {} : { scheme: appearance })}>
       <ObdProvider>
         <HistoryProvider>
           <ThemedStack />
