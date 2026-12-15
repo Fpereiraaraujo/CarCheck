@@ -22,7 +22,7 @@ import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
-import { usePurchaseDraft } from '../purchase/purchaseDraft';
+import { attachResult, canAttach, usePurchaseDraft } from '../purchase/purchaseDraft';
 import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
@@ -102,11 +102,15 @@ export function ResultScreen() {
       testID="result-screen"
       footer={
         <View style={styles.footer}>
-          {purchase && result.finishedAt >= purchase.startedAt ? (
+          {purchase && canAttach(purchase, result.finishedAt, result.id) ? (
             <Button
               label={copy.purchase.backToReport}
               icon="document-text-outline"
-              onPress={() => router.replace('/comprar')}
+              onPress={() => {
+                attachResult(purchase, result.id);
+                // O roteiro já está na pilha: volta até ele em vez de abrir outro por cima.
+                router.dismissTo('/comprar');
+              }}
               testID="result-back-to-purchase"
             />
           ) : null}

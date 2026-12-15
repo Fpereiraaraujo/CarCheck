@@ -6,20 +6,36 @@ import { PURCHASE_CHECKS, type CheckAnswer, type PurchaseCheckId } from './purch
 
 /** Rascunho do laudo: sobrevive a ir verificar o carro e voltar, ou a fechar o app. */
 export interface PurchaseDraft {
-  /** Quando o laudo começou: só verificações feitas depois disso valem para ele. */
+  /** Quando o laudo começou (registro; a verificação é ligada por `resultId`). */
   startedAt: number;
   make: string;
   model: string;
   year: string;
   odometer: string;
   answers: Partial<Record<PurchaseCheckId, CheckAnswer>>;
+  /**
+   * Quando o comprador tocou em "Verificar este carro" no roteiro. Só uma verificação que
+   * terminou depois disso pode ser ligada ao laudo (nunca a do próprio carro, feita depois).
+   */
+  checkRequestedAt: number | null;
+  /** Verificação ligada a este laudo (escolhida pelo comprador). */
+  resultId: string | null;
 }
 
 const MAX_TEXT = 40;
 const clean = (v: unknown) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : '');
 
 export function emptyDraft(now: number): PurchaseDraft {
-  return { startedAt: now, make: '', model: '', year: '', odometer: '', answers: {} };
+  return {
+    startedAt: now,
+    make: '',
+    model: '',
+    year: '',
+    odometer: '',
+    answers: {},
+    checkRequestedAt: null,
+    resultId: null,
+  };
 }
 
 /** Lê o rascunho salvo sem confiar nele: campo estranho vira vazio. */
@@ -41,6 +57,11 @@ export function parseDraft(json: string | null): PurchaseDraft | null {
       year: clean(raw.year),
       odometer: clean(raw.odometer),
       answers,
+      checkRequestedAt:
+        typeof raw.checkRequestedAt === 'number' && Number.isFinite(raw.checkRequestedAt)
+          ? raw.checkRequestedAt
+          : null,
+      resultId: typeof raw.resultId === 'string' ? raw.resultId.slice(0, 100) : null,
     };
   } catch {
     return null;
@@ -67,6 +88,25 @@ function current(): PurchaseDraft | null {
 export function saveDraft(d: PurchaseDraft): void {
   preferences().set('purchase.draft', JSON.stringify(d));
   for (const l of listeners) l();
+}
+
+/** A verificação pode entrar neste laudo? Só se foi pedida pelo roteiro e terminou depois. */
+export function canAttach(
+  draft: PurchaseDraft | null,
+  finishedAt: number,
+  resultId: string,
+): boolean {
+  return (
+    draft !== null &&
+    draft.checkRequestedAt !== null &&
+    finishedAt >= draft.checkRequestedAt &&
+    draft.resultId !== resultId
+  );
+}
+
+/** Liga a verificação ao laudo e encerra o pedido (verificações seguintes não entram sozinhas). */
+export function attachResult(draft: PurchaseDraft, resultId: string): void {
+  saveDraft({ ...draft, resultId, checkRequestedAt: null });
 }
 
 export function clearDraft(): void {

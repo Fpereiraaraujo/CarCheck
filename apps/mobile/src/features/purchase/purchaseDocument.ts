@@ -131,6 +131,8 @@ export function buildPurchaseHtml(report: PurchaseReport, generatedAt: number): 
   .finding { padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; }
   .tag { font-weight: 700; }
   table { width: 100%; border-collapse: collapse; }
+  tr, .finding, .disclaimer { page-break-inside: avoid; break-inside: avoid; }
+  h2 { page-break-after: avoid; break-after: avoid; }
   td { border-bottom: 1px solid #F0F0F0; padding: 5px 4px; vertical-align: top; }
   .code { font-weight: 700; white-space: nowrap; }
   .answer { white-space: nowrap; font-weight: 600; }

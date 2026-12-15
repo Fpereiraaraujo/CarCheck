@@ -135,7 +135,9 @@ export function buildPurchaseReport(
       source: 'SCANNER',
       text: copy.purchase.findings.readinessUnknown,
     });
-  } else if (readiness.recentlyClearedHint) {
+  } else if (readiness.recentlyClearedHint && !countersSayRecent(result)) {
+    // Se os contadores (ADR 0009) já dizem que a memória foi zerada há pouco, o aviso dos
+    // autotestes repetiria o mesmo ponto.
     findings.push({
       tone: 'attention',
       source: 'SCANNER',
@@ -206,6 +208,15 @@ export function engineTimeText(minutes: number): string {
 }
 
 /** ADR 0009: distância e tempo desde que a memória de falhas foi zerada, e km com a luz acesa. */
+function countersSayRecent(result: DiagnosticResult): boolean {
+  const km = okValue(result, 'DISTANCE_SINCE_CLEAR');
+  const minutes = okValue(result, 'TIME_SINCE_CLEAR');
+  return (
+    (km !== null && km < RECENT_CLEAR_MAX_KM) ||
+    (minutes !== null && minutes < RECENT_CLEAR_MAX_MINUTES)
+  );
+}
+
 function counterFindings(result: DiagnosticResult): Finding[] {
   const out: Finding[] = [];
   const km = okValue(result, 'DISTANCE_SINCE_CLEAR');
@@ -214,11 +225,8 @@ function counterFindings(result: DiagnosticResult): Finding[] {
     .filter((t): t is string => t !== null)
     .join(' e ');
   if (since) {
-    const recent =
-      (km !== null && km < RECENT_CLEAR_MAX_KM) ||
-      (minutes !== null && minutes < RECENT_CLEAR_MAX_MINUTES);
     out.push(
-      recent
+      countersSayRecent(result)
         ? {
             tone: 'attention',
             source: 'SCANNER',
@@ -251,7 +259,13 @@ function reportReadings(result: DiagnosticResult): { label: string; text: string
   const rows = READINGS.flatMap((r) => {
     const reading = result.readings[r];
     const label = copy.result.readings[r];
-    return reading && label ? [{ label, text: formatReading(reading).text }] : [];
+    if (!reading || !label) return [];
+    // Contadores no mesmo formato do resumo ("350 h 0 min", "65.535 km ou mais").
+    if (reading.status === 'OK' && r === 'TIME_SINCE_CLEAR')
+      return [{ label, text: engineTimeText(reading.value) }];
+    if (reading.status === 'OK' && (r === 'DISTANCE_SINCE_CLEAR' || r === 'DISTANCE_WITH_MIL'))
+      return [{ label, text: kmText(reading.value) }];
+    return [{ label, text: formatReading(reading).text }];
   });
   rows.push({ label: copy.result.batteryVoltage, text: formatReading(result.batteryVoltage).text });
   return rows;

@@ -50,14 +50,36 @@ describe('laudo de compra', () => {
     expect(report.findings.every((f) => f.source === 'SCANNER')).toBe(true);
   });
 
-  it('autotestes incompletos: avisa que os códigos podem ter sido apagados há pouco', async () => {
-    const result = await resultOf('codigos-apagados');
-    const report = buildPurchaseReport(result, CAR, {});
+  it('autotestes incompletos sem os contadores: avisa que a memória pode ter sido zerada há pouco', async () => {
+    const full = await resultOf('codigos-apagados');
+    const { DISTANCE_SINCE_CLEAR, TIME_SINCE_CLEAR, ...rest } = full.readings;
+    void DISTANCE_SINCE_CLEAR;
+    void TIME_SINCE_CLEAR;
+    const report = buildPurchaseReport({ ...full, readings: rest }, CAR, {});
     expect(
       report.findings.some(
         (f) => f.text === p.findings.recentlyCleared(report.readiness?.incomplete ?? -1),
       ),
     ).toBe(true);
+  });
+
+  it('com os contadores dizendo o mesmo, o aviso dos autotestes não se repete', async () => {
+    const report = buildPurchaseReport(await resultOf('codigos-apagados'), CAR, {});
+    const texts = report.findings.map((f) => f.text);
+    expect(texts.filter((t) => t.includes('zerada') || t.includes('autotestes'))).toHaveLength(1);
+    expect(report.attention).toBe(1);
+  });
+
+  it('tabela de leituras usa o mesmo formato do resumo para os contadores', async () => {
+    const report = buildPurchaseReport(await resultOf('sem-falhas'), CAR, {});
+    expect(report.readings).toContainEqual({
+      label: copy.result.readings.TIME_SINCE_CLEAR,
+      text: '350 h 0 min de motor ligado',
+    });
+    expect(report.readings).toContainEqual({
+      label: copy.result.readings.DISTANCE_SINCE_CLEAR,
+      text: '12.400 km',
+    });
   });
 
   it('luz que não acende no teste da chave com a central dizendo "apagada": suspeita de lâmpada retirada', async () => {

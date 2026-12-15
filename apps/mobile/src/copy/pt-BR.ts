@@ -261,9 +261,9 @@ export const copy = {
       },
     },
     checkTitle: 'Verificação com o scanner',
-    checkNone: 'Ainda não há verificação deste carro. Conecte o scanner no carro avaliado.',
-    checkStale: (when: string) =>
-      `A última verificação é de ${when}, antes de você começar este laudo. Faça uma nova no carro avaliado.`,
+    checkNone:
+      'Ainda não há verificação deste carro no laudo. Conecte o scanner no carro avaliado e toque abaixo.',
+    useCheck: (when: string) => `Usar a verificação de ${when} neste laudo`,
     checkUsing: (when: string) => `Usando a verificação de ${when}.`,
     runCheck: 'Verificar este carro agora',
     runAgain: 'Verificar de novo',

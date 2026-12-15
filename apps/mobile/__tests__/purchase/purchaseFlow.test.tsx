@@ -26,6 +26,21 @@ async function advanceUntil(done: () => boolean, maxMs = 60_000) {
 }
 const button = (name: string) => () => screen.queryByRole('button', { name }) !== null;
 
+async function pressBack() {
+  const buttons = screen.getAllByRole('button', { name: copy.common.back });
+  await fireEvent.press(buttons[buttons.length - 1]!);
+}
+
+async function runCheckFromConnection(router: { getPathname(): string }) {
+  await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
+  await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
+  await advanceUntil(button(DEVICE));
+  await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
+  await advanceUntil(button(copy.connection.startCheck));
+  await fireEvent.press(screen.getByRole('button', { name: copy.connection.startCheck }));
+  await advanceUntil(() => router.getPathname() === '/resultado');
+}
+
 describe('modo "Vou comprar este carro"', () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -68,30 +83,44 @@ describe('modo "Vou comprar este carro"', () => {
     expect(html).toContain(escapeHtml(p.checks.BULB_CHECK.findingMilOff));
     expect(html).toContain(escapeHtml(p.simulated));
     expect(text).toContain('Argo');
+
+    // Um "Voltar" só: o roteiro não ficou repetido na pilha.
+    await pressBack();
+    expect(router.getPathname()).toBe('/');
+
+    // Verificação seguinte (do próprio carro, pelo Início) não oferece voltar ao laudo.
+    await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
+    await advanceUntil(() => router.getPathname() === '/resultado');
+    expect(screen.queryByTestId('result-back-to-purchase')).toBeNull();
   });
 
-  it('verificação feita antes de começar o laudo não vale para ele', async () => {
+  it('verificação do próprio carro (feita pelo Início) não entra no laudo', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByTestId('home-purchase'));
+    await pressBack();
+    expect(router.getPathname()).toBe('/');
+
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
-    await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
-    await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
-    await advanceUntil(button(DEVICE));
-    await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
-    await advanceUntil(button(copy.connection.startCheck));
-    await fireEvent.press(screen.getByRole('button', { name: copy.connection.startCheck }));
-    await advanceUntil(() => router.getPathname() === '/resultado');
-    // Sem laudo em andamento, o resultado não oferece voltar a ele.
+    await runCheckFromConnection(router);
+    // O laudo está em andamento, mas esta verificação não foi pedida por ele.
     expect(screen.queryByTestId('result-back-to-purchase')).toBeNull();
 
-    await act(async () => {
-      jest.advanceTimersByTime(1000);
-    });
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
     await fireEvent.press(screen.getByTestId('home-purchase'));
-    expect(router.getPathname()).toBe('/comprar');
-    expect(screen.getByTestId('purchase-check-status').props.children).toMatch(
-      /^A última verificação é de/,
-    );
+    expect(screen.getByTestId('purchase-check-status')).toHaveTextContent(p.checkNone);
+    expect(screen.queryByTestId('purchase-use-check')).toBeNull();
     expect(screen.getByTestId('purchase-generate')).toBeDisabled();
+  });
+
+  it('verificação pedida pelo roteiro, mas com volta pelo Início: o comprador escolhe usá-la', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByTestId('home-purchase'));
+    await fireEvent.press(screen.getByTestId('purchase-run-check'));
+    await runCheckFromConnection(router);
+    await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
+    await fireEvent.press(screen.getByTestId('home-purchase'));
+    expect(screen.getByTestId('purchase-generate')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('purchase-use-check'));
+    expect(screen.getByTestId('purchase-generate')).toBeEnabled();
   });
 });

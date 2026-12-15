@@ -22,6 +22,8 @@ import { MIN_YEAR, validYear } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
 import {
+  attachResult,
+  canAttach,
   clearDraft,
   emptyDraft,
   parseOdometer,
@@ -48,6 +50,16 @@ export function toInspectedCar(d: PurchaseDraft, nowYear = new Date().getFullYea
     year: d.year.trim() ? validYear(d.year, nowYear) : null,
     odometerKm: typeof odometer === 'number' ? odometer : null,
   };
+}
+
+/** Gera o PDF com a hora de agora (fora do componente: não é cálculo de renderização). */
+function shareReport(report: NonNullable<ReturnType<typeof buildPurchaseReport>>) {
+  const now = Date.now();
+  return shareReportPdf(
+    buildPurchaseHtml(report, now),
+    buildPurchaseText(report, now),
+    p.reportTitle,
+  );
 }
 
 /** Modo "Vou comprar este carro": roteiro do comprador + verificação + laudo em PDF. */
@@ -77,8 +89,11 @@ export function PurchaseScreen() {
     update({ answers });
   };
 
+  const usable = draft.resultId ? (entries.find((e) => e.id === draft.resultId) ?? null) : null;
+  // Verificação pedida pelo roteiro que ainda não foi ligada (ex.: voltou pelo Início).
   const latest = entries[0] ?? null;
-  const usable = latest && latest.result.finishedAt >= draft.startedAt ? latest : null;
+  const pending =
+    !usable && latest && canAttach(draft, latest.result.finishedAt, latest.id) ? latest : null;
   const nowYear = new Date().getFullYear();
   const car = toInspectedCar(draft, nowYear);
   const yearError =
@@ -88,6 +103,7 @@ export function PurchaseScreen() {
   const report = usable ? buildPurchaseReport(usable.result, car, draft.answers) : null;
 
   const runCheck = () => {
+    saveDraft({ ...draft, checkRequestedAt: Date.now() });
     if (state.connection.step === 'READY') {
       service.runDiagnostic();
       router.push('/diagnostico');
@@ -100,12 +116,7 @@ export function PurchaseScreen() {
     if (!report) return;
     setBusy(true);
     setNotice(null);
-    const now = Date.now();
-    const outcome = await shareReportPdf(
-      buildPurchaseHtml(report, now),
-      buildPurchaseText(report, now),
-      p.reportTitle,
-    );
+    const outcome = await shareReport(report);
     setBusy(false);
     if (outcome === 'TEXT_FALLBACK') setNotice(p.pdfUnavailable);
     if (outcome === 'FAILED') setNotice(p.pdfFailed);
@@ -216,12 +227,16 @@ export function PurchaseScreen() {
           {p.checkTitle}
         </AppText>
         <AppText color={colors.textSecondary} testID="purchase-check-status">
-          {usable
-            ? p.checkUsing(formatDateTime(usable.result.finishedAt))
-            : latest
-              ? p.checkStale(formatDateTime(latest.result.finishedAt))
-              : p.checkNone}
+          {usable ? p.checkUsing(formatDateTime(usable.result.finishedAt)) : p.checkNone}
         </AppText>
+        {pending ? (
+          <Button
+            label={p.useCheck(formatDateTime(pending.result.finishedAt))}
+            icon="checkmark-circle-outline"
+            onPress={() => attachResult(draft, pending.id)}
+            testID="purchase-use-check"
+          />
+        ) : null}
         <Button
           label={usable ? p.runAgain : p.runCheck}
           variant={usable ? 'secondary' : 'primary'}
