@@ -9,12 +9,14 @@ import type {
 
 /**
  * Dados ao vivo. PAUSED_MOVING: o carro andou e a leitura parou sozinha (uso só com o carro
- * parado; ninguém deve olhar o celular dirigindo).
+ * parado; ninguém deve olhar o celular dirigindo). PAUSED_NO_SPEED: o carro não informou a
+ * velocidade, então não dá para confirmar que está parado; a leitura também para.
  */
 export type LiveState =
   | { status: 'IDLE' }
   | { status: 'RUNNING'; snapshot: LiveSnapshot | null }
   | { status: 'PAUSED_MOVING'; snapshot: LiveSnapshot }
+  | { status: 'PAUSED_NO_SPEED'; snapshot: LiveSnapshot }
   | { status: 'FAILED'; code: ConnectionErrorCode };
 
 export type DiagnosticRunState =

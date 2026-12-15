@@ -1,4 +1,11 @@
-import { decodeDtcs, decodeMonitorStatus, decodePid, mergeDtcs, PID_SPECS } from '../decoder/obd';
+import {
+  decodeDtcs,
+  decodeMonitorStatus,
+  decodePid,
+  dtcFamilyFromShape,
+  mergeDtcs,
+  PID_SPECS,
+} from '../decoder/obd';
 import { familyFromDescription, parseFrames, type ProtocolFamily } from '../decoder/frames';
 import type { Elm327Protocol } from '../elm327/protocol';
 import type {
@@ -78,7 +85,6 @@ export async function runDiagnostic(
   const { clock, origin } = ctx;
   const startedAt = clock.now();
   const family: ProtocolFamily | null = familyFromDescription(ctx.protocolDescription);
-  const dtcFamily = family === 'LEGACY' ? 'LEGACY' : 'CAN';
   const headers = ctx.profile.headersEnabled;
 
   const toSend = DIAGNOSTIC_PLAN.filter(
@@ -100,7 +106,8 @@ export async function runDiagnostic(
     status: Exclude<QueryStatus, 'ANSWERED' | 'NOT_RUN'>,
     at: number,
   ): Reading<never> => ({
-    status: status === 'BUS_ERROR' ? 'INVALID' : status,
+    status:
+      status === 'BUS_ERROR' || status === 'REFUSED' || status === 'PARTIAL' ? 'INVALID' : status,
     at,
     origin,
   });
@@ -193,9 +200,23 @@ export async function runDiagnostic(
     } else if (request in DTC_REQUESTS) {
       const state = DTC_REQUESTS[request as keyof typeof DTC_REQUESTS];
       if (status === 'ANSWERED' && messages?.ok) {
-        const decoded = decodeDtcs(messages.messages, state, dtcFamily);
-        if (decoded.status === 'OK') dtcsByState[state] = decoded.codes;
-        else status = decoded.status;
+        // O formato dos códigos depende da família (CAN traz a quantidade; o legado não).
+        // Família vem do ATDP ou dos cabeçalhos; sem os dois, só pela forma inequívoca da
+        // resposta. Sem nenhuma, não adivinha: a consulta fica não concluída (INVALID).
+        const dtcFamily =
+          messages.family === null
+            ? dtcFamilyFromShape(messages.messages, state)
+            : messages.family === 'LEGACY'
+              ? 'LEGACY'
+              : 'CAN';
+        if (dtcFamily === null) status = 'INVALID';
+        else {
+          const decoded = decodeDtcs(messages.messages, state, dtcFamily);
+          if (decoded.status === 'OK' || decoded.status === 'PARTIAL') {
+            dtcsByState[state] = decoded.codes;
+            if (decoded.status === 'PARTIAL') status = 'PARTIAL';
+          } else status = decoded.status;
+        }
       }
       if (state === 'PERMANENT' && status === 'UNSUPPORTED')
         limitations.push('PERMANENT_DTCS_UNSUPPORTED');

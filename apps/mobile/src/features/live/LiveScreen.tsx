@@ -170,6 +170,7 @@ export function LiveScreen() {
   }, [service]);
 
   const current =
+    // Sem velocidade a rodada para no começo: não há leituras para mostrar.
     live.status === 'RUNNING' || live.status === 'PAUSED_MOVING' ? live.snapshot : null;
   // Ao tocar em Parar, a última leitura fica congelada na tela, com a hora dela.
   const [frozen, setFrozen] = useState(current);
@@ -187,7 +188,7 @@ export function LiveScreen() {
   let body;
   if (live.status === 'FAILED') {
     body = <ErrorState situation={live.code} onAction={() => router.replace('/conexao')} />;
-  } else if (!connected && live.status !== 'PAUSED_MOVING') {
+  } else if (!connected && live.status !== 'PAUSED_MOVING' && live.status !== 'PAUSED_NO_SPEED') {
     body = (
       <Card>
         <AppText>{copy.live.notConnected}</AppText>
@@ -197,6 +198,18 @@ export function LiveScreen() {
   } else {
     body = (
       <>
+        {live.status === 'PAUSED_NO_SPEED' ? (
+          <Card testID="live-no-speed">
+            <AppText
+              variant="subtitle"
+              accessibilityRole="header"
+              color={statusPalette.attention.foreground}
+            >
+              {copy.live.noSpeedTitle}
+            </AppText>
+            <AppText>{copy.live.noSpeedBody}</AppText>
+          </Card>
+        ) : null}
         {live.status === 'PAUSED_MOVING' ? (
           <Card testID="live-paused">
             <AppText

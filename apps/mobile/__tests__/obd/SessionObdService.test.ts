@@ -138,6 +138,30 @@ describe('SessionObdService sobre o simulador', () => {
       expect(h.transport.writtenLines.length).toBe(writes);
     });
 
+    it('carro sem velocidade (PID 0D): o ao vivo não roda e não lê rotação (P1-03)', async () => {
+      const base = findScenario('sem-falhas');
+      if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');
+      const noSpeed: SimScenario = {
+        ...base,
+        id: 'sem-velocidade',
+        vehicle: {
+          ...base.vehicle,
+          ecus: base.vehicle.ecus.map((e) => ({
+            ...e,
+            supportedPids: e.supportedPids.filter((p) => p !== 0x0d),
+          })),
+        },
+      };
+      const h = build(noSpeed);
+      await connect(h);
+      const before = h.transport.writtenLines.length;
+      h.service.startLive();
+      const s = await h.until((st) => st.live.status === 'PAUSED_NO_SPEED');
+      expect(s.live.status).toBe('PAUSED_NO_SPEED');
+      await h.clock.advance(5000);
+      expect(h.transport.writtenLines.slice(before)).not.toContain('010C');
+    });
+
     it('não começa a verificação enquanto o ao vivo roda', async () => {
       const h = build('sem-falhas');
       await connect(h);

@@ -111,6 +111,9 @@ export const copy = {
     stop: 'Parar',
     resume: 'Continuar',
     pausedTitle: 'Leitura pausada: o carro está andando',
+    noSpeedTitle: 'Leitura pausada: não conseguimos confirmar que o carro está parado',
+    noSpeedBody:
+      'O carro não informou a velocidade agora. Os dados ao vivo só funcionam com o carro parado e a velocidade confirmada. Tente de novo; se continuar, este carro não permite o ao vivo.',
     pausedBody:
       'Os dados ao vivo só funcionam com o carro parado. Não use o celular dirigindo. Pare em local seguro para continuar.',
     stoppedBody: 'Leitura parada.',
@@ -322,6 +325,8 @@ export const copy = {
     TIMEOUT: 'Tempo esgotado',
     INVALID: 'Resposta que não conseguimos entender',
     BUS_ERROR: 'Erro de comunicação no carro',
+    REFUSED: 'O carro recusou agora (tente de novo)',
+    PARTIAL: 'Só parte das centrais respondeu',
     NOT_RUN: 'Não chegou a ser feita',
   } satisfies Record<QueryStatus, string>,
 

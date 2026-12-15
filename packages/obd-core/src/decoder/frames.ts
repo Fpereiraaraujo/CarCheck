@@ -10,7 +10,17 @@ export interface EcuMessage {
   data: number[];
 }
 
-export type FrameParse = { ok: true; messages: EcuMessage[] } | { ok: false; reason: string };
+export type FrameParse =
+  | {
+      ok: true;
+      messages: EcuMessage[];
+      /**
+       * Família efetivamente usada para separar os quadros: a do ATDP ou a deduzida pelos
+       * cabeçalhos. null quando não há como saber (sem ATDP e sem cabeçalhos).
+       */
+      family: ProtocolFamily | null;
+    }
+  | { ok: false; reason: string };
 
 /** ISO 15765-4 (CAN) aparece no ATDP como "ISO 15765-4 (CAN 11/500)" ou "(CAN 29/500)". */
 export function familyFromDescription(description: string | null): ProtocolFamily | null {
@@ -39,7 +49,7 @@ export function parseFrames(
   if (compactLines.length === 0) return { ok: false, reason: 'vazio' };
   return options.headers
     ? parseWithHeaders(compactLines, options.family)
-    : parseWithoutHeaders(compactLines);
+    : parseWithoutHeaders(compactLines, options.family);
 }
 
 function parseWithHeaders(lines: string[], family: ProtocolFamily | null): FrameParse {
@@ -92,7 +102,7 @@ function parseWithHeaders(lines: string[], family: ProtocolFamily | null): Frame
     messages.push({ ecu, data: assembly.data.slice(0, assembly.expected) });
   }
   messages.sort((a, b) => order.indexOf(a.ecu ?? '') - order.indexOf(b.ecu ?? ''));
-  return { ok: true, messages };
+  return { ok: true, messages, family: fam };
 }
 
 /** ISO 9141 / KWP / J1850 com cabeçalhos: 3 bytes de cabeçalho + dados + checksum. */
@@ -108,14 +118,14 @@ function parseLegacyWithHeaders(lines: string[]): FrameParse {
     const ecu = (bytes[2] ?? 0).toString(16).toUpperCase().padStart(2, '0');
     messages.push({ ecu, data: body.slice(3) });
   }
-  return { ok: true, messages };
+  return { ok: true, messages, family: 'LEGACY' };
 }
 
 /**
  * Sem cabeçalhos: cada linha é uma mensagem, exceto o formato multi-quadro do ELM327
  * ("00A" seguido de "0:...", "1:..."), que é remontado.
  */
-function parseWithoutHeaders(lines: string[]): FrameParse {
+function parseWithoutHeaders(lines: string[], family: ProtocolFamily | null): FrameParse {
   const first = lines[0] ?? '';
   if (/^[0-9A-F]{3}$/.test(first) && lines.slice(1).every((l) => /^[0-9A-F]:/.test(l))) {
     const expected = Number.parseInt(first, 16);
@@ -126,7 +136,12 @@ function parseWithoutHeaders(lines: string[]): FrameParse {
       data.push(...bytes);
     }
     if (data.length < expected) return { ok: false, reason: 'multi-quadro incompleto' };
-    return { ok: true, messages: [{ ecu: null, data: data.slice(0, expected) }] };
+    // O formato "0: / 1:" só existe em CAN (ISO-TP).
+    return {
+      ok: true,
+      messages: [{ ecu: null, data: data.slice(0, expected) }],
+      family: family ?? 'CAN11',
+    };
   }
   const messages: EcuMessage[] = [];
   for (const line of lines) {
@@ -134,5 +149,5 @@ function parseWithoutHeaders(lines: string[]): FrameParse {
     if (bytes === null) return { ok: false, reason: `hex: ${line}` };
     messages.push({ ecu: null, data: bytes });
   }
-  return { ok: true, messages };
+  return { ok: true, messages, family };
 }

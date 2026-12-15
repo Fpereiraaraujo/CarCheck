@@ -170,6 +170,13 @@ export type QueryStatus =
   | 'INVALID'
   /** Erro de barramento relatado pelo adaptador (ex.: `CAN ERROR`, `BUS INIT: ...ERROR`). */
   | 'BUS_ERROR'
+  /**
+   * A central recusou por motivo passageiro (7F com código diferente de 11/12, por exemplo
+   * 22 "condições não atendidas" ou 78 "aguarde"), ou a negativa veio truncada.
+   */
+  | 'REFUSED'
+  /** Parte das centrais respondeu e outra recusou ou falhou: o que veio é mantido, mas a consulta não fecha. */
+  | 'PARTIAL'
   | 'NOT_RUN';
 
 /** O que foi encontrado. Não diz nada sobre o que deixou de ser lido (isso é `completeness`). */

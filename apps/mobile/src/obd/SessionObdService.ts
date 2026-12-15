@@ -11,8 +11,6 @@ import { systemClock } from './systemClock';
 
 /** Intervalo entre rodadas de dados ao vivo. */
 export const LIVE_INTERVAL_MS = 300;
-/** Acima disto o carro está andando: a leitura ao vivo para sozinha. */
-export const LIVE_MAX_SPEED_KMH = 3;
 
 export interface SessionObdServiceOptions {
   clock?: Clock;
@@ -151,10 +149,15 @@ export class SessionObdService implements ObdService {
         this.update({ live: { status: 'FAILED', code: 'CONNECTION_LOST' } });
         return;
       }
-      const speed = out.snapshot.readings.VEHICLE_SPEED;
-      if (speed?.status === 'OK' && speed.value > LIVE_MAX_SPEED_KMH) {
+      // A regra de parada (velocidade primeiro, conferida na rodada) fica no núcleo.
+      if (out.stop === 'MOVING' || out.stop === 'SPEED_UNAVAILABLE') {
         token.cancel();
-        this.update({ live: { status: 'PAUSED_MOVING', snapshot: out.snapshot } });
+        this.update({
+          live: {
+            status: out.stop === 'MOVING' ? 'PAUSED_MOVING' : 'PAUSED_NO_SPEED',
+            snapshot: out.snapshot,
+          },
+        });
         return;
       }
       this.update({ live: { status: 'RUNNING', snapshot: out.snapshot } });

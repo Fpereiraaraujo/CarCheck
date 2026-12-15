@@ -70,13 +70,48 @@ export const PID_SPECS = {
 
 export type PidReading =
   | { status: 'OK'; value: number; ecu: string | null; raw: string }
-  | { status: 'UNSUPPORTED' | 'INVALID'; ecu: string | null; detail: string };
+  | { status: 'UNSUPPORTED' | 'REFUSED' | 'INVALID'; ecu: string | null; detail: string };
 
 const hex = (bytes: number[]) =>
   bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 
 function isNegative(message: EcuMessage, service: number): boolean {
   return message.data[0] === NEGATIVE_RESPONSE && message.data[1] === service;
+}
+
+/**
+ * Negativas que dizem "isto não existe nesta central" (SAE J1979, tabela 5):
+ * 11 serviço não suportado e 12 subfunção/PID não suportado. As demais (21 ocupada,
+ * 22 condições não atendidas, 78 aguarde...) e a negativa truncada são recusas passageiras.
+ */
+const NOT_SUPPORTED_CODES: ReadonlySet<number> = new Set([0x11, 0x12]);
+
+export type NegativeKind = 'NOT_SUPPORTED' | 'REFUSED';
+
+export function negativeKind(message: EcuMessage, service: number): NegativeKind | null {
+  if (!isNegative(message, service)) return null;
+  const code = message.data[2];
+  return code !== undefined && NOT_SUPPORTED_CODES.has(code) ? 'NOT_SUPPORTED' : 'REFUSED';
+}
+
+/**
+ * Situação de uma resposta com várias centrais. `failed`: alguma central recusou de forma
+ * passageira ou mandou algo que não é do serviço; `refusedAll`: todas recusaram.
+ */
+function negativesOf(
+  messages: EcuMessage[],
+  service: number,
+  positive: (m: EcuMessage) => boolean,
+) {
+  // Negativa de uma central que depois respondeu (ex.: 78 "aguarde" seguido da resposta) não conta.
+  const answered = new Set(messages.filter(positive).map((m) => m.ecu));
+  const others = messages.filter((m) => !positive(m) && !answered.has(m.ecu));
+  const kinds = others.map((m) => negativeKind(m, service));
+  return {
+    others,
+    anyFailure: kinds.some((k) => k !== 'NOT_SUPPORTED'),
+    allNotSupported: others.length > 0 && kinds.every((k) => k === 'NOT_SUPPORTED'),
+  };
 }
 
 /**
@@ -99,7 +134,12 @@ export function decodePid(messages: EcuMessage[], spec: PidSpec): PidReading {
   }
   const negative = messages.find((m) => isNegative(m, 0x01));
   if (negative) {
-    return { status: 'UNSUPPORTED', ecu: negative.ecu, detail: `negativa ${hex(negative.data)}` };
+    const kind = negativeKind(negative, 0x01);
+    return {
+      status: kind === 'NOT_SUPPORTED' ? 'UNSUPPORTED' : 'REFUSED',
+      ecu: negative.ecu,
+      detail: `negativa ${hex(negative.data)}`,
+    };
   }
   return { status: 'INVALID', ecu: messages[0]?.ecu ?? null, detail: 'PID não confere' };
 }
@@ -134,10 +174,12 @@ export interface MonitorStatus {
 /** PID 0x01: bit 7 de A = luz de injeção (MIL); bits 0–6 = quantidade de códigos confirmados. */
 export function decodeMonitorStatus(
   messages: EcuMessage[],
-): MonitorStatus | 'UNSUPPORTED' | 'INVALID' {
+): MonitorStatus | 'UNSUPPORTED' | 'REFUSED' | 'INVALID' {
   const positives = messages.filter((m) => m.data[0] === 0x41 && m.data[1] === 0x01);
   if (positives.length === 0) {
-    return messages.some((m) => isNegative(m, 0x01)) ? 'UNSUPPORTED' : 'INVALID';
+    const kinds = messages.map((m) => negativeKind(m, 0x01));
+    if (kinds.length > 0 && kinds.every((k) => k === 'NOT_SUPPORTED')) return 'UNSUPPORTED';
+    return kinds.some((k) => k !== null) ? 'REFUSED' : 'INVALID';
   }
   if (positives.some((m) => m.data.length < 6)) return 'INVALID';
   // MIL acesa se qualquer central disser que está acesa; códigos somados.
@@ -209,8 +251,13 @@ export function decodeDtcBytes(high: number, low: number): string {
 }
 
 export type DtcDecode =
-  | { status: 'OK'; codes: { code: string; ecu: string | null }[] }
-  | { status: 'UNSUPPORTED' | 'INVALID'; detail: string };
+  | {
+      status: 'OK' | 'PARTIAL';
+      codes: { code: string; ecu: string | null }[];
+      /** Em PARTIAL: por que a consulta não fecha (ex.: negativa 22 de outra central). */
+      detail?: string;
+    }
+  | { status: 'UNSUPPORTED' | 'REFUSED' | 'INVALID'; detail: string };
 
 const DTC_SERVICES: Record<DtcState, number> = { STORED: 0x03, PENDING: 0x07, PERMANENT: 0x0a };
 
@@ -224,10 +271,16 @@ export function decodeDtcs(
   family: 'CAN' | 'LEGACY',
 ): DtcDecode {
   const service = DTC_SERVICES[state];
-  const positives = messages.filter((m) => m.data[0] === service + 0x40);
+  const isPositive = (m: EcuMessage) => m.data[0] === service + 0x40;
+  const positives = messages.filter(isPositive);
+  const { others, anyFailure, allNotSupported } = negativesOf(messages, service, isPositive);
   if (positives.length === 0) {
-    if (messages.some((m) => isNegative(m, service))) {
-      return { status: 'UNSUPPORTED', detail: 'resposta negativa' };
+    if (allNotSupported) return { status: 'UNSUPPORTED', detail: 'recusa: não suportado' };
+    if (others.some((m) => isNegative(m, service))) {
+      return {
+        status: 'REFUSED',
+        detail: `negativa ${others.map((m) => hex(m.data)).join(' | ')}`,
+      };
     }
     return { status: 'INVALID', detail: 'serviço não confere' };
   }
@@ -252,10 +305,41 @@ export function decodeDtcs(
       codes.push({ code: decodeDtcBytes(high, low), ecu: m.ecu });
     }
   }
+  // Outra central recusou por motivo passageiro: mantém os códigos lidos, mas não fecha.
+  if (anyFailure) {
+    return {
+      status: 'PARTIAL',
+      codes,
+      detail: `outra central: ${others.map((m) => hex(m.data)).join(' | ')}`,
+    };
+  }
   return { status: 'OK', codes };
 }
 
 /** Junta os códigos dos três modos, um item por código + central, com todos os estados. */
+/**
+ * Formato dos códigos quando a família do protocolo é desconhecida (sem ATDP e sem
+ * cabeçalhos), deduzido só quando não há ambiguidade (SAE J1979):
+ * - fora do CAN, a resposta dos modos 03/07/0A tem sempre 6 bytes de dados (3 pares):
+ *   serviço + 6 = 7 bytes, comprimento ímpar;
+ * - no CAN, serviço + quantidade + 2 bytes por código: comprimento par e igual a 2 + 2n.
+ * Qualquer outra forma, ou mistura das duas, devolve null (consulta não concluída).
+ */
+export function dtcFamilyFromShape(
+  messages: EcuMessage[],
+  state: DtcState,
+): 'CAN' | 'LEGACY' | null {
+  const service = DTC_SERVICES[state] + 0x40;
+  const positives = messages.filter((m) => m.data[0] === service);
+  if (positives.length === 0) return null;
+  const legacy = positives.every((m) => m.data.length === 7);
+  const can = positives.every(
+    (m) => m.data.length % 2 === 0 && m.data.length === 2 + 2 * (m.data[1] ?? -1),
+  );
+  if (legacy === can) return null;
+  return legacy ? 'LEGACY' : 'CAN';
+}
+
 export function mergeDtcs(
   byState: Partial<Record<DtcState, { code: string; ecu: string | null }[]>>,
 ): TroubleCode[] {
