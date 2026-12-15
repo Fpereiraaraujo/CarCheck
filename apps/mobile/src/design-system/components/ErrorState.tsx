@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { copy, type ProblemSituation } from '@/copy/pt-BR';
@@ -20,9 +21,7 @@ export function ErrorState({ situation, onAction, secondary }: ErrorStateProps) 
   return (
     <Card testID={`error-${situation}`}>
       <View style={[styles.icon, { backgroundColor: palette.background }]}>
-        <AppText variant="title" color={palette.foreground}>
-          {palette.icon}
-        </AppText>
+        <Ionicons name={palette.icon} size={28} color={palette.foreground} />
       </View>
       <AppText variant="subtitle" accessibilityRole="header">
         {message.title}

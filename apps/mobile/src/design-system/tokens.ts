@@ -17,18 +17,23 @@ export const colors = {
   primary: '#1D4ED8',
   primaryPressed: '#1E40AF',
   primarySoft: '#DBEAFE',
+  /** Texto secundário sobre o azul principal (contraste verificado). */
+  onPrimarySoft: '#DBEAFE',
 
   focus: '#1D4ED8',
 } as const;
 
-/** Cada estado tem cor de fundo, cor de texto/ícone, ícone e rótulo próprio. */
+/**
+ * Cada estado tem cor de fundo, cor de texto/ícone, ícone (Ionicons) e rótulo próprio.
+ * Os ícones são diferentes entre si: o estado nunca depende só da cor.
+ */
 export const statusPalette = {
-  ok: { background: '#DCFCE7', foreground: '#14532D', icon: '✓' },
-  attention: { background: '#FEF3C7', foreground: '#78350F', icon: '!' },
-  serious: { background: '#FEE2E2', foreground: '#7F1D1D', icon: '!!' },
-  neutral: { background: '#E5E7EB', foreground: '#1F2937', icon: '?' },
-  info: { background: '#DBEAFE', foreground: '#1E3A8A', icon: 'i' },
-  simulated: { background: '#EDE9FE', foreground: '#3B0764', icon: '◆' },
+  ok: { background: '#DCFCE7', foreground: '#14532D', icon: 'checkmark-circle' },
+  attention: { background: '#FEF3C7', foreground: '#78350F', icon: 'alert-circle' },
+  serious: { background: '#FEE2E2', foreground: '#7F1D1D', icon: 'warning' },
+  neutral: { background: '#E5E7EB', foreground: '#1F2937', icon: 'help-circle' },
+  info: { background: '#DBEAFE', foreground: '#1E3A8A', icon: 'information-circle' },
+  simulated: { background: '#EDE9FE', foreground: '#3B0764', icon: 'flask' },
 } as const;
 
 export type StatusTone = keyof typeof statusPalette;

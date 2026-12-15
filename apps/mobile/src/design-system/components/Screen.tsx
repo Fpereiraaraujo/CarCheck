@@ -1,4 +1,5 @@
 import type { DataOrigin } from '@carcheck/obd-core';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -51,8 +52,9 @@ export function Screen({
               hitSlop={8}
               style={styles.back}
             >
+              <Ionicons name="chevron-back" size={22} color={colors.primary} />
               <AppText variant="bodyStrong" color={colors.primary}>
-                {`‹ ${copy.common.back}`}
+                {copy.common.back}
               </AppText>
             </Pressable>
           ) : null}
@@ -92,7 +94,9 @@ const styles = StyleSheet.create({
   },
   back: {
     minHeight: touch.minSize,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     alignSelf: 'flex-start',
   },
   footer: {

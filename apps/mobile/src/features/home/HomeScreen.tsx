@@ -1,10 +1,11 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { colors, spacing } from '@/design-system/tokens';
+import { colors, radius, shadows, spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
@@ -32,15 +33,23 @@ export function HomeScreen() {
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">
       <View style={styles.hero}>
-        <AppText variant="display" accessibilityRole="header">
+        <View style={styles.heroIcon}>
+          <Ionicons name="car-sport" size={36} color={colors.primary} />
+        </View>
+        <AppText variant="display" accessibilityRole="header" color={colors.textOnPrimary}>
           {copy.home.greeting}
         </AppText>
-        <AppText variant="subtitle" color={colors.textSecondary}>
+        <AppText variant="subtitle" color={colors.onPrimarySoft}>
           {copy.home.subtitle}
         </AppText>
+        <Button
+          label={copy.home.checkCar}
+          onPress={startCheck}
+          testID="home-check"
+          variant="onPrimary"
+          icon="speedometer-outline"
+        />
       </View>
-
-      <Button label={copy.home.checkCar} onPress={startCheck} testID="home-check" />
 
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
@@ -91,6 +100,22 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: spacing.xs, marginTop: spacing.md },
+  hero: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
+    ...shadows.card,
+  },
+  heroIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    marginBottom: spacing.xs,
+  },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

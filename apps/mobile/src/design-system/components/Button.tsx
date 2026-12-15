@@ -1,9 +1,11 @@
-import { Pressable, StyleSheet } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, radius, spacing, touch } from '../tokens';
 import { AppText } from './AppText';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+/** onPrimary: botão claro para usar sobre fundo azul. */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'onPrimary';
 
 export interface ButtonProps {
   label: string;
@@ -12,6 +14,8 @@ export interface ButtonProps {
   disabled?: boolean;
   accessibilityHint?: string;
   testID?: string;
+  /** Ícone decorativo antes do rótulo (o rótulo continua sendo o texto acessível). */
+  icon?: keyof typeof Ionicons.glyphMap;
 }
 
 /** Botão com área de toque mínima de 56 dp e rótulo sempre visível. */
@@ -22,6 +26,7 @@ export function Button({
   disabled = false,
   accessibilityHint,
   testID,
+  icon,
 }: ButtonProps) {
   const textColor =
     variant === 'primary' ? colors.textOnPrimary : disabled ? colors.textSecondary : colors.primary;
@@ -44,12 +49,20 @@ export function Button({
           pressed && { backgroundColor: colors.primarySoft },
         ],
         variant === 'ghost' && pressed && { backgroundColor: colors.surfaceMuted },
+        variant === 'onPrimary' && {
+          backgroundColor: pressed ? colors.primarySoft : colors.surface,
+        },
         disabled && styles.disabled,
       ]}
     >
-      <AppText variant="bodyStrong" color={textColor} style={styles.label}>
-        {label}
-      </AppText>
+      <View style={styles.content}>
+        {icon ? (
+          <Ionicons name={icon} size={22} color={textColor} importantForAccessibility="no" />
+        ) : null}
+        <AppText variant="bodyStrong" color={textColor} style={styles.label}>
+          {label}
+        </AppText>
+      </View>
     </Pressable>
   );
 }
@@ -72,7 +85,14 @@ const styles = StyleSheet.create({
   disabled: {
     opacity: 0.5,
   },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
   label: {
     textAlign: 'center',
+    flexShrink: 1,
   },
 });

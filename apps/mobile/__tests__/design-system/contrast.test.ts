@@ -16,6 +16,7 @@ describe('contraste das cores (WCAG AA)', () => {
     ['link/botão secundário sobre cartão', colors.primary, colors.surface],
     ['link sobre fundo', colors.primary, colors.background],
     ['botão secundário pressionado', colors.primary, colors.primarySoft],
+    ['subtítulo sobre o azul do início', colors.onPrimarySoft, colors.primary],
     ...Object.entries(statusPalette).map(
       ([tone, p]) => [`selo ${tone}`, p.foreground, p.background] as [string, string, string],
     ),

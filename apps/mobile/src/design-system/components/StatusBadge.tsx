@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { radius, spacing, statusPalette, type StatusTone } from '../tokens';
@@ -15,14 +16,14 @@ export function StatusBadge({ tone, label }: { tone: StatusTone; label: string }
       testID={`status-badge-${tone}`}
       style={[styles.badge, { backgroundColor: palette.background }]}
     >
-      <AppText
-        variant="bodyStrong"
+      <Ionicons
+        name={palette.icon}
+        testID={`status-icon-${palette.icon}`}
+        size={18}
         color={palette.foreground}
         importantForAccessibility="no"
         accessibilityElementsHidden
-      >
-        {palette.icon}
-      </AppText>
+      />
       <AppText variant="bodyStrong" color={palette.foreground} style={styles.label}>
         {label}
       </AppText>
@@ -35,7 +36,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: spacing.sm,
+    gap: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,

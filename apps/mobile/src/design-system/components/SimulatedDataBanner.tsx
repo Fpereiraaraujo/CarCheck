@@ -1,4 +1,5 @@
 import type { DataOrigin } from '@carcheck/obd-core';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -22,9 +23,7 @@ export function SimulatedDataBanner({ origin }: { origin: DataOrigin }) {
       testID="simulated-banner"
       style={[styles.banner, { backgroundColor: palette.background }]}
     >
-      <AppText variant="bodyStrong" color={palette.foreground}>
-        {palette.icon}
-      </AppText>
+      <Ionicons name={palette.icon} size={20} color={palette.foreground} />
       <AppText variant="caption" color={palette.foreground} style={styles.text}>
         {text}
       </AppText>

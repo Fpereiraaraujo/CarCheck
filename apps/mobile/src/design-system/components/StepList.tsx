@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -12,14 +13,21 @@ export interface StepItem {
   state: StepState;
 }
 
-const marker: Record<StepState, { icon: string; color: string; background: string }> = {
+const marker: Record<
+  StepState,
+  { icon: keyof typeof Ionicons.glyphMap; color: string; background: string }
+> = {
   done: {
-    icon: '✓',
+    icon: 'checkmark',
     color: statusPalette.ok.foreground,
     background: statusPalette.ok.background,
   },
-  current: { icon: '…', color: colors.primary, background: colors.primarySoft },
-  pending: { icon: '○', color: colors.textSecondary, background: colors.surfaceMuted },
+  current: { icon: 'ellipsis-horizontal', color: colors.primary, background: colors.primarySoft },
+  pending: {
+    icon: 'ellipse-outline',
+    color: colors.textSecondary,
+    background: colors.surfaceMuted,
+  },
 };
 
 const stateText: Record<StepState, string> = {
@@ -43,9 +51,7 @@ export function StepList({ steps }: { steps: StepItem[] }) {
             testID={`step-${step.state}`}
           >
             <View style={[styles.marker, { backgroundColor: m.background }]}>
-              <AppText variant="bodyStrong" color={m.color}>
-                {m.icon}
-              </AppText>
+              <Ionicons name={m.icon} size={22} color={m.color} />
             </View>
             <View style={styles.text}>
               <AppText

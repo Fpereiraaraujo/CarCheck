@@ -25,7 +25,9 @@ describe('componentes do design system', () => {
 
   it('selo de estado tem ícone e texto, não só cor', async () => {
     await render(<StatusBadge tone="attention" label="Atenção" />);
-    expect(screen.getByText('!', { includeHiddenElements: true })).toBeTruthy();
+    expect(
+      screen.getByTestId('status-icon-alert-circle', { includeHiddenElements: true }),
+    ).toBeTruthy();
     expect(screen.getByText('Atenção')).toBeTruthy();
     expect(screen.getByLabelText('Atenção')).toBeTruthy();
   });
