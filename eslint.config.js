@@ -39,7 +39,10 @@ module.exports = defineConfig([
   },
   {
     files: ['apps/mobile/src/**/*.{ts,tsx}'],
-    ignores: ['apps/mobile/src/obd/createObdService.ts'],
+    ignores: [
+      'apps/mobile/src/obd/createObdService.ts',
+      'apps/mobile/src/obd/ble/bleManagerDriver.ts',
+    ],
     rules: {
       // ADR 0007: só a raiz de composição carrega o simulador (e só em desenvolvimento).
       'no-restricted-imports': [
@@ -50,6 +53,10 @@ module.exports = defineConfig([
               regex: '^@carcheck/obd-sim($|/)',
               message:
                 'O simulador só pode ser carregado por src/obd/createObdService.ts (ADR 0007).',
+            },
+            {
+              regex: '^react-native-ble-manager($|/)',
+              message: 'A biblioteca BLE só é usada em src/obd/ble/bleManagerDriver.ts.',
             },
           ],
         },

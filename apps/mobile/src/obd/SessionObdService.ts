@@ -20,6 +20,7 @@ export class SessionObdService implements ObdService {
   constructor(
     private readonly session: ObdSession,
     mode: ObdServiceMode,
+    private readonly onDispose: () => void = () => undefined,
   ) {
     this.state = {
       mode,
@@ -93,7 +94,7 @@ export class SessionObdService implements ObdService {
     this.token?.cancel();
     this.offSession();
     this.listeners.clear();
-    void this.session.close();
+    void this.session.close().finally(this.onDispose);
   }
 
   private update(patch: Partial<ObdViewState> & { connection?: ConnectionState }): void {

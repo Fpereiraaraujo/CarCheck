@@ -3,7 +3,9 @@ import {
   createSimulatedObdService,
   isDemoAllowed,
   listDemoScenarios,
+  REAL_SCANNER_ID,
 } from '@/obd/createObdService';
+import type { BleDriver } from '@/obd/ble/types';
 import { SessionObdService } from '@/obd/SessionObdService';
 import { UnavailableObdService } from '@/obd/UnavailableObdService';
 
@@ -50,5 +52,30 @@ describe('escolha do serviço OBD', () => {
     service.runDiagnostic();
     expect(service.getState().diagnostic.status).toBe('IDLE');
     expect(service.getState().lastResult).toBeNull();
+  });
+
+  describe('scanner real', () => {
+    const noop = () => () => undefined;
+    const withDriver = {
+      loadBleDriver: () => ({ onValue: noop, onDisconnect: noop }) as unknown as BleDriver,
+    };
+    const withoutDriver = { loadBleDriver: () => null };
+
+    it('produção com Bluetooth usa a sessão real, LIVE/REAL', () => {
+      const service = createObdService({ isDev: false }, 'sem-falhas', withDriver);
+      expect(service).toBeInstanceOf(SessionObdService);
+      expect(service.getState()).toMatchObject({ mode: 'LIVE', origin: 'REAL' });
+    });
+
+    it('em desenvolvimento, o item "Scanner real" também usa o Bluetooth', () => {
+      const service = createObdService({ isDev: true }, REAL_SCANNER_ID, withDriver);
+      expect(service.getState()).toMatchObject({ mode: 'LIVE', origin: 'REAL' });
+      expect(listDemoScenarios({ isDev: true })[0]?.id).toBe(REAL_SCANNER_ID);
+    });
+
+    it('sem módulo nativo de Bluetooth, serviço indisponível (nunca simulado)', () => {
+      const service = createObdService({ isDev: false }, 'sem-falhas', withoutDriver);
+      expect(service).toBeInstanceOf(UnavailableObdService);
+    });
   });
 });

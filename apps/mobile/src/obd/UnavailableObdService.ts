@@ -2,7 +2,7 @@ import type { ObdService, ObdViewState } from './ObdService';
 
 /**
  * Usado quando não há transporte de scanner e a demonstração não é permitida (build de
- * produção antes do M3). Nunca gera resultado: qualquer tentativa termina em
+ * produção sem o módulo nativo de Bluetooth, ex.: build antigo ou Jest). Nunca gera resultado: qualquer tentativa termina em
  * TRANSPORT_UNAVAILABLE, para que nenhum diagnóstico fictício pareça vir de um carro.
  */
 export class UnavailableObdService implements ObdService {

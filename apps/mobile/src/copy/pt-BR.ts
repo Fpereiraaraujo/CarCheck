@@ -335,6 +335,7 @@ export const copy = {
     intro:
       'Visível só em builds de desenvolvimento. Escolha o que o scanner simulado vai responder.',
     selected: 'selecionado',
+    realScanner: 'Scanner real (Bluetooth)',
     choose: (label: string) => `Usar cenário: ${label}`,
     errorsTitle: 'Prévia das mensagens de erro',
     errorPreviewTitle: 'Prévia de mensagem de erro',

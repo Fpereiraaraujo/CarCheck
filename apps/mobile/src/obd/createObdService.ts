@@ -1,5 +1,10 @@
 import { ObdSession } from '@carcheck/obd-core';
 
+import { copy } from '@/copy/pt-BR';
+
+import { createBleManagerDriver } from './ble/bleManagerDriver';
+import { BleTransport } from './ble/BleTransport';
+import type { BleDriver } from './ble/types';
 import type { ObdService } from './ObdService';
 import { SessionObdService } from './SessionObdService';
 import { systemClock } from './systemClock';
@@ -11,6 +16,15 @@ export interface ObdEnvironment {
 }
 
 export const DEFAULT_DEMO_SCENARIO = 'sem-falhas';
+/** Em desenvolvimento, escolher este "cenário" usa o scanner Bluetooth de verdade. */
+export const REAL_SCANNER_ID = 'scanner-real';
+
+export interface ObdDependencies {
+  /** Devolve null quando o módulo nativo de Bluetooth não existe (Jest, build antigo). */
+  loadBleDriver: () => BleDriver | null;
+}
+
+const defaultDependencies: ObdDependencies = { loadBleDriver: createBleManagerDriver };
 
 /**
  * Decisão D8 (até o M7): demonstração só em build de desenvolvimento. Esta é a única regra;
@@ -35,9 +49,25 @@ function loadSimulator(): Simulator | null {
 }
 
 /** Raiz de composição: o único lugar que escolhe a implementação do serviço. */
-export function createObdService(env: ObdEnvironment, scenarioId: string): ObdService {
-  if (!isDemoAllowed(env)) return new UnavailableObdService();
-  return createSimulatedObdService(env, scenarioId);
+export function createObdService(
+  env: ObdEnvironment,
+  scenarioId: string,
+  deps: ObdDependencies = defaultDependencies,
+): ObdService {
+  if (isDemoAllowed(env) && scenarioId !== REAL_SCANNER_ID) {
+    return createSimulatedObdService(env, scenarioId);
+  }
+  return createLiveObdService(deps);
+}
+
+/** Scanner real por Bluetooth (origem REAL). Sem módulo nativo, serviço indisponível. */
+export function createLiveObdService(deps: ObdDependencies = defaultDependencies): ObdService {
+  const driver = deps.loadBleDriver();
+  if (!driver) return new UnavailableObdService();
+  const transport = new BleTransport(driver, systemClock);
+  return new SessionObdService(new ObdSession(transport, systemClock), 'LIVE', () =>
+    transport.dispose(),
+  );
 }
 
 /** Sessão real do núcleo sobre o ELM327 simulado. Recusa rodar fora do desenvolvimento. */
@@ -50,5 +80,9 @@ export function createSimulatedObdService(env: ObdEnvironment, scenarioId: strin
 
 export function listDemoScenarios(env: ObdEnvironment): { id: string; label: string }[] {
   const sim = isDemoAllowed(env) ? loadSimulator() : null;
-  return sim ? sim.SCENARIOS.map((s) => ({ id: s.id, label: s.label })) : [];
+  if (!sim) return [];
+  return [
+    { id: REAL_SCANNER_ID, label: copy.devScenarios.realScanner },
+    ...sim.SCENARIOS.map((s) => ({ id: s.id, label: s.label })),
+  ];
 }
