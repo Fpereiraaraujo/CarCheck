@@ -3,9 +3,9 @@ import { DTC_CATALOG, explainDtc, isManufacturerSpecific } from '@/copy/dtcCatal
 const FORBIDDEN = /100% saudável|seguro para dirigir|tudo certo|pode rodar tranquilo/i;
 
 describe('catálogo de códigos', () => {
-  it('só tem códigos genéricos de motor (P0xxx) bem formados', () => {
+  it('só tem códigos genéricos de motor (P0xxx e P2xxx) bem formados', () => {
     for (const code of Object.keys(DTC_CATALOG)) {
-      expect(code).toMatch(/^P0[0-9A-F]{3}$/);
+      expect(code).toMatch(/^P[02][0-9A-F]{3}$/);
       expect(isManufacturerSpecific(code)).toBe(false);
     }
   });

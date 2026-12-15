@@ -1,5 +1,5 @@
 /**
- * Explicações em português dos códigos genéricos de motor (P0xxx) mais comuns, escritas pelo
+ * Explicações em português dos códigos genéricos de motor (P0xxx e P2xxx) mais comuns, escritas pelo
  * CarCheck a partir das definições padronizadas (SAE J2012 / ISO 15031-6). Os títulos seguem o
  * significado oficial; os textos e as causas são orientação geral, não diagnóstico.
  *
@@ -39,6 +39,42 @@ const o2Sensor = (sensor: 1 | 2, problem: string, explanation: string): DtcExpla
       : ['Catalisador com problema']),
     'Vazamento no escapamento perto da sonda',
   ],
+});
+
+const injector = (cylinder: number): DtcExplanation => ({
+  title: `Bico injetor do cilindro ${cylinder}: circuito aberto ou com problema`,
+  explanation:
+    'A central percebeu um problema elétrico no bico injetor desse cilindro. O motor pode falhar ou tremer.',
+  causes: ['Bico injetor com defeito', 'Fio rompido ou conector solto', 'Problema no chicote'],
+});
+
+const coil = (letter: string): DtcExplanation => ({
+  title: `Bobina de ignição ${letter}: problema no circuito`,
+  explanation:
+    'A central percebeu um problema no circuito de uma das bobinas que geram a faísca das velas. Costuma vir junto com falha de combustão.',
+  causes: [
+    'Bobina de ignição com defeito',
+    'Fio ou conector danificado',
+    'Vela ou cabo de vela com problema',
+  ],
+});
+
+const gearRatio = (where: string): DtcExplanation => ({
+  title: `Câmbio: relação de marcha incorreta ${where}`,
+  explanation:
+    'O módulo do câmbio comparou a rotação de entrada e a de saída e a conta não fechou: o câmbio pode estar patinando.',
+  causes: [
+    'Óleo do câmbio velho, baixo ou errado',
+    'Solenoide de troca de marcha com problema',
+    'Desgaste interno do câmbio',
+  ],
+});
+
+const shiftSolenoid = (letter: string): DtcExplanation => ({
+  title: `Câmbio: solenoide de troca de marcha ${letter} com problema`,
+  explanation:
+    'O módulo do câmbio não consegue comandar direito uma das válvulas que fazem as trocas de marcha. As trocas podem ficar duras ou o câmbio pode travar em uma marcha.',
+  causes: ['Solenoide com defeito', 'Fio ou conector danificado', 'Óleo do câmbio sujo'],
 });
 
 export const DTC_CATALOG: Readonly<Record<string, DtcExplanation>> = {
@@ -430,6 +466,317 @@ export const DTC_CATALOG: Readonly<Record<string, DtcExplanation>> = {
       'Solenoide do conversor com defeito',
       'Desgaste interno do conversor',
     ],
+  },
+  P0012: {
+    title: 'Comando de válvulas (admissão, banco 1): ponto atrasado demais',
+    explanation:
+      'O ajuste do comando de válvulas de admissão ficou mais atrasado do que a central pediu. Costuma ter relação com o óleo do motor.',
+    causes: [
+      'Óleo velho, errado ou abaixo do nível',
+      'Válvula solenoide do comando travada',
+      'Corrente de distribuição esticada',
+    ],
+  },
+  P0013: {
+    title: 'Comando de válvulas (escape, banco 1): problema no circuito do atuador',
+    explanation:
+      'A central não conseguiu comandar direito a válvula que ajusta o comando de válvulas de escape.',
+    causes: ['Válvula solenoide com defeito', 'Fio ou conector danificado'],
+  },
+  P0014: {
+    title: 'Comando de válvulas (escape, banco 1): ponto adiantado demais',
+    explanation:
+      'O ajuste do comando de válvulas de escape ficou fora do que a central pediu. Costuma ter relação com o óleo do motor.',
+    causes: [
+      'Óleo velho, errado ou abaixo do nível',
+      'Válvula solenoide do comando travada',
+      'Corrente de distribuição esticada',
+    ],
+  },
+  P0030: {
+    title: 'Aquecedor da sonda lambda antes do catalisador: problema no circuito',
+    explanation:
+      'A sonda lambda tem uma resistência que a aquece para funcionar logo depois da partida. A central percebeu um problema no circuito dessa resistência.',
+    causes: ['Sonda lambda com a resistência queimada', 'Fusível, fio ou conector com problema'],
+  },
+  P0036: {
+    title: 'Aquecedor da sonda lambda depois do catalisador: problema no circuito',
+    explanation:
+      'A central percebeu um problema no circuito que aquece a sonda lambda que fica depois do catalisador.',
+    causes: ['Sonda lambda com a resistência queimada', 'Fusível, fio ou conector com problema'],
+  },
+  P0107: {
+    title: 'Sensor de pressão do coletor (MAP): sinal baixo',
+    explanation:
+      'O sinal do sensor que mede a pressão no coletor de admissão está abaixo do possível.',
+    causes: ['Sensor com defeito', 'Fio rompido ou conector solto', 'Mangueira do sensor solta'],
+  },
+  P0108: {
+    title: 'Sensor de pressão do coletor (MAP): sinal alto',
+    explanation:
+      'O sinal do sensor que mede a pressão no coletor de admissão está acima do possível.',
+    causes: ['Sensor com defeito', 'Fio em curto ou conector com problema'],
+  },
+  P0111: {
+    title: 'Sensor de temperatura do ar admitido: leitura fora do esperado',
+    explanation:
+      'A temperatura do ar informada pelo sensor não combina com as outras leituras do motor.',
+    causes: ['Sensor com defeito ou sujo', 'Mau contato no conector'],
+  },
+  P0126: {
+    title: 'Motor demorando para atingir a temperatura de trabalho',
+    explanation:
+      'O motor não esquentou o suficiente no tempo esperado para a central trabalhar normalmente.',
+    causes: [
+      'Válvula termostática travada aberta',
+      'Sensor de temperatura do motor com defeito',
+      'Nível do líquido de arrefecimento baixo',
+    ],
+  },
+  P0201: injector(1),
+  P0202: injector(2),
+  P0203: injector(3),
+  P0204: injector(4),
+  P0230: {
+    title: 'Bomba de combustível: problema no circuito principal',
+    explanation:
+      'A central percebeu um problema no circuito que liga a bomba de combustível. O carro pode falhar ou não pegar.',
+    causes: ['Relé ou fusível da bomba', 'Fio ou conector danificado', 'Bomba com defeito'],
+  },
+  P0305: misfire('no cilindro 5'),
+  P0306: misfire('no cilindro 6'),
+  P0327: {
+    title: 'Sensor de detonação: sinal baixo',
+    explanation:
+      'O sensor que escuta batidas de pino no motor está mandando um sinal mais baixo que o possível.',
+    causes: ['Sensor com defeito ou solto', 'Fio ou conector danificado'],
+  },
+  P0328: {
+    title: 'Sensor de detonação: sinal alto',
+    explanation:
+      'O sensor que escuta batidas de pino no motor está mandando um sinal mais alto que o possível.',
+    causes: ['Sensor com defeito', 'Fio em curto ou com interferência', 'Ruído mecânico no motor'],
+  },
+  P0336: {
+    title: 'Sensor de rotação (virabrequim): sinal fora do esperado',
+    explanation:
+      'O sinal do sensor que informa a rotação e a posição do motor está irregular. O carro pode morrer ou ter dificuldade para pegar.',
+    causes: [
+      'Sensor com defeito ou sujo',
+      'Roda fônica danificada',
+      'Fio ou conector com mau contato',
+    ],
+  },
+  P0341: {
+    title: 'Sensor de fase (comando de válvulas): sinal fora do esperado',
+    explanation:
+      'O sinal do sensor que informa a posição do comando de válvulas não combina com o da rotação do motor.',
+    causes: [
+      'Sensor com defeito',
+      'Fio ou conector com mau contato',
+      'Correia ou corrente de distribuição fora do ponto',
+    ],
+  },
+  P0351: coil('A'),
+  P0352: coil('B'),
+  P0353: coil('C'),
+  P0354: coil('D'),
+  P0421: {
+    title: 'Catalisador de aquecimento rápido (banco 1): eficiência abaixo do limite',
+    explanation:
+      'O catalisador que fica mais perto do motor não está limpando os gases como deveria, pela comparação das sondas lambda.',
+    causes: [
+      'Catalisador desgastado ou danificado',
+      'Sonda lambda com defeito',
+      'Falha de combustão antiga que danificou o catalisador',
+    ],
+  },
+  P0446: {
+    title: 'Sistema de vapores do combustível (EVAP): problema no controle de respiro',
+    explanation:
+      'A central não conseguiu controlar direito a válvula de respiro do sistema que guarda os vapores do tanque.',
+    causes: ['Válvula de respiro travada ou com defeito', 'Fio ou conector danificado'],
+  },
+  P0449: {
+    title: 'Sistema de vapores do combustível (EVAP): problema no circuito da válvula de respiro',
+    explanation: 'A central percebeu um problema elétrico na válvula de respiro do sistema EVAP.',
+    causes: ['Válvula de respiro com defeito', 'Fio ou conector danificado'],
+  },
+  P0457: {
+    title: 'Vazamento no sistema de vapores: tampa do tanque solta ou ausente',
+    explanation:
+      'A central detectou vazamento no sistema que guarda os vapores do tanque, do tipo que costuma vir da tampa do combustível.',
+    causes: [
+      'Tampa do tanque mal fechada',
+      'Vedação da tampa ressecada',
+      'Mangueira do EVAP solta',
+    ],
+  },
+  P0461: {
+    title: 'Sensor de nível de combustível: leitura fora do esperado',
+    explanation:
+      'A leitura do nível de combustível não muda como deveria com o consumo. O marcador do painel pode ficar errado.',
+    causes: ['Boia do tanque com defeito', 'Mau contato no conector da boia'],
+  },
+  P0462: {
+    title: 'Sensor de nível de combustível: sinal baixo',
+    explanation: 'O sinal do sensor de nível do tanque está abaixo do possível.',
+    causes: ['Boia com defeito', 'Fio em curto'],
+  },
+  P0463: {
+    title: 'Sensor de nível de combustível: sinal alto',
+    explanation: 'O sinal do sensor de nível do tanque está acima do possível.',
+    causes: ['Boia com defeito', 'Fio rompido ou conector solto'],
+  },
+  P0480: {
+    title: 'Ventoinha do radiador 1: problema no circuito de controle',
+    explanation:
+      'A central não consegue comandar direito a ventoinha que resfria o radiador. Fique de olho no marcador de temperatura.',
+    causes: ['Relé ou fusível da ventoinha', 'Fio ou conector danificado', 'Motor da ventoinha'],
+  },
+  P0501: {
+    title: 'Sensor de velocidade: leitura fora do esperado',
+    explanation:
+      'A velocidade informada pelo sensor não combina com as outras leituras do carro. O velocímetro pode oscilar.',
+    causes: ['Sensor de velocidade com defeito', 'Fio ou conector com mau contato'],
+  },
+  P0532: {
+    title: 'Sensor de pressão do gás do ar-condicionado: sinal baixo',
+    explanation:
+      'O sinal do sensor de pressão do ar-condicionado está baixo. O ar pode parar de gelar.',
+    causes: [
+      'Pouco gás no sistema (vazamento)',
+      'Sensor com defeito',
+      'Fio ou conector danificado',
+    ],
+  },
+  P0533: {
+    title: 'Sensor de pressão do gás do ar-condicionado: sinal alto',
+    explanation: 'O sinal do sensor de pressão do ar-condicionado está acima do possível.',
+    causes: ['Sensor com defeito', 'Excesso de gás no sistema', 'Fio ou conector danificado'],
+  },
+  P0601: {
+    title: 'Central do motor: erro na memória interna',
+    explanation:
+      'A própria central do motor detectou um erro na conferência da sua memória interna.',
+    causes: [
+      'Problema interno da central',
+      'Programação interrompida ou corrompida',
+      'Alimentação instável da central',
+    ],
+  },
+  P0603: {
+    title: 'Central do motor: erro na memória de manutenção (KAM)',
+    explanation:
+      'A central perdeu os dados que guarda com a ignição desligada. Pode acontecer depois de desligar a bateria.',
+    causes: [
+      'Bateria desconectada ou descarregada há pouco',
+      'Mau contato na alimentação da central',
+      'Problema interno da central',
+    ],
+  },
+  P0627: {
+    title: 'Bomba de combustível: circuito de controle aberto ou com problema',
+    explanation: 'A central não consegue comandar a bomba de combustível como deveria.',
+    causes: ['Fio rompido ou conector solto', 'Relé ou módulo da bomba com defeito'],
+  },
+  P0641: {
+    title: 'Tensão de referência dos sensores (A): circuito aberto ou com problema',
+    explanation:
+      'A central alimenta vários sensores com uma tensão de referência, e essa tensão está fora do normal. Vários sensores podem dar erro ao mesmo tempo.',
+    causes: ['Sensor em curto puxando a referência', 'Chicote danificado', 'Problema na central'],
+  },
+  P0650: {
+    title: 'Luz de injeção do painel: problema no circuito',
+    explanation:
+      'A central não consegue comandar direito a luz de injeção do painel. A luz pode não acender quando deveria.',
+    causes: ['Lâmpada ou LED do painel', 'Fio ou conector danificado'],
+  },
+  P0705: {
+    title: 'Câmbio: sensor da posição da alavanca com problema no circuito',
+    explanation:
+      'O módulo do câmbio não recebe um sinal válido de qual posição (P, R, N, D) está selecionada.',
+    causes: ['Sensor (inibidor) desregulado ou com defeito', 'Fio ou conector danificado'],
+  },
+  P0710: {
+    title: 'Câmbio: sensor de temperatura do óleo com problema no circuito',
+    explanation: 'O módulo do câmbio não recebe um sinal válido da temperatura do óleo do câmbio.',
+    causes: ['Sensor com defeito', 'Fio ou conector danificado'],
+  },
+  P0730: gearRatio('em uma das marchas'),
+  P0731: gearRatio('na 1ª marcha'),
+  P0732: gearRatio('na 2ª marcha'),
+  P0733: gearRatio('na 3ª marcha'),
+  P0734: gearRatio('na 4ª marcha'),
+  P0750: shiftSolenoid('A'),
+  P0755: shiftSolenoid('B'),
+  P2096: {
+    title: 'Ajuste de mistura depois do catalisador (banco 1): mistura pobre demais',
+    explanation:
+      'Pela sonda depois do catalisador, a central teve que corrigir a mistura além do limite porque está entrando ar demais ou combustível de menos.',
+    causes: [
+      'Vazamento no escapamento',
+      'Sonda lambda com defeito',
+      'Entrada de ar falso',
+      'Pressão de combustível baixa',
+    ],
+  },
+  P2097: {
+    title: 'Ajuste de mistura depois do catalisador (banco 1): mistura rica demais',
+    explanation:
+      'Pela sonda depois do catalisador, a central teve que corrigir a mistura além do limite porque está entrando combustível demais.',
+    causes: ['Sonda lambda com defeito', 'Bico injetor vazando', 'Catalisador com problema'],
+  },
+  P2135: {
+    title: 'Corpo de borboleta: os dois sensores de posição não concordam',
+    explanation:
+      'O corpo de borboleta eletrônico tem dois sensores que precisam concordar. A diferença entre eles passou do limite, e o carro pode entrar em modo de emergência, com pouca força.',
+    causes: [
+      'Corpo de borboleta sujo ou com defeito',
+      'Fio ou conector com mau contato',
+      'Infiltração de água no conector',
+    ],
+  },
+  P2138: {
+    title: 'Pedal do acelerador: os dois sensores de posição não concordam',
+    explanation:
+      'O pedal eletrônico tem dois sensores que precisam concordar. A diferença entre eles passou do limite, e o carro pode entrar em modo de emergência, com pouca força.',
+    causes: ['Pedal do acelerador com defeito', 'Fio ou conector com mau contato'],
+  },
+  P2187: {
+    title: 'Mistura pobre em marcha lenta (banco 1)',
+    explanation:
+      'Com o motor em marcha lenta, a central precisa adicionar combustível além do limite. Costuma indicar entrada de ar falso.',
+    causes: [
+      'Entrada de ar falso (mangueira, junta do coletor)',
+      'Válvula do respiro do cárter (PCV) com problema',
+      'Pressão de combustível baixa',
+    ],
+  },
+  P2188: {
+    title: 'Mistura rica em marcha lenta (banco 1)',
+    explanation: 'Com o motor em marcha lenta, a central precisa tirar combustível além do limite.',
+    causes: [
+      'Bico injetor vazando',
+      'Pressão de combustível alta',
+      'Válvula do canister travada aberta',
+    ],
+  },
+  P2195: {
+    title: 'Sonda lambda antes do catalisador: sinal preso em mistura pobre',
+    explanation:
+      'A sonda lambda antes do catalisador indica mistura pobre o tempo todo, mesmo quando a central corrige.',
+    causes: [
+      'Sonda lambda desgastada',
+      'Entrada de ar falso',
+      'Vazamento no escapamento antes da sonda',
+    ],
+  },
+  P2196: {
+    title: 'Sonda lambda antes do catalisador: sinal preso em mistura rica',
+    explanation:
+      'A sonda lambda antes do catalisador indica mistura rica o tempo todo, mesmo quando a central corrige.',
+    causes: ['Sonda lambda contaminada', 'Bico injetor vazando', 'Pressão de combustível alta'],
   },
 };
 
