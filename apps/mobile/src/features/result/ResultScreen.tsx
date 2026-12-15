@@ -1,0 +1,186 @@
+import type { DiagnosticResult } from '@carcheck/obd-core';
+import { useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { copy } from '@/copy/pt-BR';
+import { AppText, Button, Card, ReadingRow, Screen, StatusBadge } from '@/design-system/components';
+import { formatDateTime } from '@/design-system/format';
+import { colors, spacing } from '@/design-system/tokens';
+import { useObd } from '@/obd/ObdProvider';
+
+import { useGoBack } from '../shared/navigation';
+
+const READING_ORDER = ['COOLANT_TEMP', 'ENGINE_RPM', 'CONTROL_MODULE_VOLTAGE'] as const;
+
+function milText(mil: DiagnosticResult['mil']): string {
+  if (mil.status !== 'OK') return copy.result.milUnknown;
+  return mil.value.on ? copy.result.milOn : copy.result.milOff;
+}
+
+function Bullets({ items }: { items: readonly string[] }) {
+  return (
+    <View style={styles.bullets}>
+      {items.map((item) => (
+        <View key={item} style={styles.bullet}>
+          <AppText importantForAccessibility="no">•</AppText>
+          <AppText style={styles.flex}>{item}</AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function ResultScreen() {
+  const router = useRouter();
+  const goBack = useGoBack();
+  const { state, service } = useObd();
+  const result = state.lastResult;
+
+  if (!result) {
+    return (
+      <Screen title={copy.result.screenTitle} origin={state.origin} onBack={goBack}>
+        <Card>
+          <AppText variant="subtitle" accessibilityRole="header">
+            {copy.result.emptyTitle}
+          </AppText>
+          <AppText color={colors.textSecondary}>{copy.result.emptyBody}</AppText>
+          <Button label={copy.home.checkCar} onPress={() => router.replace('/conexao')} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  const outcome = copy.outcomes[result.outcome];
+  const checkAgain = () => {
+    if (state.connection.step === 'READY') {
+      service.runDiagnostic();
+      router.replace('/diagnostico');
+    } else {
+      router.replace('/conexao');
+    }
+  };
+
+  return (
+    <Screen
+      title={copy.result.screenTitle}
+      origin={result.origin}
+      onBack={() => router.replace('/')}
+      testID="result-screen"
+      footer={
+        <View style={styles.footer}>
+          <Button label={copy.result.checkAgain} onPress={checkAgain} />
+          <Button
+            label={copy.common.backHome}
+            variant="ghost"
+            onPress={() => router.replace('/')}
+          />
+        </View>
+      }
+    >
+      <Card testID={`outcome-${result.outcome}`}>
+        <StatusBadge tone={outcome.tone} label={outcome.label} />
+        <AppText variant="subtitle" accessibilityRole="header">
+          {outcome.title}
+        </AppText>
+        <AppText color={colors.textSecondary}>{outcome.summary}</AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {copy.result.readAt(formatDateTime(result.finishedAt))}
+        </AppText>
+      </Card>
+
+      <Card>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.result.faultsTitle}
+        </AppText>
+        <View style={styles.row} accessible>
+          <AppText>{copy.result.milTitle}</AppText>
+          <AppText variant="bodyStrong">{milText(result.mil)}</AppText>
+        </View>
+        {result.dtcs.length === 0 ? (
+          <AppText color={colors.textSecondary}>{copy.result.noFaultsInList}</AppText>
+        ) : (
+          result.dtcs.map((dtc) => (
+            <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
+              <AppText variant="bodyStrong">{copy.result.faultCode(dtc.code)}</AppText>
+              <AppText color={colors.textSecondary}>
+                {copy.fault.heading(copy.dtcSystems[dtc.system])}
+              </AppText>
+              <View style={styles.badges}>
+                {dtc.states.map((st) => (
+                  <StatusBadge
+                    key={st}
+                    tone={st === 'PENDING' ? 'info' : 'attention'}
+                    label={copy.dtcStates[st].label}
+                  />
+                ))}
+              </View>
+              <Button
+                label={copy.result.seeDetails}
+                variant="secondary"
+                accessibilityHint={copy.result.faultCode(dtc.code)}
+                onPress={() =>
+                  router.push({ pathname: '/falha/[codigo]', params: { codigo: dtc.code } })
+                }
+              />
+            </View>
+          ))
+        )}
+      </Card>
+
+      <Card>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.result.nextStepsTitle}
+        </AppText>
+        <Bullets items={copy.nextSteps[result.outcome]} />
+      </Card>
+
+      <Card>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.result.readingsTitle}
+        </AppText>
+        {READING_ORDER.map((request) => {
+          const reading = result.readings[request];
+          const label = copy.result.readings[request];
+          return reading && label ? (
+            <ReadingRow key={request} label={label} reading={reading} />
+          ) : null;
+        })}
+      </Card>
+
+      <Card>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.result.queriedTitle}
+        </AppText>
+        <Bullets items={[copy.result.queriedSystems]} />
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.result.notQueriedTitle}
+        </AppText>
+        <Bullets items={result.systemsNotQueried.map((s) => copy.systems[s.system])} />
+      </Card>
+
+      {result.limitations.length > 0 ? (
+        <Card>
+          <AppText variant="subtitle" accessibilityRole="header">
+            {copy.result.limitationsTitle}
+          </AppText>
+          <Bullets items={result.limitations.map((l) => copy.limitations[l])} />
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  footer: { gap: spacing.sm },
+  bullets: { gap: spacing.sm },
+  bullet: { flexDirection: 'row', gap: spacing.sm },
+  flex: { flex: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
+  dtc: {
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+});

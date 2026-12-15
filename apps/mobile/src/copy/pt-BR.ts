@@ -1,10 +1,380 @@
+import type {
+  ConnectionErrorCode,
+  DiagnosticOutcome,
+  DtcState,
+  EcuRequestId,
+  LimitationCode,
+  NotQueriedSystem,
+  TroubleCode,
+} from '@carcheck/obd-core';
+
 /**
  * Todos os textos exibidos ao usuário ficam aqui, para revisão em um só lugar.
+ * Regras (CLAUDE.md): nada de "100% saudável", "seguro para dirigir" ou nota 0–100;
+ * português simples, sem jargão; código técnico só em "Detalhes técnicos".
  */
+
+export interface MessageWithAction {
+  title: string;
+  body: string;
+  action: string;
+}
+
+/** As 12 situações da seção 11 do briefing. */
+export type ProblemSituation =
+  | ConnectionErrorCode
+  | 'COMMUNICATION_FAILURE'
+  | 'PARTIAL_READING'
+  | 'NO_INTERNET'
+  | 'DATA_UNAVAILABLE';
+
 export const copy = {
-  home: {
-    title: 'CarCheck',
-    subtitle: 'Fundação do projeto pronta.',
-    milestoneNotice: 'As telas do aplicativo chegam no próximo marco (M1).',
+  common: {
+    appName: 'CarCheck',
+    back: 'Voltar',
+    backHome: 'Voltar ao início',
+    cancel: 'Cancelar',
+    tryAgain: 'Tentar de novo',
+    simulatedBanner: 'Dados simulados. Nenhum carro de verdade foi lido.',
+    replayBanner: 'Dados de uma gravação. Não é uma leitura ao vivo do carro.',
+    stale: 'leitura antiga',
+    unavailable: 'Indisponível',
+    noResponse: 'Sem resposta',
+    invalid: 'Resposta inválida',
+    notRequested: 'Não consultado',
   },
+
+  home: {
+    greeting: 'Olá!',
+    subtitle: 'Vamos ver como está o seu carro?',
+    checkCar: 'Verificar meu carro',
+    help: 'Ajuda',
+    scannerTitle: 'Scanner',
+    scannerConnected: (name: string) => `Conectado: ${name}`,
+    scannerDisconnected: 'Não conectado',
+    lastCheckTitle: 'Última verificação',
+    lastCheckEmpty: 'Você ainda não fez nenhuma verificação.',
+    lastCheckAt: (when: string) => `Feita em ${when}`,
+    seeResult: 'Ver resultado',
+  },
+
+  connection: {
+    title: 'Conectar o scanner',
+    instructionsIntro: 'Siga estes passos com o carro parado:',
+    instructions: [
+      'Encontre a porta OBD2. Ela costuma ficar embaixo do painel, perto do volante.',
+      'Encaixe o scanner na porta até o fim.',
+      'Ligue a chave na posição de ignição. Não precisa ligar o motor.',
+    ],
+    instructionsDone: 'Já encaixei o scanner',
+    permissionTitle: 'Precisamos do Bluetooth',
+    permissionBody:
+      'O celular vai pedir permissão para usar o Bluetooth. Usamos só para encontrar e conversar com o scanner.',
+    permissionAction: 'Permitir Bluetooth',
+    scanning: 'Procurando o scanner…',
+    devicesTitle: 'Encontramos estes aparelhos',
+    devicesHint: 'Toque no seu scanner. Só conectamos no aparelho que você escolher.',
+    connectTo: (name: string) => `Conectar a ${name}`,
+    progressTitle: 'Conectando',
+    steps: {
+      found: 'Scanner encontrado',
+      bluetooth: 'Bluetooth conectado',
+      adapter: 'Scanner respondendo',
+      ecu: 'Central do carro respondendo',
+      ready: 'Pronto para verificar',
+    },
+    stepDone: 'concluído',
+    stepCurrent: 'em andamento',
+    stepPending: 'aguardando',
+    readyTitle: 'Tudo pronto para a verificação',
+    readyBody: 'O scanner e a central do carro estão respondendo.',
+    startCheck: 'Começar a verificação',
+    chooseAnother: 'Escolher outro aparelho',
+  },
+
+  diagnostic: {
+    title: 'Verificando o carro',
+    progress: (done: number, total: number) => `${done} de ${total} consultas`,
+    keepParked: 'Mantenha o carro parado durante a verificação.',
+    notConnectedTitle: 'O scanner não está conectado',
+    notConnectedBody: 'Conecte o scanner antes de verificar o carro.',
+    goConnect: 'Conectar o scanner',
+  },
+
+  requests: {
+    PIDS_01_20: 'Descobrindo o que o carro informa',
+    PIDS_21_40: 'Descobrindo o que o carro informa',
+    PIDS_41_60: 'Descobrindo o que o carro informa',
+    MONITOR_STATUS: 'Lendo a luz de injeção',
+    ENGINE_LOAD: 'Lendo a carga do motor',
+    COOLANT_TEMP: 'Lendo a temperatura do motor',
+    ENGINE_RPM: 'Lendo a rotação do motor',
+    VEHICLE_SPEED: 'Lendo a velocidade',
+    THROTTLE_POS: 'Lendo o acelerador',
+    CONTROL_MODULE_VOLTAGE: 'Lendo a tensão elétrica',
+    STORED_DTCS: 'Procurando falhas confirmadas',
+    PENDING_DTCS: 'Procurando falhas pendentes',
+    PERMANENT_DTCS: 'Procurando falhas permanentes',
+  } satisfies Record<EcuRequestId, string>,
+
+  outcomes: {
+    NO_FAULTS_FOUND: {
+      label: 'Nenhuma falha encontrada',
+      title: 'Nenhuma falha encontrada nos sistemas consultados.',
+      summary:
+        'Isso não garante que o carro esteja sem problemas mecânicos ou eletrônicos. Barulhos, vazamentos e desgaste não aparecem nesta leitura.',
+      tone: 'ok',
+    },
+    ATTENTION: {
+      label: 'Atenção',
+      title: 'Encontramos sinais que merecem atenção.',
+      summary:
+        'O carro registrou pelo menos um código de falha ou está com a luz de injeção acesa.',
+      tone: 'attention',
+    },
+    POTENTIALLY_SERIOUS: {
+      label: 'Potencialmente grave',
+      title: 'Encontramos sinais potencialmente graves.',
+      summary: 'Procure um mecânico de confiança o quanto antes.',
+      tone: 'serious',
+    },
+    PARTIAL: {
+      label: 'Leitura parcial',
+      title: 'Conseguimos ler só uma parte do carro.',
+      summary:
+        'Algumas consultas não responderam. O que não foi lido pode ter falhas que não aparecem aqui.',
+      tone: 'neutral',
+    },
+    INCONCLUSIVE: {
+      label: 'Inconclusivo',
+      title: 'Não conseguimos concluir a verificação.',
+      summary:
+        'A central do carro não respondeu às consultas de falhas. Isso não quer dizer que o carro esteja sem falhas.',
+      tone: 'neutral',
+    },
+  } satisfies Record<
+    DiagnosticOutcome,
+    {
+      label: string;
+      title: string;
+      summary: string;
+      tone: 'ok' | 'attention' | 'serious' | 'neutral';
+    }
+  >,
+
+  nextSteps: {
+    NO_FAULTS_FOUND: [
+      'Continue com as revisões do manual do carro.',
+      'Se notar algo diferente ao dirigir, faça uma nova verificação e procure um mecânico.',
+    ],
+    ATTENTION: [
+      'Mostre os códigos abaixo a um mecânico de confiança.',
+      'Não troque peças só por causa do código: ele indica onde investigar, não qual peça está ruim.',
+      'Se a luz de injeção estiver piscando, ou o carro falhar ou aquecer, evite rodar e procure ajuda.',
+    ],
+    POTENTIALLY_SERIOUS: [
+      'Procure um mecânico de confiança o quanto antes.',
+      'Se o carro falhar, aquecer ou fizer barulho anormal, evite rodar e peça ajuda.',
+    ],
+    PARTIAL: [
+      'Tente verificar de novo com a ignição ligada e o scanner bem encaixado.',
+      'Se o problema continuar, leve o carro a um mecânico para uma avaliação completa.',
+    ],
+    INCONCLUSIVE: [
+      'Confira se a ignição está ligada e se o scanner está bem encaixado, e tente de novo.',
+      'Sem essa leitura, a avaliação de um mecânico é o caminho mais seguro.',
+    ],
+  } satisfies Record<DiagnosticOutcome, string[]>,
+
+  result: {
+    screenTitle: 'Resultado',
+    faultsTitle: 'Falhas encontradas',
+    faultCode: (code: string) => `Código ${code}`,
+    seeDetails: 'Ver detalhes',
+    nextStepsTitle: 'Próximos passos',
+    readingsTitle: 'Leituras no momento',
+    readings: {
+      COOLANT_TEMP: 'Temperatura do motor',
+      ENGINE_RPM: 'Rotação do motor',
+      CONTROL_MODULE_VOLTAGE: 'Tensão elétrica',
+    } as Partial<Record<EcuRequestId, string>>,
+    queriedTitle: 'O que foi consultado',
+    queriedSystems: 'Motor e emissões (padrão OBD2)',
+    notQueriedTitle: 'O que não foi consultado',
+    readAt: (when: string) => `Leitura feita em ${when}`,
+    limitationsTitle: 'Limitações desta leitura',
+    milTitle: 'Luz de injeção',
+    milOn: 'Acesa',
+    milOff: 'Apagada',
+    milUnknown: 'Não informado',
+    noFaultsInList: 'Nenhum código de falha foi encontrado nas consultas que responderam.',
+    checkAgain: 'Verificar de novo',
+    emptyTitle: 'Nenhuma verificação ainda',
+    emptyBody: 'Faça uma verificação para ver o resultado aqui.',
+  },
+
+  systems: {
+    ABS: 'Freios ABS',
+    AIRBAG: 'Airbag',
+    TRANSMISSION: 'Câmbio',
+    BODY: 'Carroceria e conforto',
+  } satisfies Record<NotQueriedSystem, string>,
+
+  limitations: {
+    GENERIC_OBD_ONLY: 'Lemos só o padrão OBD2 genérico, que cobre motor e emissões.',
+    PERMANENT_DTCS_UNSUPPORTED: 'Este carro não informa falhas permanentes.',
+    PENDING_DTCS_UNAVAILABLE: 'Não foi possível ler as falhas pendentes.',
+    STORED_DTCS_UNAVAILABLE: 'Não foi possível ler as falhas confirmadas.',
+    SOME_READINGS_UNAVAILABLE: 'Algumas leituras não estão disponíveis neste carro.',
+    CANCELLED_BY_USER: 'A verificação foi cancelada antes do fim.',
+    CONNECTION_LOST: 'A conexão com o scanner caiu durante a leitura.',
+  } satisfies Record<LimitationCode, string>,
+
+  dtcStates: {
+    STORED: {
+      label: 'Confirmada',
+      explanation: 'O carro detectou o problema mais de uma vez e registrou a falha.',
+    },
+    PENDING: {
+      label: 'Pendente',
+      explanation:
+        'O carro notou algo estranho, mas ainda não confirmou. Pode virar uma falha confirmada.',
+    },
+    PERMANENT: {
+      label: 'Permanente',
+      explanation: 'O carro só apaga sozinho depois de confirmar que o problema acabou.',
+    },
+  } satisfies Record<DtcState, { label: string; explanation: string }>,
+
+  dtcSystems: {
+    P: 'motor e câmbio',
+    C: 'chassi',
+    B: 'carroceria',
+    U: 'comunicação entre módulos',
+  } satisfies Record<TroubleCode['system'], string>,
+
+  fault: {
+    screenTitle: 'Detalhes da falha',
+    heading: (system: string) => `Falha registrada em ${system}`,
+    noCatalog:
+      'Ainda não temos a explicação deste código no aplicativo. Mostre-o a um mecânico de confiança.',
+    whatToDoTitle: 'O que fazer',
+    whatToDo: [
+      'Mostre este código a um mecânico de confiança.',
+      'O código indica onde investigar. Ele não diz qual peça trocar.',
+    ],
+    technicalTitle: 'Detalhes técnicos',
+    technicalShow: 'Mostrar detalhes técnicos',
+    technicalHide: 'Esconder detalhes técnicos',
+    technicalCode: 'Código',
+    technicalModes: 'Encontrado em',
+    technicalEcu: 'Módulo',
+    unknownEcu: 'Não informado',
+    notFound: 'Não encontramos esta falha na última verificação.',
+  },
+
+  help: {
+    title: 'Ajuda',
+    items: [
+      {
+        q: 'Onde fica a porta OBD2?',
+        a: 'Na maioria dos carros, embaixo do painel do lado do motorista, perto do volante. Às vezes fica atrás de uma tampinha.',
+      },
+      {
+        q: 'Preciso ligar o motor?',
+        a: 'Não. Basta virar a chave na posição de ignição. Se ligar o motor, faça isso com o carro parado em local aberto e ventilado.',
+      },
+      {
+        q: 'O aplicativo mexe no meu carro?',
+        a: 'Não. O CarCheck só lê informações. Ele não apaga falhas e não muda nada na central do carro.',
+      },
+      {
+        q: 'Meus dados saem do celular?',
+        a: 'Nesta versão, não. Tudo fica no seu aparelho.',
+      },
+      {
+        q: 'Funciona sem internet?',
+        a: 'Sim. A verificação funciona sem internet.',
+      },
+    ],
+    devScenarios: 'Cenários de demonstração (desenvolvimento)',
+  },
+
+  devScenarios: {
+    title: 'Cenários de demonstração',
+    intro:
+      'Visível só em builds de desenvolvimento. Escolha o que o scanner simulado vai responder.',
+    selected: 'selecionado',
+    choose: (label: string) => `Usar cenário: ${label}`,
+    errorsTitle: 'Prévia das mensagens de erro',
+    errorPreviewTitle: 'Prévia de mensagem de erro',
+  },
+
+  problems: {
+    BLUETOOTH_OFF: {
+      title: 'O Bluetooth está desligado',
+      body: 'Ligue o Bluetooth do celular para encontrar o scanner.',
+      action: 'Abrir configurações',
+    },
+    PERMISSION_DENIED: {
+      title: 'Sem permissão para usar o Bluetooth',
+      body: 'Sem essa permissão não conseguimos encontrar o scanner. Você pode liberar nas configurações do celular.',
+      action: 'Abrir configurações',
+    },
+    NO_DEVICE_FOUND: {
+      title: 'Não encontramos o scanner',
+      body: 'Confira se ele está bem encaixado na porta OBD2 e se a ignição está ligada.',
+      action: 'Procurar de novo',
+    },
+    ADAPTER_INCOMPATIBLE: {
+      title: 'Este aparelho não parece ser um scanner compatível',
+      body: 'Escolha outro aparelho da lista ou confira o modelo do seu scanner.',
+      action: 'Escolher outro aparelho',
+    },
+    ADAPTER_NOT_RESPONDING: {
+      title: 'O scanner não respondeu',
+      body: 'Tire o scanner da porta, espere alguns segundos e encaixe de novo.',
+      action: 'Tentar de novo',
+    },
+    VEHICLE_NOT_RESPONDING: {
+      title: 'O carro não respondeu',
+      body: 'Confira se a ignição está ligada. Alguns carros só respondem com a chave na posição de ignição.',
+      action: 'Tentar de novo',
+    },
+    CONNECTION_LOST: {
+      title: 'A conexão caiu',
+      body: 'O celular perdeu contato com o scanner. Deixe o celular perto do carro e tente de novo.',
+      action: 'Conectar de novo',
+    },
+    TIMEOUT: {
+      title: 'Demorou demais para responder',
+      body: 'O scanner ou o carro não responderam a tempo. Tente de novo.',
+      action: 'Tentar de novo',
+    },
+    CANCELLED: {
+      title: 'Verificação cancelada',
+      body: 'Nada foi alterado no carro. Você pode verificar de novo quando quiser.',
+      action: 'Voltar ao início',
+    },
+    COMMUNICATION_FAILURE: {
+      title: 'Falha na comunicação',
+      body: 'O scanner mandou uma resposta que não conseguimos entender. Tente de novo.',
+      action: 'Tentar de novo',
+    },
+    PARTIAL_READING: {
+      title: 'Leitura parcial',
+      body: 'Conseguimos ler só uma parte das informações. O resultado mostra o que ficou de fora.',
+      action: 'Ver resultado',
+    },
+    NO_INTERNET: {
+      title: 'Você está sem internet',
+      body: 'Sem problema: a verificação do carro funciona sem internet.',
+      action: 'Continuar',
+    },
+    DATA_UNAVAILABLE: {
+      title: 'Informação indisponível',
+      body: 'Este carro não informa este dado pelo padrão OBD2.',
+      action: 'Entendi',
+    },
+  } satisfies Record<ProblemSituation, MessageWithAction>,
 } as const;

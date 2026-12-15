@@ -1,44 +1,80 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import { formatDateTime } from '@/design-system/format';
+import { colors, spacing } from '@/design-system/tokens';
+import { useObd } from '@/obd/ObdProvider';
 
-/**
- * Tela inicial provisória do M0. Será substituída pelo design do M1.
- */
 export function HomeScreen() {
+  const router = useRouter();
+  const { state, service } = useObd();
+  const { connection, lastResult } = state;
+  const connected = connection.step === 'READY';
+
+  const startCheck = () => {
+    if (connected) {
+      service.runDiagnostic();
+      router.push('/diagnostico');
+    } else {
+      router.push('/conexao');
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {copy.home.title}
-        </Text>
-        <Text style={styles.body}>{copy.home.subtitle}</Text>
-        <Text style={styles.body}>{copy.home.milestoneNotice}</Text>
+    <Screen origin={state.origin} testID="home-screen">
+      <View style={styles.hero}>
+        <AppText variant="display" accessibilityRole="header">
+          {copy.home.greeting}
+        </AppText>
+        <AppText variant="subtitle" color={colors.textSecondary}>
+          {copy.home.subtitle}
+        </AppText>
       </View>
-    </SafeAreaView>
+
+      <Button label={copy.home.checkCar} onPress={startCheck} testID="home-check" />
+
+      <Card>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.home.scannerTitle}
+        </AppText>
+        {connected ? (
+          <StatusBadge tone="ok" label={copy.home.scannerConnected(connection.device.name)} />
+        ) : (
+          <StatusBadge tone="neutral" label={copy.home.scannerDisconnected} />
+        )}
+      </Card>
+
+      <Card>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.home.lastCheckTitle}
+        </AppText>
+        {lastResult ? (
+          <>
+            <StatusBadge
+              tone={copy.outcomes[lastResult.outcome].tone}
+              label={copy.outcomes[lastResult.outcome].label}
+            />
+            <AppText color={colors.textSecondary}>
+              {copy.home.lastCheckAt(formatDateTime(lastResult.finishedAt))}
+            </AppText>
+            <Button
+              label={copy.home.seeResult}
+              variant="secondary"
+              onPress={() => router.push('/resultado')}
+            />
+          </>
+        ) : (
+          <AppText color={colors.textSecondary}>{copy.home.lastCheckEmpty}</AppText>
+        )}
+      </Card>
+
+      <Button label={copy.home.help} variant="ghost" onPress={() => router.push('/ajuda')} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F7F8FA',
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  body: {
-    fontSize: 18,
-    lineHeight: 26,
-    color: '#374151',
-  },
+  hero: { gap: spacing.xs, marginTop: spacing.md },
 });

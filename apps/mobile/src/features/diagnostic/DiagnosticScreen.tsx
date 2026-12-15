@@ -1,0 +1,92 @@
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { StyleSheet } from 'react-native';
+
+import { copy } from '@/copy/pt-BR';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  ProgressBar,
+  Screen,
+  StatusBadge,
+} from '@/design-system/components';
+import { colors, spacing } from '@/design-system/tokens';
+import { useObd } from '@/obd/ObdProvider';
+
+import { connectionErrorAction } from '../shared/connectionError';
+
+export function DiagnosticScreen() {
+  const router = useRouter();
+  const { state, service } = useObd();
+  const { diagnostic, connection } = state;
+  const goHome = () => router.replace('/');
+
+  useEffect(() => {
+    if (diagnostic.status === 'DONE') router.replace('/resultado');
+  }, [diagnostic.status, router]);
+
+  if (diagnostic.status === 'FAILED') {
+    return (
+      <Screen title={copy.diagnostic.title} origin={state.origin} testID="diagnostic-screen">
+        <ErrorState
+          situation={diagnostic.code}
+          onAction={() => {
+            connectionErrorAction(diagnostic.code, service, goHome)();
+            router.replace('/conexao');
+          }}
+          secondary={{ label: copy.common.backHome, onPress: goHome }}
+        />
+      </Screen>
+    );
+  }
+
+  if (diagnostic.status !== 'RUNNING') {
+    const ready = connection.step === 'READY';
+    return (
+      <Screen title={copy.diagnostic.title} origin={state.origin} testID="diagnostic-screen">
+        <Card>
+          <AppText variant="subtitle" accessibilityRole="header">
+            {copy.diagnostic.notConnectedTitle}
+          </AppText>
+          <AppText color={colors.textSecondary}>{copy.diagnostic.notConnectedBody}</AppText>
+          <Button
+            label={ready ? copy.connection.startCheck : copy.diagnostic.goConnect}
+            onPress={() => (ready ? service.runDiagnostic() : router.replace('/conexao'))}
+          />
+        </Card>
+      </Screen>
+    );
+  }
+
+  const { progress } = diagnostic;
+  return (
+    <Screen
+      title={copy.diagnostic.title}
+      origin={state.origin}
+      testID="diagnostic-screen"
+      footer={
+        <Button label={copy.common.cancel} variant="secondary" onPress={() => service.cancel()} />
+      }
+    >
+      <Card>
+        <ProgressBar
+          done={progress.done}
+          total={progress.total}
+          label={copy.diagnostic.progress(progress.done, progress.total)}
+        />
+        {progress.current ? (
+          <AppText variant="bodyStrong" accessibilityLiveRegion="polite" style={styles.current}>
+            {copy.requests[progress.current]}
+          </AppText>
+        ) : null}
+      </Card>
+      <StatusBadge tone="info" label={copy.diagnostic.keepParked} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  current: { marginTop: spacing.sm },
+});

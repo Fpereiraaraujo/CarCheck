@@ -1,0 +1,103 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { copy } from '@/copy/pt-BR';
+import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import { colors, spacing } from '@/design-system/tokens';
+import { useObd } from '@/obd/ObdProvider';
+
+import { useGoBack } from '../shared/navigation';
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.detail} accessible accessibilityLabel={`${label}: ${value}`}>
+      <AppText color={colors.textSecondary}>{label}</AppText>
+      <AppText variant="bodyStrong">{value}</AppText>
+    </View>
+  );
+}
+
+export function FaultScreen() {
+  const goBack = useGoBack();
+  const { codigo } = useLocalSearchParams<{ codigo: string }>();
+  const { state } = useObd();
+  const [showTechnical, setShowTechnical] = useState(false);
+  const result = state.lastResult;
+  const dtc = result?.dtcs.find((d) => d.code === codigo);
+
+  if (!result || !dtc) {
+    return (
+      <Screen title={copy.fault.screenTitle} origin={state.origin} onBack={goBack}>
+        <Card>
+          <AppText>{copy.fault.notFound}</AppText>
+        </Card>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      title={copy.fault.heading(copy.dtcSystems[dtc.system])}
+      origin={result.origin}
+      onBack={goBack}
+      testID="fault-screen"
+    >
+      <Card>
+        <AppText variant="subtitle">{copy.result.faultCode(dtc.code)}</AppText>
+        <AppText color={colors.textSecondary}>{copy.fault.noCatalog}</AppText>
+      </Card>
+
+      {dtc.states.map((st) => (
+        <Card key={st}>
+          <StatusBadge
+            tone={st === 'PENDING' ? 'info' : 'attention'}
+            label={copy.dtcStates[st].label}
+          />
+          <AppText>{copy.dtcStates[st].explanation}</AppText>
+        </Card>
+      ))}
+
+      <Card>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.fault.whatToDoTitle}
+        </AppText>
+        {copy.fault.whatToDo.map((line) => (
+          <AppText key={line}>{`• ${line}`}</AppText>
+        ))}
+      </Card>
+
+      <Card>
+        <Button
+          label={showTechnical ? copy.fault.technicalHide : copy.fault.technicalShow}
+          variant="ghost"
+          onPress={() => setShowTechnical((v) => !v)}
+          testID="toggle-technical"
+        />
+        {showTechnical ? (
+          <View testID="technical-details" style={styles.technical}>
+            <AppText variant="bodyStrong" accessibilityRole="header">
+              {copy.fault.technicalTitle}
+            </AppText>
+            <Detail label={copy.fault.technicalCode} value={dtc.code} />
+            <Detail
+              label={copy.fault.technicalModes}
+              value={dtc.states.map((st) => copy.dtcStates[st].label).join(', ')}
+            />
+            <Detail label={copy.fault.technicalEcu} value={dtc.ecu ?? copy.fault.unknownEcu} />
+          </View>
+        ) : null}
+      </Card>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  technical: { gap: spacing.sm },
+  detail: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+});

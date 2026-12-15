@@ -1,0 +1,96 @@
+import type { DataOrigin } from '@carcheck/obd-core';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { copy } from '@/copy/pt-BR';
+
+import { colors, spacing, touch } from '../tokens';
+import { AppText } from './AppText';
+import { SimulatedDataBanner } from './SimulatedDataBanner';
+
+export interface ScreenProps {
+  title?: string;
+  /** Origem dos dados mostrados; SIMULATED/REPLAY exibem a faixa de aviso. */
+  origin?: DataOrigin;
+  onBack?: () => void;
+  footer?: ReactNode;
+  children: ReactNode;
+  testID?: string;
+}
+
+/**
+ * Esqueleto de toda tela: área segura, faixa de origem, título e conteúdo rolável
+ * (necessário para fonte em 200%). O rodapé fica fixo embaixo.
+ */
+export function Screen({ title, origin, onBack, footer, children, testID }: ScreenProps) {
+  return (
+    <SafeAreaView
+      style={styles.safeArea}
+      edges={['top', 'bottom', 'left', 'right']}
+      testID={testID}
+    >
+      {origin ? <SimulatedDataBanner origin={origin} /> : null}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.inner}>
+          {onBack ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={copy.common.back}
+              onPress={onBack}
+              hitSlop={8}
+              style={styles.back}
+            >
+              <AppText variant="bodyStrong" color={colors.primary}>
+                {`‹ ${copy.common.back}`}
+              </AppText>
+            </Pressable>
+          ) : null}
+          {title ? (
+            <AppText variant="title" accessibilityRole="header">
+              {title}
+            </AppText>
+          ) : null}
+          {children}
+        </View>
+      </ScrollView>
+      {footer ? (
+        <View style={styles.footer}>
+          <View style={styles.inner}>{footer}</View>
+        </View>
+      ) : null}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    flexGrow: 1,
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
+    alignItems: 'center',
+  },
+  /** Em tablet o conteúdo não estica além de 640 dp. */
+  inner: {
+    width: '100%',
+    maxWidth: 640,
+    gap: spacing.md,
+  },
+  back: {
+    minHeight: touch.minSize,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  footer: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+  },
+});
