@@ -1,0 +1,4 @@
+<!-- As permissões de Bluetooth (BLUETOOTH até o SDK 30, BLUETOOTH_CONNECT a partir do 31)
+     já vêm do react-native-ble-manager; declarar de novo aqui geraria conflito no merge. -->
+<manifest>
+</manifest>

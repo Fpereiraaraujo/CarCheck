@@ -487,7 +487,7 @@ export const copy = {
     ],
     scannerTitle: 'Que scanner usar?',
     scannerBody:
-      'Um scanner OBD2 do tipo ELM327 com Bluetooth LE (BLE, às vezes chamado de "Bluetooth 4.0"). Os modelos que pedem PIN para parear nas configurações do Android são Bluetooth clássico e ainda não funcionam com o app.',
+      'Um scanner OBD2 do tipo ELM327 com Bluetooth. Os dois tipos funcionam no Android. Bluetooth LE ("Bluetooth 4.0") aparece direto na lista do app. Bluetooth comum (o que pede senha) precisa ser pareado antes nas configurações de Bluetooth do celular; a senha costuma ser 1234 ou 0000. Scanners Wi-Fi ainda não funcionam.',
     glossaryTitle: 'O que cada leitura quer dizer',
     glossaryNote:
       'Valores típicos de referência. Eles variam de carro para carro; o manual do seu carro vale mais.',
@@ -556,7 +556,7 @@ export const copy = {
     },
     NO_DEVICE_FOUND: {
       title: 'Não encontramos o scanner',
-      body: 'Confira se ele está bem encaixado na porta OBD2 e se a ignição está ligada.',
+      body: 'Confira se ele está bem encaixado na porta OBD2 e se a ignição está ligada. Se o seu scanner pede senha, pareie antes nas configurações de Bluetooth do celular (a senha costuma ser 1234 ou 0000).',
       action: 'Procurar de novo',
     },
     ADAPTER_INCOMPATIBLE: {

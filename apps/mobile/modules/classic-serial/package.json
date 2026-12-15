@@ -1,0 +1,7 @@
+{
+  "name": "carcheck-classic-serial",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Porta serial Bluetooth clássica (SPP/RFCOMM) para scanners ELM327 no Android. Módulo local do CarCheck.",
+  "license": "UNLICENSED"
+}

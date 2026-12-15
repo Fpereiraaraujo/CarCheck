@@ -5,6 +5,10 @@ import { copy } from '@/copy/pt-BR';
 import { createBleManagerDriver } from './ble/bleManagerDriver';
 import { BleTransport } from './ble/BleTransport';
 import type { BleDriver } from './ble/types';
+import { createClassicSerialDriver } from './classic/classicSerialDriver';
+import { ClassicTransport } from './classic/ClassicTransport';
+import type { ClassicDriver } from './classic/types';
+import { DualTransport } from './DualTransport';
 import type { ObdService } from './ObdService';
 import { SessionObdService } from './SessionObdService';
 import { systemClock } from './systemClock';
@@ -22,9 +26,26 @@ export const REAL_SCANNER_ID = 'scanner-real';
 export interface ObdDependencies {
   /** Devolve null quando o módulo nativo de Bluetooth não existe (Jest, build antigo). */
   loadBleDriver: () => BleDriver | null;
+  /** Devolve null sem o módulo nativo local de Bluetooth clássico (Jest, iOS, build antigo). */
+  loadClassicDriver?: () => ClassicDriver | null;
 }
 
-const defaultDependencies: ObdDependencies = { loadBleDriver: createBleManagerDriver };
+const defaultDependencies: ObdDependencies = {
+  loadBleDriver: createBleManagerDriver,
+  loadClassicDriver: createClassicSerialDriver,
+};
+
+type RealTransport = (BleTransport | ClassicTransport | DualTransport) & { dispose(): void };
+
+/** Transporte real: BLE, clássico ou os dois juntos, conforme os módulos nativos presentes. */
+export function createRealTransport(deps: ObdDependencies): RealTransport | null {
+  const bleDriver = deps.loadBleDriver();
+  const classicDriver = deps.loadClassicDriver?.() ?? null;
+  const ble = bleDriver ? new BleTransport(bleDriver, systemClock) : null;
+  const classic = classicDriver ? new ClassicTransport(classicDriver) : null;
+  if (ble && classic) return new DualTransport(ble, classic);
+  return ble ?? classic;
+}
 
 /**
  * Decisão D8 (até o M7): demonstração só em build de desenvolvimento. Esta é a única regra;
@@ -67,9 +88,8 @@ export function createObdService(
  */
 function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies): ObdService {
   const sim = env.isDev ? loadSimulator() : null;
-  const driver = deps.loadBleDriver();
-  if (!sim || !driver) return new UnavailableObdService();
-  const transport = new BleTransport(driver, systemClock);
+  const transport = createRealTransport(deps);
+  if (!sim || !transport) return new UnavailableObdService();
   const recorder = new sim.TraceRecorder(transport, systemClock);
   return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
     onDispose: () => transport.dispose(),
@@ -87,9 +107,8 @@ function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies
 
 /** Scanner real por Bluetooth (origem REAL). Sem módulo nativo, serviço indisponível. */
 export function createLiveObdService(deps: ObdDependencies = defaultDependencies): ObdService {
-  const driver = deps.loadBleDriver();
-  if (!driver) return new UnavailableObdService();
-  const transport = new BleTransport(driver, systemClock);
+  const transport = createRealTransport(deps);
+  if (!transport) return new UnavailableObdService();
   return new SessionObdService(new ObdSession(transport, systemClock), 'LIVE', {
     onDispose: () => transport.dispose(),
   });
