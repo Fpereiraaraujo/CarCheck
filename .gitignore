@@ -1,0 +1,41 @@
+# Dependências
+node_modules/
+
+# Expo / Metro
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+
+# Pastas nativas geradas pelo development build (não versionadas)
+/apps/mobile/android/
+/apps/mobile/ios/
+.kotlin/
+
+# Credenciais e chaves (nunca versionar)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+
+# Testes e builds
+coverage/
+*.tsbuildinfo
+
+# Logs
+npm-debug.*
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
