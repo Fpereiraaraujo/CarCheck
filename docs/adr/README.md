@@ -1,0 +1,11 @@
+# Decisões arquiteturais (ADRs)
+
+| ADR                                           | Título                                              | Status |
+| --------------------------------------------- | --------------------------------------------------- | ------ |
+| [0001](0001-monorepo-npm-workspaces.md)       | Monorepo com npm workspaces                         | Aceita |
+| [0002](0002-expo-sdk-58-development-build.md) | Expo SDK 58 com development build, Android primeiro | Aceita |
+| [0003](0003-obd-core-typescript-puro.md)      | Núcleo OBD em TypeScript puro e camadas             | Aceita |
+| [0004](0004-allowlist-somente-leitura.md)     | Allowlist de comandos e modo somente leitura        | Aceita |
+| [0005](0005-proveniencia-de-dados.md)         | Proveniência de dados e separação simulado/real     | Aceita |
+
+Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

@@ -1,0 +1,90 @@
+# CarCheck
+
+Aplicativo mobile que conversa com um scanner OBD2 (ELM327) por Bluetooth e explica, em português simples, o que está acontecendo com o carro.
+
+> **Status:** M0 — Fundação. Ainda não há telas reais nem comunicação com scanner. Veja o planejamento técnico e os relatórios em [`docs/`](docs/).
+
+## Estrutura
+
+```
+apps/mobile          App Expo (SDK 58) + Expo Router — Android primeiro
+packages/obd-core    Núcleo OBD em TypeScript puro (sem React, React Native ou Expo)
+docs/adr             Decisões arquiteturais
+docs/reviews         Relatórios de cada marco para revisão
+.github/workflows    Integração contínua
+```
+
+## Pré-requisitos (Windows)
+
+| Ferramenta     | Versão                          | Observação                                                                                             |
+| -------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Node.js        | 24 LTS (ver `.nvmrc`)           | https://nodejs.org — o npm vem junto                                                                   |
+| Git            | atual                           | https://git-scm.com                                                                                    |
+| JDK            | 17 (Microsoft Build of OpenJDK) | `winget install Microsoft.OpenJDK.17` e marcar `JAVA_HOME`                                             |
+| Android Studio | atual, instalação **Standard**  | Em SDK Platforms, instalar **Android SDK Platform 37.0**; em SDK Tools, **Build-Tools** e **Emulator** |
+
+Variáveis de ambiente do usuário:
+
+- `ANDROID_HOME` = `%LOCALAPPDATA%\Android\Sdk`
+- Adicionar ao `PATH`: `%LOCALAPPDATA%\Android\Sdk\platform-tools`
+
+Confira com `java -version`, `adb --version` e `node -v`.
+
+Fonte: [Expo — Set up your environment (Android, development build, local)](https://docs.expo.dev/get-started/set-up-your-environment/?platform=android&device=physical&mode=development-build&buildEnv=local).
+
+## Instalação e verificação
+
+```bash
+git clone https://github.com/Fpereiraaraujo/CarCheck.git
+cd CarCheck
+npm ci
+npm run check        # formatação + lint + tipos + testes (o mesmo que o CI roda)
+```
+
+## Rodar no celular Android (development build)
+
+1. No celular: **Configurações › Sobre o telefone › Informações do software**, tocar 7 vezes em **Número da versão**. Depois, em **Opções do desenvolvedor**, ligar **Depuração USB**.
+2. Conectar o celular por USB e conferir com `adb devices` (deve aparecer `device`).
+3. Rodar:
+
+```bash
+cd apps/mobile
+npx expo run:android
+```
+
+O primeiro build demora (Gradle baixa dependências). Ao terminar, o app **CarCheck** abre no celular com a tela provisória do M0. Depois disso, basta `npm start` em `apps/mobile` para recarregar o código sem novo build, até que uma dependência nativa mude.
+
+A pasta `apps/mobile/android/` é gerada pelo build e **não** é versionada.
+
+## Comandos
+
+| Comando (na raiz)                         | O que faz                                    |
+| ----------------------------------------- | -------------------------------------------- |
+| `npm run check`                           | Tudo abaixo, em sequência                    |
+| `npm run format:check` / `npm run format` | Verifica / aplica Prettier                   |
+| `npm run lint`                            | ESLint em todos os workspaces                |
+| `npm run typecheck`                       | TypeScript `--noEmit` em todos os workspaces |
+| `npm test`                                | Vitest no `obd-core` e Jest no app           |
+
+## Dependências diretas
+
+| Pacote                                                    | Versão            | Onde       | Motivo                                                                                                        |
+| --------------------------------------------------------- | ----------------- | ---------- | ------------------------------------------------------------------------------------------------------------- |
+| `expo`                                                    | ~58.1.3           | app        | SDK estável atual                                                                                             |
+| `react` / `react-native`                                  | 19.3.0 / 0.88.2   | app        | Versões fixadas pelo SDK 58                                                                                   |
+| `expo-router`                                             | ~58.1.0           | app        | Navegação por arquivos                                                                                        |
+| `expo-linking`, `expo-constants`                          | ~58               | app        | Dependências obrigatórias do Expo Router                                                                      |
+| `react-native-screens`, `react-native-safe-area-context`  | ~4.31.0 / ~5.11.1 | app        | Navegação nativa e áreas seguras (exigidas pelo Expo Router)                                                  |
+| `expo-status-bar`, `expo-splash-screen`, `expo-system-ui` | ~58               | app        | Barra de status, splash e tema claro no Android                                                               |
+| `expo-dev-client`                                         | ~58.0.23          | app        | Development build (necessário para Bluetooth no M3)                                                           |
+| `typescript`                                              | ~6.0.3            | app, core  | Versão fixada pelo template do SDK 58                                                                         |
+| `jest`, `jest-expo`                                       | ~30.5 / ~58.0.16  | app (dev)  | Testes no padrão suportado pelo Expo                                                                          |
+| `@testing-library/react-native`, `test-renderer`          | ~14.1 / ~1.3      | app (dev)  | Testes de componente e acessibilidade                                                                         |
+| `@types/jest`, `@types/react`                             | ~30.0 / ~19.3     | app (dev)  | Tipos                                                                                                         |
+| `vitest`                                                  | ~5.1.2            | core (dev) | Testes do núcleo em Node puro                                                                                 |
+| `eslint`, `eslint-config-expo`                            | ~9.39 / ~58.0.4   | raiz (dev) | Lint padrão do Expo. ESLint fixado no 9 porque os plugins do `eslint-config-expo` ainda declaram suporte ao 9 |
+| `prettier`                                                | ~3.10.3           | raiz (dev) | Formatação                                                                                                    |
+
+## Regras do projeto
+
+Leia [`CLAUDE.md`](CLAUDE.md). Em resumo: somente leitura na ECU, nada de segredos no repositório, nenhum marco avança sem autorização.

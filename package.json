@@ -1,0 +1,26 @@
+{
+  "name": "carcheck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CarCheck — diagnóstico automotivo com scanner OBD2 e linguagem simples",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.3.0 <25"
+  },
+  "scripts": {
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "eslint": "~9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "prettier": "~3.10.3"
+  }
+}
