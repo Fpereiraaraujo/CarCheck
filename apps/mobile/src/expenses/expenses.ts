@@ -32,12 +32,14 @@ export interface Expense {
 export const MAX_EXPENSES = 3000;
 export const MAX_AMOUNT_CENTS = 100_000_000; // R$ 1 milhão
 export const MAX_LITERS = 300;
+/** Abaixo disso o custo por km engana (ex.: um abastecimento em 100 km = R$ 2,90/km). */
+export const MIN_COST_SPAN_KM = 500;
 
 export interface ExpenseSummary {
   totalCents: number;
   byCategory: Partial<Record<ExpenseCategory, number>>;
   count: number;
-  /** Custo por km no período: só com 2 ou mais gastos com km informado. */
+  /** Custo por km no período: só com gastos com km cobrindo pelo menos MIN_COST_SPAN_KM. */
   costPerKmCents: number | null;
   /** Consumo médio em km/l: só com 2 ou mais abastecimentos de tanque cheio com km. */
   kmPerLiter: number | null;
@@ -85,7 +87,7 @@ export function summarize(expenses: readonly Expense[]): ExpenseSummary {
     totalCents: total,
     byCategory,
     count: expenses.length,
-    costPerKmCents: span > 0 ? Math.round(total / span) : null,
+    costPerKmCents: span >= MIN_COST_SPAN_KM ? Math.round(total / span) : null,
     kmPerLiter: averageConsumption(expenses),
   };
 }

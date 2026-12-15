@@ -56,7 +56,7 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     await fireEvent.changeText(screen.getByTestId('record-km'), '50000');
     await fireEvent.changeText(screen.getByTestId('record-cost'), '189,90');
     await fireEvent.press(screen.getByTestId('record-save'));
-    expect(screen.getByTestId('record-notice')).toHaveTextContent(m.recorded);
+    expect(screen.getByTestId('record-notice')).toHaveTextContent(m.recordedStatus(m.status.OK));
     expect(screen.getByTestId('maintenance-item-status')).toHaveTextContent(m.status.OK, {
       exact: false,
     });
@@ -111,16 +111,32 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     await pressBack();
 
     await addFuel('250,00', '50000', '40');
-    await addFuel('200,00', '50400', '32');
+    await addFuel('200,00', '50500', '40');
     expect(screen.getByTestId('expenses-total')).toHaveTextContent('R$ 450,00');
     expect(screen.getByTestId('expenses-consumption')).toHaveTextContent('12,5 km/l');
-    expect(screen.getByTestId('expenses-cost-per-km')).toHaveTextContent('R$ 1,13');
+    expect(screen.getByTestId('expenses-cost-per-km')).toHaveTextContent('R$ 0,90');
     expect(screen.getAllByTestId('expense-item')).toHaveLength(2);
-    expect(getGarage().cars[0]?.odometerKm).toBe(50_400);
+    expect(screen.getAllByText(/^50\.[05]00 km · 40 l · tanque cheio$/)).toHaveLength(2);
+    expect(getGarage().cars[0]?.odometerKm).toBe(50_500);
 
     await fireEvent.press(screen.getAllByRole('button', { name: e.remove })[0]!);
     await fireEvent.press(screen.getByTestId('confirm-yes'));
     expect(screen.getAllByTestId('expense-item')).toHaveLength(1);
+  });
+
+  it('ocultar a correia dentada: sai da lista e pode voltar', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/manutencao' });
+    await fireEvent.press(screen.getByTestId('maintenance-item-TIMING_BELT'));
+    await fireEvent.press(screen.getByTestId('maintenance-hide'));
+    expect(screen.getByTestId('maintenance-hidden-notice')).toBeTruthy();
+    await pressBack();
+    expect(router.getPathname()).toBe('/manutencao');
+    expect(screen.queryByTestId('maintenance-item-TIMING_BELT')).toBeNull();
+    expect(screen.getAllByText(m.status.UNKNOWN)).toHaveLength(8);
+    await fireEvent.press(screen.getByTestId('maintenance-hidden-TIMING_BELT'));
+    await fireEvent.press(screen.getByTestId('maintenance-unhide'));
+    await pressBack();
+    expect(screen.getByTestId('maintenance-item-TIMING_BELT')).toBeTruthy();
   });
 
   it('dois carros: cada um com seus dados; remover leva manutenção e gastos dele', async () => {

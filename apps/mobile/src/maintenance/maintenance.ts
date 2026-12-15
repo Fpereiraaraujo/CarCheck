@@ -66,6 +66,8 @@ export interface CarMaintenance {
   /** Intervalos ajustados pelo usuário (o que faltar usa o genérico). */
   intervals: Partial<Record<MaintenanceItemId, Interval>>;
   last: Partial<Record<MaintenanceItemId, LastService>>;
+  /** Itens que o carro não tem (ex.: correia dentada em motor com corrente). */
+  hidden?: MaintenanceItemId[];
 }
 
 export interface MaintenanceData {
@@ -105,6 +107,15 @@ export function addMonths(at: number, months: number): number {
   return d.getTime();
 }
 
+/** Dias de calendário entre duas datas (hoje → amanhã = 1), sem depender da hora. */
+export function calendarDays(from: number, to: number): number {
+  const a = new Date(from);
+  const b = new Date(to);
+  const start = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
+  const end = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
+  return Math.round((end - start) / DAY_MS);
+}
+
 export function intervalOf(data: CarMaintenance | undefined, item: MaintenanceItemId): Interval {
   return data?.intervals[item] ?? GENERIC_INTERVALS[item];
 }
@@ -139,7 +150,7 @@ export function itemStatus(
   const dueKm = interval.km !== null && last.km !== null ? last.km + interval.km : null;
   const dueAt = interval.months !== null ? addMonths(last.at, interval.months) : null;
   const remainingKm = dueKm !== null && odometerKm !== null ? dueKm - odometerKm : null;
-  const remainingDays = dueAt !== null ? Math.floor((dueAt - now) / DAY_MS) : null;
+  const remainingDays = dueAt !== null ? calendarDays(now, dueAt) : null;
 
   let status: DueStatus;
   if ((remainingKm !== null && remainingKm <= 0) || (dueAt !== null && dueAt <= now))
@@ -156,15 +167,19 @@ export function itemStatus(
 
 const STATUS_ORDER: Record<DueStatus, number> = { OVERDUE: 0, SOON: 1, UNKNOWN: 2, OK: 3 };
 
-/** Todos os itens de um carro, os mais urgentes primeiro. */
+export function isHidden(data: CarMaintenance | undefined, item: MaintenanceItemId): boolean {
+  return data?.hidden?.includes(item) ?? false;
+}
+
+/** Itens acompanhados de um carro (sem os ocultos), os mais urgentes primeiro. */
 export function carStatus(
   data: CarMaintenance | undefined,
   odometerKm: number | null,
   now: number,
 ): ItemStatus[] {
-  return MAINTENANCE_ITEMS.map((item) => itemStatus(data, item, odometerKm, now)).sort(
-    (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status],
-  );
+  return MAINTENANCE_ITEMS.filter((item) => !isHidden(data, item))
+    .map((item) => itemStatus(data, item, odometerKm, now))
+    .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
 }
 
 // ---------------------------------------------------------------------------
@@ -204,7 +219,10 @@ export function parseMaintenance(json: string | null): MaintenanceData {
         const at = time(l.at);
         if (at !== null) last[item] = { at, km: kmOrNull(l.km) };
       }
-      cars[carId.slice(0, 40)] = { intervals, last };
+      const hidden = Array.isArray((v as { hidden?: unknown }).hidden)
+        ? [...new Set((v as { hidden: unknown[] }).hidden.filter(isItem))]
+        : [];
+      cars[carId.slice(0, 40)] = { intervals, last, ...(hidden.length ? { hidden } : {}) };
     }
     const logs: ServiceLog[] = [];
     for (const lv of Array.isArray(raw.logs) ? raw.logs.slice(0, MAX_LOGS) : []) {
@@ -244,6 +262,17 @@ function write(data: MaintenanceData): void {
 
 const carData = (d: MaintenanceData, carId: string): CarMaintenance =>
   d.cars[carId] ?? { intervals: {}, last: {} };
+
+/** Marca ou desmarca um item que o carro não tem. */
+export function setItemHidden(carId: string, item: MaintenanceItemId, hidden: boolean): void {
+  const d = current();
+  const car = carData(d, carId);
+  const list = (car.hidden ?? []).filter((i) => i !== item);
+  if (hidden) list.push(item);
+  const next: CarMaintenance = { intervals: car.intervals, last: car.last };
+  if (list.length) next.hidden = list;
+  write({ ...d, cars: { ...d.cars, [carId]: next } });
+}
 
 /** Ajusta o intervalo de um item (null nos dois = volta ao genérico). */
 export function setItemInterval(carId: string, item: MaintenanceItemId, interval: Interval): void {

@@ -72,3 +72,18 @@ Data: 2026-12-15 · Commit: 3b086b9 (branch `m4/manutencao`, a partir de `m4/lau
 
 18. **Critérios ainda não atendidos**
     Evidência no aparelho físico.
+
+## Ajustes do teste no aparelho (S24 FE, 15/12)
+
+Teste no celular: garagem migrou o Cerato, troca de óleo "Em dia", valor entrou em Gastos, abastecimento lançado e removido, avisos ligados (permissão concedida pelo Fernando), alarme agendado para 7 dias antes, às 9h. Build com expo-notifications sem problemas no Windows. Correções:
+
+- Teclado fecha ao salvar quilometragem, troca, intervalo e gasto (cobria a barra de abas).
+- Custo por km só aparece com pelo menos 500 km entre os gastos com km (dava R$ 2,90/km com 100 km).
+- Itens podem ser marcados como "não acompanhar" (ex.: correia dentada em motor com corrente); saem da lista, do resumo e dos avisos, e podem voltar.
+- Dias que faltam contados por calendário (registrar hoje com 12 meses mostrava "faltam 364 dias").
+- Textos: "a cada 24 meses"; "tanque cheio" na lista; litros sem zeros sobrando; depois de registrar, a situação nova aparece junto do botão.
+- Avisos: item que vence em menos de 7 dias é agendado para o próximo 9h (horário fixo, reagendar não dispara de novo), e o título diz quantos dias faltam de verdade.
+- APK: bloqueadas as permissões de push (`c2dm.RECEIVE`) e de contador no ícone (ShortcutBadger), que o app não usa. Conferir no próximo build.
+- Decisão mantida: remover um gasto não volta a quilometragem do painel. A quilometragem é "a última informada" e só aumenta; corrigir é pelo campo em Meu carro.
+
+Check: app 276 testes, obd-core 159, obd-sim 167. Gitleaks sem vazamentos.

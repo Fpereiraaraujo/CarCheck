@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
@@ -10,13 +10,16 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { addExpense, parseMoney } from '@/expenses/expenses';
 import {
+  getMaintenance,
   intervalOf,
+  isHidden,
   itemStatus,
   MAINTENANCE_ITEMS,
   MAX_INTERVAL_KM,
   MAX_INTERVAL_MONTHS,
   recordService,
   removeService,
+  setItemHidden,
   setItemInterval,
   useMaintenance,
   type Interval,
@@ -113,6 +116,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
       return;
     }
     setIntervalError(null);
+    Keyboard.dismiss();
     const interval: Interval = { km, months };
     setItemInterval(car.id, item, interval);
     refreshRemindersNow();
@@ -135,6 +139,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
       return;
     }
     setRecordError(null);
+    Keyboard.dismiss();
     const id = newRecordId(at);
     recordService({ id, carId: car.id, items: [item], at: out.at, km: out.km, note: out.note });
     if (out.costCents !== null)
@@ -152,12 +157,30 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
     bumpOdometer(car.id, out.km, at);
     refreshRemindersNow();
     setRecord({ date: formatDate(at), km: '', cost: '', note: '' });
-    setNotice(m.recorded);
+    // A situação fica no topo, fora da tela depois de rolar: repete aqui embaixo.
+    const after = itemStatus(getMaintenance().cars[car.id], item, car.odometerKm, at);
+    setNotice(m.recordedStatus(m.status[after.status]));
   };
 
   const lines = statusLines(status);
+  const hidden = isHidden(carData, item);
+  const toggleHidden = () => {
+    setItemHidden(car.id, item, !hidden);
+    refreshRemindersNow();
+  };
   return (
     <Screen title={m.items[item].name} onBack={goBack} testID="maintenance-item-screen">
+      {hidden ? (
+        <Card>
+          <AppText testID="maintenance-hidden-notice">{m.hiddenNotice}</AppText>
+          <Button
+            label={m.unhide}
+            variant="secondary"
+            onPress={toggleHidden}
+            testID="maintenance-unhide"
+          />
+        </Card>
+      ) : null}
       <Card testID="maintenance-item-status">
         <StatusBadge tone={STATUS_TONE[status.status]} label={m.status[status.status]} />
         {lines.map((l, i) => (
@@ -274,6 +297,16 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           />
         ) : null}
       </Card>
+
+      {hidden ? null : (
+        <Card>
+          <AppText variant="subtitle" accessibilityRole="header">
+            {m.hideTitle}
+          </AppText>
+          <AppText color={colors.textSecondary}>{m.hideBody}</AppText>
+          <Button label={m.hide} variant="ghost" onPress={toggleHidden} testID="maintenance-hide" />
+        </Card>
+      )}
 
       <Card testID="maintenance-logs">
         <AppText variant="subtitle" accessibilityRole="header">

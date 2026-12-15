@@ -400,10 +400,11 @@ export const copy = {
       TIRE_ROTATION: { name: 'Rodízio e calibragem dos pneus' },
       BATTERY: { name: 'Teste da bateria' },
     },
-    interval: (km: string | null, months: number | null) =>
-      [km ? `a cada ${km} km` : '', months ? `${months} ${months === 1 ? 'mês' : 'meses'}` : '']
-        .filter(Boolean)
-        .join(' ou ') || 'sem intervalo',
+    interval: (km: string | null, months: number | null) => {
+      const period = months ? `${months} ${months === 1 ? 'mês' : 'meses'}` : '';
+      if (km) return period ? `a cada ${km} km ou ${period}` : `a cada ${km} km`;
+      return period ? `a cada ${period}` : 'sem intervalo';
+    },
     intervalGeneric: 'sugestão genérica',
     intervalCustom: 'ajustado por você',
     last: (when: string, km: string | null) =>
@@ -437,6 +438,13 @@ export const copy = {
     badDate: 'Use uma data válida, até hoje (dd/mm/aaaa).',
     badCost: 'Valor inválido. Ex.: 189,90',
     recorded: 'Troca registrada.',
+    recordedStatus: (status: string) => `Troca registrada. Situação agora: ${status}.`,
+    hideTitle: 'Meu carro não tem este item',
+    hideBody: 'Ex.: motor com corrente de comando não tem correia dentada. Confira no manual.',
+    hide: 'Não acompanhar este item',
+    unhide: 'Voltar a acompanhar',
+    hiddenNotice: 'Este item não é acompanhado neste carro: sem avisos e fora da lista.',
+    hiddenTitle: 'Itens não acompanhados',
     historyTitle: 'Trocas registradas',
     historyEmpty: 'Nenhuma troca registrada ainda.',
     removeLog: 'Remover',
@@ -451,7 +459,8 @@ export const copy = {
       'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > CarCheck > Notificações.',
     remindersUnavailable: 'Esta versão do app ainda não tem avisos. Atualize o app.',
     channelName: 'Manutenção',
-    reminderTitle: (item: string) => `${item}: vence em ${7} dias`,
+    reminderTitle: (item: string, days: number) =>
+      `${item}: ${days <= 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`}`,
     reminderBody: (car: string) => `${car}. Abra o CarCheck para ver os detalhes.`,
   },
 
@@ -463,7 +472,8 @@ export const copy = {
     year: 'Este ano',
     total: 'Total',
     costPerKm: 'Custo por km',
-    costPerKmNone: 'Informe o km em pelo menos dois gastos',
+    costPerKmNone: (minKm: string) =>
+      `Aparece quando os gastos com km informado cobrirem pelo menos ${minKm} km rodados`,
     consumption: 'Consumo médio',
     consumptionValue: (kml: string) => `${kml} km/l`,
     consumptionNone: 'Registre dois abastecimentos de tanque cheio com km',
@@ -496,6 +506,7 @@ export const copy = {
     fullTank: 'Encheu o tanque?',
     fullTankYes: 'Sim, tanque cheio',
     fullTankNo: 'Não',
+    fullTankTag: 'tanque cheio',
     note: 'Observação (opcional)',
     save: 'Salvar gasto',
     badAmount: 'Valor inválido. Ex.: 189,90',

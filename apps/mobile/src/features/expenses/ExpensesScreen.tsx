@@ -13,6 +13,7 @@ import {
   EXPENSE_CATEGORIES,
   formatMoney,
   inPeriod,
+  MIN_COST_SPAN_KM,
   monthRange,
   removeExpense,
   summarize,
@@ -22,7 +23,7 @@ import {
 import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
-import { formatDecimal } from './expenseForm';
+import { formatDecimal, formatLiters } from './expenseForm';
 
 const e = copy.expenses;
 type Period = 'MONTH' | 'YEAR';
@@ -102,7 +103,7 @@ export function ExpensesScreen() {
         </View>
         {summary.costPerKmCents === null ? (
           <AppText variant="caption" color={colors.textSecondary}>
-            {e.costPerKmNone}
+            {e.costPerKmNone(formatThousands(MIN_COST_SPAN_KM))}
           </AppText>
         ) : null}
         <View style={styles.line}>
@@ -137,8 +138,8 @@ export function ExpensesScreen() {
                 <AppText variant="caption" color={colors.textSecondary}>
                   {e.itemDetail(
                     x.km !== null ? e.kmValue(formatThousands(x.km)) : '',
-                    x.liters !== null ? e.litersValue(formatDecimal(x.liters, 2)) : '',
-                    x.fullTank ? e.fullTankYes : '',
+                    x.liters !== null ? e.litersValue(formatLiters(x.liters)) : '',
+                    x.fullTank ? e.fullTankTag : '',
                     x.note,
                   )}
                 </AppText>

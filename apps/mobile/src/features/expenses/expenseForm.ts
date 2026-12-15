@@ -42,6 +42,11 @@ export function validateExpense(
   };
 }
 
+/** 40 → "40"; 40.5 → "40,5"; 40.25 → "40,25" (sem zeros sobrando). */
+export function formatLiters(n: number): string {
+  return String(Math.round(n * 100) / 100).replace('.', ',');
+}
+
 /** 40.5 → "40,5"; 11.234 → "11,2" (uma casa). */
 export function formatDecimal(n: number, digits = 1): string {
   return n.toFixed(digits).replace('.', ',');

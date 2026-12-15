@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
@@ -297,6 +297,7 @@ function OdometerCard() {
       return;
     }
     setError(null);
+    Keyboard.dismiss(); // aberto, o teclado cobria a barra de abas
     setOdometer(km, nowMs());
     setText('');
     refreshRemindersNow();

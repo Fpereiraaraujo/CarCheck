@@ -2,7 +2,7 @@ import { copy } from '@/copy/pt-BR';
 import { preferences } from '@/preferences/preferences';
 import { getGarage, vehicleName, type Garage } from '@/vehicle/vehicle';
 
-import { carStatus, getMaintenance, type MaintenanceData } from './maintenance';
+import { calendarDays, carStatus, getMaintenance, type MaintenanceData } from './maintenance';
 
 /** Avisa alguns dias antes de vencer, de manhã. */
 export const REMIND_DAYS_BEFORE = 7;
@@ -34,13 +34,23 @@ export function planReminders(
       if (s.dueAt === null || s.dueAt <= now) continue;
       const d = new Date(s.dueAt - REMIND_DAYS_BEFORE * DAY_MS);
       d.setHours(REMIND_HOUR, 0, 0, 0);
-      // Vence em menos de uma semana: avisa logo (daqui a 1 minuto), não no passado.
-      const at = Math.max(d.getTime(), now + 60_000);
+      // Vence em menos de uma semana: próximo 9h (hoje ou amanhã). Horário fixo: reagendar
+      // depois de outra mudança substitui o mesmo aviso em vez de disparar de novo na hora.
+      let at = d.getTime();
+      if (at <= now) {
+        const next = new Date(now);
+        next.setHours(REMIND_HOUR, 0, 0, 0);
+        if (next.getTime() <= now) next.setDate(next.getDate() + 1);
+        at = next.getTime();
+      }
       if (at >= s.dueAt) continue;
       out.push({
         id: `${ID_PREFIX}${car.id}-${s.item}`,
         at,
-        title: copy.maintenance.reminderTitle(copy.maintenance.items[s.item].name),
+        title: copy.maintenance.reminderTitle(
+          copy.maintenance.items[s.item].name,
+          calendarDays(at, s.dueAt),
+        ),
         body: copy.maintenance.reminderBody(vehicleName(car)),
       });
     }

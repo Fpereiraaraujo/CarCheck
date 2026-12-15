@@ -81,16 +81,23 @@ describe('gastos: consumo e resumo', () => {
     expect(averageConsumption([])).toBeNull();
   });
 
-  it('resumo: total por tipo e custo por km só com dois km informados', () => {
+  it('resumo: total por tipo e custo por km só com pelo menos 500 km rodados', () => {
     const s = summarize([
       exp({ category: 'FUEL', amountCents: 20_000, km: 10_000 }),
       exp({ category: 'WASH', amountCents: 5_000 }),
-      exp({ category: 'FUEL', amountCents: 10_000, km: 10_300 }),
+      exp({ category: 'FUEL', amountCents: 10_000, km: 10_700 }),
     ]);
     expect(s.totalCents).toBe(35_000);
     expect(s.byCategory).toEqual({ FUEL: 30_000, WASH: 5_000 });
-    expect(s.costPerKmCents).toBe(117); // R$ 350 / 300 km
+    expect(s.costPerKmCents).toBe(50); // R$ 350 / 700 km
     expect(summarize([exp({ km: 10 })]).costPerKmCents).toBeNull();
+    // O caso do teste no celular: R$ 289,90 em 100 km não vira "R$ 2,90 por km".
+    expect(
+      summarize([
+        exp({ amountCents: 18_990, km: 98_000 }),
+        exp({ amountCents: 10_000, km: 98_100 }),
+      ]).costPerKmCents,
+    ).toBeNull();
   });
 
   it('filtra por carro e pelo mês corrente', () => {

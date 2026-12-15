@@ -1,5 +1,7 @@
+import { copy } from '@/copy/pt-BR';
 import {
   addMonths,
+  calendarDays,
   carStatus,
   forgetCar,
   GENERIC_INTERVALS,
@@ -8,6 +10,7 @@ import {
   parseMaintenance,
   recordService,
   removeService,
+  setItemHidden,
   setItemInterval,
   type CarMaintenance,
 } from '@/maintenance/maintenance';
@@ -85,6 +88,22 @@ describe('manutenção: situação de cada item', () => {
       dueKm: 45_000,
       status: 'SOON',
     });
+  });
+
+  it('dias por calendário, sem depender da hora do registro', () => {
+    expect(calendarDays(at(2026, 12, 15) + 3 * 3_600_000, at(2027, 12, 15) - 11 * 3_600_000)).toBe(
+      365,
+    );
+    expect(calendarDays(NOW, NOW)).toBe(0);
+    expect(copy.maintenance.interval(null, 24)).toBe('a cada 24 meses');
+    expect(copy.maintenance.interval('10.000', 12)).toBe('a cada 10.000 km ou 12 meses');
+  });
+
+  it('item oculto sai da lista', () => {
+    const data: CarMaintenance = { intervals: {}, last: {}, hidden: ['TIMING_BELT'] };
+    const list = carStatus(data, 50_000, NOW);
+    expect(list).toHaveLength(8);
+    expect(list.some((s) => s.item === 'TIMING_BELT')).toBe(false);
   });
 
   it('lista com os mais urgentes primeiro', () => {
@@ -172,6 +191,18 @@ describe('manutenção: armazenamento', () => {
     expect(getMaintenance().cars.a?.last.OIL).toEqual({ at: at(2025, 6, 1), km: 30_000 });
     removeService('o');
     expect(getMaintenance().cars.a?.last.OIL).toBeUndefined();
+  });
+
+  it('ocultar e voltar a acompanhar um item; leitura descarta item oculto inválido', () => {
+    setItemHidden('a', 'TIMING_BELT', true);
+    setItemHidden('a', 'TIMING_BELT', true);
+    expect(getMaintenance().cars.a?.hidden).toEqual(['TIMING_BELT']);
+    setItemHidden('a', 'TIMING_BELT', false);
+    expect(getMaintenance().cars.a).not.toHaveProperty('hidden');
+    expect(
+      parseMaintenance(JSON.stringify({ cars: { a: { hidden: ['OIL', 'X', 'OIL'] } } })).cars.a
+        ?.hidden,
+    ).toEqual(['OIL']);
   });
 
   it('intervalo vazio volta ao genérico; carro removido some com tudo', () => {

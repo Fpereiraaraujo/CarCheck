@@ -62,13 +62,13 @@ describe('avisos de manutenção', () => {
       {
         id: 'carcheck-maint-a-BATTERY',
         at: at(2027, 3, 3, 9),
-        title: copy.maintenance.reminderTitle(copy.maintenance.items.BATTERY.name),
+        title: copy.maintenance.reminderTitle(copy.maintenance.items.BATTERY.name, 7),
         body: copy.maintenance.reminderBody('Kia Cerato 2011'),
       },
     ]);
   });
 
-  it('vence em menos de uma semana: avisa logo; vencido ou sem data: sem aviso', () => {
+  it('vence em menos de uma semana: próximo 9h, com os dias certos; vencido ou sem data: sem aviso', () => {
     const plan = planReminders(
       garage,
       data({
@@ -79,7 +79,25 @@ describe('avisos de manutenção', () => {
       NOW,
     );
     expect(plan).toHaveLength(1);
-    expect(plan[0]).toMatchObject({ id: 'carcheck-maint-a-BATTERY', at: NOW + 60_000 });
+    // 15/12 às 12h: o próximo 9h é amanhã; o horário não muda se reagendar (não repete).
+    expect(plan[0]).toMatchObject({
+      id: 'carcheck-maint-a-BATTERY',
+      at: at(2026, 12, 16, 9),
+      title: copy.maintenance.reminderTitle(copy.maintenance.items.BATTERY.name, 2),
+    });
+    const later = planReminders(
+      garage,
+      data({ BATTERY: { at: at(2024, 12, 18), km: null } }),
+      NOW + 3_600_000,
+    );
+    expect(later[0]?.at).toBe(at(2026, 12, 16, 9));
+    expect(copy.maintenance.reminderTitle('Bateria', 1)).toBe('Bateria: vence amanhã');
+  });
+
+  it('item oculto (o carro não tem) não gera aviso', () => {
+    const d = data({ BATTERY: { at: at(2025, 3, 10), km: null } });
+    d.cars.a!.hidden = ['BATTERY'];
+    expect(planReminders(garage, d, NOW)).toEqual([]);
   });
 
   it('ligar pede permissão, troca os avisos antigos do app e não mexe nos de outros', async () => {

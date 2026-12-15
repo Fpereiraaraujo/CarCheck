@@ -7,7 +7,13 @@ import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/comp
 import { nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
-import { carStatus, getMaintenance, useMaintenance } from '@/maintenance/maintenance';
+import {
+  carStatus,
+  getMaintenance,
+  isHidden,
+  MAINTENANCE_ITEMS,
+  useMaintenance,
+} from '@/maintenance/maintenance';
 import {
   disableReminders,
   enableReminders,
@@ -42,6 +48,7 @@ export function MaintenanceScreen() {
     );
 
   const items = carStatus(data.cars[car.id], car.odometerKm, now);
+  const hiddenItems = MAINTENANCE_ITEMS.filter((i) => isHidden(data.cars[car.id], i));
   return (
     <Screen title={m.title} onBack={goBack} testID="maintenance-screen">
       <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
@@ -90,6 +97,22 @@ export function MaintenanceScreen() {
           </Pressable>
         );
       })}
+      {hiddenItems.length ? (
+        <Card testID="maintenance-hidden">
+          <AppText variant="subtitle" accessibilityRole="header">
+            {m.hiddenTitle}
+          </AppText>
+          {hiddenItems.map((i) => (
+            <Button
+              key={i}
+              label={m.items[i].name}
+              variant="ghost"
+              onPress={() => router.push({ pathname: '/manutencao/[item]', params: { item: i } })}
+              testID={`maintenance-hidden-${i}`}
+            />
+          ))}
+        </Card>
+      ) : null}
       <RemindersCard />
     </Screen>
   );

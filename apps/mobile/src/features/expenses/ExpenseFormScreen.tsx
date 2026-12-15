@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
@@ -48,6 +48,7 @@ export function ExpenseFormScreen() {
       setError(out.error);
       return;
     }
+    Keyboard.dismiss();
     addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
     bumpOdometer(car.id, out.expense.km, now);
     goBack();
