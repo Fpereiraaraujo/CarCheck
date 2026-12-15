@@ -5,6 +5,7 @@ import { copy } from '@/copy/pt-BR';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { MemoryHistoryStore } from '@/history/HistoryStore';
 import { ObdProvider } from '@/obd/ObdProvider';
+import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
 // Sem SQLite no Jest: o histórico usa a memória (mesma interface).
 jest.mock('@/history/sqliteHistoryStore', () => ({ createSqliteHistoryStore: () => null }));
@@ -53,7 +54,10 @@ async function connectAndRun(router: { getPathname(): string }) {
 }
 
 describe('fluxo principal (demonstração)', () => {
-  beforeEach(() => jest.useFakeTimers());
+  beforeEach(() => {
+    jest.useFakeTimers();
+    setPreferencesForTests(new MemoryPreferences({ 'onboarding.done': '1' }));
+  });
   afterEach(() => jest.useRealTimers());
 
   it('início → conexão → verificação → resultado, sempre com a faixa de demonstração', async () => {
@@ -165,7 +169,10 @@ function ProductionLayout() {
 }
 
 describe('build sem demonstração (produção antes do M3)', () => {
-  beforeEach(() => jest.useFakeTimers());
+  beforeEach(() => {
+    jest.useFakeTimers();
+    setPreferencesForTests(new MemoryPreferences({ 'onboarding.done': '1' }));
+  });
   afterEach(() => jest.useRealTimers());
 
   it('não mostra faixa nem resultado fictício; avisa que não há scanner', async () => {
@@ -198,5 +205,19 @@ describe('build sem demonstração (produção antes do M3)', () => {
       { initialUrl: '/ajuda' },
     );
     expect(screen.queryByRole('button', { name: copy.help.devScenarios })).toBeNull();
+  });
+});
+
+describe('primeira abertura', () => {
+  it('mostra as boas-vindas uma vez e depois vai para o início', async () => {
+    const prefs = new MemoryPreferences();
+    setPreferencesForTests(prefs);
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    expect(router.getPathname()).toBe('/boas-vindas');
+    expect(screen.getByText(copy.onboarding.items[1]!.title)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: copy.onboarding.start }));
+    expect(router.getPathname()).toBe('/');
+    expect(prefs.get('onboarding.done')).toBe('1');
+    expect(screen.getByText(copy.home.greeting)).toBeTruthy();
   });
 });

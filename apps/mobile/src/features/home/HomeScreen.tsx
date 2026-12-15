@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -8,6 +9,7 @@ import { formatDateTime } from '@/design-system/format';
 import { colors, radius, shadows, spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
+import { preferences } from '@/preferences/preferences';
 
 import { assessmentBadges } from '../result/assessmentView';
 
@@ -21,6 +23,8 @@ export function HomeScreen() {
   const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
 
+  const [onboarded] = useState(() => preferences().get('onboarding.done') === '1');
+
   const startCheck = () => {
     if (connected) {
       service.runDiagnostic();
@@ -29,6 +33,8 @@ export function HomeScreen() {
       router.push('/conexao');
     }
   };
+
+  if (!onboarded) return <Redirect href="/boas-vindas" />;
 
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">

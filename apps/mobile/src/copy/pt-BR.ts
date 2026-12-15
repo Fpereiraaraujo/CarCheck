@@ -50,6 +50,29 @@ export const copy = {
     noData: 'Sem resposta do carro',
   },
 
+  onboarding: {
+    title: 'Bem-vindo ao CarCheck',
+    intro: 'Antes de começar, três coisas importantes:',
+    items: [
+      {
+        icon: 'search',
+        title: 'O que o app faz',
+        body: 'Com um scanner OBD2 encaixado no carro, ele lê os códigos de falha e alguns sensores do motor e explica em português simples.',
+      },
+      {
+        icon: 'lock-closed',
+        title: 'O que ele não faz',
+        body: 'Só lê. Não apaga códigos e não muda nada no carro. Não substitui um mecânico e não garante que o carro está sem problemas.',
+      },
+      {
+        icon: 'shield-checkmark',
+        title: 'Use com o carro parado',
+        body: 'Freio de mão puxado e câmbio em P (ou ponto morto). Motor ligado só em lugar aberto. Nunca use o celular dirigindo.',
+      },
+    ],
+    start: 'Entendi, vamos começar',
+  },
+
   share: {
     button: 'Compartilhar resultado',
     heading: (when: string) => `CarCheck: verificação de ${when}`,
