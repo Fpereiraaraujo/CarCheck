@@ -50,6 +50,21 @@ export const copy = {
     noData: 'Sem resposta do carro',
   },
 
+  share: {
+    button: 'Compartilhar resultado',
+    heading: (when: string) => `CarCheck: verificação de ${when}`,
+    simulated: 'ATENÇÃO: DADOS SIMULADOS. Nenhum carro de verdade foi lido.',
+    assessment: 'Avaliação',
+    mil: 'Luz de injeção',
+    codes: 'Códigos de falha',
+    noCodes: 'Nenhum código lido nas consultas que responderam.',
+    readings: 'Leituras',
+    incomplete: 'Consultas não concluídas',
+    scope:
+      'Leitura genérica OBD2 do motor e emissões. ABS, airbag, câmbio e outros módulos não foram consultados.',
+    footer: 'Gerado pelo app CarCheck. Não substitui a avaliação de um mecânico.',
+  },
+
   live: {
     title: 'Dados ao vivo',
     open: 'Ver dados ao vivo',

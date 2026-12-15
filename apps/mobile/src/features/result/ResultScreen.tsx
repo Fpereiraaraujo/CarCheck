@@ -1,7 +1,7 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ReadingRow, Screen, StatusBadge } from '@/design-system/components';
@@ -11,6 +11,7 @@ import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
+import { buildShareText } from './shareText';
 
 const READING_ORDER = [
   'COOLANT_TEMP',
@@ -234,6 +235,13 @@ export function ResultBody({
           <Bullets items={result.limitations.map((l) => copy.limitations[l])} />
         </Card>
       ) : null}
+      <Button
+        label={copy.share.button}
+        variant="secondary"
+        icon="share-social-outline"
+        onPress={() => void Share.share({ message: buildShareText(result) })}
+        testID="share-result"
+      />
     </>
   );
 }
