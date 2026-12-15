@@ -156,6 +156,8 @@ describe('fluxo principal (demonstração)', () => {
     await advanceUntil(() => router.getPathname() === '/resultado');
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
     expect(screen.getByText(copy.home.scannerConnected('OBDII (simulado)'))).toBeTruthy();
+    // ADR 0005: a última verificação simulada aparece marcada também no Início.
+    expect(screen.getAllByText(copy.history.simulated).length).toBeGreaterThan(0);
   });
 
   it('erro de conexão mostra mensagem com ação', async () => {

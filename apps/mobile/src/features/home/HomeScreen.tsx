@@ -145,6 +145,9 @@ export function HomeScreen() {
         {lastResult ? (
           <>
             <View style={styles.badges}>
+              {lastResult.origin !== 'REAL' ? (
+                <StatusBadge tone="simulated" label={copy.history.simulated} />
+              ) : null}
               {assessmentBadges(lastResult.assessment).map((b) => (
                 <StatusBadge key={b.label} tone={b.tone} label={b.label} />
               ))}

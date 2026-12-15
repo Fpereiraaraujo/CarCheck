@@ -12,6 +12,9 @@ expo-env.d.ts
 /apps/mobile/android/
 /apps/mobile/ios/
 .kotlin/
+# Saída do Gradle nos módulos nativos locais
+/apps/mobile/modules/*/android/build/
+/apps/mobile/modules/*/android/.cxx/
 
 # Credenciais e chaves (nunca versionar)
 .env
