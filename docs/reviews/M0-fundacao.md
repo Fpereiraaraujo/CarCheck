@@ -142,3 +142,78 @@ Branch [`m0/fundacao`](https://github.com/Fpereiraaraujo/CarCheck/tree/m0/fundac
 ## 18. Critérios ainda não atendidos
 
 - [ ] Critério "último run da `main` verde": a `main` ainda só tem o commit base, sem workflow. Será atendido quando `m0/fundacao` for integrada.
+
+## Anexo — Consolidação para a revisão (15/12/2026)
+
+Pedido da revisão do M1 (P2): reunir num só lugar o que o M0 entrega. Nada de código mudou neste anexo.
+
+### Estrutura do repositório
+
+```
+.github/workflows/ci.yml     CI (dois jobs)
+apps/mobile/                 app Expo (rotas em src/app, textos em src/copy/pt-BR.ts)
+packages/obd-core/           núcleo OBD em TypeScript puro (sem React/Expo)
+docs/adr/                    decisões arquiteturais 0001–0005
+docs/reviews/                template e relatórios de marco
+scripts/check-expo-versions.mjs
+CLAUDE.md  README.md  package.json  tsconfig.base.json  eslint.config.js  .prettierrc.json  .nvmrc
+```
+
+### Estratégia de workspaces
+
+npm workspaces (`apps/*`, `packages/*`), um único `package-lock.json`, `npm ci` na raiz. Os scripts da raiz (`lint`, `typecheck`, `test`) rodam em todos os workspaces. O app consome o núcleo como fonte TypeScript (`@carcheck/obd-core`, sem build). `overrides` na raiz fixa `react`/`react-dom` em 19.3.0 para não haver duas cópias do React. Detalhes e alternativas: [ADR 0001](../adr/0001-monorepo-npm-workspaces.md).
+
+### Configuração das ferramentas
+
+| Ferramenta      | Configuração                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node            | 24 LTS (`.nvmrc`, `engines: >=24.3.0 <25`)                                                                                                              |
+| TypeScript      | ~6.0.3; `tsconfig.base.json` com `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch` |
+| ESLint          | 9.39, `eslint-config-expo/flat`; no `obd-core`, `no-restricted-imports` para `react`, `react-native`, `expo*`, `@expo/*` e `no-explicit-any: error`     |
+| Prettier        | 3.10; aspas simples, vírgula final, 100 colunas                                                                                                         |
+| Testes          | Vitest 5.1 no núcleo; Jest 30.5 + jest-expo 58 + Testing Library RN 14.1 no app                                                                         |
+| Versões do Expo | `npm run check:expo-versions` compara 124 módulos instalados com o `bundledNativeModules.json` do SDK                                                   |
+
+### Dependências e versões
+
+| Pacote                                                                            | Versão                  | Onde         |
+| --------------------------------------------------------------------------------- | ----------------------- | ------------ |
+| expo                                                                              | ~58.1.3                 | app          |
+| react / react-native                                                              | 19.3.0 / 0.88.2         | app          |
+| expo-router                                                                       | ~58.1.0                 | app          |
+| expo-dev-client                                                                   | ~58.0.23                | app          |
+| expo-linking, expo-constants, expo-status-bar, expo-splash-screen, expo-system-ui | ~58                     | app          |
+| react-native-screens / react-native-safe-area-context                             | ~4.31.0 / ~5.11.1       | app          |
+| react-native-gesture-handler / reanimated / worklets                              | ~3.3.0 / 4.7.1 / 0.13.0 | app          |
+| typescript                                                                        | ~6.0.3                  | app, núcleo  |
+| jest / jest-expo                                                                  | ~30.5 / ~58.0.16        | app (dev)    |
+| @testing-library/react-native / test-renderer                                     | ~14.1 / ~1.3            | app (dev)    |
+| vitest                                                                            | ~5.1                    | núcleo (dev) |
+| eslint / eslint-config-expo / prettier                                            | ~9.39 / ~58 / ~3.10     | raiz (dev)   |
+
+O motivo de cada uma está no [README](../../README.md#dependências-diretas).
+
+### Configuração do CI
+
+`.github/workflows/ci.yml`, disparado em todo `push` e manualmente; permissão só de leitura; execuções antigas da mesma branch são canceladas.
+
+- Job `checks` (20 min): `npm ci`, `format:check`, `check:expo-versions`, `lint`, `typecheck`, `test`.
+- Job `secrets` (10 min): gitleaks 8.30.1 baixado com checksum SHA-256 conferido, varre todo o histórico com `--redact`.
+- Actions fixadas por SHA: `actions/checkout` v7.0.1 (`3d3c42e`), `actions/setup-node` v7.2.0 (`8fccf15`).
+
+### Commits do M0
+
+| Commit    | Conteúdo                                                                    |
+| --------- | --------------------------------------------------------------------------- |
+| `a83b03c` | Configuração base (também na `main`)                                        |
+| `3185972` | Implementação do M0                                                         |
+| `da4199a` | Este relatório                                                              |
+| `21f72bb` | Correção P1: dependências nativas alinhadas ao SDK 58 e checagem de versões |
+| `73464d2` | Requisitos do build no Windows e evidência no emulador                      |
+
+### Pendências do M0 (atualizadas)
+
+1. Revisão do ChatGPT deste relatório.
+2. Apagar as branches `ci-prova/*` (o ambiente do Claude não tem permissão).
+3. Merge de `m0/fundacao` na `main`, só com autorização do Fernando.
+4. Instalar o Node 24 no PC do Fernando (hoje v26, que o projeto não suporta oficialmente).
