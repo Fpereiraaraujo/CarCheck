@@ -1,15 +1,16 @@
 import { LIVE_READINGS, type Reading } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ErrorState, Screen } from '@/design-system/components';
+import { AppText, Button, Card, ErrorState, Screen, Sparkline } from '@/design-system/components';
 import { formatReading } from '@/design-system/format';
 import { colors, radius, spacing, statusPalette } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
+import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const clockTime = (ms: number) => {
@@ -17,7 +18,17 @@ const clockTime = (ms: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
-function LiveTile({ label, reading }: { label: string; reading: Reading<number> | undefined }) {
+function LiveTile({
+  label,
+  reading,
+  trend,
+  testID,
+}: {
+  label: string;
+  reading: Reading<number> | undefined;
+  trend: readonly (number | null)[];
+  testID: string;
+}) {
   const { text, available } = reading
     ? formatReading(reading)
     : { text: copy.common.notRequested, available: false };
@@ -32,6 +43,7 @@ function LiveTile({ label, reading }: { label: string; reading: Reading<number> 
       >
         {text}
       </AppText>
+      <Sparkline values={trend} testID={`${testID}-trend`} />
     </View>
   );
 }
@@ -51,6 +63,13 @@ export function LiveScreen() {
 
   const snapshot =
     live.status === 'RUNNING' || live.status === 'PAUSED_MOVING' ? live.snapshot : null;
+
+  // Histórico curto para os mini-gráficos, atualizado durante a renderização quando chega
+  // leitura nova (padrão do React para estado derivado de props).
+  const [history, setHistory] = useState(EMPTY_LIVE_HISTORY);
+  if (snapshot && snapshot.at !== history.at) {
+    setHistory(appendLiveSample(history, snapshot, LIVE_READINGS));
+  }
 
   let body;
   if (live.status === 'FAILED') {
@@ -85,6 +104,8 @@ export function LiveScreen() {
                   key={request}
                   label={copy.result.readings[request] ?? request}
                   reading={snapshot.readings[request]}
+                  trend={history.series[request] ?? []}
+                  testID={`live-${request}`}
                 />
               ))}
             </View>

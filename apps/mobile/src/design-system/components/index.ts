@@ -6,5 +6,6 @@ export { ProgressBar } from './ProgressBar';
 export { ReadingRow } from './ReadingRow';
 export { Screen } from './Screen';
 export { SimulatedDataBanner } from './SimulatedDataBanner';
+export { Sparkline } from './Sparkline';
 export { StatusBadge } from './StatusBadge';
 export { StepList, type StepItem, type StepState } from './StepList';
