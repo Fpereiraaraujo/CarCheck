@@ -1,0 +1,60 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Tabs } from 'expo-router';
+import type { ColorValue } from 'react-native';
+
+import { copy } from '@/copy/pt-BR';
+import { colors, typography } from '@/design-system/tokens';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function tabIcon(active: IconName, idle: IconName) {
+  function TabIcon({
+    color,
+    focused,
+    size,
+  }: {
+    color: ColorValue;
+    focused: boolean;
+    size: number;
+  }) {
+    return (
+      <Ionicons
+        name={focused ? active : idle}
+        color={typeof color === 'string' ? color : undefined}
+        size={size}
+      />
+    );
+  }
+  return TabIcon;
+}
+
+/** Abas principais. Conexão, verificação e resultado abrem por cima, sem as abas. */
+export default function TabsLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontSize: typography.caption.fontSize - 2, fontWeight: '600' },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{ title: copy.tabs.home, tabBarIcon: tabIcon('car-sport', 'car-sport-outline') }}
+      />
+      <Tabs.Screen
+        name="historico"
+        options={{ title: copy.tabs.history, tabBarIcon: tabIcon('time', 'time-outline') }}
+      />
+      <Tabs.Screen
+        name="ajuda"
+        options={{
+          title: copy.tabs.help,
+          tabBarIcon: tabIcon('help-circle', 'help-circle-outline'),
+        }}
+      />
+    </Tabs>
+  );
+}

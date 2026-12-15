@@ -5,6 +5,7 @@ import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { colors, spacing } from '@/design-system/tokens';
+import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
 import { assessmentBadges } from '../result/assessmentView';
@@ -12,7 +13,11 @@ import { assessmentBadges } from '../result/assessmentView';
 export function HomeScreen() {
   const router = useRouter();
   const { state, service } = useObd();
-  const { connection, lastResult } = state;
+  const { entries } = useHistory();
+  const { connection } = state;
+  // A última verificação vem do histórico (sobrevive a fechar o app).
+  const last = entries[0] ?? null;
+  const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
 
   const startCheck = () => {
@@ -25,7 +30,7 @@ export function HomeScreen() {
   };
 
   return (
-    <Screen origin={state.origin} testID="home-screen">
+    <Screen origin={state.origin} inTabs testID="home-screen">
       <View style={styles.hero}>
         <AppText variant="display" accessibilityRole="header">
           {copy.home.greeting}
@@ -65,15 +70,15 @@ export function HomeScreen() {
             <Button
               label={copy.home.seeResult}
               variant="secondary"
-              onPress={() => router.push('/resultado')}
+              onPress={() =>
+                last && router.push({ pathname: '/historico/[id]', params: { id: last.id } })
+              }
             />
           </>
         ) : (
           <AppText color={colors.textSecondary}>{copy.home.lastCheckEmpty}</AppText>
         )}
       </Card>
-
-      <Button label={copy.home.help} variant="ghost" onPress={() => router.push('/ajuda')} />
     </Screen>
   );
 }

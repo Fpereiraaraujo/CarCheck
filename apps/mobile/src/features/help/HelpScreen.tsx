@@ -5,14 +5,11 @@ import { AppText, Button, Card, Screen } from '@/design-system/components';
 import { colors } from '@/design-system/tokens';
 import { useDemoScenario } from '@/obd/ObdProvider';
 
-import { useGoBack } from '../shared/navigation';
-
 export function HelpScreen() {
   const router = useRouter();
-  const goBack = useGoBack();
   const demo = useDemoScenario();
   return (
-    <Screen title={copy.help.title} onBack={goBack} testID="help-screen">
+    <Screen title={copy.help.title} inTabs testID="help-screen">
       {copy.help.items.map((item) => (
         <Card key={item.q}>
           <AppText variant="bodyStrong" accessibilityRole="header">

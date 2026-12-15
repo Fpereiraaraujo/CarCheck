@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
 import { colors, spacing } from '@/design-system/tokens';
+import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
@@ -20,10 +21,14 @@ function Detail({ label, value }: { label: string; value: string }) {
 
 export function FaultScreen() {
   const goBack = useGoBack();
-  const { codigo } = useLocalSearchParams<{ codigo: string }>();
+  const { codigo, verificacao } = useLocalSearchParams<{ codigo: string; verificacao?: string }>();
   const { state } = useObd();
+  const { entries } = useHistory();
   const [showTechnical, setShowTechnical] = useState(false);
-  const result = state.lastResult;
+  // Vindo do histórico, o código é procurado naquela verificação; senão, na última.
+  const result = verificacao
+    ? (entries.find((e) => e.id === verificacao)?.result ?? null)
+    : state.lastResult;
   const dtc = result?.dtcs.find((d) => d.code === codigo);
 
   if (!result || !dtc) {

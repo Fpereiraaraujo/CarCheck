@@ -58,8 +58,6 @@ export function ResultScreen() {
     );
   }
 
-  const { assessment } = result;
-  const severity = copy.severity[assessment.severity];
   const checkAgain = () => {
     if (state.connection.step === 'READY') {
       service.runDiagnostic();
@@ -86,6 +84,26 @@ export function ResultScreen() {
         </View>
       }
     >
+      <ResultBody
+        result={result}
+        onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
+      />
+    </Screen>
+  );
+}
+
+/** Conteúdo do resultado, usado na tela de resultado e no detalhe do histórico. */
+export function ResultBody({
+  result,
+  onOpenFault,
+}: {
+  result: DiagnosticResult;
+  onOpenFault: (code: string) => void;
+}) {
+  const { assessment } = result;
+  const severity = copy.severity[assessment.severity];
+  return (
+    <>
       <Card testID={`severity-${assessment.severity}`}>
         <View style={styles.badges}>
           {assessmentBadges(assessment).map((b) => (
@@ -156,9 +174,7 @@ export function ResultScreen() {
                 label={copy.result.seeDetails}
                 variant="secondary"
                 accessibilityHint={copy.result.faultCode(dtc.code)}
-                onPress={() =>
-                  router.push({ pathname: '/falha/[codigo]', params: { codigo: dtc.code } })
-                }
+                onPress={() => onOpenFault(dtc.code)}
               />
             </View>
           ))
@@ -205,7 +221,7 @@ export function ResultScreen() {
           <Bullets items={result.limitations.map((l) => copy.limitations[l])} />
         </Card>
       ) : null}
-    </Screen>
+    </>
   );
 }
 

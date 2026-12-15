@@ -17,17 +17,27 @@ export interface ScreenProps {
   footer?: ReactNode;
   children: ReactNode;
   testID?: string;
+  /** Tela dentro das abas: a barra de abas já cuida da margem de baixo. */
+  inTabs?: boolean;
 }
 
 /**
  * Esqueleto de toda tela: área segura, faixa de origem, título e conteúdo rolável
  * (necessário para fonte em 200%). O rodapé fica fixo embaixo.
  */
-export function Screen({ title, origin, onBack, footer, children, testID }: ScreenProps) {
+export function Screen({
+  title,
+  origin,
+  onBack,
+  footer,
+  children,
+  testID,
+  inTabs = false,
+}: ScreenProps) {
   return (
     <SafeAreaView
       style={styles.safeArea}
-      edges={['top', 'bottom', 'left', 'right']}
+      edges={inTabs ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}
       testID={testID}
     >
       {origin ? <SimulatedDataBanner origin={origin} /> : null}

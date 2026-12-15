@@ -48,6 +48,34 @@ export const copy = {
     noData: 'Sem resposta do carro',
   },
 
+  tabs: {
+    home: 'Início',
+    history: 'Histórico',
+    help: 'Ajuda',
+  },
+
+  history: {
+    title: 'Histórico',
+    intro: 'As verificações ficam guardadas só neste celular. Nada é enviado para a internet.',
+    empty: 'Nenhuma verificação guardada ainda. Depois da primeira, ela aparece aqui.',
+    loading: 'Carregando…',
+    codes: (n: number) => (n === 1 ? '1 código de falha' : `${n} códigos de falha`),
+    noCodes: 'Nenhum código lido',
+    simulated: 'Simulado',
+    open: (when: string) => `Abrir verificação de ${when}`,
+    clear: 'Apagar todo o histórico',
+    clearTitle: 'Apagar o histórico?',
+    clearBody:
+      'Todas as verificações guardadas neste celular serão apagadas. Não dá para desfazer.',
+    remove: 'Apagar esta verificação',
+    removeTitle: 'Apagar esta verificação?',
+    removeBody: 'Ela some do histórico deste celular. Não dá para desfazer.',
+    confirm: 'Apagar',
+    cancel: 'Cancelar',
+    detailTitle: (when: string) => `Verificação de ${when}`,
+    notFound: 'Esta verificação não está mais no histórico.',
+  },
+
   home: {
     greeting: 'Olá!',
     subtitle: 'Vamos ver como está o seu carro?',

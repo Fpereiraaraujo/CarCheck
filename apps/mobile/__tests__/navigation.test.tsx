@@ -2,7 +2,12 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { Stack } from 'expo-router';
 
 import { copy } from '@/copy/pt-BR';
+import { HistoryProvider } from '@/history/HistoryProvider';
+import { MemoryHistoryStore } from '@/history/HistoryStore';
 import { ObdProvider } from '@/obd/ObdProvider';
+
+// Sem SQLite no Jest: o histórico usa a memória (mesma interface).
+jest.mock('@/history/sqliteHistoryStore', () => ({ createSqliteHistoryStore: () => null }));
 
 /** Relativo à pasta do app (o Jest roda a partir de apps/mobile). */
 const APP_DIR = './src/app';
@@ -30,6 +35,11 @@ const button = (name: string) => () => screen.queryByRole('button', { name }) !=
 async function pressBack() {
   const buttons = screen.getAllByRole('button', { name: copy.common.back });
   await fireEvent.press(buttons[buttons.length - 1]!);
+}
+
+/** Toca numa aba da barra de baixo. */
+async function openTab(title: string) {
+  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${title}`) }));
 }
 
 async function connectAndRun(router: { getPathname(): string }) {
@@ -73,17 +83,27 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByText(copy.severity.NO_CODES_DETECTED.title)).toBeTruthy();
     expect(screen.queryByTestId(/^completeness-/)).toBeNull();
     expect(screen.getByText('92 °C')).toBeTruthy();
+
+    // A verificação foi guardada no histórico, marcada como simulada.
+    await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
+    await openTab(copy.tabs.history);
+    expect(router.getPathname()).toBe('/historico');
+    expect(screen.getByText(copy.history.simulated)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/^Abrir verificação de/));
+    expect(router.getPathname()).toMatch(/^\/historico\//);
+    expect(screen.getByTestId('simulated-banner')).toBeTruthy();
+    expect(screen.getByText(copy.severity.NO_CODES_DETECTED.title)).toBeTruthy();
   });
 
   it('código encontrado com leitura parcial mostra os dois, e o detalhe tem seção técnica', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
-    await fireEvent.press(screen.getByRole('button', { name: copy.home.help }));
+    await openTab(copy.tabs.help);
     await fireEvent.press(screen.getByRole('button', { name: copy.help.devScenarios }));
     await fireEvent.press(
       screen.getByLabelText(copy.devScenarios.choose('Código encontrado + leitura parcial')),
     );
     await pressBack();
-    await pressBack();
+    await openTab(copy.tabs.home);
     expect(router.getPathname()).toBe('/');
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
     await connectAndRun(router);
@@ -120,7 +140,9 @@ describe('fluxo principal (demonstração)', () => {
 function ProductionLayout() {
   return (
     <ObdProvider isDev={false}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <HistoryProvider store={new MemoryHistoryStore()}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </HistoryProvider>
     </ObdProvider>
   );
 }
