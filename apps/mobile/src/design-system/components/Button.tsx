@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+
+import { ScalePressable } from '../motion';
 
 import { radius, spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
@@ -40,7 +42,7 @@ export function Button({
           ? colors.textSecondary
           : colors.accent;
   return (
-    <Pressable
+    <ScalePressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -74,7 +76,7 @@ export function Button({
           {label}
         </AppText>
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

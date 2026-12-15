@@ -1,4 +1,4 @@
-import { Pressable } from 'react-native';
+import { ScalePressable } from '../motion';
 
 import { makeStyles, useTheme } from '../theme';
 import { radius, spacing, type IconName } from '../tokens';
@@ -20,7 +20,8 @@ export function ActionTile({
   const { colors } = useTheme();
   const styles = useStyles();
   return (
-    <Pressable
+    <ScalePressable
+      containerStyle={styles.cell}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -31,14 +32,14 @@ export function ActionTile({
       <AppText variant="bodyStrong" style={styles.label} numberOfLines={2}>
         {label}
       </AppText>
-    </Pressable>
+    </ScalePressable>
   );
 }
 
 const useStyles = makeStyles(({ colors }) => ({
+  cell: { flexGrow: 1, flexBasis: '45%' },
   tile: {
     flexGrow: 1,
-    flexBasis: '45%',
     minHeight: 96,
     alignItems: 'center',
     // Pelo topo: ícones alinhados na fileira mesmo se um rótulo quebrar em duas linhas.

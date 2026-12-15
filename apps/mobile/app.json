@@ -21,6 +21,32 @@
     "plugins": [
       "expo-router",
       [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Sora",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/sora/600SemiBold/Sora_600SemiBold.ttf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/sora/700Bold/Sora_700Bold.ttf",
+                    "weight": 700
+                  },
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/sora/800ExtraBold/Sora_800ExtraBold.ttf",
+                    "weight": 800
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#F6F5FF",

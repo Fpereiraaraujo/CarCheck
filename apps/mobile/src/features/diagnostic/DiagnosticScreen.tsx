@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, useRouter } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -12,6 +12,7 @@ import {
   Screen,
   StatusBadge,
 } from '@/design-system/components';
+import { Radar } from '@/design-system/motion';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
@@ -81,10 +82,11 @@ export function DiagnosticScreen() {
     >
       <Card>
         <View style={styles.reading}>
-          <View style={styles.readingIcon}>
-            <Ionicons name="pulse" size={32} color={colors.accent} />
-          </View>
-          <ActivityIndicator color={colors.accent} />
+          <Radar color={colors.accent} testID="diagnostic-radar">
+            <View style={styles.readingIcon}>
+              <Ionicons name="pulse" size={36} color={colors.accent} />
+            </View>
+          </Radar>
         </View>
         <ProgressBar
           done={progress.done}
@@ -104,10 +106,10 @@ export function DiagnosticScreen() {
 
 const useStyles = makeStyles(({ colors }) => ({
   current: { marginTop: spacing.sm },
-  reading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  reading: { alignItems: 'center' },
   readingIcon: {
-    width: 56,
-    height: 56,
+    width: 72,
+    height: 72,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

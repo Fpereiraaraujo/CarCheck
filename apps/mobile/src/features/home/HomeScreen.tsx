@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -16,6 +16,7 @@ import {
   StatusBadge,
 } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
+import { Appear, ScalePressable } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
@@ -26,6 +27,15 @@ import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 import { assessmentBadges } from '../result/assessmentView';
 import { summaryMetrics } from '../result/summaryMetrics';
 import { vehicleDetails } from '../vehicle/vehicleText';
+
+/**
+ * No resumo do Início, o selo "Sem códigos de falha" repetia o bloco "Códigos: Nenhum".
+ * Os outros selos (Atenção, leitura incompleta...) continuam.
+ */
+function homeBadges(a: Parameters<typeof assessmentBadges>[0]) {
+  const badges = assessmentBadges(a);
+  return a.severity === 'NO_CODES_DETECTED' ? badges.slice(1) : badges;
+}
 
 export function HomeScreen() {
   const { colors } = useTheme();
@@ -58,7 +68,7 @@ export function HomeScreen() {
 
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">
-      <View style={styles.topBar}>
+      <Appear index={0} style={styles.topBar}>
         <View style={styles.brand} accessibilityRole="header" accessibilityLabel="CarCheck">
           <Ionicons name="car-sport" size={26} color={colors.accent} />
           <AppText variant="title">CarCheck</AppText>
@@ -71,99 +81,106 @@ export function HomeScreen() {
               : copy.home.scannerDisconnected
           }
         />
-      </View>
+      </Appear>
 
-      <HeroCard testID="home-hero">
-        <View style={styles.heroRow}>
+      <Appear index={1}>
+        <HeroCard testID="home-hero">
+          <View style={styles.heroRow}>
+            <View style={styles.flex}>
+              <AppText variant="display" accessibilityRole="header" color={colors.textOnPrimary}>
+                {copy.home.greeting}
+              </AppText>
+              <AppText variant="subtitle" color={colors.onPrimarySoft}>
+                {copy.home.subtitle}
+              </AppText>
+            </View>
+            <Image
+              source={require('../../../assets/images/hero-car.png')}
+              style={styles.heroCar}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+              importantForAccessibility="no"
+            />
+          </View>
+          <Button
+            label={copy.home.checkCar}
+            onPress={startCheck}
+            testID="home-check"
+            variant="onPrimary"
+            icon={connected ? 'speedometer-outline' : 'bluetooth'}
+          />
+        </HeroCard>
+      </Appear>
+
+      <Appear index={2}>
+        <ScalePressable
+          pressedScale={0.98}
+          accessibilityRole="button"
+          accessibilityLabel={name ? copy.home.openVehicle(name) : copy.home.vehicleEmpty}
+          onPress={() => router.navigate('/meu-carro')}
+          style={({ pressed }) => [
+            styles.vehicle,
+            pressed && { backgroundColor: colors.primarySoft },
+          ]}
+          testID="home-vehicle"
+        >
+          <IconBadge name="car-sport" size={52} />
           <View style={styles.flex}>
-            <AppText variant="display" accessibilityRole="header" color={colors.textOnPrimary}>
-              {copy.home.greeting}
-            </AppText>
-            <AppText variant="subtitle" color={colors.onPrimarySoft}>
-              {copy.home.subtitle}
+            <AppText variant="bodyStrong">{name ?? copy.home.vehicleEmpty}</AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {name ? details : copy.home.vehicleEmptyHint}
             </AppText>
           </View>
-          <Image
-            source={require('../../../assets/images/hero-car.png')}
-            style={styles.heroCar}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-            importantForAccessibility="no"
-          />
-        </View>
-        <Button
-          label={copy.home.checkCar}
-          onPress={startCheck}
-          testID="home-check"
-          variant="onPrimary"
-          icon={connected ? 'speedometer-outline' : 'bluetooth'}
-        />
-      </HeroCard>
+          <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
+        </ScalePressable>
+      </Appear>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={name ? copy.home.openVehicle(name) : copy.home.vehicleEmpty}
-        onPress={() => router.navigate('/meu-carro')}
-        style={({ pressed }) => [
-          styles.vehicle,
-          pressed && { backgroundColor: colors.primarySoft },
-        ]}
-        testID="home-vehicle"
-      >
-        <IconBadge name="car-sport" size={52} />
-        <View style={styles.flex}>
-          <AppText variant="bodyStrong">{name ?? copy.home.vehicleEmpty}</AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {name ? details : copy.home.vehicleEmptyHint}
+      <Appear index={3}>
+        <Card glow testID="home-summary">
+          <AppText variant="subtitle" accessibilityRole="header">
+            {lastResult ? copy.summary.title : copy.home.lastCheckTitle}
           </AppText>
-        </View>
-        <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
-      </Pressable>
+          {lastResult ? (
+            <>
+              <View style={styles.badges}>
+                {lastResult.origin !== 'REAL' ? (
+                  <StatusBadge tone="simulated" label={copy.history.simulated} />
+                ) : null}
+                {homeBadges(lastResult.assessment).map((b) => (
+                  <StatusBadge key={b.label} tone={b.tone} label={b.label} />
+                ))}
+              </View>
+              <View style={styles.grid}>
+                {summaryMetrics(lastResult).map((m) => (
+                  <MetricTile
+                    key={m.key}
+                    icon={m.icon}
+                    label={m.label}
+                    value={m.value}
+                    tone={m.tone}
+                    testID={`summary-${m.key}`}
+                  />
+                ))}
+              </View>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {copy.home.lastCheckAt(formatDateTime(lastResult.finishedAt))}
+              </AppText>
+              <Button
+                label={copy.home.seeResult}
+                variant="secondary"
+                icon="document-text-outline"
+                onPress={() =>
+                  last && router.push({ pathname: '/historico/[id]', params: { id: last.id } })
+                }
+              />
+            </>
+          ) : (
+            <AppText color={colors.textSecondary}>{copy.home.lastCheckEmpty}</AppText>
+          )}
+        </Card>
+      </Appear>
 
-      <Card glow testID="home-summary">
-        <AppText variant="subtitle" accessibilityRole="header">
-          {lastResult ? copy.summary.title : copy.home.lastCheckTitle}
-        </AppText>
-        {lastResult ? (
-          <>
-            <View style={styles.badges}>
-              {lastResult.origin !== 'REAL' ? (
-                <StatusBadge tone="simulated" label={copy.history.simulated} />
-              ) : null}
-              {assessmentBadges(lastResult.assessment).map((b) => (
-                <StatusBadge key={b.label} tone={b.tone} label={b.label} />
-              ))}
-            </View>
-            <View style={styles.grid}>
-              {summaryMetrics(lastResult).map((m) => (
-                <MetricTile
-                  key={m.key}
-                  icon={m.icon}
-                  label={m.label}
-                  value={m.value}
-                  tone={m.tone}
-                  testID={`summary-${m.key}`}
-                />
-              ))}
-            </View>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {copy.home.lastCheckAt(formatDateTime(lastResult.finishedAt))}
-            </AppText>
-            <Button
-              label={copy.home.seeResult}
-              variant="secondary"
-              icon="document-text-outline"
-              onPress={() =>
-                last && router.push({ pathname: '/historico/[id]', params: { id: last.id } })
-              }
-            />
-          </>
-        ) : (
-          <AppText color={colors.textSecondary}>{copy.home.lastCheckEmpty}</AppText>
-        )}
-      </Card>
-
-      <View style={styles.grid}>
+      <Appear index={4} style={styles.grid}>
         <ActionTile
           icon="pulse"
           label={copy.home.tiles.live}
@@ -184,7 +201,7 @@ export function HomeScreen() {
           label={copy.home.tiles.help}
           onPress={() => router.navigate('/ajuda')}
         />
-      </View>
+      </Appear>
     </Screen>
   );
 }

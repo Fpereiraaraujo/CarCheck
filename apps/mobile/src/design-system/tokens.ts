@@ -114,17 +114,24 @@ export const radius = {
 } as const;
 
 /** Tamanhos em pontos; o sistema multiplica pela escala de fonte do aparelho. */
+/**
+ * Fonte de marca (Sora, OFL-1.1) embutida no build pelo plugin do expo-font
+ * como família XML no Android: `fontWeight` escolhe o arquivo certo (600, 700
+ * ou 800). Sem o build nativo novo, o Android cai na fonte do sistema.
+ */
+export const brandFont = 'Sora';
+
 export const typography = {
-  display: { fontSize: 30, lineHeight: 36, fontWeight: '800' },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  subtitle: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  display: { fontSize: 30, lineHeight: 38, fontWeight: '800', fontFamily: brandFont },
+  title: { fontSize: 22, lineHeight: 29, fontWeight: '700', fontFamily: brandFont },
+  subtitle: { fontSize: 18, lineHeight: 25, fontWeight: '700', fontFamily: brandFont },
   body: { fontSize: 16, lineHeight: 23, fontWeight: '400' },
   bodyStrong: { fontSize: 16, lineHeight: 23, fontWeight: '600' },
   caption: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
   /** Rótulo curto de bloco de dado (ex.: "Bateria"). */
   label: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
   /** Número em destaque (ex.: "14,1 V"). */
-  metric: { fontSize: 24, lineHeight: 30, fontWeight: '800' },
+  metric: { fontSize: 24, lineHeight: 31, fontWeight: '800', fontFamily: brandFont },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

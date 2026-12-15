@@ -15,6 +15,7 @@ import {
   StatusRow,
 } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
+import { Appear, PopIn } from '@/design-system/motion';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { compareWithPrevious, type Comparison } from '@/history/compare';
@@ -130,47 +131,53 @@ export function ResultBody({
   const heroTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   return (
     <>
-      <Card glow testID={`severity-${assessment.severity}`}>
-        <View style={styles.hero}>
-          <View
-            style={[
-              styles.heroIcon,
-              {
-                backgroundColor: statusPalette[heroTone].background,
-                boxShadow: `0 0 28px ${statusPalette[heroTone].foreground}55`,
-              },
-            ]}
-          >
-            <Ionicons
-              name={statusPalette[heroTone].icon}
-              size={56}
-              color={statusPalette[heroTone].foreground}
-              importantForAccessibility="no"
-            />
+      <Appear index={0}>
+        <Card glow testID={`severity-${assessment.severity}`}>
+          <View style={styles.hero}>
+            <PopIn>
+              <View
+                style={[
+                  styles.heroIcon,
+                  {
+                    backgroundColor: statusPalette[heroTone].background,
+                    boxShadow: `0 0 28px ${statusPalette[heroTone].foreground}55`,
+                  },
+                ]}
+              >
+                <Ionicons
+                  name={statusPalette[heroTone].icon}
+                  size={56}
+                  color={statusPalette[heroTone].foreground}
+                  importantForAccessibility="no"
+                />
+              </View>
+            </PopIn>
+            <AppText variant="title" accessibilityRole="header" style={styles.center}>
+              {severity.title}
+            </AppText>
+            <AppText color={colors.textSecondary} style={styles.center}>
+              {assessmentSummary(assessment)}
+            </AppText>
+            <View style={[styles.badges, styles.centerRow]}>
+              {assessmentBadges(assessment).map((b) => (
+                <StatusBadge key={b.label} tone={b.tone} label={b.label} />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
+              {copy.result.readAt(formatDateTime(result.finishedAt))}
+            </AppText>
           </View>
-          <AppText variant="title" accessibilityRole="header" style={styles.center}>
-            {severity.title}
-          </AppText>
-          <AppText color={colors.textSecondary} style={styles.center}>
-            {assessmentSummary(assessment)}
-          </AppText>
-          <View style={[styles.badges, styles.centerRow]}>
-            {assessmentBadges(assessment).map((b) => (
-              <StatusBadge key={b.label} tone={b.tone} label={b.label} />
-            ))}
-          </View>
-          <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
-            {copy.result.readAt(formatDateTime(result.finishedAt))}
-          </AppText>
-        </View>
-      </Card>
+        </Card>
+      </Appear>
 
-      <Card testID="systems-status">
-        <SectionTitle icon="layers-outline">{copy.summary.systemsTitle}</SectionTitle>
-        {systemRows(result).map((row) => (
-          <StatusRow key={row.title} title={row.title} status={row.status} tone={row.tone} />
-        ))}
-      </Card>
+      <Appear index={1}>
+        <Card testID="systems-status">
+          <SectionTitle icon="layers-outline">{copy.summary.systemsTitle}</SectionTitle>
+          {systemRows(result).map((row) => (
+            <StatusRow key={row.title} title={row.title} status={row.status} tone={row.tone} />
+          ))}
+        </Card>
+      </Appear>
 
       {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
         <Card testID={`completeness-${assessment.completeness}`}>
