@@ -34,7 +34,8 @@
           "neverForLocation": true,
           "isBleRequired": false
         }
-      ]
+      ],
+      "./plugins/withWindowsCmake"
     ],
     "experiments": {
       "typedRoutes": true,
