@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { copy } from '@/copy/pt-BR';
+import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
+import { formatDate, nowMs } from '@/design-system/format';
+import { makeStyles, useTheme } from '@/design-system/theme';
+import { spacing } from '@/design-system/tokens';
+import { addExpense, EXPENSE_CATEGORIES } from '@/expenses/expenses';
+import { bumpOdometer, useVehicle, vehicleName } from '@/vehicle/vehicle';
+
+import { newRecordId } from '../maintenance/maintenanceText';
+import { useGoBack } from '../shared/navigation';
+import { validateExpense, type ExpenseDraft } from './expenseForm';
+
+const e = copy.expenses;
+
+export function ExpenseFormScreen() {
+  const { colors, statusPalette } = useTheme();
+  const styles = useStyles();
+  const goBack = useGoBack();
+  const car = useVehicle();
+  const [draft, setDraft] = useState<ExpenseDraft>(() => ({
+    category: null,
+    amount: '',
+    date: formatDate(nowMs()),
+    km: '',
+    liters: '',
+    fullTank: null,
+    note: '',
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const update = (patch: Partial<ExpenseDraft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  if (!car)
+    return (
+      <Screen title={e.formTitle} onBack={goBack} testID="expense-form">
+        <Card>
+          <AppText>{e.needCar}</AppText>
+        </Card>
+      </Screen>
+    );
+
+  const save = () => {
+    const now = nowMs();
+    const out = validateExpense(draft, now);
+    if ('error' in out) {
+      setError(out.error);
+      return;
+    }
+    addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
+    bumpOdometer(car.id, out.expense.km, now);
+    goBack();
+  };
+
+  return (
+    <Screen
+      title={e.formTitle}
+      onBack={goBack}
+      testID="expense-form"
+      footer={
+        <View style={styles.footer}>
+          <Button label={e.save} onPress={save} testID="expense-save" />
+        </View>
+      }
+    >
+      <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
+      <Card>
+        <ChoiceChips
+          label={e.category}
+          options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: e.categories[c] }))}
+          value={draft.category}
+          onChange={(category) => update({ category })}
+          testID="expense-category"
+        />
+        <TextField
+          label={e.amount}
+          hint={e.amountHint}
+          value={draft.amount}
+          onChangeText={(amount) => update({ amount })}
+          keyboardType="decimal-pad"
+          maxLength={14}
+          testID="expense-amount"
+        />
+        <TextField
+          label={e.date}
+          hint={copy.maintenance.recordDateHint}
+          value={draft.date}
+          onChangeText={(date) => update({ date })}
+          keyboardType="numbers-and-punctuation"
+          maxLength={10}
+          testID="expense-date"
+        />
+        <TextField
+          label={e.km}
+          hint={e.kmHint}
+          value={draft.km}
+          onChangeText={(km) => update({ km })}
+          keyboardType="number-pad"
+          maxLength={9}
+          testID="expense-km"
+        />
+        {draft.category === 'FUEL' ? (
+          <>
+            <TextField
+              label={e.liters}
+              hint={e.litersHint}
+              value={draft.liters}
+              onChangeText={(liters) => update({ liters })}
+              keyboardType="decimal-pad"
+              maxLength={7}
+              testID="expense-liters"
+            />
+            <ChoiceChips
+              label={e.fullTank}
+              options={[
+                { value: 'YES', label: e.fullTankYes },
+                { value: 'NO', label: e.fullTankNo },
+              ]}
+              value={draft.fullTank === null ? null : draft.fullTank ? 'YES' : 'NO'}
+              onChange={(v) => update({ fullTank: v === null ? null : v === 'YES' })}
+              testID="expense-full"
+            />
+            <AppText variant="caption" color={colors.textSecondary}>
+              {e.fullTankHint}
+            </AppText>
+          </>
+        ) : null}
+        <TextField
+          label={e.note}
+          value={draft.note}
+          onChangeText={(note) => update({ note })}
+          maxLength={200}
+          testID="expense-note"
+        />
+        {error ? (
+          <AppText
+            accessibilityRole="alert"
+            color={statusPalette.serious.foreground}
+            testID="expense-error"
+          >
+            {error}
+          </AppText>
+        ) : null}
+      </Card>
+    </Screen>
+  );
+}
+
+const useStyles = makeStyles(() => ({
+  footer: { gap: spacing.sm },
+}));

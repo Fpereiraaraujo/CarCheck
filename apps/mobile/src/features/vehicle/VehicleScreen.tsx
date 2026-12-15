@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -12,14 +13,29 @@ import {
   Screen,
   TextField,
 } from '@/design-system/components';
+import { formatDate, formatThousands, nowMs, parseKm } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import {
+  formatMoney,
+  forgetCarExpenses,
+  inPeriod,
+  monthRange,
+  useExpenses,
+} from '@/expenses/expenses';
+import { carStatus, forgetCar, useMaintenance } from '@/maintenance/maintenance';
+import { refreshRemindersNow } from '@/maintenance/reminders';
+import {
+  addCar,
   FUELS,
+  MAX_CARS,
   MIN_YEAR,
   removeVehicle,
   saveVehicle,
+  setActiveCar,
+  setOdometer,
   TRANSMISSIONS,
+  useGarage,
   useVehicle,
   validYear,
   vehicleName,
@@ -70,17 +86,35 @@ export function draftToVehicle(
   };
 }
 
+/** Remove o carro ativo e tudo o que é dele (manutenção, gastos, avisos). */
+function removeActiveCar() {
+  const id = removeVehicle();
+  if (id) {
+    forgetCar(id);
+    forgetCarExpenses(id);
+  }
+  refreshRemindersNow();
+}
+
 export function VehicleScreen() {
   const confirmDestructive = useConfirmDestructive();
   const { colors } = useTheme();
   const styles = useStyles();
   const vehicle = useVehicle();
+  const garage = useGarage();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const startEdit = () => {
     setError(null);
+    setAdding(false);
     setDraft(toDraft(vehicle));
+  };
+  const startAdd = () => {
+    setError(null);
+    setAdding(true);
+    setDraft(toDraft(null));
   };
 
   if (draft) {
@@ -92,11 +126,23 @@ export function VehicleScreen() {
         setError(out.error);
         return;
       }
-      saveVehicle(out.vehicle);
+      if (adding && vehicle) {
+        if (addCar(out.vehicle) === null) {
+          setError(copy.garage.full(MAX_CARS));
+          return;
+        }
+      } else {
+        saveVehicle(out.vehicle);
+      }
+      refreshRemindersNow(); // o nome do carro vai no texto do aviso
       setDraft(null);
     };
     return (
-      <Screen title={copy.vehicle.title} inTabs testID="vehicle-form">
+      <Screen
+        title={adding && vehicle ? copy.garage.addTitle : copy.vehicle.title}
+        inTabs
+        testID="vehicle-form"
+      >
         <AppText color={colors.textSecondary}>{copy.vehicle.intro}</AppText>
         <Card glow>
           <TextField
@@ -167,6 +213,15 @@ export function VehicleScreen() {
     <Screen title={copy.vehicle.title} inTabs testID="vehicle-screen">
       {vehicle ? (
         <>
+          {garage.cars.length > 1 ? (
+            <ChoiceChips
+              label={copy.garage.choose}
+              options={garage.cars.map((c) => ({ value: c.id, label: vehicleName(c) }))}
+              value={vehicle.id}
+              onChange={(id) => id && setActiveCar(id)}
+              testID="garage-car"
+            />
+          ) : null}
           <Card glow testID="vehicle-card">
             <View style={styles.row}>
               <IconBadge name="car-sport" size={64} />
@@ -180,6 +235,8 @@ export function VehicleScreen() {
               </View>
             </View>
           </Card>
+          <OdometerCard key={vehicle.id} />
+          <GarageSummary />
           <AppText variant="caption" color={colors.textSecondary}>
             {copy.vehicle.intro}
           </AppText>
@@ -189,12 +246,22 @@ export function VehicleScreen() {
             icon="create-outline"
             onPress={startEdit}
           />
+          {garage.cars.length < MAX_CARS ? (
+            <Button
+              label={copy.garage.addAnother}
+              variant="secondary"
+              icon="add-circle-outline"
+              onPress={startAdd}
+              testID="garage-add"
+            />
+          ) : null}
           <Button
             label={copy.vehicle.remove}
             variant="ghost"
             onPress={() =>
-              confirmDestructive(copy.vehicle.removeTitle, copy.vehicle.removeBody, removeVehicle)
+              confirmDestructive(copy.vehicle.removeTitle, copy.vehicle.removeBody, removeActiveCar)
             }
+            testID="vehicle-remove"
           />
         </>
       ) : (
@@ -213,6 +280,108 @@ export function VehicleScreen() {
         </Card>
       )}
     </Screen>
+  );
+}
+
+/** Quilometragem do painel: base para a manutenção por km e o custo por km. */
+function OdometerCard() {
+  const { colors, statusPalette } = useTheme();
+  const car = useVehicle();
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  if (!car) return null;
+  const save = () => {
+    const km = parseKm(text);
+    if (typeof km !== 'number') {
+      setError(copy.garage.badOdometer);
+      return;
+    }
+    setError(null);
+    setOdometer(km, nowMs());
+    setText('');
+    refreshRemindersNow();
+  };
+  return (
+    <Card testID="garage-odometer">
+      <AppText variant="subtitle" accessibilityRole="header">
+        {copy.garage.odometerTitle}
+      </AppText>
+      <AppText color={colors.textSecondary} testID="garage-odometer-value">
+        {car.odometerKm !== null && car.odometerAt !== null
+          ? copy.garage.odometerAt(formatThousands(car.odometerKm), formatDate(car.odometerAt))
+          : copy.garage.odometerNone}
+      </AppText>
+      <TextField
+        label={copy.garage.odometerNew}
+        hint={copy.garage.odometerHint}
+        value={text}
+        onChangeText={setText}
+        keyboardType="number-pad"
+        maxLength={9}
+        testID="garage-odometer-input"
+      />
+      {error ? (
+        <AppText accessibilityRole="alert" color={statusPalette.serious.foreground}>
+          {error}
+        </AppText>
+      ) : null}
+      <Button
+        label={copy.garage.odometerSave}
+        variant="secondary"
+        disabled={!text.trim()}
+        onPress={save}
+        testID="garage-odometer-save"
+      />
+    </Card>
+  );
+}
+
+/** Resumo de manutenção e gastos do carro ativo, com atalhos para as telas. */
+function GarageSummary() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const car = useVehicle();
+  const maintenance = useMaintenance();
+  const expenses = useExpenses();
+  const [now] = useState(nowMs);
+  if (!car) return null;
+  const items = carStatus(maintenance.cars[car.id], car.odometerKm, now);
+  const count = (s: string) => items.filter((i) => i.status === s).length;
+  const { from, to } = monthRange(now);
+  const month = inPeriod(expenses, car.id, from, to).reduce((sum, e) => sum + e.amountCents, 0);
+  return (
+    <>
+      <Card testID="garage-maintenance">
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.garage.maintenanceCard}
+        </AppText>
+        <AppText color={colors.textSecondary} testID="garage-maintenance-summary">
+          {copy.garage.maintenanceSummary(count('OVERDUE'), count('SOON'), count('UNKNOWN'))}
+        </AppText>
+        <Button
+          label={copy.garage.openMaintenance}
+          variant="secondary"
+          icon="construct-outline"
+          onPress={() => router.push('/manutencao')}
+          testID="garage-open-maintenance"
+        />
+      </Card>
+      <Card testID="garage-expenses">
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.garage.expensesCard}
+        </AppText>
+        <AppText color={colors.textSecondary} testID="garage-expenses-month">
+          {copy.garage.expensesMonth(formatMoney(month))}
+        </AppText>
+        <Button
+          label={copy.garage.openExpenses}
+          variant="secondary"
+          icon="wallet-outline"
+          onPress={() => router.push('/gastos')}
+          testID="garage-open-expenses"
+        />
+      </Card>
+    </>
   );
 }
 

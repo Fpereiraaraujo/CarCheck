@@ -12,6 +12,10 @@ export const validRoutes: Href[] = [
   '/resultado',
   '/ajuda',
   '/comprar',
+  '/manutencao',
+  { pathname: '/manutencao/[item]', params: { item: 'OIL' } },
+  '/gastos',
+  '/gastos/novo',
   { pathname: '/falha/[codigo]', params: { codigo: 'P0301' } },
 ];
 

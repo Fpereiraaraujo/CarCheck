@@ -58,3 +58,41 @@ export function formatDateTime(epochMs: number): string {
   const d = new Date(epochMs);
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} às ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** dd/mm/aaaa no fuso do aparelho. */
+export function formatDate(epochMs: number): string {
+  const d = new Date(epochMs);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+/**
+ * "dd/mm/aaaa" → meio-dia daquela data no fuso do aparelho (meio-dia evita escorregar de dia
+ * com horário de verão). null se inválida, antes de 1990 ou depois de `now`.
+ */
+export function parseDate(text: string, now: number): number | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const d = new Date(year, month - 1, day, 12, 0, 0, 0);
+  if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) return null;
+  if (year < 1990) return null;
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+  return d.getTime() <= endOfToday.getTime() ? d.getTime() : null;
+}
+
+/** 12400 → "12.400". */
+export function formatThousands(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Km digitado ("12.400" ou "12400") → número. null se vazio; 'INVALID' se não for km. */
+export function parseKm(text: string): number | null | 'INVALID' {
+  const digits = text.replace(/\./g, '').trim();
+  if (!digits) return null;
+  if (!/^\d{1,7}$/.test(digits)) return 'INVALID';
+  return Number(digits);
+}
+
+/** Hora atual fora do corpo do componente (regra de pureza do React Compiler). */
+export const nowMs = (): number => Date.now();

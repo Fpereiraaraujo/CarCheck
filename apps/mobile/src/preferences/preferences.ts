@@ -11,7 +11,15 @@ export interface Preferences {
 }
 
 export type PreferenceKey =
-  'onboarding.done' | 'scanner.last' | 'vehicle' | 'appearance' | 'purchase.draft';
+  | 'onboarding.done'
+  | 'scanner.last'
+  | 'vehicle'
+  | 'garage'
+  | 'maintenance'
+  | 'expenses'
+  | 'reminders'
+  | 'appearance'
+  | 'purchase.draft';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

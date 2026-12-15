@@ -1,0 +1,138 @@
+import { copy } from '@/copy/pt-BR';
+import { preferences } from '@/preferences/preferences';
+import { getGarage, vehicleName, type Garage } from '@/vehicle/vehicle';
+
+import { carStatus, getMaintenance, type MaintenanceData } from './maintenance';
+
+/** Avisa alguns dias antes de vencer, de manhã. */
+export const REMIND_DAYS_BEFORE = 7;
+export const REMIND_HOUR = 9;
+const DAY_MS = 86_400_000;
+const ID_PREFIX = 'carcheck-maint-';
+const CHANNEL = 'manutencao';
+
+export interface PlannedReminder {
+  id: string;
+  at: number;
+  title: string;
+  body: string;
+}
+
+/**
+ * Quais avisos agendar: um por item com data de vencimento no futuro, alguns dias antes,
+ * às 9h. Só por data (o app não sabe a quilometragem futura). Item já vencido não gera
+ * aviso: a tela mostra. Função pura, para testar sem o módulo nativo.
+ */
+export function planReminders(
+  garage: Garage,
+  data: MaintenanceData,
+  now: number,
+): PlannedReminder[] {
+  const out: PlannedReminder[] = [];
+  for (const car of garage.cars) {
+    for (const s of carStatus(data.cars[car.id], car.odometerKm, now)) {
+      if (s.dueAt === null || s.dueAt <= now) continue;
+      const d = new Date(s.dueAt - REMIND_DAYS_BEFORE * DAY_MS);
+      d.setHours(REMIND_HOUR, 0, 0, 0);
+      // Vence em menos de uma semana: avisa logo (daqui a 1 minuto), não no passado.
+      const at = Math.max(d.getTime(), now + 60_000);
+      if (at >= s.dueAt) continue;
+      out.push({
+        id: `${ID_PREFIX}${car.id}-${s.item}`,
+        at,
+        title: copy.maintenance.reminderTitle(copy.maintenance.items[s.item].name),
+        body: copy.maintenance.reminderBody(vehicleName(car)),
+      });
+    }
+  }
+  return out;
+}
+
+type NotificationsModule = typeof import('expo-notifications');
+
+function loadNotifications(): NotificationsModule | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- módulo nativo opcional
+    return require('expo-notifications') as NotificationsModule;
+  } catch {
+    return null;
+  }
+}
+
+export function remindersEnabled(): boolean {
+  return preferences().get('reminders') === '1';
+}
+
+/** Tira os avisos do CarCheck e agenda de novo a partir do estado atual. */
+export async function syncReminders(garage: Garage, data: MaintenanceData, now: number) {
+  const N = loadNotifications();
+  if (!N) return;
+  try {
+    const scheduled = await N.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      scheduled
+        .filter((r) => r.identifier.startsWith(ID_PREFIX))
+        .map((r) => N.cancelScheduledNotificationAsync(r.identifier)),
+    );
+    if (!remindersEnabled()) return;
+    // Com o app aberto, o Android só mostra o aviso se o app pedir.
+    N.setNotificationHandler({
+      handleNotification: () =>
+        Promise.resolve({
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+        }),
+    });
+    for (const r of planReminders(garage, data, now)) {
+      await N.scheduleNotificationAsync({
+        identifier: r.id,
+        content: { title: r.title, body: r.body },
+        trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
+      });
+    }
+  } catch {
+    // Aviso é conveniência: falha aqui não pode quebrar a tela de manutenção.
+  }
+}
+
+export type EnableOutcome = 'ENABLED' | 'DENIED' | 'UNAVAILABLE';
+
+/** Pede a permissão (Android 13+) só quando a pessoa liga os avisos. */
+export async function enableReminders(
+  garage: Garage,
+  data: MaintenanceData,
+  now: number,
+): Promise<EnableOutcome> {
+  const N = loadNotifications();
+  if (!N) return 'UNAVAILABLE';
+  try {
+    await N.setNotificationChannelAsync(CHANNEL, {
+      name: copy.maintenance.channelName,
+      importance: N.AndroidImportance.DEFAULT,
+    });
+    const permission = await N.requestPermissionsAsync();
+    if (!permission.granted) return 'DENIED';
+  } catch {
+    return 'UNAVAILABLE';
+  }
+  preferences().set('reminders', '1');
+  await syncReminders(garage, data, now);
+  return 'ENABLED';
+}
+
+export async function disableReminders(garage: Garage, data: MaintenanceData, now: number) {
+  preferences().remove('reminders');
+  await syncReminders(garage, data, now);
+}
+
+/** Depois de qualquer mudança em carro, km ou manutenção: refaz os avisos se estiverem ligados. */
+export function refreshReminders(garage: Garage, data: MaintenanceData): void {
+  if (remindersEnabled()) void syncReminders(garage, data, Date.now());
+}
+
+/** Atalho para as telas: refaz os avisos a partir do que está salvo agora. */
+export function refreshRemindersNow(): void {
+  refreshReminders(getGarage(), getMaintenance());
+}

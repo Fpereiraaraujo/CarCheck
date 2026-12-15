@@ -210,6 +210,18 @@ export function HomeScreen() {
           onPress={() => router.push('/ao-vivo')}
         />
         <ActionTile
+          icon="construct-outline"
+          label={copy.home.tiles.maintenance}
+          onPress={() => router.push('/manutencao')}
+          testID="home-maintenance"
+        />
+        <ActionTile
+          icon="wallet-outline"
+          label={copy.home.tiles.expenses}
+          onPress={() => router.push('/gastos')}
+          testID="home-expenses"
+        />
+        <ActionTile
           icon="time-outline"
           label={copy.home.tiles.history}
           onPress={() => router.navigate('/historico')}
