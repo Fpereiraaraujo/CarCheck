@@ -14,3 +14,5 @@ export function parseHexBytes(text: string): number[] | null {
   }
   return bytes;
 }
+
+export const proofTypeError: number = 'texto';
