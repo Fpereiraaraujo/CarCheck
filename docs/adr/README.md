@@ -9,5 +9,6 @@
 | [0005](0005-proveniencia-de-dados.md)         | Proveniência de dados e separação simulado/real     | Aceita   |
 | [0006](0006-avaliacao-do-diagnostico.md)      | Avaliação do diagnóstico em três dimensões          | Proposta |
 | [0007](0007-isolamento-da-demonstracao.md)    | Isolamento do modo demonstração                     | Proposta |
+| [0008](0008-bluetooth-classico.md)            | Módulo próprio de Bluetooth clássico (SPP)          | Proposta |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

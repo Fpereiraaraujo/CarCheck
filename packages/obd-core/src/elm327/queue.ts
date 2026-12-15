@@ -32,9 +32,12 @@ const encoder = (text: string): Uint8Array => {
  *
  * - Antes de escrever, confere o texto exato contra a allowlist (ADR 0004).
  * - Se o prazo acaba sem `>`, devolve TIMEOUT e entra em "dreno": a próxima resposta que
- *   chegar (a atrasada) é descartada. O próximo comando espera o dreno terminar ou o prazo
- *   de carência acabar, e então limpa o buffer. Assim bytes atrasados nunca entram na
- *   resposta do comando seguinte.
+ *   chegar (a atrasada) é descartada, e só então o próximo comando é escrito.
+ * - Se a carência do dreno acaba sem `>`, não há como saber se a resposta atrasada ainda vem:
+ *   a fila perde a sincronia e se encerra (DISCONNECTED para o pedido seguinte e todos os
+ *   outros). A sessão exige reconexão. Esperar mais ou "limpar o buffer" só deslocaria o
+ *   problema: a resposta antiga poderia ser entregue ao pedido novo.
+ * - Falha de escrita também encerra a fila: o link não é confiável.
  * - Com o sinal abortado, nada mais é escrito.
  */
 export class CommandQueue {
@@ -43,6 +46,8 @@ export class CommandQueue {
   private draining: { until: number; release: (() => void) | null } | null = null;
   private tail: Promise<unknown> = Promise.resolve();
   private connected = true;
+  /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
+  private closedReason: 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null = null;
   private readonly unsubscribe: Unsubscribe[];
 
   constructor(
@@ -66,7 +71,13 @@ export class CommandQueue {
 
   close(): void {
     for (const off of this.unsubscribe) off();
+    this.closedReason ??= 'CLOSED';
     this.onDisconnected();
+  }
+
+  /** Por que a fila deixou de aceitar comandos (null = ainda aceita). */
+  get lostReason(): 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null {
+    return this.closedReason;
   }
 
   private async execute(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
@@ -103,7 +114,10 @@ export class CommandQueue {
         offCancel = options.signal.onCancel(() => finish({ status: 'CANCELLED' }, true));
       }
       this.transport.write(encoder(`${command.text}\r`)).catch(() => {
+        this.closedReason ??= 'WRITE_FAILED';
+        this.connected = false;
         finish({ status: 'DISCONNECTED' });
+        this.endDrain();
       });
     });
   }
@@ -136,10 +150,12 @@ export class CommandQueue {
     const remaining = drain.until - this.clock.now();
     return new Promise<void>((resolve) => {
       const cancel = this.clock.schedule(Math.max(remaining, 0), () => {
-        // A resposta atrasada não veio: descarta qualquer resto e segue.
+        // A resposta atrasada não veio: a sincronia com o adaptador se perdeu. Não segue.
         if (this.draining === drain) {
           this.draining = null;
           this.framer.reset();
+          this.closedReason ??= 'LOST_SYNC';
+          this.connected = false;
         }
         resolve();
       });
@@ -152,6 +168,7 @@ export class CommandQueue {
   }
 
   private onDisconnected(): void {
+    this.closedReason ??= 'DISCONNECTED';
     this.connected = false;
     this.inFlight?.finish({ status: 'DISCONNECTED' });
     this.endDrain();

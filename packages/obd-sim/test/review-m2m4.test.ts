@@ -1,8 +1,8 @@
 import { CancelToken, ObdSession } from '@carcheck/obd-core';
 import { describe, expect, it } from 'vitest';
 
-import { findScenario, type SimScenario } from '../scenarios';
-import { MockTransport, VirtualClock, type SimEcu, type SimFault } from '../src';
+import { findScenario } from '../scenarios';
+import { MockTransport, VirtualClock, type SimEcu, type SimFault, type SimScenario } from '../src';
 import { runScenario } from './helpers';
 
 /** Regressões dos P1-01 e P1-02 do parecer independente do M2–M4 (15/12/2026). */
@@ -240,5 +240,29 @@ describe('P1-03: ao vivo depende da velocidade', () => {
       expect(out?.stop).toBe('SPEED_UNAVAILABLE');
       expect(sent.every((l) => l === '010D')).toBe(true);
     }
+  });
+});
+
+describe('P1-04: resposta que chega depois da carência', () => {
+  function lateBeyondGrace(command: string): SimScenario {
+    const base = findScenario('timeout-e-atraso');
+    // Prazo 1500 ms + carência 1500 ms: 4000 ms chega tarde demais para ser descartada.
+    return { ...base, faults: [{ command, fault: { kind: 'LATE', delayMs: 4000 } }] };
+  }
+
+  it('encerra a sessão com CONNECTION_LOST e não escreve mais nada depois do comando mudo', async () => {
+    const run = await runScenario(lateBeyondGrace('0105'));
+    const lines = run.transport.writtenLines;
+    expect(lines[lines.length - 1]).toBe('0105');
+    expect(run.finalState).toMatchObject({ step: 'ERROR', code: 'CONNECTION_LOST' });
+    expect(run.result?.readings.COOLANT_TEMP?.status).toBe('TIMEOUT');
+    expect(run.result?.readings.ENGINE_RPM?.status).not.toBe('OK');
+    expect(run.result?.assessment.execution).not.toBe('COMPLETED');
+  });
+
+  it('dentro da carência continua descartando e seguindo (regressão)', async () => {
+    const run = await runScenario(findScenario('timeout-e-atraso'));
+    expect(run.finalState.step).toBe('READY');
+    expect(run.result?.assessment.execution).toBe('COMPLETED');
   });
 });

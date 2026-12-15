@@ -100,7 +100,7 @@ class ClassicSerialModule : Module() {
   private fun open(address: String) {
     val a = adapter ?: throw ConnectException(null)
     synchronized(lock) { socket }?.let { closeIfCurrent(it, notify = false) }
-    a.cancelDiscovery()
+    cancelDiscoveryIfAllowed(a)
     val device = try {
       a.getRemoteDevice(address)
     } catch (e: IllegalArgumentException) {
@@ -112,6 +112,26 @@ class ClassicSerialModule : Module() {
       ?: throw ConnectException(null)
     synchronized(lock) { socket = s }
     startReader(s)
+  }
+
+  /**
+   * Uma descoberta em andamento (de qualquer app) deixa o RFCOMM lento, então o Android
+   * recomenda cancelá-la antes de conectar. Mas cancelDiscovery() exige BLUETOOTH_SCAN no
+   * Android 12+ (BLUETOOTH_ADMIN antes), e o módulo clássico só pede BLUETOOTH_CONNECT
+   * (parecer M2–M4, P2; ADR 0008). Sem a permissão, não cancela e conecta assim mesmo:
+   * nunca lança SecurityException no meio da conexão.
+   */
+  @SuppressLint("MissingPermission") // verificado logo abaixo
+  private fun cancelDiscoveryIfAllowed(a: BluetoothAdapter) {
+    val permission =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Manifest.permission.BLUETOOTH_SCAN
+      else Manifest.permission.BLUETOOTH_ADMIN
+    if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return
+    try {
+      if (a.isDiscovering) a.cancelDiscovery()
+    } catch (_: SecurityException) {
+      // Permissão revogada entre a checagem e a chamada: segue sem cancelar.
+    }
   }
 
   private fun connectSocket(create: () -> BluetoothSocket): BluetoothSocket? {

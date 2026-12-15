@@ -29,12 +29,6 @@ export type RequestOutcome =
 export type InitResult =
   { ok: true; profile: AdapterProfile } | { ok: false; code: ConnectionErrorCode };
 
-function failureCode(outcome: RequestOutcome): ConnectionErrorCode {
-  if (outcome.kind === 'CANCELLED') return 'CANCELLED';
-  if (outcome.kind === 'DISCONNECTED') return 'CONNECTION_LOST';
-  return 'ADAPTER_NOT_RESPONDING';
-}
-
 /**
  * Conversa com o ELM327 (docs/hardware/elm327-comandos.md). Inicialização tolerante:
  * clones que não entendem ATH1, ATRV ou ATDP seguem funcionando, e o perfil registra a limitação.
@@ -55,33 +49,45 @@ export class Elm327Protocol {
     return { kind: result.status };
   }
 
+  /**
+   * Código de falha da inicialização. Se a fila perdeu a sincronia (resposta que não veio nem
+   * na carência), o problema é o adaptador mudo, não a queda do link.
+   */
+  private failureCode(outcome: RequestOutcome): ConnectionErrorCode {
+    if (outcome.kind === 'CANCELLED') return 'CANCELLED';
+    if (outcome.kind === 'DISCONNECTED')
+      return this.queue.lostReason === 'LOST_SYNC' ? 'ADAPTER_NOT_RESPONDING' : 'CONNECTION_LOST';
+    return 'ADAPTER_NOT_RESPONDING';
+  }
+
   async initialize(token: CancelToken): Promise<InitResult> {
-    // 1. Reinício. Se o ATZ não responder, tenta ATI antes de desistir.
+    // 1. Reinício. Se o ATZ não responder no prazo, a fila espera a resposta atrasada na
+    //    carência; se ela vier, pergunta ATI. Se não vier, a fila se encerra (sem sincronia).
     let identity = await this.request(CommandPolicy.adapter('RESET'), token, this.timeouts.resetMs);
     if (identity.kind === 'TIMEOUT')
       identity = await this.request(CommandPolicy.adapter('IDENTIFY'), token);
-    if (identity.kind !== 'REPLY') return { ok: false, code: failureCode(identity) };
+    if (identity.kind !== 'REPLY') return { ok: false, code: this.failureCode(identity) };
     let reportedId = elmId(identity.reply);
 
     // 2. Formato da resposta. Comando não entendido ("?") é tolerado; silêncio não.
     for (const id of ['ECHO_OFF', 'LINEFEEDS_OFF', 'SPACES_OFF'] as const) {
       const r = await this.request(CommandPolicy.adapter(id), token);
-      if (r.kind !== 'REPLY') return { ok: false, code: failureCode(r) };
+      if (r.kind !== 'REPLY') return { ok: false, code: this.failureCode(r) };
     }
     const headers = await this.request(CommandPolicy.adapter('HEADERS_ON'), token);
-    if (headers.kind !== 'REPLY') return { ok: false, code: failureCode(headers) };
+    if (headers.kind !== 'REPLY') return { ok: false, code: this.failureCode(headers) };
     const protocol = await this.request(CommandPolicy.adapter('PROTOCOL_AUTO'), token);
-    if (protocol.kind !== 'REPLY') return { ok: false, code: failureCode(protocol) };
+    if (protocol.kind !== 'REPLY') return { ok: false, code: this.failureCode(protocol) };
 
     if (reportedId === null) {
       const ati = await this.request(CommandPolicy.adapter('IDENTIFY'), token);
-      if (ati.kind !== 'REPLY') return { ok: false, code: failureCode(ati) };
+      if (ati.kind !== 'REPLY') return { ok: false, code: this.failureCode(ati) };
       reportedId = elmId(ati.reply);
     }
 
     const rv = await this.request(CommandPolicy.adapter('READ_VOLTAGE'), token);
     if (rv.kind === 'CANCELLED' || rv.kind === 'DISCONNECTED') {
-      return { ok: false, code: failureCode(rv) };
+      return { ok: false, code: this.failureCode(rv) };
     }
     const voltage =
       rv.kind === 'REPLY' && rv.reply.kind === 'TEXT' ? parseAdapterVoltage(rv.reply.lines) : null;

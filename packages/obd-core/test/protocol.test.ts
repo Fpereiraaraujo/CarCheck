@@ -58,19 +58,23 @@ describe('Elm327Protocol', () => {
     });
   });
 
-  it('ATZ mudo: tenta ATI; ambos mudos → ADAPTER_NOT_RESPONDING', async () => {
-    const { clock, t, p } = setup({ ATZ: null, ATI: null });
+  it('ATZ mudo de vez: a fila perde a sincronia e nada mais é escrito → ADAPTER_NOT_RESPONDING', async () => {
+    const { clock, t, p } = setup({ ATZ: null, ATI: 'ELM327 v2.1\r\r>' });
     expect(await run(clock, p.initialize(new CancelToken()))).toEqual({
       ok: false,
       code: 'ADAPTER_NOT_RESPONDING',
     });
-    expect(t.written).toEqual(['ATZ', 'ATI']);
+    expect(t.written).toEqual(['ATZ']);
   });
 
-  it('ATZ mudo mas ATI responde: segue', async () => {
-    const { clock, p } = setup({ ...GOOD, ATZ: null, ATI: 'ELM327 v2.1\r\r>' });
-    const r = await run(clock, p.initialize(new CancelToken()));
+  it('ATZ atrasado (chega na carência): descarta a resposta antiga, pergunta ATI e segue', async () => {
+    const { clock, t, p } = setup({ ...GOOD, ATZ: null, ATI: 'ELM327 v2.1\r\r>' });
+    const init = p.initialize(new CancelToken());
+    await clock.advance(600); // prazo do ATZ (300) + folga já passaram
+    t.emit('ATZ\r\r\rELM327 v1.5\r\r>');
+    const r = await run(clock, init);
     expect(r.ok && r.profile.reportedId).toBe('ELM327 v2.1');
+    expect(t.written.slice(0, 2)).toEqual(['ATZ', 'ATI']);
   });
 
   it('clone que não entende ATH1/ATRV/ATDP: perfil registra', async () => {

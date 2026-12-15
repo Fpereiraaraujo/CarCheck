@@ -8,6 +8,11 @@ const ATZ = CommandPolicy.adapter('RESET');
 const RPM = CommandPolicy.ecu('ENGINE_RPM');
 const TEMP = CommandPolicy.ecu('COOLANT_TEMP');
 
+async function settle<T>(clock: TestClock, promise: Promise<T>, ms: number): Promise<T> {
+  await clock.advance(ms);
+  return promise;
+}
+
 describe('CommandQueue', () => {
   it('um comando por vez, na ordem', async () => {
     const clock = new TestClock();
@@ -59,19 +64,103 @@ describe('CommandQueue', () => {
     expect(await first).toEqual({ status: 'FRAME', lines: ['41 05 84'] });
   });
 
-  it('se a resposta atrasada nunca vem, segue após a carência e descarta bytes soltos', async () => {
+  it('resposta atrasada que não vem nem na carência: fila perde a sincronia e se encerra', async () => {
+    const clock = new TestClock();
+    const t = new ScriptedTransport(clock, () => null);
+    const q = new CommandQueue(t, clock, 300);
+    expect(await settle(clock, q.send(TEMP, { timeoutMs: 100 }), 100 + TIMEOUT_SETTLE_MS)).toEqual({
+      status: 'TIMEOUT',
+    });
+    t.emit('41 05'); // pedaço incompleto da resposta atrasada
+    const second = q.send(RPM, { timeoutMs: 100 });
+    await clock.advance(300);
+    expect(await second).toEqual({ status: 'DISCONNECTED' });
+    expect(q.lostReason).toBe('LOST_SYNC');
+    expect(t.written).toEqual(['0105']); // o pedido seguinte nunca foi escrito
+  });
+
+  it('P1-04, comandos diferentes: resposta após a carência nunca conclui o pedido seguinte', async () => {
     const clock = new TestClock();
     const t = new ScriptedTransport(clock, () => null);
     const q = new CommandQueue(t, clock, 300);
     void q.send(TEMP, { timeoutMs: 100 });
     await clock.advance(100 + TIMEOUT_SETTLE_MS);
-    t.emit('41 05'); // pedaço incompleto da resposta atrasada
-    const second = q.send(RPM, { timeoutMs: 100 });
-    await clock.advance(300);
-    expect(t.written).toEqual(['0105', '010C']);
-    t.emit('41 0C 1A F8\r>');
+    const second = q.send(RPM, { timeoutMs: 1000 });
+    let secondResult: unknown = null;
+    void second.then((r) => (secondResult = r));
+    await clock.advance(299);
+    expect(secondResult).toBeNull(); // ainda na carência
+    await clock.advance(2);
+    t.emit('41 05 7B\r>'); // a resposta antiga chega tarde demais
     await clock.advance(1);
-    expect(await second).toEqual({ status: 'FRAME', lines: ['41 0C 1A F8'] });
+    expect(await second).toEqual({ status: 'DISCONNECTED' });
+    expect(await q.send(RPM, { timeoutMs: 100 })).toEqual({ status: 'DISCONNECTED' });
+    expect(t.written).toEqual(['0105']);
+  });
+
+  it('P1-04, mesmo comando: resposta após a carência não é entregue ao novo pedido', async () => {
+    const clock = new TestClock();
+    const t = new ScriptedTransport(clock, () => null);
+    const q = new CommandQueue(t, clock, 300);
+    void q.send(TEMP, { timeoutMs: 100 });
+    await clock.advance(100 + TIMEOUT_SETTLE_MS);
+    const again = q.send(TEMP, { timeoutMs: 1000 });
+    await clock.advance(301);
+    t.emit('41 05 7B\r>');
+    await clock.advance(1);
+    expect(await again).toEqual({ status: 'DISCONNECTED' });
+    expect(q.lostReason).toBe('LOST_SYNC');
+    expect(t.written).toEqual(['0105']);
+  });
+
+  it('P1-04, cancelamento sem resposta posterior: o pedido seguinte não é enviado', async () => {
+    const clock = new TestClock();
+    const t = new ScriptedTransport(clock, () => null);
+    const q = new CommandQueue(t, clock, 300);
+    const token = new CancelToken();
+    const first = q.send(TEMP, { timeoutMs: 1000, signal: token });
+    await clock.advance(10);
+    token.cancel();
+    expect(await first).toEqual({ status: 'CANCELLED' });
+    const next = q.send(RPM, { timeoutMs: 100, signal: new CancelToken() });
+    await clock.advance(400);
+    t.emit('41 05 7B\r>');
+    await clock.advance(1);
+    expect(await next).toEqual({ status: 'DISCONNECTED' });
+    expect(q.lostReason).toBe('LOST_SYNC');
+    expect(t.written).toEqual(['0105']);
+  });
+
+  it('cancelamento com resposta dentro da carência: descarta e segue sincronizado', async () => {
+    const clock = new TestClock();
+    const t = new ScriptedTransport(clock, (l) => (l === '010C' ? '41 0C 1A F8\r>' : null));
+    const q = new CommandQueue(t, clock, 300);
+    const token = new CancelToken();
+    void q.send(TEMP, { timeoutMs: 1000, signal: token });
+    await clock.advance(10);
+    token.cancel();
+    const next = q.send(RPM, { timeoutMs: 100 });
+    await clock.advance(50);
+    t.emit('41 05 7B\r>'); // resposta do pedido cancelado: descartada
+    await clock.advance(20);
+    expect(await next).toEqual({ status: 'FRAME', lines: ['41 0C 1A F8'] });
+    expect(q.lostReason).toBeNull();
+  });
+
+  it('P1-04, falha de escrita: encerra a fila e não escreve mais nada', async () => {
+    const clock = new TestClock();
+    const t = new ScriptedTransport(clock, () => '41 0C 1A F8\r>');
+    let fail = true;
+    const write = t.write.bind(t);
+    t.write = (bytes) => (fail ? Promise.reject(new Error('gatt')) : write(bytes));
+    const q = new CommandQueue(t, clock, 300);
+    expect(await settle(clock, q.send(RPM, { timeoutMs: 100 }), 10)).toEqual({
+      status: 'DISCONNECTED',
+    });
+    expect(q.lostReason).toBe('WRITE_FAILED');
+    fail = false;
+    expect(await q.send(RPM, { timeoutMs: 100 })).toEqual({ status: 'DISCONNECTED' });
+    expect(t.written).toEqual([]);
   });
 
   it('cancelamento: devolve CANCELLED na hora e não escreve mais nada', async () => {

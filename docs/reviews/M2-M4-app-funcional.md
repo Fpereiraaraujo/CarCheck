@@ -81,7 +81,7 @@ Removidos: `apps/mobile/src/obd/demo/*` (substituído pelo simulador via `Sessio
 
 ## 5. Decisões arquiteturais
 
-- [ADR 0004](../adr/0004-allowlist-somente-leitura.md): **allowlist sem mudança**. Os comandos continuam sendo ATZ, ATI, ATE0, ATL0, ATS0, ATH0/1, ATSP0, ATDP, ATRV, 0100, 0120, 0140, 0101, 0104, 0105, 010C, 010D, 0111, 0142, 03 e 07. Os autotestes usam a resposta do 0101, que já estava na lista.
+- [ADR 0004](../adr/0004-allowlist-somente-leitura.md): **allowlist sem mudança**. Os comandos continuam sendo ATZ, ATI, ATE0, ATL0, ATS0, ATH0/1, ATSP0, ATDP, ATRV, 0100, 0120, 0140, 0101, 0104, 0105, 010C, 010D, 0111, 0142, 03, 07 e 0A (códigos permanentes, já previsto na ADR 0004). Os autotestes usam a resposta do 0101, que já estava na lista.
 - [ADR 0005](../adr/0005-proveniencia-de-dados.md): todo resultado carrega `origin`. O Início e o histórico marcam "Simulado", e a comparação nunca mistura simulado com real.
 - [ADR 0006](../adr/0006-avaliacao-do-diagnostico.md), adendo de 15/12: autotestes são informativos. Com o aviso de códigos apagados, só a apresentação do topo muda (azul em vez de verde).
 - [ADR 0007](../adr/0007-isolamento-da-demonstracao.md): o simulador entra só em `__DEV__`, por import dinâmico.
@@ -188,7 +188,7 @@ O Fernando aprovou o visual no S24 FE em 15/12, chamando-o de "pra um MVP ficou 
 ## 14. Possíveis débitos técnicos
 
 - `ResultScreen.tsx` (367 linhas) e `LiveScreen.tsx` (310 linhas) merecem ser quebrados em componentes.
-- A cobertura do obd-core está em 63% de linhas. Faltam ramos de erro do protocolo.
+- A cobertura do obd-core está em 62,56% de linhas (63,45% de instruções). Faltam ramos de erro do protocolo.
 - O `confirmDestructive` cai no `Alert` nativo quando não há provedor (só em testes isolados).
 - Faixas dos mostradores (rotação 0–7000, temperatura 40–120 °C) são fixas e só servem para desenhar, sem julgar o valor.
 - O logcat registra "Unsupported type for radius property: Null" duas vezes ao abrir o Início, sem efeito visível. Suspeita: `radial-gradient` do fundo.
