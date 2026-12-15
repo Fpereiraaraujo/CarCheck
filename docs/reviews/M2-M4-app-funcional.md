@@ -170,6 +170,8 @@ O Fernando aprovou o visual no S24 FE em 15/12, chamando-o de "pra um MVP ficou 
 
 ## 12. Riscos
 
+- **Corrigido depois da primeira versão deste relatório (P1, privacidade):** o manifesto gerado tinha `allowBackup="true"`. O backup automático do Android podia copiar o histórico e o carro cadastrado para a conta Google, contradizendo o texto "Nada é enviado para a internet". Agora `android.allowBackup` é `false` e as permissões `READ/WRITE_EXTERNAL_STORAGE` e `SYSTEM_ALERT_WINDOW` foram bloqueadas no build principal (a de sobreposição continua só no build de debug, para o menu de desenvolvimento). Conferido no `expo prebuild`; exige build nativo novo.
+
 - **P1 potencial:** comportamento real dos adaptadores ELM327 clones (eco, prompts, latência) só aparece com o scanner. Mitigação: trace em dev e ReplayTransport para reproduzir.
 - **Bluetooth clássico com fallback inseguro:** necessário para clones que pedem senha, mas aceita conexão sem criptografia. Só conecta a aparelhos que o usuário já pareou.
 - **Mock próprio do Reanimated:** os testes não exercitam as animações (viram estado final).
