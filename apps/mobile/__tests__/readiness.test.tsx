@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { ReadinessCard } from '@/features/result/ReadinessCard';
+import { ResultBody } from '@/features/result/ResultScreen';
 import { readinessView } from '@/features/result/readinessView';
 import { buildShareText } from '@/features/result/shareText';
 import { HISTORY_SCHEMA, parseStoredResult } from '@/history/HistoryStore';
@@ -71,5 +72,19 @@ describe('autotestes da central (prontidão)', () => {
     const text = buildShareText(await resultOf('codigos-apagados'));
     expect(text).toContain(`${copy.share.readiness}: ${copy.readiness.summary(3, 8)}`);
     expect(text).toContain(copy.readiness.monitors.EGR_SYSTEM);
+  });
+
+  it('códigos apagados há pouco: aviso também no topo do resultado', async () => {
+    const result = await resultOf('codigos-apagados');
+    await render(<ResultBody result={result} onOpenFault={() => undefined} />);
+    expect(screen.getByTestId('result-recently-cleared')).toBeTruthy();
+    expect(screen.getByText(copy.readiness.recentlyClearedTop)).toBeTruthy();
+  });
+
+  it('autotestes completos: sem aviso no topo', async () => {
+    await render(
+      <ResultBody result={await resultOf('sem-falhas')} onOpenFault={() => undefined} />,
+    );
+    expect(screen.queryByTestId('result-recently-cleared')).toBeNull();
   });
 });

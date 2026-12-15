@@ -78,6 +78,7 @@ export const copy = {
     newCode: 'Novo desde a última verificação',
     title: (when: string) => `Comparado com a verificação de ${when}`,
     noChange: 'Os mesmos códigos da verificação anterior.',
+    noneBoth: 'Nenhum código de falha nas duas verificações.',
     newCount: (n: number) =>
       n === 1 ? '1 código novo nesta leitura.' : `${n} códigos novos nesta leitura.`,
     missing: (codes: string) => `Não apareceram desta vez: ${codes}.`,
@@ -416,6 +417,8 @@ export const copy = {
     recentlyCleared:
       'Vários testes ainda não terminaram. Isso pode indicar que os códigos de falha foram apagados ou que a bateria foi desconectada há pouco. Se você está avaliando um carro para comprar, pergunte ao vendedor e verifique de novo depois de alguns dias de uso.',
     unavailable: 'A central não informou os autotestes nesta leitura.',
+    recentlyClearedTop:
+      'Vários autotestes da central ainda não terminaram. Os códigos de falha podem ter sido apagados há pouco. Veja os detalhes em "Autotestes da central".',
     noneSupported: 'A central não declarou nenhum autoteste.',
     monitors: {
       MISFIRE: 'Falha de combustão',

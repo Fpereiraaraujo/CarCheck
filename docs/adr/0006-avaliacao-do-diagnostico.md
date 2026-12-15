@@ -56,3 +56,8 @@ resultado como `readiness`, com origem e estado como qualquer leitura. Eles **n�
 gravidade, a completude nem a execução: monitor incompleto não é defeito. O app só mostra um aviso
 informativo ("pode indicar códigos apagados há pouco") quando 2 ou mais monitores não contínuos
 estão incompletos. Verificações antigas do histórico, sem o campo, aparecem como `NOT_REQUESTED`.
+
+Atualização (15/12/2026): com esse aviso ativo, o topo do resultado repete o aviso e usa o tom
+informativo (azul) em vez do verde de "Sem códigos de falha". A gravidade registrada continua a
+mesma; só a apresentação deixa de sugerir que está tudo verde num carro que pode ter tido os
+códigos apagados.

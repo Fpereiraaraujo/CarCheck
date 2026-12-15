@@ -25,6 +25,7 @@ import { useObd } from '@/obd/ObdProvider';
 import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
+import { readinessView } from './readinessView';
 import { buildShareText } from './shareText';
 import { systemRows } from './summaryMetrics';
 
@@ -128,7 +129,10 @@ export function ResultBody({
   const styles = useStyles();
   const { assessment } = result;
   const severity = copy.severity[assessment.severity];
-  const heroTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
+  const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
+  const severityTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
+  // Autotestes recém-zerados: o topo não fica verde (ADR 0006, adendo). A gravidade não muda.
+  const heroTone = recentlyCleared && severityTone === 'ok' ? 'info' : severityTone;
   return (
     <>
       <Appear index={0}>
@@ -163,6 +167,17 @@ export function ResultBody({
                 <StatusBadge key={b.label} tone={b.tone} label={b.label} />
               ))}
             </View>
+            {recentlyCleared ? (
+              <View style={styles.topHint} testID="result-recently-cleared">
+                <Ionicons
+                  name={statusPalette.info.icon}
+                  size={20}
+                  color={statusPalette.info.foreground}
+                  importantForAccessibility="no"
+                />
+                <AppText style={styles.flex}>{copy.readiness.recentlyClearedTop}</AppText>
+              </View>
+            ) : null}
             <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
               {copy.result.readAt(formatDateTime(result.finishedAt))}
             </AppText>
@@ -253,7 +268,9 @@ export function ResultBody({
             {copy.compare.title(formatDateTime(comparison.previous.result.finishedAt))}
           </AppText>
           {comparison.newCodes.size === 0 && comparison.missingCodes.length === 0 ? (
-            <AppText>{copy.compare.noChange}</AppText>
+            <AppText>
+              {result.dtcs.length === 0 ? copy.compare.noneBoth : copy.compare.noChange}
+            </AppText>
           ) : null}
           {comparison.newCodes.size > 0 ? (
             <AppText>{copy.compare.newCount(comparison.newCodes.size)}</AppText>
@@ -311,7 +328,7 @@ export function ResultBody({
   );
 }
 
-const useStyles = makeStyles(({ colors }) => ({
+const useStyles = makeStyles(({ colors, statusPalette }) => ({
   footer: { gap: spacing.sm },
   bullets: { gap: spacing.sm },
   bullet: { flexDirection: 'row', gap: spacing.sm },
@@ -326,6 +343,14 @@ const useStyles = makeStyles(({ colors }) => ({
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   center: { textAlign: 'center' },
+  topHint: {
+    flexDirection: 'row',
+    alignSelf: 'stretch',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.sm,
+    backgroundColor: statusPalette.info.background,
+  },
   centerRow: { justifyContent: 'center' },
   heroIcon: {
     width: 104,

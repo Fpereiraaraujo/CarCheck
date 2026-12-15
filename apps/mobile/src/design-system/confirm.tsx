@@ -47,11 +47,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         onRequestClose={close}
       >
         <View style={styles.backdrop}>
+          {/* Toque fora fecha; para leitor de tela o caminho é o botão Cancelar. */}
           <Pressable
             style={styles.dismiss}
             onPress={close}
-            accessibilityRole="button"
-            accessibilityLabel={copy.history.cancel}
+            accessible={false}
+            importantForAccessibility="no"
           />
           {pending ? (
             <View style={styles.dialog} accessibilityViewIsModal testID="confirm-dialog">
