@@ -91,6 +91,7 @@ export async function runDiagnostic(
   const readings: DiagnosticResult['readings'] = {};
   const dtcsByState: Partial<Record<DtcState, { code: string; ecu: string | null }[]>> = {};
   let mil: DiagnosticResult['mil'] = { status: 'NOT_REQUESTED', at: null, origin };
+  let readiness: DiagnosticResult['readiness'] = { status: 'NOT_REQUESTED', at: null, origin };
   const limitations: LimitationCode[] = ['GENERIC_OBD_ONLY'];
   let execution: ExecutionStatus = 'COMPLETED';
   let error: ConnectionErrorCode | null = null;
@@ -108,8 +109,10 @@ export async function runDiagnostic(
     if (!toSend.includes(request)) {
       // Fora da tabela de PIDs suportados: não é enviado.
       queries.push({ request, status: 'UNSUPPORTED' });
-      if (request === 'MONITOR_STATUS') mil = { status: 'UNSUPPORTED', at: clock.now(), origin };
-      else
+      if (request === 'MONITOR_STATUS') {
+        mil = { status: 'UNSUPPORTED', at: clock.now(), origin };
+        readiness = { status: 'UNSUPPORTED', at: clock.now(), origin };
+      } else
         readings[request] = {
           status: 'UNSUPPORTED',
           at: clock.now(),
@@ -171,10 +174,22 @@ export async function runDiagnostic(
             ecu: decoded.ecu,
             raw: decoded.raw,
           };
+          readiness = {
+            status: 'OK',
+            value: decoded.readiness,
+            unit: 'none',
+            kind: 'MEASURED',
+            at,
+            origin,
+            ecu: decoded.ecu,
+            raw: decoded.raw,
+          };
         }
       }
-      if (status !== 'ANSWERED')
+      if (status !== 'ANSWERED') {
         mil = unavailable(status as Exclude<QueryStatus, 'ANSWERED' | 'NOT_RUN'>, at);
+        readiness = unavailable(status as Exclude<QueryStatus, 'ANSWERED' | 'NOT_RUN'>, at);
+      }
     } else if (request in DTC_REQUESTS) {
       const state = DTC_REQUESTS[request as keyof typeof DTC_REQUESTS];
       if (status === 'ANSWERED' && messages?.ok) {
@@ -257,6 +272,7 @@ export async function runDiagnostic(
       reason: 'OUT_OF_SCOPE' as const,
     })),
     mil,
+    readiness,
     dtcs,
     readings,
     batteryVoltage,

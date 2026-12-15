@@ -1,4 +1,12 @@
-import type { DtcState, TroubleCode, Unit, ValueKind } from '../model/types';
+import type {
+  DtcState,
+  ReadinessMonitor,
+  ReadinessMonitorId,
+  ReadinessReport,
+  TroubleCode,
+  Unit,
+  ValueKind,
+} from '../model/types';
 import type { EcuMessage } from './frames';
 
 /**
@@ -117,6 +125,8 @@ export function decodeSupportedPids(messages: EcuMessage[], basePid: number): Se
 export interface MonitorStatus {
   milOn: boolean;
   dtcCount: number;
+  /** Monitores de prontidão da central escolhida (preferência: motor). */
+  readiness: ReadinessReport;
   ecu: string | null;
   raw: string;
 }
@@ -134,7 +144,58 @@ export function decodeMonitorStatus(
   const milOn = positives.some((m) => ((m.data[2] ?? 0) & 0x80) !== 0);
   const dtcCount = positives.reduce((n, m) => n + ((m.data[2] ?? 0) & 0x7f), 0);
   const chosen = preferEngine(positives);
-  return { milOn, dtcCount, ecu: chosen?.ecu ?? null, raw: hex(chosen?.data ?? []) };
+  return {
+    milOn,
+    dtcCount,
+    readiness: decodeReadiness(chosen?.data ?? []),
+    ecu: chosen?.ecu ?? null,
+    raw: hex(chosen?.data ?? []),
+  };
+}
+
+const CONTINUOUS: ReadinessMonitorId[] = ['MISFIRE', 'FUEL_SYSTEM', 'COMPONENTS'];
+/** Bits 0–7 dos bytes C (suportado) e D (incompleto), SAE J1979. `null` = reservado. */
+const SPARK_MONITORS: (ReadinessMonitorId | null)[] = [
+  'CATALYST',
+  'HEATED_CATALYST',
+  'EVAP_SYSTEM',
+  'SECONDARY_AIR',
+  'AC_REFRIGERANT',
+  'OXYGEN_SENSOR',
+  'OXYGEN_SENSOR_HEATER',
+  'EGR_SYSTEM',
+];
+const COMPRESSION_MONITORS: (ReadinessMonitorId | null)[] = [
+  'NMHC_CATALYST',
+  'NOX_SCR',
+  null,
+  'BOOST_PRESSURE',
+  null,
+  'EXHAUST_GAS_SENSOR',
+  'PM_FILTER',
+  'EGR_VVT',
+];
+
+/**
+ * Bytes B–D do PID 01 (`data` inclui 41 01 A B C D). B: bits 0–2 suportado, bit 3 ignição
+ * (1 = compressão), bits 4–6 incompleto. C: suportado; D: incompleto (1 = não concluído).
+ */
+export function decodeReadiness(data: number[]): ReadinessReport {
+  const b = data[3] ?? 0;
+  const c = data[4] ?? 0;
+  const d = data[5] ?? 0;
+  const ignition = b & 0x08 ? 'COMPRESSION' : 'SPARK';
+  const monitors: ReadinessMonitor[] = [];
+  CONTINUOUS.forEach((id, bit) => {
+    if (b & (1 << bit))
+      monitors.push({ id, continuous: true, complete: (b & (0x10 << bit)) === 0 });
+  });
+  const table = ignition === 'SPARK' ? SPARK_MONITORS : COMPRESSION_MONITORS;
+  table.forEach((id, bit) => {
+    if (id !== null && c & (1 << bit))
+      monitors.push({ id, continuous: false, complete: (d & (1 << bit)) === 0 });
+  });
+  return { ignition, monitors };
 }
 
 const SYSTEMS = ['P', 'C', 'B', 'U'] as const;

@@ -58,6 +58,30 @@ describe('detalhes dos cenários', () => {
     expect(result?.dtcs.map((d) => d.code)).toEqual(['P0300', 'P0171', 'P0420']);
   });
 
+  it('codigos-apagados: monitores de prontidão incompletos, com origem e sem mudar a gravidade', async () => {
+    const { result } = await runScenario(findScenario('codigos-apagados'));
+    expect(result?.readiness.status).toBe('OK');
+    if (result?.readiness.status !== 'OK') return;
+    expect(result.readiness.origin).toBe('SIMULATED');
+    const incomplete = result.readiness.value.monitors.filter((m) => !m.complete).map((m) => m.id);
+    expect(incomplete).toEqual([
+      'CATALYST',
+      'EVAP_SYSTEM',
+      'OXYGEN_SENSOR',
+      'OXYGEN_SENSOR_HEATER',
+      'EGR_SYSTEM',
+    ]);
+    expect(result.assessment.severity).toBe('NO_CODES_DETECTED');
+  });
+
+  it('sem-falhas: todos os monitores concluídos', async () => {
+    const { result } = await runScenario(findScenario('sem-falhas'));
+    expect(result?.readiness.status === 'OK' && result.readiness.value.monitors).toHaveLength(8);
+    expect(
+      result?.readiness.status === 'OK' && result.readiness.value.monitors.every((m) => m.complete),
+    ).toBe(true);
+  });
+
   it('permanente: o mesmo código aparece com os dois estados', async () => {
     const { result } = await runScenario(findScenario('permanente'));
     expect(result?.dtcs).toEqual([

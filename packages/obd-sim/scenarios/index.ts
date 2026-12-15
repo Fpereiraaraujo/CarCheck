@@ -61,6 +61,21 @@ export const SCENARIOS: SimScenario[] = [
     },
   },
   {
+    id: 'codigos-apagados',
+    label: 'Códigos apagados há pouco',
+    description:
+      'Sem códigos e luz apagada, mas 5 monitores de prontidão incompletos (como logo após apagar os códigos).',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine({ readiness: [0x07, 0xe5, 0xe5] })] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
     id: 'multiplos-codigos',
     label: 'Vários códigos',
     description: 'P0300, P0171 e P0420 no modo 03 (resposta CAN em vários quadros).',

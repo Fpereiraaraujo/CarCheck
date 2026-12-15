@@ -187,7 +187,8 @@ export class Elm327Emulator {
     if (!ecu.supportedPids.includes(pid)) return null;
     if (pid === 0x01) {
       const stored = ecu.dtcs.stored.length & 0x7f;
-      return [[0x41, 0x01, (ecu.milOn ? 0x80 : 0) | stored, 0x07, 0xe5, 0x00]];
+      const [b, c, d] = ecu.readiness ?? [0x07, 0xe5, 0x00];
+      return [[0x41, 0x01, (ecu.milOn ? 0x80 : 0) | stored, b, c, d]];
     }
     const raw = ecu.values[pid];
     if (raw === undefined) return null;

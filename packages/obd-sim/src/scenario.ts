@@ -17,6 +17,11 @@ export interface SimEcu {
   supportedPids: number[];
   values: Partial<Record<number, SimValue>>;
   milOn?: boolean;
+  /**
+   * Bytes B, C e D do PID 01 (monitores de prontidão). Padrão: gasolina com catalisador,
+   * EVAP, sonda, aquecedor da sonda e EGR suportados e todos concluídos ([0x07, 0xe5, 0x00]).
+   */
+  readiness?: [number, number, number];
   dtcs: {
     stored: string[];
     pending: string[];

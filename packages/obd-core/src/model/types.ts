@@ -51,6 +51,43 @@ export type Reading<T> =
       detail?: string;
     };
 
+/**
+ * Monitores de prontidão (PID 01, bytes B–D, SAE J1979). Um monitor é um autoteste da central.
+ * Os nomes dependem do tipo de ignição: faísca (gasolina/etanol) ou compressão (diesel).
+ */
+export type ReadinessMonitorId =
+  | 'MISFIRE'
+  | 'FUEL_SYSTEM'
+  | 'COMPONENTS'
+  | 'CATALYST'
+  | 'HEATED_CATALYST'
+  | 'EVAP_SYSTEM'
+  | 'SECONDARY_AIR'
+  | 'AC_REFRIGERANT'
+  | 'OXYGEN_SENSOR'
+  | 'OXYGEN_SENSOR_HEATER'
+  | 'EGR_SYSTEM'
+  | 'NMHC_CATALYST'
+  | 'NOX_SCR'
+  | 'BOOST_PRESSURE'
+  | 'EXHAUST_GAS_SENSOR'
+  | 'PM_FILTER'
+  | 'EGR_VVT';
+
+export interface ReadinessMonitor {
+  id: ReadinessMonitorId;
+  /** Contínuo = roda o tempo todo com o motor ligado (falha de ignição, combustível, componentes). */
+  continuous: boolean;
+  /** true = autoteste concluído desde que os códigos foram apagados ou a bateria desligada. */
+  complete: boolean;
+}
+
+export interface ReadinessReport {
+  ignition: 'SPARK' | 'COMPRESSION';
+  /** Somente os monitores que a central declara suportar. */
+  monitors: ReadinessMonitor[];
+}
+
 /** STORED = confirmado (modo 03), PENDING = pendente (modo 07), PERMANENT = permanente (modo 0A). */
 export type DtcState = 'STORED' | 'PENDING' | 'PERMANENT';
 
@@ -194,6 +231,8 @@ export interface DiagnosticResult {
   assessment: DiagnosticAssessment;
   systemsNotQueried: { system: NotQueriedSystem; reason: 'OUT_OF_SCOPE' }[];
   mil: Reading<{ on: boolean; dtcCount: number }>;
+  /** Monitores de prontidão, da mesma resposta do PID 01. Ausente em verificações antigas do histórico. */
+  readiness: Reading<ReadinessReport>;
   dtcs: TroubleCode[];
   readings: Partial<Record<EcuRequestId, Reading<number>>>;
   /** Tensão na porta OBD2 lida pelo adaptador (ATRV), não pela central. */

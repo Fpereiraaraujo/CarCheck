@@ -5,6 +5,7 @@ import {
   decodeDtcs,
   decodeMonitorStatus,
   decodePid,
+  decodeReadiness,
   decodeSupportedPids,
   familyFromDescription,
   mergeDtcs,
@@ -109,6 +110,53 @@ describe('status dos monitores (PID 01)', () => {
     expect(decodeMonitorStatus(msgs(['41 01 83']))).toBe('INVALID');
     expect(decodeMonitorStatus(msgs(['7F 01 12']))).toBe('UNSUPPORTED');
     expect(decodeMonitorStatus(msgs(['41 05 84']))).toBe('INVALID');
+  });
+});
+
+describe('monitores de prontidão (PID 01, bytes B–D)', () => {
+  const bytes = (line: string) => line.split(' ').map((h) => parseInt(h, 16));
+  it('gasolina com tudo concluído', () => {
+    const r = decodeReadiness(bytes('41 01 00 07 E5 00'));
+    expect(r.ignition).toBe('SPARK');
+    expect(r.monitors.map((m) => m.id)).toEqual([
+      'MISFIRE',
+      'FUEL_SYSTEM',
+      'COMPONENTS',
+      'CATALYST',
+      'EVAP_SYSTEM',
+      'OXYGEN_SENSOR',
+      'OXYGEN_SENSOR_HEATER',
+      'EGR_SYSTEM',
+    ]);
+    expect(r.monitors.every((m) => m.complete)).toBe(true);
+    expect(r.monitors.filter((m) => m.continuous)).toHaveLength(3);
+  });
+  it('bits de incompleto em B e D', () => {
+    const r = decodeReadiness(bytes('41 01 00 17 E5 21'));
+    const incomplete = r.monitors.filter((m) => !m.complete).map((m) => m.id);
+    expect(incomplete).toEqual(['MISFIRE', 'CATALYST', 'OXYGEN_SENSOR']);
+  });
+  it('diesel usa a outra tabela e ignora bits reservados', () => {
+    const r = decodeReadiness(bytes('41 01 00 0F FF 40'));
+    expect(r.ignition).toBe('COMPRESSION');
+    expect(r.monitors.filter((m) => !m.continuous).map((m) => m.id)).toEqual([
+      'NMHC_CATALYST',
+      'NOX_SCR',
+      'BOOST_PRESSURE',
+      'EXHAUST_GAS_SENSOR',
+      'PM_FILTER',
+      'EGR_VVT',
+    ]);
+    expect(r.monitors.find((m) => m.id === 'PM_FILTER')?.complete).toBe(false);
+  });
+  it('central sem monitores declarados → lista vazia', () => {
+    expect(decodeReadiness(bytes('41 01 00 00 00 00')).monitors).toEqual([]);
+  });
+  it('vem junto do status da MIL, da central do motor', () => {
+    const out = decodeMonitorStatus(msgs(['41 01 00 07 E5 E5']));
+    expect(
+      typeof out === 'object' && out.readiness.monitors.filter((m) => !m.complete),
+    ).toHaveLength(5);
   });
 });
 

@@ -48,3 +48,11 @@ O topo do resultado mostra sempre o selo de gravidade e, quando não forem norma
 
 - `assessDiagnostic` (obd-core, TypeScript puro) é a única fonte da regra, com testes para cada cenário da revisão.
 - O M2 precisa mapear as respostas brutas do ELM327 para `QueryStatus` (`NO DATA`, `7F`, `?`, timeout).
+
+## Adendo (15/12/2026): autotestes da central
+
+Os monitores de prontidão (bytes B–D do PID 01, já na allowlist; nenhum comando novo) entram no
+resultado como `readiness`, com origem e estado como qualquer leitura. Eles **não mudam** a
+gravidade, a completude nem a execução: monitor incompleto não é defeito. O app só mostra um aviso
+informativo ("pode indicar códigos apagados há pouco") quando 2 ou mais monitores não contínuos
+estão incompletos. Verificações antigas do histórico, sem o campo, aparecem como `NOT_REQUESTED`.

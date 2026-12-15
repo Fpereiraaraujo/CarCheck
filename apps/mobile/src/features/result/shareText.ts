@@ -4,6 +4,7 @@ import { copy } from '@/copy/pt-BR';
 import { formatDateTime, formatReading } from '@/design-system/format';
 
 import { assessmentBadges, assessmentSummary } from './assessmentView';
+import { readinessView } from './readinessView';
 
 const READINGS = [
   'COOLANT_TEMP',
@@ -53,6 +54,19 @@ export function buildShareText(result: DiagnosticResult): string {
     for (const { request, status } of assessment.incomplete) {
       lines.push(`- ${copy.faultQueries[request] ?? request}: ${copy.queryStatus[status]}`);
     }
+  }
+
+  const readiness = readinessView(result.readiness);
+  if (readiness && readiness.total > 0) {
+    lines.push(
+      '',
+      `${copy.share.readiness}: ${copy.readiness.summary(readiness.done, readiness.total)}`,
+    );
+    const pending = readiness.monitors.filter((m) => !m.complete);
+    if (pending.length > 0)
+      lines.push(
+        `${copy.share.readinessIncomplete}: ${pending.map((m) => copy.readiness.monitors[m.id]).join(', ')}`,
+      );
   }
 
   const readings = READINGS.flatMap((r) => {

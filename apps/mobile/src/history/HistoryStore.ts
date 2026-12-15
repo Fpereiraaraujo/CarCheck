@@ -55,7 +55,12 @@ export function parseStoredResult(json: string, schema: number): DiagnosticResul
       typeof value.finishedAt === 'number' &&
       typeof value.assessment === 'object' &&
       Array.isArray(value.dtcs);
-    return valid ? (value as DiagnosticResult) : null;
+    if (!valid) return null;
+    const result = value as DiagnosticResult;
+    // Verificações gravadas antes dos autotestes não têm o campo: fica "não consultado".
+    if (typeof result.readiness !== 'object' || result.readiness === null)
+      result.readiness = { status: 'NOT_REQUESTED', at: null, origin: result.origin };
+    return result;
   } catch {
     return null;
   }

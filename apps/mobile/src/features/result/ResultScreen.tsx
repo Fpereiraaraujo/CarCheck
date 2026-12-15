@@ -13,6 +13,7 @@ import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
+import { ReadinessCard } from './ReadinessCard';
 import { buildShareText } from './shareText';
 
 const READING_ORDER = [
@@ -232,6 +233,8 @@ export function ResultBody({
         </AppText>
         <Bullets items={nextStepsFor(assessment, result.dtcs.length)} />
       </Card>
+
+      <ReadinessCard readiness={result.readiness} />
 
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">

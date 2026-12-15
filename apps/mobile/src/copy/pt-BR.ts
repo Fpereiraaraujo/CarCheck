@@ -7,6 +7,7 @@ import type {
   LimitationCode,
   NotQueriedSystem,
   QueryStatus,
+  ReadinessMonitorId,
   Severity,
   TroubleCode,
 } from '@carcheck/obd-core';
@@ -94,6 +95,8 @@ export const copy = {
     noCodes: 'Nenhum código lido nas consultas que responderam.',
     readings: 'Leituras',
     incomplete: 'Consultas não concluídas',
+    readiness: 'Autotestes da central',
+    readinessIncomplete: 'Não concluídos',
     scope:
       'Leitura genérica OBD2 do motor e emissões. ABS, airbag, câmbio e outros módulos não foram consultados.',
     footer: 'Gerado pelo app CarCheck. Não substitui a avaliação de um mecânico.',
@@ -343,6 +346,41 @@ export const copy = {
     emptyBody: 'Faça uma verificação para ver o resultado aqui.',
   },
 
+  readiness: {
+    title: 'Autotestes da central',
+    intro:
+      'A central do motor testa sozinha alguns sistemas enquanto o carro é usado. Esta lista mostra quais testes já terminaram.',
+    summary: (done: number, total: number) => `${done} de ${total} concluídos`,
+    complete: 'Concluído',
+    incomplete: 'Não concluído',
+    continuous: 'Roda o tempo todo com o motor ligado',
+    incompleteNote:
+      'Teste não concluído não é defeito. Os testes recomeçam do zero quando os códigos de falha são apagados ou a bateria é desconectada, e terminam com o uso normal do carro, o que pode levar alguns dias.',
+    recentlyCleared:
+      'Vários testes ainda não terminaram. Isso pode indicar que os códigos de falha foram apagados ou que a bateria foi desconectada há pouco. Se você está avaliando um carro para comprar, pergunte ao vendedor e verifique de novo depois de alguns dias de uso.',
+    unavailable: 'A central não informou os autotestes nesta leitura.',
+    noneSupported: 'A central não declarou nenhum autoteste.',
+    monitors: {
+      MISFIRE: 'Falha de combustão',
+      FUEL_SYSTEM: 'Sistema de combustível',
+      COMPONENTS: 'Componentes do motor',
+      CATALYST: 'Catalisador',
+      HEATED_CATALYST: 'Catalisador aquecido',
+      EVAP_SYSTEM: 'Sistema de vapores do combustível (EVAP)',
+      SECONDARY_AIR: 'Injeção de ar secundário',
+      AC_REFRIGERANT: 'Gás do ar-condicionado',
+      OXYGEN_SENSOR: 'Sonda lambda',
+      OXYGEN_SENSOR_HEATER: 'Aquecedor da sonda lambda',
+      EGR_SYSTEM: 'Recirculação dos gases (EGR)',
+      NMHC_CATALYST: 'Catalisador de hidrocarbonetos',
+      NOX_SCR: 'Redução de NOx (SCR / ARLA 32)',
+      BOOST_PRESSURE: 'Pressão do turbo',
+      EXHAUST_GAS_SENSOR: 'Sensor dos gases do escapamento',
+      PM_FILTER: 'Filtro de partículas (DPF)',
+      EGR_VVT: 'EGR e comando variável',
+    } satisfies Record<ReadinessMonitorId, string>,
+  },
+
   systems: {
     ABS: 'Freios ABS',
     AIRBAG: 'Airbag',
@@ -478,6 +516,11 @@ export const copy = {
         term: 'Tensão da bateria',
         meaning:
           'Com o motor desligado, uma bateria boa costuma marcar de 12,4 V a 12,7 V. Com o motor ligado, o alternador leva para algo entre 13,5 V e 14,5 V.',
+      },
+      {
+        term: 'Autotestes da central',
+        meaning:
+          'Testes que a central do motor faz sozinha com o carro em uso (catalisador, sonda lambda e outros). Quando os códigos de falha são apagados ou a bateria é desligada, eles recomeçam e podem levar alguns dias de uso para terminar.',
       },
       {
         term: 'Código confirmado, pendente ou permanente',

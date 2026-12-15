@@ -5,6 +5,7 @@ export {
   decodeDtcs,
   decodeMonitorStatus,
   decodePid,
+  decodeReadiness,
   decodeSupportedPids,
   mergeDtcs,
   parseAdapterVoltage,
