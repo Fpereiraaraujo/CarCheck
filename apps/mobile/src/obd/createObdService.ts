@@ -1,4 +1,4 @@
-import { ObdSession } from '@carcheck/obd-core';
+import { ConversationRecorder, ObdSession } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
 
@@ -90,8 +90,9 @@ function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies
   const sim = env.isDev ? loadSimulator() : null;
   const transport = createRealTransport(deps);
   if (!sim || !transport) return new UnavailableObdService();
-  const recorder = new sim.TraceRecorder(transport, systemClock);
+  const recorder = new ConversationRecorder(transport, systemClock);
   return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
+    recorder,
     onDispose: () => transport.dispose(),
     onFinished: (state) => {
       const name =
@@ -109,7 +110,10 @@ function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies
 export function createLiveObdService(deps: ObdDependencies = defaultDependencies): ObdService {
   const transport = createRealTransport(deps);
   if (!transport) return new UnavailableObdService();
-  return new SessionObdService(new ObdSession(transport, systemClock), 'LIVE', {
+  // Grava a conversa (só memória, até a próxima conexão) para a tela "Testar o scanner".
+  const recorder = new ConversationRecorder(transport, systemClock);
+  return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
+    recorder,
     onDispose: () => transport.dispose(),
   });
 }
@@ -119,7 +123,8 @@ export function createSimulatedObdService(env: ObdEnvironment, scenarioId: strin
   const sim = env.isDev ? loadSimulator() : null;
   if (!sim) throw new Error('O simulador só pode ser usado em build de desenvolvimento (D8).');
   const transport = new sim.MockTransport(sim.findScenario(scenarioId), systemClock);
-  return new SessionObdService(new ObdSession(transport, systemClock), 'DEMO');
+  const recorder = new ConversationRecorder(transport, systemClock);
+  return new SessionObdService(new ObdSession(recorder, systemClock), 'DEMO', { recorder });
 }
 
 export function listDemoScenarios(env: ObdEnvironment): { id: string; label: string }[] {

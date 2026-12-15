@@ -44,6 +44,20 @@ export function HelpScreen() {
         <AppText color={colors.textSecondary}>{copy.help.scannerBody}</AppText>
       </Card>
 
+      <Card testID="help-scanner-test">
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.scannerTest.helpTitle}
+        </AppText>
+        <AppText color={colors.textSecondary}>{copy.scannerTest.helpBody}</AppText>
+        <Button
+          label={copy.scannerTest.openFromHelp}
+          variant="secondary"
+          icon="pulse-outline"
+          onPress={() => router.push('/teste-scanner')}
+          testID="help-open-scanner-test"
+        />
+      </Card>
+
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.help.glossaryTitle}

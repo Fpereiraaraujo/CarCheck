@@ -53,6 +53,15 @@ export {
 } from './diagnostic/live';
 export { ObdSession } from './session/ObdSession';
 export {
+  ConversationRecorder,
+  MAX_RX_CHARS_PER_STEP,
+  MAX_TRACE_STEPS,
+  summarizeTrace,
+  type Trace,
+  type TraceStep,
+  type TraceSummary,
+} from './transport/recorder';
+export {
   CancelToken,
   errorCodeOf,
   TransportError,

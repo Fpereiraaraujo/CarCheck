@@ -2,6 +2,9 @@ import {
   CancelToken,
   DIAGNOSTIC_PLAN,
   type Clock,
+  type ConversationRecorder,
+  type DeviceCandidate,
+  type Trace,
   type ConnectionState,
   type ObdSession,
 } from '@carcheck/obd-core';
@@ -16,6 +19,8 @@ export interface SessionObdServiceOptions {
   clock?: Clock;
   onDispose?: () => void;
   onFinished?: (state: ObdViewState) => void;
+  /** Gravador que envolve o transporte desta sessão (tela "Testar o scanner"). */
+  recorder?: ConversationRecorder;
 }
 
 /**
@@ -29,6 +34,7 @@ export class SessionObdService implements ObdService {
   private liveToken: CancelToken | null = null;
   private readonly offSession: () => void;
   private readonly clock: Clock;
+  private lastDevice: DeviceCandidate | null = null;
 
   constructor(
     private readonly session: ObdSession,
@@ -43,9 +49,14 @@ export class SessionObdService implements ObdService {
       diagnostic: { status: 'IDLE' },
       lastResult: null,
       live: { status: 'IDLE' },
+      adapter: null,
     };
     this.offSession = session.subscribe((connection) => {
-      this.update({ connection });
+      if ('device' in connection) this.lastDevice = connection.device;
+      if (connection.step === 'LINK_CONNECTED') this.update({ connection, adapter: null });
+      else if (connection.step === 'ADAPTER_RESPONDING')
+        this.update({ connection, adapter: connection.adapter });
+      else this.update({ connection });
       if (connection.step !== 'READY') this.liveToken?.cancel();
     });
   }
@@ -131,6 +142,16 @@ export class SessionObdService implements ObdService {
     this.liveToken?.cancel();
     void this.session.disconnect();
     this.update({ diagnostic: { status: 'IDLE' }, live: { status: 'IDLE' } });
+  }
+
+  exportConversation(): Trace | null {
+    const recorder = this.options.recorder;
+    if (!recorder || recorder.stepCount === 0) return null;
+    const date = new Date(this.clock.now()).toISOString().slice(0, 10);
+    return recorder.toTrace(
+      { id: 'scanner', name: this.lastDevice?.name ?? 'desconhecido' },
+      `Gravação do CarCheck ${date}`,
+    );
   }
 
   dispose(): void {

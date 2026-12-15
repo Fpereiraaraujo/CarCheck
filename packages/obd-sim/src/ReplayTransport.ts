@@ -1,5 +1,6 @@
 import {
   TransportError,
+  type Trace,
   type Cancel,
   type Clock,
   type DeviceCandidate,
@@ -8,19 +9,8 @@ import {
   type Unsubscribe,
 } from '@carcheck/obd-core';
 
-/**
- * Formato de trace gravado (versão 1). Cada passo é uma linha enviada (`tx`) e os pedaços
- * recebidos depois dela, com o tempo em ms desde o envio. Em M2 os traces são sintéticos;
- * em M3 serão gravações reais do Cerato, sem VIN nem dados pessoais.
- */
-export interface Trace {
-  format: 'carcheck-trace';
-  version: 1;
-  device: DeviceCandidate;
-  /** Descrição livre (carro, scanner, data). Nunca VIN, placa ou localização. */
-  note: string;
-  steps: { tx: string; rx: { afterMs: number; data: string }[] }[];
-}
+/** Formato de trace: definido no núcleo, que também grava (ConversationRecorder). */
+export type { Trace } from '@carcheck/obd-core';
 
 export class TraceMismatchError extends Error {
   constructor(expected: string | undefined, received: string) {
@@ -107,75 +97,5 @@ export class ReplayTransport implements Transport {
   }
 }
 
-/**
- * Envolve um transporte e grava o que passa por ele no formato de trace (para M3 gravar o
- * Cerato real). Os dados recebidos ficam associados à última linha enviada.
- */
-export class TraceRecorder implements Transport {
-  private readonly steps: Trace['steps'] = [];
-  private sentAt = 0;
-  private outBuffer = '';
-
-  constructor(
-    private readonly inner: Transport,
-    private readonly clock: Clock,
-  ) {
-    inner.onData((chunk) => {
-      const step = this.steps[this.steps.length - 1];
-      step?.rx.push({
-        afterMs: this.clock.now() - this.sentAt,
-        data: String.fromCharCode(...chunk),
-      });
-    });
-  }
-
-  get origin() {
-    return this.inner.origin;
-  }
-
-  toTrace(device: DeviceCandidate, note: string): Trace {
-    return {
-      format: 'carcheck-trace',
-      version: 1,
-      device,
-      note,
-      steps: structuredCloneSteps(this.steps),
-    };
-  }
-
-  scan() {
-    return this.inner.scan();
-  }
-
-  connect(deviceId: string) {
-    return this.inner.connect(deviceId);
-  }
-
-  write(bytes: Uint8Array) {
-    for (const b of bytes) this.outBuffer += String.fromCharCode(b);
-    let index = this.outBuffer.indexOf('\r');
-    while (index !== -1) {
-      this.steps.push({ tx: this.outBuffer.slice(0, index), rx: [] });
-      this.sentAt = this.clock.now();
-      this.outBuffer = this.outBuffer.slice(index + 1);
-      index = this.outBuffer.indexOf('\r');
-    }
-    return this.inner.write(bytes);
-  }
-
-  onData(listener: (chunk: Uint8Array) => void) {
-    return this.inner.onData(listener);
-  }
-
-  onStateChange(listener: (s: TransportState) => void) {
-    return this.inner.onStateChange(listener);
-  }
-
-  disconnect() {
-    return this.inner.disconnect();
-  }
-}
-
-function structuredCloneSteps(steps: Trace['steps']): Trace['steps'] {
-  return steps.map((s) => ({ tx: s.tx, rx: s.rx.map((r) => ({ ...r })) }));
-}
+/** Nome antigo do gravador, mantido para os testes e o modo de desenvolvimento. */
+export { ConversationRecorder as TraceRecorder } from '@carcheck/obd-core';

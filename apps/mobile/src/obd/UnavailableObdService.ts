@@ -13,6 +13,7 @@ export class UnavailableObdService implements ObdService {
     diagnostic: { status: 'IDLE' },
     lastResult: null,
     live: { status: 'IDLE' },
+    adapter: null,
   };
   private readonly listeners = new Set<() => void>();
 
@@ -54,5 +55,9 @@ export class UnavailableObdService implements ObdService {
 
   dispose(): void {
     this.listeners.clear();
+  }
+
+  exportConversation(): null {
+    return null;
   }
 }

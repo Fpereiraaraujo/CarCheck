@@ -1,5 +1,5 @@
 import type { ConnectionState } from '@carcheck/obd-core';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -77,6 +77,8 @@ export function ConnectionScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
+  const { destino } = useLocalSearchParams<{ destino?: string }>();
+  const fromTest = destino === 'teste';
   const { connection } = state;
   const [phase, setPhase] = useState<Phase>(connection.step === 'IDLE' ? 'instructions' : 'flow');
   const [connecting, setConnecting] = useState(false);
@@ -202,8 +204,17 @@ export function ConnectionScreen() {
     );
     footer = ready ? (
       <View style={styles.devices}>
+        {fromTest ? (
+          <Button
+            label={copy.scannerTest.backToTest}
+            icon="clipboard-outline"
+            onPress={() => router.dismissTo('/teste-scanner')}
+            testID="connection-back-to-test"
+          />
+        ) : null}
         <Button
           label={copy.connection.startCheck}
+          {...(fromTest ? { variant: 'secondary' as const } : {})}
           onPress={() => {
             service.runDiagnostic();
             router.replace('/diagnostico');

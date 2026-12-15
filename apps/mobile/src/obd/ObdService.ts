@@ -1,10 +1,12 @@
 import type {
+  AdapterProfile,
   ConnectionErrorCode,
   ConnectionState,
   DataOrigin,
   DiagnosticProgress,
   DiagnosticResult,
   LiveSnapshot,
+  Trace,
 } from '@carcheck/obd-core';
 
 /**
@@ -41,6 +43,8 @@ export interface ObdViewState {
   diagnostic: DiagnosticRunState;
   lastResult: DiagnosticResult | null;
   live: LiveState;
+  /** O que o adaptador informou na última conexão (versão, tensão, cabeçalhos). */
+  adapter: AdapterProfile | null;
 }
 
 /**
@@ -60,4 +64,9 @@ export interface ObdService {
   cancel(): void;
   disconnect(): void;
   dispose(): void;
+  /**
+   * Gravação da conversa com o scanner desde a última conexão (null se não houver). Só
+   * comandos da allowlist e respostas; o endereço Bluetooth vira "scanner".
+   */
+  exportConversation(): Trace | null;
 }
