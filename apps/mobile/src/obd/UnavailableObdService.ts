@@ -12,6 +12,7 @@ export class UnavailableObdService implements ObdService {
     connection: { step: 'IDLE' },
     diagnostic: { status: 'IDLE' },
     lastResult: null,
+    live: { status: 'IDLE' },
   };
   private readonly listeners = new Set<() => void>();
 
@@ -37,6 +38,12 @@ export class UnavailableObdService implements ObdService {
   runDiagnostic(): void {
     this.startScan();
   }
+
+  startLive(): void {
+    this.startScan();
+  }
+
+  stopLive(): void {}
 
   cancel(): void {}
 

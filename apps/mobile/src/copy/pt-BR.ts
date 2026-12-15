@@ -50,6 +50,22 @@ export const copy = {
     noData: 'Sem resposta do carro',
   },
 
+  live: {
+    title: 'Dados ao vivo',
+    open: 'Ver dados ao vivo',
+    intro: 'Use só com o carro parado. Os valores se atualizam algumas vezes por segundo.',
+    starting: 'Lendo os primeiros valores…',
+    stop: 'Parar',
+    resume: 'Continuar',
+    pausedTitle: 'Leitura pausada: o carro está andando',
+    pausedBody:
+      'Os dados ao vivo só funcionam com o carro parado. Não use o celular dirigindo. Pare em local seguro para continuar.',
+    stoppedBody: 'Leitura parada.',
+    notConnected: 'Conecte o scanner para ver os dados ao vivo.',
+    connect: 'Conectar o scanner',
+    updatedAt: (time: string) => `Atualizado às ${time}`,
+  },
+
   tabs: {
     home: 'Início',
     history: 'Histórico',

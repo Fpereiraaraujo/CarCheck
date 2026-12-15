@@ -1,0 +1,65 @@
+import { CancelToken, ObdSession } from '@carcheck/obd-core';
+import { describe, expect, it } from 'vitest';
+
+import { findScenario, MockTransport, VirtualClock } from '../src';
+import { assertAllWritesAllowed } from './helpers';
+
+async function ready(id: string) {
+  const clock = new VirtualClock();
+  const transport = new MockTransport(findScenario(id), clock);
+  const session = new ObdSession(transport, clock);
+  await clock.drive(session.scan());
+  await clock.drive(session.connect('sim-obdii', new CancelToken()));
+  return { clock, transport, session };
+}
+
+describe('dados ao vivo', () => {
+  it('lê as leituras suportadas, só com comandos permitidos', async () => {
+    const { clock, transport, session } = await ready('sem-falhas');
+    const before = transport.writtenLines.length;
+    const out = await clock.drive(session.readLive(new CancelToken()));
+    expect(out?.stop).toBeNull();
+    expect(out?.snapshot.readings.ENGINE_RPM?.status).toBe('OK');
+    expect(out?.snapshot.readings.COOLANT_TEMP).toMatchObject({ status: 'OK', value: 92 });
+    expect(out?.snapshot.readings.ENGINE_RPM?.origin).toBe('SIMULATED');
+    const sent = transport.writtenLines.slice(before);
+    expect(sent.every((l) => l.startsWith('01'))).toBe(true);
+    assertAllWritesAllowed(transport.writtenLines);
+  });
+
+  it('sensor que não responde vira status, nunca zero', async () => {
+    const { clock, session } = await ready('sensores-indisponiveis');
+    const out = await clock.drive(session.readLive(new CancelToken()));
+    const statuses = Object.values(out?.snapshot.readings ?? {}).map((r) => r.status);
+    expect(statuses.some((s) => s !== 'OK')).toBe(true);
+    for (const r of Object.values(out?.snapshot.readings ?? {})) {
+      if (r.status !== 'OK') expect('value' in r).toBe(false);
+    }
+  });
+
+  it('cancelar para no meio e não escreve mais nada', async () => {
+    const { clock, transport, session } = await ready('sem-falhas');
+    const token = new CancelToken();
+    const p = session.readLive(token);
+    await clock.advance(30);
+    token.cancel();
+    const out = await clock.drive(p);
+    expect(out?.stop).toBe('CANCELLED');
+    const writes = transport.writtenLines.length;
+    await clock.advance(5000);
+    expect(transport.writtenLines.length).toBe(writes);
+  });
+
+  it('não roda junto com outra leitura nem antes de conectar', async () => {
+    const { clock, session } = await ready('sem-falhas');
+    const first = session.readLive(new CancelToken());
+    expect(await session.readLive(new CancelToken())).toBeNull();
+    expect(await session.runDiagnostic(new CancelToken(), () => undefined)).toBeNull();
+    await clock.drive(first);
+    const fresh = new ObdSession(
+      new MockTransport(findScenario('sem-falhas'), new VirtualClock()),
+      new VirtualClock(),
+    );
+    expect(await fresh.readLive(new CancelToken())).toBeNull();
+  });
+});

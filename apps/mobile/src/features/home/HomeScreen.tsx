@@ -47,7 +47,14 @@ export function HomeScreen() {
           {copy.home.scannerTitle}
         </AppText>
         {connected ? (
-          <StatusBadge tone="ok" label={copy.home.scannerConnected(connection.device.name)} />
+          <>
+            <StatusBadge tone="ok" label={copy.home.scannerConnected(connection.device.name)} />
+            <Button
+              label={copy.live.open}
+              variant="secondary"
+              onPress={() => router.push('/ao-vivo')}
+            />
+          </>
         ) : (
           <StatusBadge tone="neutral" label={copy.home.scannerDisconnected} />
         )}

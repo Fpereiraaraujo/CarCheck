@@ -1,11 +1,24 @@
 import {
   CancelToken,
   DIAGNOSTIC_PLAN,
+  type Clock,
   type ConnectionState,
   type ObdSession,
 } from '@carcheck/obd-core';
 
 import type { ObdService, ObdServiceMode, ObdViewState } from './ObdService';
+import { systemClock } from './systemClock';
+
+/** Intervalo entre rodadas de dados ao vivo. */
+export const LIVE_INTERVAL_MS = 300;
+/** Acima disto o carro está andando: a leitura ao vivo para sozinha. */
+export const LIVE_MAX_SPEED_KMH = 3;
+
+export interface SessionObdServiceOptions {
+  clock?: Clock;
+  onDispose?: () => void;
+  onFinished?: (state: ObdViewState) => void;
+}
 
 /**
  * Adapta a sessão do núcleo (ObdSession) à porta que as telas usam. A origem vem do
@@ -15,22 +28,28 @@ export class SessionObdService implements ObdService {
   private state: ObdViewState;
   private readonly listeners = new Set<() => void>();
   private token: CancelToken | null = null;
+  private liveToken: CancelToken | null = null;
   private readonly offSession: () => void;
+  private readonly clock: Clock;
 
   constructor(
     private readonly session: ObdSession,
     mode: ObdServiceMode,
-    private readonly onDispose: () => void = () => undefined,
-    private readonly onFinished: (state: ObdViewState) => void = () => undefined,
+    private readonly options: SessionObdServiceOptions = {},
   ) {
+    this.clock = options.clock ?? systemClock;
     this.state = {
       mode,
       origin: session.origin,
       connection: session.state(),
       diagnostic: { status: 'IDLE' },
       lastResult: null,
+      live: { status: 'IDLE' },
     };
-    this.offSession = session.subscribe((connection) => this.update({ connection }));
+    this.offSession = session.subscribe((connection) => {
+      this.update({ connection });
+      if (connection.step !== 'READY') this.liveToken?.cancel();
+    });
   }
 
   getState = (): ObdViewState => this.state;
@@ -52,7 +71,11 @@ export class SessionObdService implements ObdService {
   }
 
   runDiagnostic(): void {
-    if (this.state.connection.step !== 'READY' || this.state.diagnostic.status === 'RUNNING')
+    if (
+      this.state.connection.step !== 'READY' ||
+      this.state.diagnostic.status === 'RUNNING' ||
+      this.state.live.status === 'RUNNING'
+    )
       return;
     const token = new CancelToken();
     this.token = token;
@@ -78,8 +101,27 @@ export class SessionObdService implements ObdService {
             : { status: 'DONE', result },
           lastResult: result,
         });
-        this.onFinished(this.state);
+        this.options.onFinished?.(this.state);
       });
+  }
+
+  startLive(): void {
+    if (
+      this.state.connection.step !== 'READY' ||
+      this.state.diagnostic.status === 'RUNNING' ||
+      this.state.live.status === 'RUNNING'
+    )
+      return;
+    const token = new CancelToken();
+    this.liveToken = token;
+    this.update({ live: { status: 'RUNNING', snapshot: null } });
+    void this.liveLoop(token);
+  }
+
+  stopLive(): void {
+    this.liveToken?.cancel();
+    this.liveToken = null;
+    if (this.state.live.status === 'RUNNING') this.update({ live: { status: 'IDLE' } });
   }
 
   cancel(): void {
@@ -88,15 +130,45 @@ export class SessionObdService implements ObdService {
 
   disconnect(): void {
     this.token?.cancel();
+    this.liveToken?.cancel();
     void this.session.disconnect();
-    this.update({ diagnostic: { status: 'IDLE' } });
+    this.update({ diagnostic: { status: 'IDLE' }, live: { status: 'IDLE' } });
   }
 
   dispose(): void {
     this.token?.cancel();
+    this.liveToken?.cancel();
     this.offSession();
     this.listeners.clear();
-    void this.session.close().finally(this.onDispose);
+    void this.session.close().finally(() => this.options.onDispose?.());
+  }
+
+  private async liveLoop(token: CancelToken): Promise<void> {
+    while (!token.cancelled) {
+      const out = await this.session.readLive(token);
+      if (token.cancelled || !out) break;
+      if (out.stop === 'CONNECTION_LOST') {
+        this.update({ live: { status: 'FAILED', code: 'CONNECTION_LOST' } });
+        return;
+      }
+      const speed = out.snapshot.readings.VEHICLE_SPEED;
+      if (speed?.status === 'OK' && speed.value > LIVE_MAX_SPEED_KMH) {
+        token.cancel();
+        this.update({ live: { status: 'PAUSED_MOVING', snapshot: out.snapshot } });
+        return;
+      }
+      this.update({ live: { status: 'RUNNING', snapshot: out.snapshot } });
+      await new Promise<void>((resolve) => {
+        const cancelTimer = this.clock.schedule(LIVE_INTERVAL_MS, resolve);
+        token.onCancel(() => {
+          cancelTimer();
+          resolve();
+        });
+      });
+    }
+    if (this.liveToken === token && this.state.live.status === 'RUNNING') {
+      this.update({ live: { status: 'IDLE' } });
+    }
   }
 
   private update(patch: Partial<ObdViewState> & { connection?: ConnectionState }): void {

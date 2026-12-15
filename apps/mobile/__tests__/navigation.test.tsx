@@ -122,6 +122,23 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('technical-details')).toBeTruthy();
   });
 
+  it('dados ao vivo a partir da conexão pronta, com a faixa de demonstração', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
+    await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
+    await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
+    await advanceUntil(button(DEVICE));
+    await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
+    await advanceUntil(button(copy.live.open));
+    await fireEvent.press(screen.getByRole('button', { name: copy.live.open }));
+    expect(router.getPathname()).toBe('/ao-vivo');
+    expect(screen.getByTestId('simulated-banner')).toBeTruthy();
+    await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
+    expect(screen.getByLabelText(/^Rotação do motor: 850 rpm$/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
+    expect(screen.getByRole('button', { name: copy.live.resume })).toBeTruthy();
+  });
+
   it('erro de conexão mostra mensagem com ação', async () => {
     await renderRouter(APP_DIR, { initialUrl: '/dev-cenarios' });
     await fireEvent.press(

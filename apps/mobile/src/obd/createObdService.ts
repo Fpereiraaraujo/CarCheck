@@ -71,11 +71,9 @@ function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies
   if (!sim || !driver) return new UnavailableObdService();
   const transport = new BleTransport(driver, systemClock);
   const recorder = new sim.TraceRecorder(transport, systemClock);
-  return new SessionObdService(
-    new ObdSession(recorder, systemClock),
-    'LIVE',
-    () => transport.dispose(),
-    (state) => {
+  return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
+    onDispose: () => transport.dispose(),
+    onFinished: (state) => {
       const name =
         state.connection.step === 'READY' ? state.connection.device.name : 'desconhecido';
       const trace = recorder.toTrace(
@@ -84,7 +82,7 @@ function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies
       );
       console.log(`[carcheck-trace] ${JSON.stringify(trace)}`);
     },
-  );
+  });
 }
 
 /** Scanner real por Bluetooth (origem REAL). Sem módulo nativo, serviço indisponível. */
@@ -92,9 +90,9 @@ export function createLiveObdService(deps: ObdDependencies = defaultDependencies
   const driver = deps.loadBleDriver();
   if (!driver) return new UnavailableObdService();
   const transport = new BleTransport(driver, systemClock);
-  return new SessionObdService(new ObdSession(transport, systemClock), 'LIVE', () =>
-    transport.dispose(),
-  );
+  return new SessionObdService(new ObdSession(transport, systemClock), 'LIVE', {
+    onDispose: () => transport.dispose(),
+  });
 }
 
 /** Sessão real do núcleo sobre o ELM327 simulado. Recusa rodar fora do desenvolvimento. */

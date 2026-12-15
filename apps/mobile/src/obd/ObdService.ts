@@ -4,7 +4,18 @@ import type {
   DataOrigin,
   DiagnosticProgress,
   DiagnosticResult,
+  LiveSnapshot,
 } from '@carcheck/obd-core';
+
+/**
+ * Dados ao vivo. PAUSED_MOVING: o carro andou e a leitura parou sozinha (uso só com o carro
+ * parado; ninguém deve olhar o celular dirigindo).
+ */
+export type LiveState =
+  | { status: 'IDLE' }
+  | { status: 'RUNNING'; snapshot: LiveSnapshot | null }
+  | { status: 'PAUSED_MOVING'; snapshot: LiveSnapshot }
+  | { status: 'FAILED'; code: ConnectionErrorCode };
 
 export type DiagnosticRunState =
   | { status: 'IDLE' }
@@ -27,6 +38,7 @@ export interface ObdViewState {
   connection: ConnectionState;
   diagnostic: DiagnosticRunState;
   lastResult: DiagnosticResult | null;
+  live: LiveState;
 }
 
 /**
@@ -40,6 +52,9 @@ export interface ObdService {
   startScan(): void;
   connect(deviceId: string): void;
   runDiagnostic(): void;
+  /** Começa a ler dados ao vivo em ciclo, até `stopLive` ou o carro andar. */
+  startLive(): void;
+  stopLive(): void;
   cancel(): void;
   disconnect(): void;
   dispose(): void;

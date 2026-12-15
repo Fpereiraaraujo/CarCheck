@@ -34,13 +34,13 @@ export const DIAGNOSTIC_PLAN = [
   'PERMANENT_DTCS',
 ] as const satisfies readonly EcuRequestId[];
 
-type PidRequest = keyof typeof PID_SPECS;
+export type PidRequest = keyof typeof PID_SPECS;
 const DTC_REQUESTS: Record<'STORED_DTCS' | 'PENDING_DTCS' | 'PERMANENT_DTCS', DtcState> = {
   STORED_DTCS: 'STORED',
   PENDING_DTCS: 'PENDING',
   PERMANENT_DTCS: 'PERMANENT',
 };
-const PID_OF: Record<PidRequest | 'MONITOR_STATUS', number> = {
+export const PID_OF: Record<PidRequest | 'MONITOR_STATUS', number> = {
   MONITOR_STATUS: 0x01,
   COOLANT_TEMP: PID_SPECS.COOLANT_TEMP.pid,
   ENGINE_RPM: PID_SPECS.ENGINE_RPM.pid,

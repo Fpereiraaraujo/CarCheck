@@ -160,13 +160,20 @@ export function ConnectionScreen() {
       </Card>
     );
     footer = ready ? (
-      <Button
-        label={copy.connection.startCheck}
-        onPress={() => {
-          service.runDiagnostic();
-          router.replace('/diagnostico');
-        }}
-      />
+      <View style={styles.devices}>
+        <Button
+          label={copy.connection.startCheck}
+          onPress={() => {
+            service.runDiagnostic();
+            router.replace('/diagnostico');
+          }}
+        />
+        <Button
+          label={copy.live.open}
+          variant="secondary"
+          onPress={() => router.push('/ao-vivo')}
+        />
+      </View>
     ) : (
       <Button label={copy.common.cancel} variant="secondary" onPress={cancel} />
     );

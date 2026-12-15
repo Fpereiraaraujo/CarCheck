@@ -1,14 +1,15 @@
 import { CommandPolicy, ObdSession } from '@carcheck/obd-core';
-import { MockTransport, VirtualClock, findScenario } from '@carcheck/obd-sim';
+import { MockTransport, VirtualClock, findScenario, type SimScenario } from '@carcheck/obd-sim';
 
 import type { ObdViewState } from '@/obd/ObdService';
 import { SessionObdService } from '@/obd/SessionObdService';
 
 /** Sessão real do núcleo sobre o ELM327 simulado, com relógio virtual (sem tempo real). */
-function build(scenarioId: string) {
+function build(scenarioOrId: string | SimScenario) {
   const clock = new VirtualClock();
-  const transport = new MockTransport(findScenario(scenarioId), clock);
-  const service = new SessionObdService(new ObdSession(transport, clock), 'DEMO');
+  const scenario = typeof scenarioOrId === 'string' ? findScenario(scenarioOrId) : scenarioOrId;
+  const transport = new MockTransport(scenario, clock);
+  const service = new SessionObdService(new ObdSession(transport, clock), 'DEMO', { clock });
   const until = async (done: (s: ObdViewState) => boolean, maxMs = 60_000) => {
     for (let t = 0; t <= maxMs; t += 50) {
       if (done(service.getState())) return service.getState();
@@ -96,5 +97,54 @@ describe('SessionObdService sobre o simulador', () => {
     expect(h.transport.writtenLines.length).toBe(writes);
     expect(h.service.getState().diagnostic.status).toBe('IDLE');
     expect(h.service.getState().connection.step).not.toBe('READY');
+  });
+
+  describe('dados ao vivo', () => {
+    it('atualiza em ciclo com dados SIMULATED e para quando pedido', async () => {
+      const h = build('sensores-variaveis');
+      await connect(h);
+      h.service.startLive();
+      const first = await h.until((s) => s.live.status === 'RUNNING' && s.live.snapshot !== null);
+      if (first.live.status !== 'RUNNING' || !first.live.snapshot) throw new Error('sem leitura');
+      expect(first.live.snapshot.readings.ENGINE_RPM?.origin).toBe('SIMULATED');
+      const firstAt = first.live.snapshot.at;
+      await h.until((s) => s.live.status === 'RUNNING' && (s.live.snapshot?.at ?? 0) > firstAt);
+      h.service.stopLive();
+      expect(h.service.getState().live.status).toBe('IDLE');
+      const writes = h.transport.writtenLines.length;
+      await h.clock.advance(5000);
+      expect(h.transport.writtenLines.length).toBeLessThanOrEqual(writes + 1);
+      expect(h.transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
+    });
+
+    it('carro andando: a leitura ao vivo para sozinha', async () => {
+      const base = findScenario('sem-falhas');
+      if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');
+      const moving: SimScenario = {
+        ...base,
+        id: 'andando',
+        vehicle: {
+          ...base.vehicle,
+          ecus: base.vehicle.ecus.map((e) => ({ ...e, values: { ...e.values, 0x0d: 40 } })),
+        },
+      };
+      const h = build(moving);
+      await connect(h);
+      h.service.startLive();
+      const s = await h.until((st) => st.live.status === 'PAUSED_MOVING');
+      expect(s.live.status).toBe('PAUSED_MOVING');
+      const writes = h.transport.writtenLines.length;
+      await h.clock.advance(5000);
+      expect(h.transport.writtenLines.length).toBe(writes);
+    });
+
+    it('não começa a verificação enquanto o ao vivo roda', async () => {
+      const h = build('sem-falhas');
+      await connect(h);
+      h.service.startLive();
+      h.service.runDiagnostic();
+      expect(h.service.getState().diagnostic.status).toBe('IDLE');
+      h.service.stopLive();
+    });
   });
 });

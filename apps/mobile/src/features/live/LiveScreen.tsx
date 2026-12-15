@@ -1,0 +1,142 @@
+import { LIVE_READINGS, type Reading } from '@carcheck/obd-core';
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
+import { copy } from '@/copy/pt-BR';
+import { AppText, Button, Card, ErrorState, Screen } from '@/design-system/components';
+import { formatReading } from '@/design-system/format';
+import { colors, radius, spacing, statusPalette } from '@/design-system/tokens';
+import { useObd } from '@/obd/ObdProvider';
+
+import { useGoBack } from '../shared/navigation';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const clockTime = (ms: number) => {
+  const d = new Date(ms);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+};
+
+function LiveTile({ label, reading }: { label: string; reading: Reading<number> | undefined }) {
+  const { text, available } = reading
+    ? formatReading(reading)
+    : { text: copy.common.notRequested, available: false };
+  return (
+    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${text}`}>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {label}
+      </AppText>
+      <AppText
+        variant={available ? 'title' : 'body'}
+        color={available ? colors.text : colors.textSecondary}
+      >
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
+/** Leituras do motor em tempo real, só com o carro parado. Valor ausente nunca vira zero. */
+export function LiveScreen() {
+  const router = useRouter();
+  const goBack = useGoBack();
+  const { state, service } = useObd();
+  const { live, connection } = state;
+  const connected = connection.step === 'READY';
+
+  useEffect(() => {
+    service.startLive();
+    return () => service.stopLive();
+  }, [service]);
+
+  const snapshot =
+    live.status === 'RUNNING' || live.status === 'PAUSED_MOVING' ? live.snapshot : null;
+
+  let body;
+  if (live.status === 'FAILED') {
+    body = <ErrorState situation={live.code} onAction={() => router.replace('/conexao')} />;
+  } else if (!connected && live.status !== 'PAUSED_MOVING') {
+    body = (
+      <Card>
+        <AppText>{copy.live.notConnected}</AppText>
+        <Button label={copy.live.connect} onPress={() => router.replace('/conexao')} />
+      </Card>
+    );
+  } else {
+    body = (
+      <>
+        {live.status === 'PAUSED_MOVING' ? (
+          <Card testID="live-paused">
+            <AppText
+              variant="subtitle"
+              accessibilityRole="header"
+              color={statusPalette.attention.foreground}
+            >
+              {copy.live.pausedTitle}
+            </AppText>
+            <AppText>{copy.live.pausedBody}</AppText>
+          </Card>
+        ) : null}
+        {snapshot ? (
+          <>
+            <View style={styles.grid} testID="live-grid">
+              {LIVE_READINGS.map((request) => (
+                <LiveTile
+                  key={request}
+                  label={copy.result.readings[request] ?? request}
+                  reading={snapshot.readings[request]}
+                />
+              ))}
+            </View>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {copy.live.updatedAt(clockTime(snapshot.at))}
+            </AppText>
+          </>
+        ) : live.status === 'RUNNING' ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.primary} />
+            <AppText color={colors.textSecondary}>{copy.live.starting}</AppText>
+          </View>
+        ) : (
+          <AppText color={colors.textSecondary}>{copy.live.stoppedBody}</AppText>
+        )}
+      </>
+    );
+  }
+
+  const footer =
+    connected && live.status === 'RUNNING' ? (
+      <Button label={copy.live.stop} variant="secondary" onPress={() => service.stopLive()} />
+    ) : connected && live.status !== 'FAILED' ? (
+      <Button label={copy.live.resume} onPress={() => service.startLive()} />
+    ) : undefined;
+
+  return (
+    <Screen
+      title={copy.live.title}
+      origin={state.origin}
+      onBack={goBack}
+      footer={footer}
+      testID="live-screen"
+    >
+      <AppText color={colors.textSecondary}>{copy.live.intro}</AppText>
+      {body}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '45%',
+    minHeight: 96,
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+});

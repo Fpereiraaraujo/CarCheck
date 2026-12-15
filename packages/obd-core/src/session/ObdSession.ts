@@ -3,6 +3,7 @@ import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { CommandQueue } from '../elm327/queue';
 import { runDiagnostic, type EngineOutcome } from '../diagnostic/engine';
+import { readLiveSnapshot, type LiveOutcome } from '../diagnostic/live';
 import type {
   AdapterProfile,
   ConnectionErrorCode,
@@ -165,7 +166,7 @@ export class ObdSession {
     token: CancelToken,
     onProgress: (p: DiagnosticProgress) => void,
   ): Promise<EngineOutcome | null> {
-    if (this.current.step !== 'READY' || !this.ready || !this.protocol) return null;
+    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
     this.busy = true;
     try {
       const outcome = await runDiagnostic(
@@ -179,6 +180,27 @@ export class ObdSession {
         onProgress,
       );
       if (outcome.error) this.fail(outcome.error);
+      return outcome;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Uma rodada de dados ao vivo. Null se não estiver pronto ou se outra leitura estiver em curso. */
+  async readLive(token: CancelToken): Promise<LiveOutcome | null> {
+    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    this.busy = true;
+    try {
+      const outcome = await readLiveSnapshot(
+        {
+          protocol: this.protocol,
+          clock: this.clock,
+          origin: this.transport.origin,
+          ...this.ready,
+        },
+        token,
+      );
+      if (outcome.stop === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
       return outcome;
     } finally {
       this.busy = false;

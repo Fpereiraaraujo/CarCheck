@@ -41,6 +41,13 @@ export {
   type AllowedCommand,
   type AllowedText,
 } from './policy/commands';
+export {
+  LIVE_READINGS,
+  readLiveSnapshot,
+  type LiveOutcome,
+  type LiveRequest,
+  type LiveSnapshot,
+} from './diagnostic/live';
 export { ObdSession } from './session/ObdSession';
 export {
   CancelToken,
