@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { useConfirmDestructive } from '@/design-system/confirm';
 import {
   AppText,
   Button,
@@ -27,7 +28,6 @@ import {
   type Vehicle,
 } from '@/vehicle/vehicle';
 
-import { confirmDestructive } from '../history/HistoryScreen';
 import { vehicleDetails } from './vehicleText';
 
 interface Draft {
@@ -71,6 +71,7 @@ export function draftToVehicle(
 }
 
 export function VehicleScreen() {
+  const confirmDestructive = useConfirmDestructive();
   const { colors } = useTheme();
   const styles = useStyles();
   const vehicle = useVehicle();
@@ -83,7 +84,8 @@ export function VehicleScreen() {
   };
 
   if (draft) {
-    const update = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
+    // Atualização funcional: digitação rápida não perde letra por usar um rascunho antigo.
+    const update = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
     const save = () => {
       const out = draftToVehicle(draft);
       if ('error' in out) {
@@ -94,17 +96,7 @@ export function VehicleScreen() {
       setDraft(null);
     };
     return (
-      <Screen
-        title={copy.vehicle.title}
-        inTabs
-        testID="vehicle-form"
-        footer={
-          <View style={styles.footer}>
-            <Button label={copy.vehicle.save} onPress={save} testID="vehicle-save" />
-            <Button label={copy.vehicle.cancel} variant="ghost" onPress={() => setDraft(null)} />
-          </View>
-        }
-      >
+      <Screen title={copy.vehicle.title} inTabs testID="vehicle-form">
         <AppText color={colors.textSecondary}>{copy.vehicle.intro}</AppText>
         <Card glow>
           <TextField
@@ -162,6 +154,11 @@ export function VehicleScreen() {
             </AppText>
           ) : null}
         </Card>
+        {/* Botões no fim do formulário (não fixos): fixos com a barra de abas cobriam os campos. */}
+        <View style={styles.footer}>
+          <Button label={copy.vehicle.save} onPress={save} testID="vehicle-save" />
+          <Button label={copy.vehicle.cancel} variant="ghost" onPress={() => setDraft(null)} />
+        </View>
       </Screen>
     );
   }

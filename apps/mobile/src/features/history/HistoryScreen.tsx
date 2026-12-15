@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { Alert, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatDateTime } from '@/design-system/format';
 import { radius, spacing, touch } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -11,13 +12,6 @@ import type { HistoryEntry } from '@/history/HistoryStore';
 import { useHistory } from '@/history/HistoryProvider';
 
 import { assessmentBadges } from '../result/assessmentView';
-
-export function confirmDestructive(title: string, body: string, onConfirm: () => void) {
-  Alert.alert(title, body, [
-    { text: copy.history.cancel, style: 'cancel' },
-    { text: copy.history.confirm, style: 'destructive', onPress: onConfirm },
-  ]);
-}
 
 function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => void }) {
   const { colors } = useTheme();
@@ -59,6 +53,7 @@ function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => v
 }
 
 export function HistoryScreen() {
+  const confirmDestructive = useConfirmDestructive();
   const { colors } = useTheme();
   const router = useRouter();
   const { entries, loaded, clear } = useHistory();

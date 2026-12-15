@@ -141,6 +141,7 @@ describe('fluxo principal (demonstração)', () => {
     expect(router.getPathname()).toBe('/ao-vivo');
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
+    expect(screen.getByTestId('live-gauges')).toBeTruthy();
     expect(screen.getByLabelText(/^Rotação do motor: 850 rpm$/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
     expect(screen.getByRole('button', { name: copy.live.resume })).toBeTruthy();

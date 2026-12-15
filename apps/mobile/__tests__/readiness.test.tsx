@@ -42,6 +42,7 @@ describe('autotestes da central (prontidão)', () => {
     const { readiness } = await resultOf('codigos-apagados');
     await render(<ReadinessCard readiness={readiness} />);
     expect(screen.getByText(copy.readiness.summary(3, 8))).toBeTruthy();
+    expect(screen.getByTestId('readiness-ring')).toBeTruthy();
     expect(screen.getByTestId('readiness-recently-cleared')).toBeTruthy();
     expect(
       screen.getByLabelText(`${copy.readiness.monitors.CATALYST}: ${copy.readiness.incomplete}`),

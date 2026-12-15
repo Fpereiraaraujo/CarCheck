@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { copy } from '@/copy/pt-BR';
+import { useConfirmDestructive } from '@/design-system/confirm';
 import { AppText, Button, Card, Screen } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { compareWithPrevious } from '@/history/compare';
@@ -8,9 +9,9 @@ import { useHistory } from '@/history/HistoryProvider';
 
 import { ResultBody } from '../result/ResultScreen';
 import { useGoBack } from '../shared/navigation';
-import { confirmDestructive } from './HistoryScreen';
 
 export function HistoryDetailScreen() {
+  const confirmDestructive = useConfirmDestructive();
   const router = useRouter();
   const goBack = useGoBack();
   const { id } = useLocalSearchParams<{ id: string }>();

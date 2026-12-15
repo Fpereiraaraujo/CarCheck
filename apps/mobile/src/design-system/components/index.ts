@@ -5,6 +5,7 @@ export { Button } from './Button';
 export { Card } from './Card';
 export { ChoiceChips } from './ChoiceChips';
 export { ErrorState } from './ErrorState';
+export { Gauge, gaugeFraction } from './Gauge';
 export { HeroCard } from './HeroCard';
 export { IconBadge } from './IconBadge';
 export { MetricTile } from './MetricTile';

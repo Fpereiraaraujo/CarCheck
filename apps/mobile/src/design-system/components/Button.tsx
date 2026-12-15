@@ -7,8 +7,8 @@ import { radius, spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 
-/** onPrimary: botão claro para usar sobre o degradê roxo. */
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'onPrimary';
+/** onPrimary: botão claro para usar sobre o degradê roxo. danger: confirmar algo que apaga dados. */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'onPrimary' | 'danger';
 
 export interface ButtonProps {
   label: string;
@@ -31,16 +31,18 @@ export function Button({
   testID,
   icon,
 }: ButtonProps) {
-  const { colors } = useTheme();
+  const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const textColor =
-    variant === 'primary'
-      ? colors.textOnPrimary
-      : variant === 'onPrimary'
-        ? colors.heroEnd
-        : disabled
-          ? colors.textSecondary
-          : colors.accent;
+    variant === 'danger'
+      ? statusPalette.serious.foreground
+      : variant === 'primary'
+        ? colors.textOnPrimary
+        : variant === 'onPrimary'
+          ? colors.heroEnd
+          : disabled
+            ? colors.textSecondary
+            : colors.accent;
   return (
     <ScalePressable
       testID={testID}
@@ -61,6 +63,11 @@ export function Button({
           pressed && { backgroundColor: colors.primarySoft },
         ],
         variant === 'ghost' && pressed && { backgroundColor: colors.surfaceMuted },
+        variant === 'danger' && {
+          borderWidth: 1.5,
+          borderColor: statusPalette.serious.foreground,
+          backgroundColor: pressed ? statusPalette.serious.background : 'transparent',
+        },
         variant === 'onPrimary' && {
           // Branco nos dois temas: o botão fica sobre o degradê roxo.
           backgroundColor: pressed ? '#EAE5FF' : '#FFFFFF',

@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { ConfirmProvider } from '@/design-system/confirm';
 import { ThemeProvider, useTheme } from '@/design-system/theme';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { ObdProvider } from '@/obd/ObdProvider';
@@ -30,7 +31,9 @@ export default function RootLayout() {
     <ThemeProvider {...(appearance === 'system' ? {} : { scheme: appearance })}>
       <ObdProvider>
         <HistoryProvider>
-          <ThemedStack />
+          <ConfirmProvider>
+            <ThemedStack />
+          </ConfirmProvider>
         </HistoryProvider>
       </ObdProvider>
     </ThemeProvider>

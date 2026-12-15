@@ -5,8 +5,17 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ErrorState, Screen, Sparkline } from '@/design-system/components';
-import { formatReading } from '@/design-system/format';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  Gauge,
+  gaugeFraction,
+  Screen,
+  Sparkline,
+} from '@/design-system/components';
+import { formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { radius, spacing, type IconName } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
@@ -28,6 +37,69 @@ const LIVE_ICONS: Record<(typeof LIVE_READINGS)[number], IconName> = {
   THROTTLE_POS: 'trending-up-outline',
   CONTROL_MODULE_VOLTAGE: 'battery-charging-outline',
 };
+
+/** Leituras que viram medidor circular no topo; o resto fica na grade. Faixas só para desenhar. */
+const GAUGES = [
+  { request: 'ENGINE_RPM', min: 0, max: 7000 },
+  { request: 'COOLANT_TEMP', min: 40, max: 120 },
+] as const satisfies readonly {
+  request: (typeof LIVE_READINGS)[number];
+  min: number;
+  max: number;
+}[];
+const GAUGE_REQUESTS: readonly string[] = GAUGES.map((g) => g.request);
+
+function LiveGauge({
+  label,
+  reading,
+  min,
+  max,
+  testID,
+}: {
+  label: string;
+  reading: Reading<number> | undefined;
+  min: number;
+  max: number;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const shown =
+    reading?.status === 'OK'
+      ? { value: reading.value, unit: reading.unit, stale: false }
+      : reading?.status === 'STALE'
+        ? { value: reading.lastValue, unit: reading.unit, stale: true }
+        : null;
+  const text = reading ? formatReading(reading).text : copy.common.notRequested;
+  return (
+    <View style={styles.gaugeCell}>
+      <Gauge
+        fraction={shown ? gaugeFraction(shown.value, min, max) : null}
+        dimmed={shown?.stale ?? false}
+        accessibilityLabel={`${label}: ${text}`}
+        testID={testID}
+      >
+        {shown ? (
+          <>
+            <AppText variant="metric">{formatNumber(shown.value, shown.unit)}</AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {shown.stale
+                ? `${unitLabel(shown.unit)} · ${copy.common.stale}`
+                : unitLabel(shown.unit)}
+            </AppText>
+          </>
+        ) : (
+          <AppText variant="caption" color={colors.textSecondary} style={styles.gaugeEmpty}>
+            {text}
+          </AppText>
+        )}
+      </Gauge>
+      <AppText variant="bodyStrong" style={styles.gaugeLabel} numberOfLines={2}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
 
 function LiveTile({
   icon,
@@ -51,7 +123,12 @@ function LiveTile({
     <View style={styles.tile} accessible accessibilityLabel={`${label}: ${text}`}>
       <View style={styles.tileHead}>
         <Ionicons name={icon} size={20} color={colors.accent} importantForAccessibility="no" />
-        <AppText variant="caption" color={colors.textSecondary} style={styles.flex}>
+        <AppText
+          variant="caption"
+          color={colors.textSecondary}
+          style={styles.tileLabel}
+          numberOfLines={2}
+        >
           {label}
         </AppText>
       </View>
@@ -118,8 +195,22 @@ export function LiveScreen() {
         ) : null}
         {snapshot ? (
           <>
+            <Card glow testID="live-gauges">
+              <View style={styles.gauges}>
+                {GAUGES.map(({ request, min, max }) => (
+                  <LiveGauge
+                    key={request}
+                    label={copy.result.readings[request] ?? request}
+                    reading={snapshot.readings[request]}
+                    min={min}
+                    max={max}
+                    testID={`live-${request}`}
+                  />
+                ))}
+              </View>
+            </Card>
             <View style={styles.grid} testID="live-grid">
-              {LIVE_READINGS.map((request) => (
+              {LIVE_READINGS.filter((r) => !GAUGE_REQUESTS.includes(r)).map((request) => (
                 <LiveTile
                   key={request}
                   icon={LIVE_ICONS[request]}
@@ -180,7 +271,18 @@ const useStyles = makeStyles(({ colors }) => ({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  tileHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  // Duas linhas sempre: rótulo curto e longo deixam o valor na mesma altura nos cartões vizinhos.
+  tileLabel: { flex: 1, minHeight: 38 },
   flex: { flex: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  gauges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-around',
+    gap: spacing.md,
+  },
+  gaugeCell: { alignItems: 'center', gap: spacing.xs, minWidth: 140 },
+  gaugeLabel: { textAlign: 'center', maxWidth: 160 },
+  gaugeEmpty: { textAlign: 'center', maxWidth: 100 },
 }));

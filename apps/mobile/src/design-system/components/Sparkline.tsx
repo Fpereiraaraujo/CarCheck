@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { makeStyles } from '../theme';
 
 const HEIGHT = 28;
+/** Altura mínima; valor constante vira uma linha baixa (não parece barra de progresso cheia). */
 const MIN_BAR = 3;
 
 /**
@@ -37,8 +38,7 @@ export function Sparkline({
             v === null
               ? styles.gap
               : {
-                  height:
-                    span === 0 ? HEIGHT / 2 : MIN_BAR + ((v - min) / span) * (HEIGHT - MIN_BAR),
+                  height: span === 0 ? MIN_BAR : MIN_BAR + ((v - min) / span) * (HEIGHT - MIN_BAR),
                 },
           ]}
         />

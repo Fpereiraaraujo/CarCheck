@@ -11,6 +11,11 @@ const unitSuffix: Record<Unit, string> = {
   none: '',
 };
 
+/** Unidade sozinha, para mostrar abaixo do número (ex.: "rpm", "°C"). */
+export function unitLabel(unit: Unit): string {
+  return unitSuffix[unit].trim();
+}
+
 /** Número no formato brasileiro (vírgula decimal), sem depender de Intl. */
 export function formatNumber(value: number, unit: Unit): string {
   const decimals = unit === 'volt' ? 1 : 0;

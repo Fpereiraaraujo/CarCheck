@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
 import { useTheme } from '@/design-system/theme';
@@ -32,13 +33,21 @@ function tabIcon(active: IconName, idle: IconName) {
 /** Abas principais. Conexão, verificação e resultado abrem por cima, sem as abas. */
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        // Altura explícita: com navegação por 3 botões a barra padrão cortava os rótulos.
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          height: 64 + insets.bottom,
+          paddingTop: 6,
+          paddingBottom: insets.bottom + 6,
+        },
         // lineHeight e respiro embaixo: sem isso a perna do "j" de "Ajuda" era cortada.
         tabBarLabelStyle: {
           fontSize: typography.caption.fontSize - 2,

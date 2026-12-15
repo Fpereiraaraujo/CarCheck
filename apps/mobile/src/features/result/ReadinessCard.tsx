@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Card, StatusBadge } from '@/design-system/components';
+import { AppText, Card, Gauge } from '@/design-system/components';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 
@@ -31,11 +31,22 @@ export function ReadinessCard({
         <AppText>{copy.readiness.noneSupported}</AppText>
       ) : (
         <>
-          <View style={styles.badges}>
-            <StatusBadge
-              tone={view.incomplete === 0 ? 'neutral' : 'info'}
-              label={copy.readiness.summary(view.done, view.total)}
-            />
+          <View style={styles.summary}>
+            <Gauge
+              fraction={view.done / view.total}
+              sweep={360}
+              size={84}
+              stroke={9}
+              color={view.incomplete === 0 ? colors.accent : statusPalette.info.foreground}
+              testID="readiness-ring"
+            >
+              <AppText variant="subtitle" importantForAccessibility="no">
+                {`${view.done}/${view.total}`}
+              </AppText>
+            </Gauge>
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {copy.readiness.summary(view.done, view.total)}
+            </AppText>
           </View>
           {view.recentlyClearedHint ? (
             <View style={styles.hint} testID="readiness-recently-cleared">
@@ -82,7 +93,7 @@ export function ReadinessCard({
 }
 
 const useStyles = makeStyles(({ statusPalette }) => ({
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   hint: {
