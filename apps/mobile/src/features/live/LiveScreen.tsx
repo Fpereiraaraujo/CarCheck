@@ -2,7 +2,7 @@ import { LIVE_READINGS, type Reading } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -54,12 +54,14 @@ function LiveGauge({
   reading,
   min,
   max,
+  size,
   testID,
 }: {
   label: string;
   reading: Reading<number> | undefined;
   min: number;
   max: number;
+  size: number;
   testID: string;
 }) {
   const { colors } = useTheme();
@@ -72,16 +74,19 @@ function LiveGauge({
         : null;
   const text = reading ? formatReading(reading).text : copy.common.notRequested;
   return (
-    <View style={styles.gaugeCell}>
+    <View style={[styles.gaugeCell, { width: size }]}>
       <Gauge
         fraction={shown ? gaugeFraction(shown.value, min, max) : null}
         dimmed={shown?.stale ?? false}
+        size={size}
         accessibilityLabel={`${label}: ${text}`}
         testID={testID}
       >
         {shown ? (
           <>
-            <AppText variant="metric">{formatNumber(shown.value, shown.unit)}</AppText>
+            <AppText variant="metric" numberOfLines={1} adjustsFontSizeToFit>
+              {formatNumber(shown.value, shown.unit)}
+            </AppText>
             <AppText variant="caption" color={colors.textSecondary}>
               {shown.stale
                 ? `${unitLabel(shown.unit)} · ${copy.common.stale}`
@@ -152,6 +157,12 @@ export function LiveScreen() {
   const { state, service } = useObd();
   const { live, connection } = state;
   const connected = connection.step === 'READY';
+  // Dois mostradores lado a lado em qualquer largura (tela e cartão têm 16 de margem cada lado).
+  const { width } = useWindowDimensions();
+  const gaugeSize = Math.max(
+    104,
+    Math.min(148, Math.floor((Math.min(width, 640) - 4 * spacing.md - spacing.md - 2) / 2)),
+  );
 
   useEffect(() => {
     service.startLive();
@@ -204,6 +215,7 @@ export function LiveScreen() {
                     reading={snapshot.readings[request]}
                     min={min}
                     max={max}
+                    size={gaugeSize}
                     testID={`live-${request}`}
                   />
                 ))}
@@ -278,11 +290,10 @@ const useStyles = makeStyles(({ colors }) => ({
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   gauges: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     justifyContent: 'space-around',
     gap: spacing.md,
   },
-  gaugeCell: { alignItems: 'center', gap: spacing.xs, minWidth: 140 },
-  gaugeLabel: { textAlign: 'center', maxWidth: 160 },
+  gaugeCell: { alignItems: 'center', gap: spacing.xs },
+  gaugeLabel: { textAlign: 'center' },
   gaugeEmpty: { textAlign: 'center', maxWidth: 100 },
 }));
