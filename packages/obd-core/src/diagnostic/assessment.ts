@@ -43,16 +43,35 @@ function statusOf(input: AssessmentInput, request: EcuRequestId): QueryStatus {
 }
 
 /**
+ * Muitos carros sem o modo 0A não recusam (7F 0A 11): simplesmente não respondem (NO DATA).
+ * Se, na mesma verificação, os modos 03 e 07 responderam, a comunicação estava funcionando e o
+ * silêncio no 0A é tratado como "não disponível neste carro" (adendo de 17/12 da ADR 0006).
+ * O resultado registra a limitação; nunca diz que não há falhas permanentes.
+ */
+export function permanentSilentlyUnsupported(input: Pick<AssessmentInput, 'queries'>): boolean {
+  const status = (r: EcuRequestId) => input.queries.find((q) => q.request === r)?.status;
+  return (
+    status('PERMANENT_DTCS') === 'NO_DATA' &&
+    status('STORED_DTCS') === 'ANSWERED' &&
+    status('PENDING_DTCS') === 'ANSWERED'
+  );
+}
+
+/**
  * Avalia o resultado em três dimensões independentes (ADR 0006):
  * gravidade (o que foi encontrado), completude (o que foi lido) e execução (como terminou).
  * Ausência de resposta nunca vira ausência de códigos.
  */
 export function assessDiagnostic(input: AssessmentInput): DiagnosticAssessment {
+  const answered = (r: EcuRequestId) => statusOf(input, r) === 'ANSWERED';
+  const silentPermanent = permanentSilentlyUnsupported(input);
   const incomplete = FAULT_QUERIES.filter((q) => input.planned.includes(q))
     .map((request) => ({ request, status: statusOf(input, request) }))
-    .filter(({ request, status }) => !isConcluded(request, status));
+    .filter(
+      ({ request, status }) =>
+        !isConcluded(request, status) && !(request === 'PERMANENT_DTCS' && silentPermanent),
+    );
 
-  const answered = (r: EcuRequestId) => statusOf(input, r) === 'ANSWERED';
   const milOn = input.mil.status === 'OK' && input.mil.value.on;
   const hasCodes = input.dtcs.length > 0;
   const codesAnswered = answered('STORED_DTCS') && answered('PENDING_DTCS');

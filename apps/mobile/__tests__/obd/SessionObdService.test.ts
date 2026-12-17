@@ -1,8 +1,8 @@
-import { CommandPolicy, ObdSession } from '@carcheck/obd-core';
+import { CommandPolicy, ObdSession, type Reading } from '@carcheck/obd-core';
 import { MockTransport, VirtualClock, findScenario, type SimScenario } from '@carcheck/obd-sim';
 
 import type { ObdViewState } from '@/obd/ObdService';
-import { SessionObdService } from '@/obd/SessionObdService';
+import { mergeLiveSnapshot, SessionObdService } from '@/obd/SessionObdService';
 
 /** Sessão real do núcleo sobre o ELM327 simulado, com relógio virtual (sem tempo real). */
 function build(scenarioOrId: string | SimScenario) {
@@ -117,7 +117,45 @@ describe('SessionObdService sobre o simulador', () => {
       expect(h.transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
     });
 
-    it('carro andando: a leitura ao vivo para sozinha', async () => {
+    it('carro andando: pausa, só confere a velocidade e retoma sozinho ao parar', async () => {
+      const base = findScenario('sem-falhas');
+      if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');
+      let speed = 40;
+      const moving: SimScenario = {
+        ...base,
+        id: 'andando',
+        vehicle: {
+          ...base.vehicle,
+          ecus: base.vehicle.ecus.map((e) => ({
+            ...e,
+            values: { ...e.values, 0x0d: () => speed },
+          })),
+        },
+      };
+      const h = build(moving);
+      await connect(h);
+      h.service.startLive();
+      const s = await h.until((st) => st.live.status === 'PAUSED_MOVING');
+      expect(s.live).toMatchObject({ status: 'PAUSED_MOVING', resuming: true });
+      // Pausado: só a velocidade, uma vez por segundo, e nada de rotação.
+      const before = h.transport.writtenLines.length;
+      await h.clock.advance(5000);
+      const paused = h.transport.writtenLines.slice(before);
+      expect(paused.length).toBeGreaterThan(0);
+      expect(paused.length).toBeLessThanOrEqual(6);
+      expect(paused.every((l) => l === '010D')).toBe(true);
+      // Parou: volta a ler sozinho, sem tocar em nada.
+      speed = 0;
+      const back = await h.until((st) => st.live.status === 'RUNNING', 10_000);
+      expect(back.live.status).toBe('RUNNING');
+      const resumedAt = h.transport.writtenLines.length;
+      await h.until(() => h.transport.writtenLines.slice(resumedAt).includes('010C'), 10_000);
+      h.service.stopLive();
+      expect(h.service.getState().live.status).toBe('IDLE');
+      expect(h.transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
+    });
+
+    it('parar durante a pausa encerra a conferência da velocidade', async () => {
       const base = findScenario('sem-falhas');
       if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');
       const moving: SimScenario = {
@@ -131,11 +169,31 @@ describe('SessionObdService sobre o simulador', () => {
       const h = build(moving);
       await connect(h);
       h.service.startLive();
-      const s = await h.until((st) => st.live.status === 'PAUSED_MOVING');
-      expect(s.live.status).toBe('PAUSED_MOVING');
+      await h.until((st) => st.live.status === 'PAUSED_MOVING');
+      h.service.stopLive();
+      expect(h.service.getState().live).toMatchObject({ status: 'PAUSED_MOVING', resuming: false });
       const writes = h.transport.writtenLines.length;
       await h.clock.advance(5000);
-      expect(h.transport.writtenLines.length).toBe(writes);
+      expect(h.transport.writtenLines.length).toBeLessThanOrEqual(writes + 1);
+    });
+
+    it('rodadas curtas: rotação sempre, uma leitura lenta por vez, últimos valores mantidos', async () => {
+      const h = build('sensores-variaveis');
+      await connect(h);
+      h.service.startLive();
+      await h.until((s) => s.live.status === 'RUNNING' && s.live.snapshot !== null);
+      const start = h.transport.writtenLines.length;
+      await h.clock.advance(6000);
+      const lines = h.transport.writtenLines.slice(start);
+      const rpm = lines.filter((l) => l === '010C').length;
+      const coolant = lines.filter((l) => l === '0105').length;
+      expect(rpm).toBeGreaterThan(coolant);
+      const st = h.service.getState();
+      if (st.live.status !== 'RUNNING' || !st.live.snapshot) throw new Error('sem leitura');
+      // Leituras lentas que não vieram na última rodada continuam na tela.
+      expect(st.live.snapshot.readings.COOLANT_TEMP?.status).toBe('OK');
+      expect(st.live.snapshot.readings.ENGINE_RPM?.status).toBe('OK');
+      h.service.stopLive();
     });
 
     it('carro sem velocidade (PID 0D): o ao vivo não roda e não lê rotação (P1-03)', async () => {
@@ -170,5 +228,42 @@ describe('SessionObdService sobre o simulador', () => {
       expect(h.service.getState().diagnostic.status).toBe('IDLE');
       h.service.stopLive();
     });
+  });
+});
+
+describe('mergeLiveSnapshot', () => {
+  const ok = (value: number, at: number): Reading<number> => ({
+    status: 'OK',
+    value,
+    unit: 'rpm',
+    kind: 'MEASURED',
+    at,
+    origin: 'REAL',
+    ecu: '7E8',
+    raw: '',
+  });
+  const noData: Reading<number> = { status: 'NO_DATA', at: 2, origin: 'REAL' };
+  it('mantém o que não veio na rodada e troca o que veio', () => {
+    const a = mergeLiveSnapshot(null, {
+      at: 1,
+      readings: { ENGINE_RPM: ok(800, 1), COOLANT_TEMP: ok(90, 1) },
+    });
+    const b = mergeLiveSnapshot(a, { at: 2, readings: { ENGINE_RPM: ok(900, 2) } });
+    expect(b.at).toBe(2);
+    expect(b.readings.ENGINE_RPM).toMatchObject({ status: 'OK', value: 900 });
+    expect(b.readings.COOLANT_TEMP).toMatchObject({ status: 'OK', value: 90 });
+  });
+  it('falha depois de um valor vira valor antigo (nunca zero)', () => {
+    const a = mergeLiveSnapshot(null, { at: 1, readings: { ENGINE_RPM: ok(800, 1) } });
+    const b = mergeLiveSnapshot(a, {
+      at: 2,
+      readings: { ENGINE_RPM: noData },
+    });
+    expect(b.readings.ENGINE_RPM).toMatchObject({ status: 'STALE', lastValue: 800, lastAt: 1 });
+    const c = mergeLiveSnapshot(b, {
+      at: 3,
+      readings: { ENGINE_RPM: noData },
+    });
+    expect(c.readings.ENGINE_RPM).toMatchObject({ status: 'STALE', lastValue: 800, lastAt: 1 });
   });
 });

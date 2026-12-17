@@ -82,6 +82,19 @@ describe('assessDiagnostic: semântica de cada consulta', () => {
     expect(r.incomplete).toEqual([{ request: 'STORED_DTCS', status: 'UNSUPPORTED' }]);
   });
 
+  it('carro que fica em silêncio no modo 0A (NO DATA), com 03 e 07 respondidos → completa', () => {
+    const r = assessDiagnostic(input({ PERMANENT_DTCS: 'NO_DATA' }));
+    expect(r.completeness).toBe('COMPLETE');
+    expect(r.severity).toBe('NO_CODES_DETECTED');
+    expect(r.incomplete).toEqual([]);
+  });
+
+  it('silêncio no modo 0A sem 07 respondido continua parcial', () => {
+    const r = assessDiagnostic(input({ PENDING_DTCS: 'TIMEOUT', PERMANENT_DTCS: 'NO_DATA' }));
+    expect(r.completeness).toBe('PARTIAL');
+    expect(r.incomplete.map((i) => i.request)).toEqual(['PENDING_DTCS', 'PERMANENT_DTCS']);
+  });
+
   it('resposta inválida em falhas permanentes → parcial, mas sem códigos nos modos 03/07', () => {
     const r = assessDiagnostic(input({ PERMANENT_DTCS: 'INVALID' }));
     expect(r).toMatchObject({ severity: 'NO_CODES_DETECTED', completeness: 'PARTIAL' });

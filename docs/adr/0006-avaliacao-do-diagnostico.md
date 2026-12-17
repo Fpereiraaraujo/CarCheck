@@ -61,3 +61,16 @@ Atualização (15/12/2026): com esse aviso ativo, o topo do resultado repete o a
 informativo (azul) em vez do verde de "Sem códigos de falha". A gravidade registrada continua a
 mesma; só a apresentação deixa de sugerir que está tudo verde num carro que pode ter tido os
 códigos apagados.
+
+## Adendo (17/12/2026): silêncio no modo 0A
+
+No primeiro teste real (Kia Cerato 2011), as falhas confirmadas (03) e pendentes (07) responderam
+sem códigos, mas o modo 0A ficou sem resposta (`NO DATA`) em vez de recusar com `7F 0A 11`. A
+regra original marcava a leitura como "incompleta" e o resumo mostrava "Não lidos", embora os
+códigos tivessem sido lidos.
+
+Regra nova: `NO_DATA` no modo 0A conta como concluída **somente** quando 03 e 07 foram
+`ANSWERED` na mesma verificação (a comunicação estava funcionando). Nesse caso o resultado leva a
+limitação `PERMANENT_DTCS_NO_REPLY`, mostrada ao usuário, e nunca afirma que não há falhas
+permanentes. `TIMEOUT`, `INVALID` e `BUS_ERROR` no 0A continuam deixando a leitura parcial, e o
+silêncio no 0A com 03 ou 07 sem resposta também. Nenhum comando novo.

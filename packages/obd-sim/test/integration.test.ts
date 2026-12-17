@@ -117,9 +117,12 @@ describe('detalhes dos cenários', () => {
     const { result } = await runScenario(findScenario('legado-iso9141'));
     expect(result?.dtcs.map((d) => d.code)).toEqual(['P0171', 'P0420']);
     expect(result?.dtcs[0]?.ecu).toBe('10');
-    expect(result?.assessment.incomplete).toEqual([
-      { request: 'PERMANENT_DTCS', status: 'NO_DATA' },
-    ]);
+    // Sem o modo 0A, a central fica em silêncio: não deixa a leitura incompleta (03 e 07 ok),
+    // mas a limitação aparece no resultado.
+    expect(result?.queries).toContainEqual({ request: 'PERMANENT_DTCS', status: 'NO_DATA' });
+    expect(result?.assessment.incomplete).toEqual([]);
+    expect(result?.assessment.completeness).toBe('COMPLETE');
+    expect(result?.limitations).toContain('PERMANENT_DTCS_NO_REPLY');
   });
 
   it('can-error: a consulta com erro aparece como BUS_ERROR', async () => {

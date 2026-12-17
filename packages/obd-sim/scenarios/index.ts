@@ -266,7 +266,7 @@ export const SCENARIOS: SimScenario[] = [
     id: 'legado-iso9141',
     label: 'Protocolo antigo (ISO 9141)',
     description:
-      'Carro não CAN: códigos em grupos de 3 com preenchimento 0000; modo 0A sem resposta.',
+      'Carro não CAN: códigos em grupos de 3 com preenchimento 0000; modo 0A sem resposta (não deixa a leitura incompleta).',
     adapter: ADAPTER,
     vehicle: {
       reachable: true,
@@ -284,7 +284,7 @@ export const SCENARIOS: SimScenario[] = [
     expected: {
       connection: 'READY',
       severity: 'ATTENTION',
-      completeness: 'PARTIAL',
+      completeness: 'COMPLETE',
       execution: 'COMPLETED',
     },
   },

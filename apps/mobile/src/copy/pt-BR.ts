@@ -12,6 +12,8 @@ import type {
   TroubleCode,
 } from '@carcheck/obd-core';
 
+import type { DashboardLight } from '@/dashboard/dashboardLights';
+
 import { explainDtc, isManufacturerSpecific } from './dtcCatalog';
 
 /**
@@ -98,6 +100,9 @@ export const copy = {
     incomplete: 'Consultas não concluídas',
     readiness: 'Autotestes da central',
     readinessIncomplete: 'Não concluídos',
+    panel: 'Luzes acesas no painel',
+    panelNone: 'nenhuma',
+    panelSource: '(informado por quem usa o app)',
     scope:
       'Leitura genérica OBD2 do motor e emissões. ABS, airbag, câmbio e outros módulos não foram consultados.',
     footer: 'Gerado pelo app CarCheck. Não substitui a avaliação de um mecânico.',
@@ -106,7 +111,8 @@ export const copy = {
   live: {
     title: 'Dados ao vivo',
     open: 'Ver dados ao vivo',
-    intro: 'Use só com o carro parado. Os valores se atualizam algumas vezes por segundo.',
+    intro:
+      'Use só com o carro parado. A rotação e a velocidade atualizam a cada segundo; as outras leituras, a cada poucos segundos.',
     starting: 'Lendo os primeiros valores…',
     stop: 'Parar',
     resume: 'Continuar',
@@ -115,7 +121,18 @@ export const copy = {
     noSpeedBody:
       'O carro não informou a velocidade agora. Os dados ao vivo só funcionam com o carro parado e a velocidade confirmada. Tente de novo; se continuar, este carro não permite o ao vivo.',
     pausedBody:
-      'Os dados ao vivo só funcionam com o carro parado. Não use o celular dirigindo. Pare em local seguro para continuar.',
+      'Os dados ao vivo só funcionam com o carro parado. Não use o celular dirigindo. A leitura volta sozinha quando o carro parar.',
+    pausedManualBody:
+      'Os dados ao vivo só funcionam com o carro parado. Não use o celular dirigindo. Pare em local seguro e toque em Continuar.',
+    lastValues: 'Últimos valores lidos antes da pausa.',
+    chartsTitle: 'Últimos segundos',
+    car: {
+      coolant: 'Temperatura do motor',
+      voltage: 'Tensão',
+      speed: 'Velocidade',
+      throttle: 'Acelerador',
+      load: 'Carga do motor',
+    },
     stoppedBody: 'Leitura parada.',
     notConnected: 'Conecte o scanner para ver os dados ao vivo.',
     connect: 'Conectar o scanner',
@@ -305,6 +322,8 @@ export const copy = {
     findingsTitle: 'O que encontramos',
     tones: { serious: 'Importante', attention: 'Atenção', info: 'Para saber' },
     findings: {
+      panelLight: (title: string) =>
+        `${title} no painel. O scanner não lê esse sistema: peça para uma oficina conferir antes de fechar negócio.`,
       milOn:
         'A luz da injeção está acesa segundo a central. Há uma falha ativa do motor ou das emissões.',
       milUnknown: 'Não foi possível saber se a luz da injeção está acesa.',
@@ -639,6 +658,7 @@ export const copy = {
     devicesHint: 'Toque no seu scanner. Só conectamos no aparelho que você escolher.',
     connectTo: (name: string) => `Conectar a ${name}`,
     lastUsed: (name: string) => `${name} (usado da última vez)`,
+    otherDevices: 'Outros aparelhos pareados',
     progressTitle: 'Conectando',
     steps: {
       found: 'Scanner encontrado',
@@ -785,6 +805,8 @@ export const copy = {
     faultsTitle: 'Códigos de falha',
     faultCode: (code: string) => `Código ${code}`,
     seeDetails: 'Ver detalhes',
+    showDetails: 'Ver detalhes da leitura',
+    hideDetails: 'Esconder detalhes',
     nextStepsTitle: 'Próximos passos',
     readingsTitle: 'Leituras no momento',
     readings: {
@@ -809,7 +831,6 @@ export const copy = {
     milOn: 'Acesa',
     milOff: 'Apagada',
     milUnknown: 'Não informado',
-    noFaultsInList: 'Nenhum código de falha foi encontrado nas consultas que responderam.',
     checkAgain: 'Verificar de novo',
     emptyTitle: 'Nenhuma verificação ainda',
     emptyBody: 'Faça uma verificação para ver o resultado aqui.',
@@ -869,6 +890,75 @@ export const copy = {
     } satisfies Record<ReadinessMonitorId, string>,
   },
 
+  /** Luzes do painel marcadas pela pessoa (o scanner genérico não lê airbag, ABS etc.). */
+  dashboard: {
+    title: 'Luzes do painel',
+    intro:
+      'Com o motor ligado, alguma luz continua acesa no painel? Toque nas que você vê. O scanner lê só motor e emissões: airbag, ABS e outras centrais só você consegue informar.',
+    noneButton: 'Nenhuma luz acesa',
+    noneAnswered: 'Você informou que nenhuma luz estava acesa.',
+    change: 'Mudar resposta',
+    unanswered: 'Ainda não informado',
+    litCount: (n: number) => (n === 1 ? '1 luz acesa' : `${n} luzes acesas`),
+    toggleHint: 'Toque para marcar ou desmarcar como acesa',
+    alertTitle: 'Luz acesa no painel',
+    alertsTitle: (n: number) => (n === 1 ? 'Luz acesa no painel' : `${n} luzes acesas no painel`),
+    heroNote: 'Há luz acesa no painel. Veja o aviso abaixo.',
+    informedByYou: 'Informado por você, não lido pelo scanner.',
+    systemLit: 'Luz acesa (informado por você)',
+    engineMismatch:
+      'A central do motor informou a luz apagada nesta leitura. Se ela continua acesa, pode ser outra luz parecida ou uma falha intermitente: mostre a um mecânico.',
+    short: {
+      AIRBAG: 'Airbag',
+      BRAKE: 'Freio',
+      OIL: 'Óleo',
+      TEMPERATURE: 'Temperatura',
+      BATTERY: 'Bateria',
+      ENGINE: 'Injeção',
+      ABS: 'Freio ABS',
+      STEERING: 'Direção',
+      TIRES: 'Pneus',
+    } satisfies Record<DashboardLight, string>,
+    alerts: {
+      AIRBAG: {
+        title: 'Luz do airbag acesa',
+        body: 'O airbag pode não abrir numa batida. Esta verificação não lê o módulo do airbag, então o motivo não aparece aqui. Leve a uma oficina com scanner de airbag o quanto antes.',
+      },
+      BRAKE: {
+        title: 'Luz do freio acesa',
+        body: 'Confira se o freio de mão está totalmente solto e o nível do fluido de freio. Se a luz continuar acesa, não adie: procure um mecânico.',
+      },
+      OIL: {
+        title: 'Luz do óleo acesa',
+        body: 'Com o motor ligado, indica pressão de óleo baixa. Desligue o motor assim que puder e confira o nível do óleo. Rodar assim pode danificar o motor.',
+      },
+      TEMPERATURE: {
+        title: 'Luz de temperatura acesa',
+        body: 'O motor pode estar superaquecendo. Desligue e espere esfriar antes de conferir o líquido de arrefecimento. Não abra o reservatório com o motor quente.',
+      },
+      BATTERY: {
+        title: 'Luz da bateria acesa',
+        body: 'Com o motor ligado, indica que a bateria não está recebendo carga (alternador ou correia). O carro pode parar quando a bateria acabar: procure um mecânico logo.',
+      },
+      ENGINE: {
+        title: 'Luz de injeção acesa',
+        body: 'Veja os códigos de falha desta tela. Se a luz estiver piscando, evite acelerar e procure ajuda logo.',
+      },
+      ABS: {
+        title: 'Luz do ABS acesa',
+        body: 'O freio comum continua funcionando, mas o ABS, que evita travar as rodas, pode estar desligado. Esta verificação não lê o módulo do ABS: leve a uma oficina com scanner de ABS.',
+      },
+      STEERING: {
+        title: 'Luz da direção acesa',
+        body: 'A direção elétrica pode ficar pesada. Esta verificação não lê esse módulo: procure uma oficina.',
+      },
+      TIRES: {
+        title: 'Luz de pressão dos pneus acesa',
+        body: 'Confira a calibragem dos quatro pneus. Se a luz continuar acesa com os pneus calibrados, procure uma borracharia ou oficina.',
+      },
+    } satisfies Record<DashboardLight, { title: string; body: string }>,
+  },
+
   systems: {
     ABS: 'Freios ABS',
     AIRBAG: 'Airbag',
@@ -879,6 +969,8 @@ export const copy = {
   limitations: {
     GENERIC_OBD_ONLY: 'Lemos só o padrão OBD2 genérico, que cobre motor e emissões.',
     PERMANENT_DTCS_UNSUPPORTED: 'Este carro não informa falhas permanentes.',
+    PERMANENT_DTCS_NO_REPLY:
+      'Este carro não respondeu à consulta de falhas permanentes, o que é comum em carros mais antigos. As falhas confirmadas e pendentes foram lidas normalmente.',
     SOME_READINGS_UNAVAILABLE: 'Algumas leituras não estão disponíveis neste carro.',
   } satisfies Record<LimitationCode, string>,
 

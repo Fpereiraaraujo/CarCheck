@@ -20,6 +20,23 @@ export type LiveRequest = (typeof LIVE_READINGS)[number];
 /** Acima disto (km/h) o carro está andando e o ao vivo para. */
 export const LIVE_MAX_SPEED_KMH = 3;
 
+/**
+ * Rodadas curtas (scanner barato leva ~400 ms por pedido): velocidade, rotação e uma das
+ * leituras lentas, em rodízio. Assim a rotação atualiza a cada ~1 s em vez de ~3 s.
+ */
+export const LIVE_SLOW_READINGS = [
+  'COOLANT_TEMP',
+  'THROTTLE_POS',
+  'ENGINE_LOAD',
+  'CONTROL_MODULE_VOLTAGE',
+] as const satisfies readonly LiveRequest[];
+
+/**
+ * FULL: todas as leituras (primeira rodada). SPEED_ONLY: só a velocidade (para saber quando o
+ * carro parou e retomar sozinho). `{ slow }`: rodada curta com a leitura lenta de índice `slow`.
+ */
+export type LiveRoundPlan = 'FULL' | 'SPEED_ONLY' | { slow: number };
+
 /** A velocidade é lida de novo depois de tantas outras leituras na mesma rodada. */
 export const LIVE_SPEED_RECHECK_EVERY = 2;
 
@@ -51,6 +68,7 @@ type ReadOne =
 export async function readLiveSnapshot(
   ctx: EngineContext,
   token: CancelToken,
+  plan: LiveRoundPlan = 'FULL',
 ): Promise<LiveOutcome> {
   const { clock, origin } = ctx;
   const family = familyFromDescription(ctx.protocolDescription);
@@ -120,10 +138,18 @@ export async function readLiveSnapshot(
   };
 
   const first = await checkSpeed();
-  if (first !== null) return done(first);
+  if (first !== null || plan === 'SPEED_ONLY') return done(first);
+
+  let order: readonly LiveRequest[] = LIVE_READINGS;
+  if (plan !== 'FULL') {
+    // Rotação + a próxima leitura lenta que o carro tem (pula as não suportadas).
+    const slow = LIVE_SLOW_READINGS.filter((r) => ctx.supportedPids.has(PID_OF[r]));
+    const pick = slow.length ? slow[plan.slow % slow.length] : undefined;
+    order = pick ? ['ENGINE_RPM', pick] : ['ENGINE_RPM'];
+  }
 
   let sinceCheck = 0;
-  for (const request of LIVE_READINGS) {
+  for (const request of order) {
     if (request === 'VEHICLE_SPEED') continue;
     if (sinceCheck >= LIVE_SPEED_RECHECK_EVERY) {
       const again = await checkSpeed();

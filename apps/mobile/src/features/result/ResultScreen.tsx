@@ -1,13 +1,16 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { useLights } from '@/dashboard/dashboardLights';
 import {
   AppText,
   Button,
   Card,
+  MetricTile,
   ReadingRow,
   Screen,
   SectionTitle,
@@ -22,13 +25,14 @@ import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
+import { DashboardAlerts, DashboardLightsCard, lightsTone } from '../dashboard/DashboardLights';
 import { attachResult, canAttach, usePurchaseDraft } from '../purchase/purchaseDraft';
 import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
 import { readinessView } from './readinessView';
 import { buildShareText } from './shareText';
-import { systemRows } from './summaryMetrics';
+import { summaryMetrics, systemRows } from './summaryMetrics';
 
 const READING_ORDER = [
   'COOLANT_TEMP',
@@ -41,11 +45,6 @@ const READING_ORDER = [
   'TIME_SINCE_CLEAR',
   'DISTANCE_WITH_MIL',
 ] as const;
-
-function milText(mil: DiagnosticResult['mil']): string {
-  if (mil.status !== 'OK') return copy.result.milUnknown;
-  return mil.value.on ? copy.result.milOn : copy.result.milOff;
-}
 
 function Bullets({ items }: { items: readonly string[] }) {
   const styles = useStyles();
@@ -147,9 +146,18 @@ export function ResultBody({
   const { assessment } = result;
   const severity = copy.severity[assessment.severity];
   const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
+  const lights = useLights(result.id);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const severityTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   // Autotestes recém-zerados: o topo não fica verde (ADR 0006, adendo). A gravidade não muda.
-  const heroTone = recentlyCleared && severityTone === 'ok' ? 'info' : severityTone;
+  const clearedTone = recentlyCleared && severityTone === 'ok' ? 'info' : severityTone;
+  // Luz acesa no painel (informada pela pessoa) também tira o verde do topo; a gravidade
+  // registrada continua a do scanner.
+  const panelTone = lightsTone(lights);
+  const heroTone =
+    panelTone && (clearedTone === 'ok' || clearedTone === 'info' || clearedTone === 'neutral')
+      ? panelTone
+      : clearedTone;
   return (
     <>
       <Appear index={0}>
@@ -187,6 +195,16 @@ export function ResultBody({
                 <AppText style={styles.hintText}>{copy.readiness.recentlyClearedTop}</AppText>
               </View>
             ) : null}
+            {panelTone ? (
+              <AppText
+                variant="bodyStrong"
+                color={statusPalette[panelTone].foreground}
+                style={styles.center}
+                testID="result-panel-note"
+              >
+                {copy.dashboard.heroNote}
+              </AppText>
+            ) : null}
             <AppText color={colors.textSecondary} style={styles.center}>
               {assessmentSummary(assessment)}
             </AppText>
@@ -203,13 +221,58 @@ export function ResultBody({
       </Appear>
 
       <Appear index={1}>
-        <Card testID="systems-status">
-          <SectionTitle icon="layers-outline">{copy.summary.systemsTitle}</SectionTitle>
-          {systemRows(result).map((row) => (
-            <StatusRow key={row.title} title={row.title} status={row.status} tone={row.tone} />
+        <View style={styles.tiles} testID="result-tiles">
+          {summaryMetrics(result).map((m) => (
+            <MetricTile
+              key={m.key}
+              icon={m.icon}
+              label={m.label}
+              value={m.value}
+              tone={m.tone}
+              testID={`result-${m.key}`}
+            />
+          ))}
+        </View>
+      </Appear>
+
+      <DashboardAlerts result={result} />
+
+      {result.dtcs.length > 0 ? (
+        <Card>
+          <SectionTitle icon="warning-outline">{copy.result.faultsTitle}</SectionTitle>
+          {result.dtcs.map((dtc) => (
+            <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
+              <AppText variant="bodyStrong">{copy.result.faultCode(dtc.code)}</AppText>
+              {copy.fault.explain(dtc.code) ? (
+                <AppText>{copy.fault.explain(dtc.code)?.title}</AppText>
+              ) : null}
+              <AppText color={colors.textSecondary}>
+                {copy.fault.heading(copy.dtcSystems[dtc.system])}
+              </AppText>
+              <View style={styles.badges}>
+                {comparison?.newCodes.has(dtc.code) ? (
+                  <StatusBadge tone="info" label={copy.compare.newCode} />
+                ) : null}
+                {dtc.states.map((st) => (
+                  <StatusBadge
+                    key={st}
+                    tone={st === 'PENDING' ? 'info' : 'attention'}
+                    label={copy.dtcStates[st].label}
+                  />
+                ))}
+              </View>
+              <Button
+                label={copy.result.seeDetails}
+                variant="secondary"
+                accessibilityHint={copy.result.faultCode(dtc.code)}
+                onPress={() => onOpenFault(dtc.code)}
+              />
+            </View>
           ))}
         </Card>
-      </Appear>
+      ) : null}
+
+      <DashboardLightsCard resultId={result.id} />
 
       {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
         <Card testID={`completeness-${assessment.completeness}`}>
@@ -238,107 +301,84 @@ export function ResultBody({
 
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
-          {copy.result.faultsTitle}
-        </AppText>
-        <View style={styles.row} accessible>
-          <AppText>{copy.result.milTitle}</AppText>
-          <AppText variant="bodyStrong">{milText(result.mil)}</AppText>
-        </View>
-        {result.dtcs.length === 0 ? (
-          <AppText color={colors.textSecondary}>{copy.result.noFaultsInList}</AppText>
-        ) : (
-          result.dtcs.map((dtc) => (
-            <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
-              <AppText variant="bodyStrong">{copy.result.faultCode(dtc.code)}</AppText>
-              {copy.fault.explain(dtc.code) ? (
-                <AppText>{copy.fault.explain(dtc.code)?.title}</AppText>
-              ) : null}
-              <AppText color={colors.textSecondary}>
-                {copy.fault.heading(copy.dtcSystems[dtc.system])}
-              </AppText>
-              <View style={styles.badges}>
-                {comparison?.newCodes.has(dtc.code) ? (
-                  <StatusBadge tone="info" label={copy.compare.newCode} />
-                ) : null}
-                {dtc.states.map((st) => (
-                  <StatusBadge
-                    key={st}
-                    tone={st === 'PENDING' ? 'info' : 'attention'}
-                    label={copy.dtcStates[st].label}
-                  />
-                ))}
-              </View>
-              <Button
-                label={copy.result.seeDetails}
-                variant="secondary"
-                accessibilityHint={copy.result.faultCode(dtc.code)}
-                onPress={() => onOpenFault(dtc.code)}
-              />
-            </View>
-          ))
-        )}
-      </Card>
-
-      {comparison ? (
-        <Card testID="comparison">
-          <AppText variant="subtitle" accessibilityRole="header">
-            {copy.compare.title(formatDateTime(comparison.previous.result.finishedAt))}
-          </AppText>
-          {comparison.newCodes.size === 0 && comparison.missingCodes.length === 0 ? (
-            <AppText>
-              {result.dtcs.length === 0 ? copy.compare.noneBoth : copy.compare.noChange}
-            </AppText>
-          ) : null}
-          {comparison.newCodes.size > 0 ? (
-            <AppText>{copy.compare.newCount(comparison.newCodes.size)}</AppText>
-          ) : null}
-          {comparison.missingCodes.length > 0 ? (
-            <>
-              <AppText>{copy.compare.missing(comparison.missingCodes.join(', '))}</AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {copy.compare.missingNote}
-              </AppText>
-            </>
-          ) : null}
-        </Card>
-      ) : null}
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
           {copy.result.nextStepsTitle}
         </AppText>
         <Bullets items={nextStepsFor(assessment, result.dtcs.length)} />
       </Card>
 
-      <ReadinessCard readiness={result.readiness} />
+      <Button
+        label={detailsOpen ? copy.result.hideDetails : copy.result.showDetails}
+        variant="ghost"
+        icon={detailsOpen ? 'chevron-up-outline' : 'chevron-down-outline'}
+        onPress={() => setDetailsOpen((v) => !v)}
+        testID="result-details-toggle"
+      />
 
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.result.readingsTitle}
-        </AppText>
-        {READING_ORDER.map((request) => {
-          const reading = result.readings[request];
-          const label = copy.result.readings[request];
-          return reading && label ? (
-            <ReadingRow key={request} label={label} reading={reading} />
-          ) : null;
-        })}
-        <ReadingRow label={copy.result.batteryVoltage} reading={result.batteryVoltage} />
-      </Card>
+      {detailsOpen ? (
+        <>
+          <Card testID="systems-status">
+            <SectionTitle icon="layers-outline">{copy.summary.systemsTitle}</SectionTitle>
+            {systemRows(result, lights).map((row) => (
+              <StatusRow key={row.title} title={row.title} status={row.status} tone={row.tone} />
+            ))}
+          </Card>
 
-      {result.limitations.length > 0 ? (
-        <Card>
-          <AppText variant="subtitle" accessibilityRole="header">
-            {copy.result.limitationsTitle}
-          </AppText>
-          <Bullets items={result.limitations.map((l) => copy.limitations[l])} />
-        </Card>
+          {comparison ? (
+            <Card testID="comparison">
+              <AppText variant="subtitle" accessibilityRole="header">
+                {copy.compare.title(formatDateTime(comparison.previous.result.finishedAt))}
+              </AppText>
+              {comparison.newCodes.size === 0 && comparison.missingCodes.length === 0 ? (
+                <AppText>
+                  {result.dtcs.length === 0 ? copy.compare.noneBoth : copy.compare.noChange}
+                </AppText>
+              ) : null}
+              {comparison.newCodes.size > 0 ? (
+                <AppText>{copy.compare.newCount(comparison.newCodes.size)}</AppText>
+              ) : null}
+              {comparison.missingCodes.length > 0 ? (
+                <>
+                  <AppText>{copy.compare.missing(comparison.missingCodes.join(', '))}</AppText>
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {copy.compare.missingNote}
+                  </AppText>
+                </>
+              ) : null}
+            </Card>
+          ) : null}
+
+          <ReadinessCard readiness={result.readiness} />
+
+          <Card>
+            <AppText variant="subtitle" accessibilityRole="header">
+              {copy.result.readingsTitle}
+            </AppText>
+            {READING_ORDER.map((request) => {
+              const reading = result.readings[request];
+              const label = copy.result.readings[request];
+              return reading && label ? (
+                <ReadingRow key={request} label={label} reading={reading} />
+              ) : null;
+            })}
+            <ReadingRow label={copy.result.batteryVoltage} reading={result.batteryVoltage} />
+          </Card>
+
+          {result.limitations.length > 0 ? (
+            <Card>
+              <AppText variant="subtitle" accessibilityRole="header">
+                {copy.result.limitationsTitle}
+              </AppText>
+              <Bullets items={result.limitations.map((l) => copy.limitations[l])} />
+            </Card>
+          ) : null}
+        </>
       ) : null}
+
       <Button
         label={copy.share.button}
         variant="secondary"
         icon="share-social-outline"
-        onPress={() => void Share.share({ message: buildShareText(result) })}
+        onPress={() => void Share.share({ message: buildShareText(result, lights) })}
         testID="share-result"
       />
     </>
@@ -351,6 +391,7 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
   bullet: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   dtc: {
     gap: spacing.sm,
     paddingTop: spacing.md,

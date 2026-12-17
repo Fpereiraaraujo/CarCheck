@@ -27,6 +27,33 @@ describe('dados ao vivo', () => {
     assertAllWritesAllowed(transport.writtenLines);
   });
 
+  it('rodada SPEED_ONLY lê só a velocidade', async () => {
+    const { clock, transport, session } = await ready('sem-falhas');
+    const before = transport.writtenLines.length;
+    const out = await clock.drive(session.readLive(new CancelToken(), 'SPEED_ONLY'));
+    expect(out?.stop).toBeNull();
+    expect(transport.writtenLines.slice(before)).toEqual(['010D']);
+    expect(Object.keys(out?.snapshot.readings ?? {})).toEqual(['VEHICLE_SPEED']);
+  });
+
+  it('rodada curta: velocidade, rotação e uma leitura lenta em rodízio', async () => {
+    const { clock, transport, session } = await ready('sem-falhas');
+    const seen: string[][] = [];
+    for (let slow = 0; slow < 5; slow++) {
+      const before = transport.writtenLines.length;
+      const out = await clock.drive(session.readLive(new CancelToken(), { slow }));
+      expect(out?.stop).toBeNull();
+      const sent = transport.writtenLines.slice(before);
+      expect(sent.slice(0, 2)).toEqual(['010D', '010C']);
+      expect(sent).toHaveLength(3);
+      seen.push(sent);
+    }
+    // Volta ao começo depois da última leitura lenta suportada.
+    expect(seen[4]).toEqual(seen[0]);
+    expect(new Set(seen.map((s) => s[2])).size).toBeGreaterThan(1);
+    assertAllWritesAllowed(transport.writtenLines);
+  });
+
   it('cenário sem-velocidade: para antes de ler qualquer outro PID', async () => {
     const { clock, transport, session } = await ready('sem-velocidade');
     const before = transport.writtenLines.length;

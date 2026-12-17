@@ -1,5 +1,7 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 
+import type { LightsAnswer } from '@/dashboard/dashboardLights';
+
 import { copy } from '@/copy/pt-BR';
 import { formatReading } from '@/design-system/format';
 import type { IconName, StatusTone } from '@/design-system/tokens';
@@ -79,7 +81,10 @@ export interface SystemRow {
  * "Status dos sistemas" do resultado. O motor mostra o que foi lido; os módulos que o app não
  * consulta aparecem um por um como "não consultado", para ninguém achar que foram verificados.
  */
-export function systemRows(result: DiagnosticResult): SystemRow[] {
+export function systemRows(
+  result: DiagnosticResult,
+  lights: LightsAnswer | null = null,
+): SystemRow[] {
   const [codes, mil, readiness] = summaryMetrics(result) as [
     SummaryMetric,
     SummaryMetric,
@@ -96,10 +101,18 @@ export function systemRows(result: DiagnosticResult): SystemRow[] {
     { title: copy.summary.engine, status: engineStatus, tone: codes.tone },
     { title: copy.summary.mil, status: mil.value, tone: mil.tone },
     { title: copy.readiness.title, status: readiness.value, tone: readiness.tone },
-    ...result.systemsNotQueried.map((s) => ({
-      title: copy.systems[s.system],
-      status: copy.summary.notQueried,
-      tone: 'neutral' as const,
-    })),
+    ...result.systemsNotQueried.map((s): SystemRow => {
+      // O scanner não lê airbag nem ABS, mas a pessoa pode ter marcado a luz acesa no painel.
+      const lit =
+        (s.system === 'AIRBAG' && lights?.lights.includes('AIRBAG')) ||
+        (s.system === 'ABS' && lights?.lights.includes('ABS'));
+      return lit
+        ? {
+            title: copy.systems[s.system],
+            status: copy.dashboard.systemLit,
+            tone: s.system === 'AIRBAG' ? 'serious' : 'attention',
+          }
+        : { title: copy.systems[s.system], status: copy.summary.notQueried, tone: 'neutral' };
+    }),
   ];
 }

@@ -1,6 +1,7 @@
 import type { DataOrigin, DiagnosticResult, TroubleCode } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
+import { SERIOUS_LIGHTS, type LightsAnswer } from '@/dashboard/dashboardLights';
 import { formatReading } from '@/design-system/format';
 
 import { readinessView, type ReadinessView } from '../result/readinessView';
@@ -111,8 +112,17 @@ export function buildPurchaseReport(
   result: DiagnosticResult,
   car: InspectedCar,
   answers: Partial<Record<PurchaseCheckId, CheckAnswer>>,
+  lights: LightsAnswer | null = null,
 ): PurchaseReport {
   const findings: Finding[] = [];
+  // Luzes do painel marcadas pelo comprador: o scanner genérico não lê airbag, ABS etc.
+  for (const light of lights?.lights ?? []) {
+    findings.push({
+      tone: SERIOUS_LIGHTS.has(light) ? 'serious' : 'attention',
+      source: 'BUYER',
+      text: copy.purchase.findings.panelLight(copy.dashboard.alerts[light].title),
+    });
+  }
   const mil = result.mil;
   const milOn = mil.status === 'OK' && mil.value.on;
   const milOff = mil.status === 'OK' && !mil.value.on;

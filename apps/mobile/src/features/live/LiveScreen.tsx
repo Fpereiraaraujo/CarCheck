@@ -5,22 +5,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import {
-  AppText,
-  Button,
-  Card,
-  ErrorState,
-  Gauge,
-  gaugeFraction,
-  Screen,
-  Sparkline,
-} from '@/design-system/components';
-import { formatNumber, formatReading, unitLabel } from '@/design-system/format';
+import { AppText, Button, Card, ErrorState, Screen, Sparkline } from '@/design-system/components';
+import { formatReading } from '@/design-system/format';
 import { radius, spacing, type IconName } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
+import { CarLiveView } from './CarLiveView';
 import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -37,74 +29,6 @@ const LIVE_ICONS: Record<(typeof LIVE_READINGS)[number], IconName> = {
   THROTTLE_POS: 'trending-up-outline',
   CONTROL_MODULE_VOLTAGE: 'battery-charging-outline',
 };
-
-/** Leituras que viram medidor circular no topo; o resto fica na grade. Faixas só para desenhar. */
-const GAUGES = [
-  { request: 'ENGINE_RPM', min: 0, max: 7000 },
-  { request: 'COOLANT_TEMP', min: 40, max: 120 },
-] as const satisfies readonly {
-  request: (typeof LIVE_READINGS)[number];
-  min: number;
-  max: number;
-}[];
-const GAUGE_REQUESTS: readonly string[] = GAUGES.map((g) => g.request);
-
-function LiveGauge({
-  label,
-  reading,
-  min,
-  max,
-  size,
-  testID,
-}: {
-  label: string;
-  reading: Reading<number> | undefined;
-  min: number;
-  max: number;
-  size: number;
-  testID: string;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  const shown =
-    reading?.status === 'OK'
-      ? { value: reading.value, unit: reading.unit, stale: false }
-      : reading?.status === 'STALE'
-        ? { value: reading.lastValue, unit: reading.unit, stale: true }
-        : null;
-  const text = reading ? formatReading(reading).text : copy.common.notRequested;
-  return (
-    <View style={[styles.gaugeCell, { width: size }]}>
-      <Gauge
-        fraction={shown ? gaugeFraction(shown.value, min, max) : null}
-        dimmed={shown?.stale ?? false}
-        size={size}
-        accessibilityLabel={`${label}: ${text}`}
-        testID={testID}
-      >
-        {shown ? (
-          <>
-            <AppText variant="metric" numberOfLines={1} adjustsFontSizeToFit>
-              {formatNumber(shown.value, shown.unit)}
-            </AppText>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {shown.stale
-                ? `${unitLabel(shown.unit)} · ${copy.common.stale}`
-                : unitLabel(shown.unit)}
-            </AppText>
-          </>
-        ) : (
-          <AppText variant="caption" color={colors.textSecondary} style={styles.gaugeEmpty}>
-            {text}
-          </AppText>
-        )}
-      </Gauge>
-      <AppText variant="bodyStrong" style={styles.gaugeLabel} numberOfLines={2}>
-        {label}
-      </AppText>
-    </View>
-  );
-}
 
 function LiveTile({
   icon,
@@ -157,12 +81,9 @@ export function LiveScreen() {
   const { state, service } = useObd();
   const { live, connection } = state;
   const connected = connection.step === 'READY';
-  // Dois mostradores lado a lado em qualquer largura (tela e cartão têm 16 de margem cada lado).
+  // Desenho do carro na largura útil do cartão (tela e cartão têm 16 de margem cada lado).
   const { width } = useWindowDimensions();
-  const gaugeSize = Math.max(
-    104,
-    Math.min(148, Math.floor((Math.min(width, 640) - 4 * spacing.md - spacing.md - 2) / 2)),
-  );
+  const carWidth = Math.max(260, Math.min(380, Math.floor(Math.min(width, 640) - 4 * spacing.md)));
 
   useEffect(() => {
     service.startLive();
@@ -219,35 +140,35 @@ export function LiveScreen() {
             >
               {copy.live.pausedTitle}
             </AppText>
-            <AppText>{copy.live.pausedBody}</AppText>
+            <AppText>{live.resuming ? copy.live.pausedBody : copy.live.pausedManualBody}</AppText>
+            {snapshot ? (
+              <AppText variant="caption" color={colors.textSecondary}>
+                {copy.live.lastValues}
+              </AppText>
+            ) : null}
           </Card>
         ) : null}
         {snapshot ? (
           <>
             <Card glow testID="live-gauges">
-              <View style={styles.gauges}>
-                {GAUGES.map(({ request, min, max }) => (
-                  <LiveGauge
-                    key={request}
-                    label={copy.result.readings[request] ?? request}
-                    reading={snapshot.readings[request]}
-                    min={min}
-                    max={max}
-                    size={gaugeSize}
-                    testID={`live-${request}`}
-                  />
-                ))}
-              </View>
+              <CarLiveView
+                snapshot={snapshot}
+                width={carWidth}
+                dimmed={live.status !== 'RUNNING'}
+              />
             </Card>
+            <AppText variant="subtitle" accessibilityRole="header">
+              {copy.live.chartsTitle}
+            </AppText>
             <View style={styles.grid} testID="live-grid">
-              {LIVE_READINGS.filter((r) => !GAUGE_REQUESTS.includes(r)).map((request) => (
+              {LIVE_READINGS.map((request) => (
                 <LiveTile
                   key={request}
                   icon={LIVE_ICONS[request]}
                   label={copy.result.readings[request] ?? request}
                   reading={snapshot.readings[request]}
                   trend={history.series[request] ?? []}
-                  testID={`live-${request}`}
+                  testID={`live-tile-${request}`}
                 />
               ))}
             </View>
@@ -274,7 +195,8 @@ export function LiveScreen() {
   }
 
   const footer =
-    connected && live.status === 'RUNNING' ? (
+    connected &&
+    (live.status === 'RUNNING' || (live.status === 'PAUSED_MOVING' && live.resuming)) ? (
       <Button label={copy.live.stop} variant="secondary" onPress={() => service.stopLive()} />
     ) : connected && live.status !== 'FAILED' ? (
       <Button label={copy.live.resume} onPress={() => service.startLive()} />
@@ -312,12 +234,4 @@ const useStyles = makeStyles(({ colors }) => ({
   tileLabel: { flex: 1, minHeight: 38 },
   flex: { flex: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  gauges: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    gap: spacing.md,
-  },
-  gaugeCell: { alignItems: 'center', gap: spacing.xs },
-  gaugeLabel: { textAlign: 'center' },
-  gaugeEmpty: { textAlign: 'center', maxWidth: 100 },
 }));

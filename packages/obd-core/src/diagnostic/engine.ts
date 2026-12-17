@@ -23,7 +23,7 @@ import type {
 } from '../model/types';
 import { CommandPolicy } from '../policy/commands';
 import type { CancelToken, Clock } from '../transport/types';
-import { assessDiagnostic } from './assessment';
+import { assessDiagnostic, permanentSilentlyUnsupported } from './assessment';
 
 export const RULES_VERSION = 'm4-2';
 
@@ -264,6 +264,7 @@ export async function runDiagnostic(
     if (request in PID_SPECS) readings[request] = { status: 'NOT_REQUESTED', at: null, origin };
   }
 
+  if (permanentSilentlyUnsupported({ queries })) limitations.push('PERMANENT_DTCS_NO_REPLY');
   if (Object.values(readings).some((r) => r && r.status !== 'OK' && r.status !== 'NOT_REQUESTED')) {
     limitations.push('SOME_READINGS_UNAVAILABLE');
   }

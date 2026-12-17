@@ -49,6 +49,31 @@ export function lastScannerId(): string | null {
   }
 }
 
+/**
+ * Nomes comuns de scanners OBD2 (ELM327 e marcas conhecidas). Só ordena a lista: qualquer
+ * aparelho continua podendo ser escolhido, e nada é conectado sem o toque da pessoa.
+ */
+const SCANNER_NAME =
+  /obd|elm\s?327|\belm\b|v-?link|vgate|icar|konnwei|veepeak|obdlink|kiwi|thinkcar|carista|\bscan/i;
+
+export function looksLikeScanner(name: string): boolean {
+  return SCANNER_NAME.test(name);
+}
+
+/**
+ * Separa os prováveis scanners dos outros aparelhos pareados (fones, controles, relógios).
+ * Sem nenhum provável scanner, todos ficam numa lista só.
+ */
+export function splitDevices<T extends { id: string; name: string }>(
+  devices: readonly T[],
+  lastId: string | null,
+): { scanners: T[]; others: T[] } {
+  const ordered = orderDevices(devices, lastId);
+  const scanners = ordered.filter((d) => d.id === lastId || looksLikeScanner(d.name));
+  if (scanners.length === 0) return { scanners: ordered, others: [] };
+  return { scanners, others: ordered.filter((d) => !scanners.includes(d)) };
+}
+
 /** O último scanner usado vem primeiro; a ordem dos outros não muda. */
 export function orderDevices<T extends { id: string }>(
   devices: readonly T[],
@@ -164,6 +189,20 @@ export function ConnectionScreen() {
     );
     footer = <Button label={copy.common.cancel} variant="secondary" onPress={cancel} />;
   } else if (connection.step === 'DEVICE_FOUND' && !connecting) {
+    const lastId = lastScannerId();
+    const groups = splitDevices(connection.devices, lastId);
+    const deviceButton = (device: { id: string; name: string }, variant: 'secondary' | 'ghost') => (
+      <Button
+        key={device.id}
+        label={device.id === lastId ? copy.connection.lastUsed(device.name) : device.name}
+        variant={variant}
+        accessibilityHint={copy.connection.connectTo(device.name)}
+        onPress={() => {
+          setConnecting(true);
+          service.connect(device.id);
+        }}
+      />
+    );
     body = (
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
@@ -171,23 +210,16 @@ export function ConnectionScreen() {
         </AppText>
         <AppText color={colors.textSecondary}>{copy.connection.devicesHint}</AppText>
         <View style={styles.devices}>
-          {orderDevices(connection.devices, lastScannerId()).map((device, index) => (
-            <Button
-              key={device.id}
-              label={
-                index === 0 && device.id === lastScannerId()
-                  ? copy.connection.lastUsed(device.name)
-                  : device.name
-              }
-              variant="secondary"
-              accessibilityHint={copy.connection.connectTo(device.name)}
-              onPress={() => {
-                setConnecting(true);
-                service.connect(device.id);
-              }}
-            />
-          ))}
+          {groups.scanners.map((device) => deviceButton(device, 'secondary'))}
         </View>
+        {groups.others.length > 0 ? (
+          <View style={styles.devices} testID="other-devices">
+            <AppText variant="label" color={colors.textSecondary} accessibilityRole="header">
+              {copy.connection.otherDevices}
+            </AppText>
+            {groups.others.map((device) => deviceButton(device, 'ghost'))}
+          </View>
+        ) : null}
       </Card>
     );
     footer = <Button label={copy.common.cancel} variant="ghost" onPress={cancel} />;

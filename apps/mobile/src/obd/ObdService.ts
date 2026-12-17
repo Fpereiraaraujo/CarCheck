@@ -17,7 +17,8 @@ import type {
 export type LiveState =
   | { status: 'IDLE' }
   | { status: 'RUNNING'; snapshot: LiveSnapshot | null }
-  | { status: 'PAUSED_MOVING'; snapshot: LiveSnapshot }
+  /** `resuming`: o app segue olhando só a velocidade e volta sozinho quando o carro parar. */
+  | { status: 'PAUSED_MOVING'; snapshot: LiveSnapshot; resuming: boolean }
   | { status: 'PAUSED_NO_SPEED'; snapshot: LiveSnapshot }
   | { status: 'FAILED'; code: ConnectionErrorCode };
 

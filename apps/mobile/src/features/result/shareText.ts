@@ -1,6 +1,7 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
+import { sortBySeriousness, type LightsAnswer } from '@/dashboard/dashboardLights';
 import { formatDateTime, formatReading } from '@/design-system/format';
 
 import { assessmentBadges, assessmentSummary } from './assessmentView';
@@ -18,7 +19,10 @@ const READINGS = [
  * Texto do resultado para mandar ao mecânico (WhatsApp, e-mail...). Só o que foi lido:
  * sem VIN, placa, localização ou nome. Dado simulado é avisado na primeira linha útil.
  */
-export function buildShareText(result: DiagnosticResult): string {
+export function buildShareText(
+  result: DiagnosticResult,
+  lights: LightsAnswer | null = null,
+): string {
   const { assessment } = result;
   const lines: string[] = [copy.share.heading(formatDateTime(result.finishedAt))];
   if (result.origin !== 'REAL') lines.push(copy.share.simulated);
@@ -40,6 +44,18 @@ export function buildShareText(result: DiagnosticResult): string {
         : copy.result.milUnknown
     }`,
   );
+
+  if (lights) {
+    lines.push(
+      `${copy.share.panel}: ${
+        lights.lights.length === 0
+          ? copy.share.panelNone
+          : sortBySeriousness(lights.lights)
+              .map((l) => copy.dashboard.short[l])
+              .join(', ')
+      } ${copy.share.panelSource}`,
+    );
+  }
 
   lines.push('', `${copy.share.codes}:`);
   if (result.dtcs.length === 0) lines.push(copy.share.noCodes);

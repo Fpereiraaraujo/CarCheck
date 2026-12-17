@@ -4,6 +4,9 @@ import {
   type Clock,
   type ConversationRecorder,
   type DeviceCandidate,
+  type LiveRoundPlan,
+  type LiveSnapshot,
+  type Reading,
   type Trace,
   type ConnectionState,
   type ObdSession,
@@ -14,7 +17,44 @@ import type { ObdService, ObdServiceMode, ObdViewState } from './ObdService';
 import { systemClock } from './systemClock';
 
 /** Intervalo entre rodadas de dados ao vivo. */
-export const LIVE_INTERVAL_MS = 300;
+export const LIVE_INTERVAL_MS = 100;
+/** Com o carro andando: de quanto em quanto tempo olhar a velocidade para retomar. */
+export const LIVE_PAUSED_POLL_MS = 1000;
+/** Quantas leituras seguidas com o carro parado antes de retomar sozinho. */
+export const LIVE_RESUME_AFTER_STOPPED = 2;
+
+/**
+ * Junta a rodada nova com a anterior: rodadas curtas não leem tudo, então o que não veio
+ * agora continua com o último valor. Leitura que falhou agora, mas tinha valor, vira STALE
+ * (mostrada apagada, com a hora), nunca zero.
+ */
+export function mergeLiveSnapshot(prev: LiveSnapshot | null, next: LiveSnapshot): LiveSnapshot {
+  const readings: LiveSnapshot['readings'] = { ...prev?.readings };
+  for (const [key, reading] of Object.entries(next.readings) as [
+    keyof LiveSnapshot['readings'],
+    Reading<number>,
+  ][]) {
+    const before = readings[key];
+    if (
+      reading.status !== 'OK' &&
+      reading.status !== 'UNSUPPORTED' &&
+      before &&
+      (before.status === 'OK' || before.status === 'STALE')
+    ) {
+      readings[key] =
+        before.status === 'OK'
+          ? {
+              status: 'STALE',
+              lastValue: before.value,
+              unit: before.unit,
+              lastAt: before.at,
+              origin: before.origin,
+            }
+          : before;
+    } else readings[key] = reading;
+  }
+  return { at: next.at, readings };
+}
 
 export interface SessionObdServiceOptions {
   clock?: Clock;
@@ -138,6 +178,8 @@ export class SessionObdService implements ObdService {
     this.liveToken?.cancel();
     this.liveToken = null;
     if (this.state.live.status === 'RUNNING') this.update({ live: { status: 'IDLE' } });
+    else if (this.state.live.status === 'PAUSED_MOVING')
+      this.update({ live: { ...this.state.live, resuming: false } });
   }
 
   cancel(): void {
@@ -174,36 +216,65 @@ export class SessionObdService implements ObdService {
   }
 
   private async liveLoop(token: CancelToken): Promise<void> {
+    let round = 0;
+    let current: LiveSnapshot | null = null;
+    let paused = false;
+    let calm = 0;
     while (!token.cancelled) {
-      const out = await this.session.readLive(token);
+      const plan: LiveRoundPlan = paused
+        ? 'SPEED_ONLY'
+        : round === 0
+          ? 'FULL'
+          : { slow: round - 1 };
+      const out = await this.session.readLive(token, plan);
       if (token.cancelled || !out) break;
       if (out.stop === 'CONNECTION_LOST') {
         this.update({ live: { status: 'FAILED', code: 'CONNECTION_LOST' } });
         return;
       }
-      // A regra de parada (velocidade primeiro, conferida na rodada) fica no núcleo.
-      if (out.stop === 'MOVING' || out.stop === 'SPEED_UNAVAILABLE') {
+      current = mergeLiveSnapshot(current, out.snapshot);
+      // Sem velocidade não dá para confirmar que o carro está parado: para de vez.
+      if (out.stop === 'SPEED_UNAVAILABLE') {
         token.cancel();
-        this.update({
-          live: {
-            status: out.stop === 'MOVING' ? 'PAUSED_MOVING' : 'PAUSED_NO_SPEED',
-            snapshot: out.snapshot,
-          },
-        });
+        this.update({ live: { status: 'PAUSED_NO_SPEED', snapshot: current } });
         return;
       }
-      this.update({ live: { status: 'RUNNING', snapshot: out.snapshot } });
-      await new Promise<void>((resolve) => {
-        const cancelTimer = this.clock.schedule(LIVE_INTERVAL_MS, resolve);
-        token.onCancel(() => {
-          cancelTimer();
-          resolve();
-        });
+      // A regra de parada (velocidade primeiro, conferida na rodada) fica no núcleo. Andando,
+      // só a velocidade segue sendo lida, para retomar sozinho quando o carro parar.
+      if (out.stop === 'MOVING') {
+        paused = true;
+        calm = 0;
+      } else if (paused && ++calm >= LIVE_RESUME_AFTER_STOPPED) {
+        // Parou de novo: retoma com uma rodada completa na próxima volta.
+        paused = false;
+        round = 0;
+        this.update({ live: { status: 'RUNNING', snapshot: current } });
+        await this.wait(token, LIVE_INTERVAL_MS);
+        continue;
+      }
+      if (paused) {
+        this.update({ live: { status: 'PAUSED_MOVING', snapshot: current, resuming: true } });
+        await this.wait(token, LIVE_PAUSED_POLL_MS);
+        continue;
+      }
+      if (out.stop === null) round++;
+      this.update({ live: { status: 'RUNNING', snapshot: current } });
+      await this.wait(token, LIVE_INTERVAL_MS);
+    }
+    if (this.liveToken !== token) return;
+    if (this.state.live.status === 'RUNNING') this.update({ live: { status: 'IDLE' } });
+    else if (this.state.live.status === 'PAUSED_MOVING')
+      this.update({ live: { ...this.state.live, resuming: false } });
+  }
+
+  private wait(token: CancelToken, ms: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const cancelTimer = this.clock.schedule(ms, resolve);
+      token.onCancel(() => {
+        cancelTimer();
+        resolve();
       });
-    }
-    if (this.liveToken === token && this.state.live.status === 'RUNNING') {
-      this.update({ live: { status: 'IDLE' } });
-    }
+    });
   }
 
   private update(patch: Partial<ObdViewState> & { connection?: ConnectionState }): void {

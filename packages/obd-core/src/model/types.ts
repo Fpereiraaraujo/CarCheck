@@ -224,7 +224,10 @@ export interface DiagnosticAssessment {
  * queda) não fica aqui: está em `assessment.incomplete` e `assessment.execution`.
  */
 export type LimitationCode =
-  'GENERIC_OBD_ONLY' | 'PERMANENT_DTCS_UNSUPPORTED' | 'SOME_READINGS_UNAVAILABLE';
+  | 'GENERIC_OBD_ONLY'
+  | 'PERMANENT_DTCS_UNSUPPORTED'
+  | 'PERMANENT_DTCS_NO_REPLY'
+  | 'SOME_READINGS_UNAVAILABLE';
 
 export type NotQueriedSystem = 'ABS' | 'AIRBAG' | 'TRANSMISSION' | 'BODY';
 

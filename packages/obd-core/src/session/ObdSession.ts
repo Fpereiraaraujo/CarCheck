@@ -3,7 +3,7 @@ import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { CommandQueue } from '../elm327/queue';
 import { runDiagnostic, type EngineOutcome } from '../diagnostic/engine';
-import { readLiveSnapshot, type LiveOutcome } from '../diagnostic/live';
+import { readLiveSnapshot, type LiveOutcome, type LiveRoundPlan } from '../diagnostic/live';
 import type {
   AdapterProfile,
   ConnectionErrorCode,
@@ -187,7 +187,7 @@ export class ObdSession {
   }
 
   /** Uma rodada de dados ao vivo. Null se não estiver pronto ou se outra leitura estiver em curso. */
-  async readLive(token: CancelToken): Promise<LiveOutcome | null> {
+  async readLive(token: CancelToken, plan: LiveRoundPlan = 'FULL'): Promise<LiveOutcome | null> {
     if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
     this.busy = true;
     try {
@@ -199,6 +199,7 @@ export class ObdSession {
           ...this.ready,
         },
         token,
+        plan,
       );
       if (outcome.stop === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
       return outcome;

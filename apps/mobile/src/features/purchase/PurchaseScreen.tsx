@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { useLights } from '@/dashboard/dashboardLights';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import {
   AppText,
@@ -90,6 +91,7 @@ export function PurchaseScreen() {
   };
 
   const usable = draft.resultId ? (entries.find((e) => e.id === draft.resultId) ?? null) : null;
+  const lights = useLights(usable?.id ?? '');
   // Verificação pedida pelo roteiro que ainda não foi ligada (ex.: voltou pelo Início).
   const latest = entries[0] ?? null;
   const pending =
@@ -100,7 +102,7 @@ export function PurchaseScreen() {
     draft.year.trim() && car.year === null ? copy.vehicle.badYear(MIN_YEAR, nowYear + 1) : null;
   const odometerError = parseOdometer(draft.odometer) === 'INVALID' ? p.badOdometer : null;
 
-  const report = usable ? buildPurchaseReport(usable.result, car, draft.answers) : null;
+  const report = usable ? buildPurchaseReport(usable.result, car, draft.answers, lights) : null;
 
   const runCheck = () => {
     saveDraft({ ...draft, checkRequestedAt: Date.now() });

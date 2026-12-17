@@ -89,6 +89,11 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     expect(screen.getByText(copy.severity.NO_CODES_DETECTED.title)).toBeTruthy();
     expect(screen.queryByTestId(/^completeness-/)).toBeNull();
+    // Resumo visual no topo; leituras ficam nos detalhes, recolhidos.
+    expect(screen.getByTestId('result-tiles')).toBeTruthy();
+    expect(screen.getByTestId('dashboard-lights')).toBeTruthy();
+    expect(screen.queryByText('92 °C')).toBeNull();
+    await fireEvent.press(screen.getByTestId('result-details-toggle'));
     expect(screen.getByText('92 °C')).toBeTruthy();
 
     // A verificação foi guardada no histórico, marcada como simulada.
@@ -142,12 +147,12 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
     expect(screen.getByTestId('live-gauges')).toBeTruthy();
-    expect(screen.getByLabelText(/^Rotação do motor: 850 rpm$/)).toBeTruthy();
+    expect(screen.getAllByLabelText(/^Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
     expect(screen.getByRole('button', { name: copy.live.resume })).toBeTruthy();
     // Parar congela a última leitura em vez de limpar a tela.
     expect(screen.getByTestId('live-frozen')).toBeTruthy();
-    expect(screen.getByLabelText(/^Rotação do motor: 850 rpm$/)).toBeTruthy();
+    expect(screen.getAllByLabelText(/^Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
   });
 
   it('depois de verificar, o scanner continua conectado e "Verificar de novo" começa direto', async () => {
