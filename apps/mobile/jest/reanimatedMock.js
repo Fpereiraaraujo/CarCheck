@@ -12,7 +12,16 @@ module.exports = (() => {
     { get: (target, key) => (key === 'then' ? undefined : () => builder) },
   );
   const identity = (v) => v;
-  const Animated = { View, createAnimatedComponent: identity };
+  const { createElement, forwardRef } = require('react');
+  // Componente animado: as props animadas viram props comuns (estado final).
+  const createAnimatedComponent = (Component) => {
+    const AnimatedComponent = forwardRef(({ animatedProps, ...rest }, ref) =>
+      createElement(Component, { ...rest, ...(animatedProps || {}), ref }),
+    );
+    AnimatedComponent.displayName = 'AnimatedMock';
+    return AnimatedComponent;
+  };
+  const Animated = { View, createAnimatedComponent };
   return {
     __esModule: true,
     default: Animated,
@@ -26,6 +35,7 @@ module.exports = (() => {
       return { get: () => value, set: (v) => (value = v) };
     },
     useAnimatedStyle: (fn) => fn(),
+    useAnimatedProps: (fn) => fn(),
     useReducedMotion: () => false,
     withTiming: identity,
     withSpring: identity,
