@@ -1,18 +1,39 @@
-import { LIVE_READINGS, type Reading } from '@carcheck/obd-core';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
+import { LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ErrorState, Screen, Sparkline } from '@/design-system/components';
-import { formatReading } from '@/design-system/format';
-import { radius, spacing, type IconName } from '@/design-system/tokens';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorState,
+  Screen,
+  SegmentedTabs,
+  Sparkline,
+  StatusPill,
+} from '@/design-system/components';
+import { formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
+import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
+import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
-import { CarLiveView } from './CarLiveView';
 import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
+import { Tachometer } from './Tachometer';
+
+type Mode = 'ESSENTIAL' | 'SPORT' | 'ADVANCED';
+type Category = 'ALL' | 'ENGINE' | 'ELECTRIC';
+const MODES: Mode[] = ['ESSENTIAL', 'SPORT', 'ADVANCED'];
+const CATEGORY_OF: Record<LiveRequest, Exclude<Category, 'ALL'>> = {
+  ENGINE_RPM: 'ENGINE',
+  VEHICLE_SPEED: 'ENGINE',
+  COOLANT_TEMP: 'ENGINE',
+  ENGINE_LOAD: 'ENGINE',
+  THROTTLE_POS: 'ENGINE',
+  CONTROL_MODULE_VOLTAGE: 'ELECTRIC',
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const clockTime = (ms: number) => {
@@ -20,167 +41,332 @@ const clockTime = (ms: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
-const LIVE_ICONS: Record<(typeof LIVE_READINGS)[number], IconName> = {
-  ENGINE_RPM: 'sync-outline',
-  VEHICLE_SPEED: 'speedometer-outline',
-  COOLANT_TEMP: 'thermometer-outline',
-  ENGINE_LOAD: 'barbell-outline',
-  THROTTLE_POS: 'trending-up-outline',
-  CONTROL_MODULE_VOLTAGE: 'battery-charging-outline',
-};
+/** Leituras de rotação por segundo, medidas pelos horários das últimas leituras recebidas. */
+export function measuredRate(times: readonly number[]): number | null {
+  if (times.length < 3) return null;
+  const first = times[0];
+  const last = times.at(-1);
+  if (first === undefined || last === undefined || last <= first) return null;
+  return ((times.length - 1) * 1000) / (last - first);
+}
 
-function LiveTile({
-  icon,
-  label,
+/** Valor da leitura para mostrar: atual ou antigo (marcado). Sem valor: null. */
+function shown(r: Reading<number> | undefined) {
+  if (r?.status === 'OK') return { value: r.value, unit: r.unit, stale: false };
+  if (r?.status === 'STALE') return { value: r.lastValue, unit: r.unit, stale: true };
+  return null;
+}
+
+function MetricCard({
+  request,
   reading,
   trend,
-  testID,
+  wide = false,
 }: {
-  icon: IconName;
-  label: string;
+  request: LiveRequest;
   reading: Reading<number> | undefined;
   trend: readonly (number | null)[];
-  testID: string;
+  wide?: boolean;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const { text, available } = reading
-    ? formatReading(reading)
-    : { text: copy.common.notRequested, available: false };
+  const label = copy.live.tiles[request];
+  const v = shown(reading);
+  const text = reading ? formatReading(reading).text : copy.common.notRequested;
   return (
-    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${text}`}>
-      <View style={styles.tileHead}>
-        <Ionicons name={icon} size={20} color={colors.accent} importantForAccessibility="no" />
-        <AppText
-          variant="caption"
-          color={colors.textSecondary}
-          style={styles.tileLabel}
-          numberOfLines={2}
-        >
-          {label}
-        </AppText>
-      </View>
-      <AppText
-        variant={available ? 'title' : 'body'}
-        color={available ? colors.text : colors.textSecondary}
-      >
-        {text}
+    <View
+      style={[styles.tile, wide && styles.wide, v?.stale && styles.stale]}
+      accessible
+      accessibilityLabel={`${copy.result.readings[request] ?? label}: ${text}`}
+      testID={`live-tile-${request}`}
+    >
+      <AppText variant="label" color={colors.textSecondary} numberOfLines={1}>
+        {label}
       </AppText>
-      <Sparkline values={trend} testID={`${testID}-trend`} />
+      {v ? (
+        <View style={styles.valueRow}>
+          <AppText variant="metric">{formatNumber(v.value, v.unit)}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {unitLabel(v.unit)}
+          </AppText>
+        </View>
+      ) : (
+        <View style={styles.valueRow}>
+          <AppText variant="metric" color={colors.textSecondary}>
+            —
+          </AppText>
+          <AppText variant="caption" color={colors.textSecondary} style={styles.flex}>
+            {reading?.status === 'UNSUPPORTED' ? copy.live.unsupported : text}
+          </AppText>
+        </View>
+      )}
+      <Sparkline values={trend} color={colors.telemetry} testID={`live-tile-${request}-trend`} />
     </View>
   );
 }
 
-/** Leituras do motor em tempo real, só com o carro parado. Valor ausente nunca vira zero. */
+/**
+ * CarCheck Live (guia visual de 17/12): conta-giros com escala, grade de indicadores e três
+ * modos. Só com o carro parado; a leitura começa ao abrir a aba e para ao sair dela.
+ * Valor ausente nunca vira zero; valor antigo aparece apagado e marcado.
+ */
 export function LiveScreen() {
-  const { colors, statusPalette } = useTheme();
+  const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
+  const vehicle = useVehicle();
   const { live, connection } = state;
   const connected = connection.step === 'READY';
-  // Desenho do carro na largura útil do cartão (tela e cartão têm 16 de margem cada lado).
   const { width } = useWindowDimensions();
-  const carWidth = Math.max(260, Math.min(320, Math.floor(Math.min(width, 640) - 6 * spacing.md)));
+  const [mode, setMode] = useState<Mode>('ESSENTIAL');
+  const [category, setCategory] = useState<Category>('ALL');
+  const [selected, setSelected] = useState<LiveRequest>('ENGINE_RPM');
 
-  useEffect(() => {
-    service.startLive();
-    return () => service.stopLive();
-  }, [service]);
+  // Aba: lê só enquanto está na tela (sair da aba para a leitura e libera o scanner).
+  useFocusEffect(
+    useCallback(() => {
+      service.startLive();
+      return () => service.stopLive();
+    }, [service]),
+  );
 
   const current =
-    // Sem velocidade a rodada para no começo: não há leituras para mostrar.
     live.status === 'RUNNING' || live.status === 'PAUSED_MOVING' ? live.snapshot : null;
-  // Ao tocar em Parar, a última leitura fica congelada na tela, com a hora dela.
   const [frozen, setFrozen] = useState(current);
   if (current && current !== frozen) setFrozen(current);
   const stopped = live.status === 'IDLE';
   const snapshot = current ?? (stopped ? frozen : null);
 
-  // Histórico curto para os mini-gráficos, atualizado durante a renderização quando chega
-  // leitura nova (padrão do React para estado derivado de props).
   const [history, setHistory] = useState(EMPTY_LIVE_HISTORY);
+  const [rpmTimes, setRpmTimes] = useState<number[]>([]);
   if (snapshot && snapshot.at !== history.at) {
     setHistory(appendLiveSample(history, snapshot, LIVE_READINGS));
+    const rpm = snapshot.readings.ENGINE_RPM;
+    if (rpm?.status === 'OK' && rpm.at !== rpmTimes.at(-1)) {
+      setRpmTimes([...rpmTimes, rpm.at].slice(-10));
+    }
   }
+
+  const running = live.status === 'RUNNING';
+  const paused = live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED';
+  const headerPill: { tone: StatusTone; label: string } = !connected
+    ? { tone: 'neutral', label: copy.live.statusOffline }
+    : running
+      ? { tone: 'ok', label: copy.live.statusLive }
+      : paused
+        ? { tone: 'attention', label: copy.live.statusPaused }
+        : { tone: 'neutral', label: copy.live.statusStopped };
+
+  const tachSize = Math.min(280, Math.floor(Math.min(width, 640) - 6 * spacing.md));
+  const rpm = snapshot?.readings.ENGINE_RPM;
+  const rpmShown = shown(rpm);
+  const rpmText = rpm ? formatReading(rpm).text : copy.common.notRequested;
+  const supported = snapshot
+    ? LIVE_READINGS.filter((r) => {
+        const s = snapshot.readings[r]?.status;
+        return s !== undefined && s !== 'UNSUPPORTED';
+      }).length
+    : 0;
+  const rate = running ? measuredRate(rpmTimes) : null;
+
+  const tach = (size: number) => (
+    <Card testID="live-gauges">
+      <Tachometer
+        value={rpmShown?.value ?? null}
+        size={size}
+        valueText={rpmShown ? formatNumber(rpmShown.value, rpmShown.unit) : '—'}
+        unitText={rpmShown ? unitLabel(rpmShown.unit) : rpmText}
+        caption={copy.live.rpmCaption}
+        footnote={copy.live.rpmScale}
+        stale={!running || (rpmShown?.stale ?? false)}
+        accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
+        testID="live-ENGINE_RPM"
+      />
+    </Card>
+  );
+  const card = (r: LiveRequest, wide = false) =>
+    snapshot ? (
+      <MetricCard
+        key={r}
+        request={r}
+        reading={snapshot.readings[r]}
+        trend={history.series[r] ?? []}
+        wide={wide}
+      />
+    ) : null;
 
   let body;
   if (live.status === 'FAILED') {
-    body = <ErrorState situation={live.code} onAction={() => router.replace('/conexao')} />;
-  } else if (!connected && live.status !== 'PAUSED_MOVING' && live.status !== 'PAUSED_NO_SPEED') {
+    body = <ErrorState situation={live.code} onAction={() => router.push('/conexao')} />;
+  } else if (!connected && !paused) {
     body = (
       <Card>
         <AppText>{copy.live.notConnected}</AppText>
-        <Button label={copy.live.connect} onPress={() => router.replace('/conexao')} />
+        <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
       </Card>
     );
   } else {
     body = (
       <>
         {live.status === 'PAUSED_NO_SPEED' ? (
-          <Card testID="live-no-speed">
-            <AppText
-              variant="subtitle"
-              accessibilityRole="header"
-              color={statusPalette.attention.foreground}
-            >
+          <Card testID="live-no-speed" style={styles.warn}>
+            <AppText variant="subtitle" accessibilityRole="header" color={colors.text}>
               {copy.live.noSpeedTitle}
             </AppText>
             <AppText>{copy.live.noSpeedBody}</AppText>
           </Card>
         ) : null}
         {live.status === 'PAUSED_MOVING' ? (
-          <Card testID="live-paused">
-            <AppText
-              variant="subtitle"
-              accessibilityRole="header"
-              color={statusPalette.attention.foreground}
-            >
+          <Card testID="live-paused" style={styles.warn}>
+            <AppText variant="subtitle" accessibilityRole="header">
               {copy.live.pausedTitle}
             </AppText>
             <AppText>{live.resuming ? copy.live.pausedBody : copy.live.pausedManualBody}</AppText>
             {snapshot ? (
               <AppText variant="caption" color={colors.textSecondary}>
-                {copy.live.lastValues}
+                {`${copy.live.lastValid} · ${clockTime(snapshot.at)}`}
               </AppText>
             ) : null}
           </Card>
         ) : null}
+        <SegmentedTabs
+          label={copy.live.modesLabel}
+          options={MODES.map((m) => ({ value: m, label: copy.live.modes[m] }))}
+          value={mode}
+          onChange={setMode}
+          testID="live-modes"
+        />
         {snapshot ? (
           <>
-            <Card glow testID="live-gauges">
-              <CarLiveView
-                snapshot={snapshot}
-                width={carWidth}
-                dimmed={live.status !== 'RUNNING'}
-              />
-            </Card>
-            <AppText variant="subtitle" accessibilityRole="header">
-              {copy.live.chartsTitle}
-            </AppText>
-            <View style={styles.grid} testID="live-grid">
-              {LIVE_READINGS.map((request) => (
-                <LiveTile
-                  key={request}
-                  icon={LIVE_ICONS[request]}
-                  label={copy.result.readings[request] ?? request}
-                  reading={snapshot.readings[request]}
-                  trend={history.series[request] ?? []}
-                  testID={`live-tile-${request}`}
+            {mode === 'ESSENTIAL' ? (
+              <>
+                {tach(tachSize)}
+                <View style={styles.grid} testID="live-grid">
+                  {(
+                    [
+                      'COOLANT_TEMP',
+                      'VEHICLE_SPEED',
+                      'ENGINE_LOAD',
+                      'CONTROL_MODULE_VOLTAGE',
+                    ] as const
+                  ).map((r) => card(r))}
+                </View>
+              </>
+            ) : null}
+            {mode === 'SPORT' ? (
+              <>
+                {tach(Math.min(tachSize + 20, 300))}
+                <View style={styles.grid} testID="live-grid">
+                  {card('VEHICLE_SPEED', true)}
+                  {(
+                    [
+                      'ENGINE_LOAD',
+                      'THROTTLE_POS',
+                      'COOLANT_TEMP',
+                      'CONTROL_MODULE_VOLTAGE',
+                    ] as const
+                  ).map((r) => card(r))}
+                </View>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {copy.live.sportNote}
+                </AppText>
+              </>
+            ) : null}
+            {mode === 'ADVANCED' ? (
+              <>
+                <SegmentedTabs
+                  label={copy.live.categories.ALL}
+                  options={(['ALL', 'ENGINE', 'ELECTRIC'] as const).map((c) => ({
+                    value: c,
+                    label: copy.live.categories[c],
+                  }))}
+                  value={category}
+                  onChange={setCategory}
+                  testID="live-categories"
                 />
-              ))}
+                <Card testID="live-chart">
+                  <View style={styles.chartHead}>
+                    <AppText variant="bodyStrong">{copy.live.tiles[selected]}</AppText>
+                    <AppText variant="subtitle" color={colors.telemetry}>
+                      {snapshot.readings[selected]
+                        ? formatReading(snapshot.readings[selected]).text
+                        : copy.common.notRequested}
+                    </AppText>
+                  </View>
+                  <Sparkline
+                    values={history.series[selected] ?? []}
+                    color={colors.telemetry}
+                    height={120}
+                  />
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {copy.live.chartHint}
+                  </AppText>
+                </Card>
+                <Card testID="live-grid">
+                  {LIVE_READINGS.filter(
+                    (r) => category === 'ALL' || CATEGORY_OF[r] === category,
+                  ).map((r) => {
+                    const reading = snapshot.readings[r];
+                    const f = reading ? formatReading(reading) : null;
+                    const at =
+                      reading?.status === 'OK'
+                        ? clockTime(reading.at)
+                        : reading?.status === 'STALE'
+                          ? clockTime(reading.lastAt)
+                          : null;
+                    return (
+                      <Pressable
+                        key={r}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${copy.result.readings[r] ?? r}: ${f?.text ?? copy.common.notRequested}`}
+                        onPress={() => setSelected(r)}
+                        style={[styles.sensorRow, r === selected && styles.sensorSelected]}
+                        testID={`live-row-${r}`}
+                      >
+                        <View style={styles.flex}>
+                          <AppText variant="bodyStrong">{copy.live.tiles[r]}</AppText>
+                          <AppText variant="caption" color={colors.textSecondary}>
+                            {at ? `${copy.live.source} · ${at}` : copy.live.source}
+                          </AppText>
+                        </View>
+                        <AppText
+                          variant="bodyStrong"
+                          color={f?.available ? colors.telemetry : colors.textSecondary}
+                        >
+                          {reading?.status === 'UNSUPPORTED'
+                            ? '—'
+                            : (f?.text ?? copy.common.notRequested)}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </Card>
+              </>
+            ) : null}
+            <View style={styles.freshness}>
+              <AppText
+                variant="caption"
+                color={running ? colors.telemetry : colors.textSecondary}
+                testID={stopped ? 'live-frozen' : undefined}
+              >
+                {stopped
+                  ? copy.live.frozenAt(clockTime(snapshot.at))
+                  : running
+                    ? `● ${copy.live.updatedAt(clockTime(snapshot.at))}`
+                    : `${copy.live.lastValid} · ${clockTime(snapshot.at)}`}
+              </AppText>
+              <AppText variant="caption" color={colors.accent}>
+                {copy.live.sensorsCount(supported)}
+              </AppText>
             </View>
-            <AppText
-              variant="caption"
-              color={colors.textSecondary}
-              testID={stopped ? 'live-frozen' : undefined}
-            >
-              {stopped
-                ? copy.live.frozenAt(clockTime(snapshot.at))
-                : copy.live.updatedAt(clockTime(snapshot.at))}
-            </AppText>
+            {rate !== null ? (
+              <AppText variant="caption" color={colors.textSecondary} testID="live-rate">
+                {copy.live.rate(rate.toFixed(1).replace('.', ','))}
+              </AppText>
+            ) : null}
           </>
-        ) : live.status === 'RUNNING' ? (
+        ) : running ? (
           <View style={styles.loading}>
             <ActivityIndicator color={colors.accent} />
             <AppText color={colors.textSecondary}>{copy.live.starting}</AppText>
@@ -193,33 +379,42 @@ export function LiveScreen() {
   }
 
   const footer =
-    connected &&
-    (live.status === 'RUNNING' || (live.status === 'PAUSED_MOVING' && live.resuming)) ? (
+    connected && (running || (live.status === 'PAUSED_MOVING' && live.resuming)) ? (
       <Button label={copy.live.stop} variant="secondary" onPress={() => service.stopLive()} />
     ) : connected && live.status !== 'FAILED' ? (
       <Button label={copy.live.resume} onPress={() => service.startLive()} />
     ) : undefined;
 
   return (
-    <Screen
-      title={copy.live.title}
-      origin={state.origin}
-      inTabs
-      footer={footer}
-      testID="live-screen"
-    >
-      <AppText color={colors.textSecondary}>{copy.live.intro}</AppText>
+    <Screen origin={state.origin} inTabs footer={footer} testID="live-screen">
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <AppText variant="title" accessibilityRole="header">
+            {copy.live.screenTitle}
+          </AppText>
+          {vehicle ? (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {vehicleName(vehicle)}
+            </AppText>
+          ) : null}
+        </View>
+        <StatusPill tone={headerPill.tone} label={headerPill.label} testID="live-status" />
+      </View>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {copy.live.intro}
+      </AppText>
       {body}
     </Screen>
   );
 }
 
-const useStyles = makeStyles(({ colors }) => ({
+const useStyles = makeStyles(({ colors, statusPalette }) => ({
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: {
     flexGrow: 1,
     flexBasis: '45%',
-    minHeight: 96,
+    minHeight: 110,
     gap: spacing.xs,
     padding: spacing.md,
     borderRadius: radius.md,
@@ -227,9 +422,26 @@ const useStyles = makeStyles(({ colors }) => ({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  tileHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
-  // Duas linhas sempre: rótulo curto e longo deixam o valor na mesma altura nos cartões vizinhos.
-  tileLabel: { flex: 1, minHeight: 38 },
+  wide: { flexBasis: '100%' },
+  stale: { opacity: 0.55 },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
   flex: { flex: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  warn: {
+    borderColor: statusPalette.attention.foreground,
+    backgroundColor: statusPalette.attention.background,
+  },
+  freshness: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  sensorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    borderRadius: radius.sm,
+  },
+  sensorSelected: { backgroundColor: colors.primarySoft },
 }));

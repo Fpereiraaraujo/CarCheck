@@ -15,6 +15,7 @@ export { ProgressBar } from './ProgressBar';
 export { ReadingRow } from './ReadingRow';
 export { Screen } from './Screen';
 export { SectionTitle } from './SectionTitle';
+export { SegmentedTabs } from './SegmentedTabs';
 export { SimulatedDataBanner } from './SimulatedDataBanner';
 export { Sparkline } from './Sparkline';
 export { StatusBadge } from './StatusBadge';

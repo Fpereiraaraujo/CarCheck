@@ -14,7 +14,11 @@ interface Point {
 }
 
 /** Trechos contínuos: um ciclo sem valor quebra a linha (ausência nunca vira zero). */
-function segments(values: readonly (number | null)[], width: number): Point[][] {
+function segments(
+  values: readonly (number | null)[],
+  width: number,
+  chartHeight: number,
+): Point[][] {
   const present = values.filter((v): v is number => v !== null);
   const min = Math.min(...present);
   const max = Math.max(...present);
@@ -30,7 +34,7 @@ function segments(values: readonly (number | null)[], width: number): Point[][] 
     }
     // Valor constante: linha no meio da faixa, não colada no fundo nem no topo.
     const t = span === 0 ? 0.5 : (v - min) / span;
-    current.push({ x: PAD + i * step, y: PAD + (1 - t) * (HEIGHT - 2 * PAD) });
+    current.push({ x: PAD + i * step, y: PAD + (1 - t) * (chartHeight - 2 * PAD) });
   });
   if (current.length) out.push(current);
   return out;
@@ -46,51 +50,58 @@ const line = (pts: Point[]) =>
 export function Sparkline({
   values,
   testID,
+  color,
+  height = HEIGHT,
 }: {
   values: readonly (number | null)[];
   testID?: string;
+  /** Cor da linha (padrão: roxo claro). */
+  color?: string;
+  height?: number;
 }) {
   const { colors } = useTheme();
+  const stroke = color ?? colors.accent;
+  const gradientId = `spark-fill-${stroke.replace(/[^a-zA-Z0-9]/g, '')}`;
   const [width, setWidth] = useState(0);
   const present = values.filter((v): v is number => v !== null);
   if (present.length < 2) return null;
-  const parts = width > 0 ? segments(values, width) : [];
+  const parts = width > 0 ? segments(values, width, height) : [];
   const last = parts.at(-1)?.at(-1);
   return (
     <View
-      style={{ height: HEIGHT }}
+      style={{ height }}
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       testID={testID}
     >
       {width > 0 ? (
-        <Svg width={width} height={HEIGHT}>
+        <Svg width={width} height={height}>
           <Defs>
-            <LinearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.accent} stopOpacity={0.35} />
-              <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={stroke} stopOpacity={0.35} />
+              <Stop offset="1" stopColor={stroke} stopOpacity={0} />
             </LinearGradient>
           </Defs>
           {parts.map((pts, i) => {
             const first = pts[0];
             const end = pts.at(-1);
             if (!first || !end) return null;
-            const area = `${line(pts)} L${end.x.toFixed(1)} ${HEIGHT} L${first.x.toFixed(1)} ${HEIGHT} Z`;
-            return <Path key={`a${i}`} d={area} fill="url(#spark-fill)" stroke="none" />;
+            const area = `${line(pts)} L${end.x.toFixed(1)} ${height} L${first.x.toFixed(1)} ${height} Z`;
+            return <Path key={`a${i}`} d={area} fill={`url(#${gradientId})`} stroke="none" />;
           })}
           {parts.map((pts, i) => (
             <Path
               key={`l${i}`}
               d={line(pts)}
               fill="none"
-              stroke={colors.accent}
+              stroke={stroke}
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           ))}
-          {last ? <Circle cx={last.x} cy={last.y} r={3.5} fill={colors.accent} /> : null}
+          {last ? <Circle cx={last.x} cy={last.y} r={3.5} fill={stroke} /> : null}
         </Svg>
       ) : null}
     </View>

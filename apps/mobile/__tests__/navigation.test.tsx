@@ -156,6 +156,15 @@ describe('fluxo principal (demonstração)', () => {
     // Parar congela a última leitura em vez de limpar a tela.
     expect(screen.getByTestId('live-frozen')).toBeTruthy();
     expect(screen.getAllByLabelText(/^Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
+    // Modos do guia visual: Esportivo e Avançado com os mesmos sensores (nenhum comando novo).
+    await fireEvent.press(screen.getByTestId('live-modes-SPORT'));
+    expect(screen.getByTestId('live-tile-THROTTLE_POS')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('live-modes-ADVANCED'));
+    expect(screen.getByTestId('live-chart')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('live-row-COOLANT_TEMP'));
+    await fireEvent.press(screen.getByTestId('live-categories-ELECTRIC'));
+    expect(screen.queryByTestId('live-row-ENGINE_RPM')).toBeNull();
+    expect(screen.getByTestId('live-row-CONTROL_MODULE_VOLTAGE')).toBeTruthy();
   });
 
   it('depois de verificar, o scanner continua conectado e "Verificar de novo" começa direto', async () => {
