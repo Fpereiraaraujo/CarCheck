@@ -10,16 +10,16 @@ import {
   AppText,
   Button,
   Card,
-  MetricTile,
+  NavRow,
   ReadingRow,
   Screen,
   SectionTitle,
+  SegmentedTabs,
   StatusBadge,
-  StatusRow,
 } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { Appear, PopIn } from '@/design-system/motion';
-import { radius, spacing } from '@/design-system/tokens';
+import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
@@ -31,7 +31,7 @@ import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentV
 import { ReadinessCard } from './ReadinessCard';
 import { readinessView } from './readinessView';
 import { buildShareText } from './shareText';
-import { summaryMetrics, systemRows } from './summaryMetrics';
+import { summaryMetrics, systemRows, type SummaryMetric } from './summaryMetrics';
 
 const READING_ORDER = [
   'COOLANT_TEMP',
@@ -130,6 +130,42 @@ export function ResultScreen() {
   );
 }
 
+type ResultTab = 'SUMMARY' | 'TECH' | 'REPORT';
+const RESULT_TABS: ResultTab[] = ['SUMMARY', 'TECH', 'REPORT'];
+
+/** Linha de cobertura: o que foi lido, de onde, e o estado em texto colorido (nunca só cor). */
+function CoverageRow({
+  title,
+  hint,
+  status,
+  tone,
+}: {
+  title: string;
+  hint: string;
+  status: string;
+  tone: StatusTone;
+}) {
+  const { colors, statusPalette } = useTheme();
+  const styles = useStyles();
+  return (
+    <View style={styles.coverRow} accessible accessibilityLabel={`${title}: ${status}`}>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {hint}
+        </AppText>
+      </View>
+      <AppText
+        variant="label"
+        color={tone === 'neutral' ? colors.textSecondary : statusPalette[tone].foreground}
+        style={styles.coverStatus}
+      >
+        {status}
+      </AppText>
+    </View>
+  );
+}
+
 /** Conteúdo do resultado, usado na tela de resultado e no detalhe do histórico. */
 export function ResultBody({
   result,
@@ -142,11 +178,12 @@ export function ResultBody({
 }) {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
+  const router = useRouter();
   const { assessment } = result;
   const severity = copy.severity[assessment.severity];
   const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
   const lights = useLights(result.id);
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [tab, setTab] = useState<ResultTab>('SUMMARY');
   const severityTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   // Autotestes recém-zerados: o topo não fica verde (ADR 0006, adendo). A gravidade não muda.
   const clearedTone = recentlyCleared && severityTone === 'ok' ? 'info' : severityTone;
@@ -157,176 +194,229 @@ export function ResultBody({
     panelTone && (clearedTone === 'ok' || clearedTone === 'info' || clearedTone === 'neutral')
       ? panelTone
       : clearedTone;
+  const hero = statusPalette[heroTone];
+  const [codes, mil, readiness, battery] = summaryMetrics(result) as [
+    SummaryMetric,
+    SummaryMetric,
+    SummaryMetric,
+    SummaryMetric,
+  ];
+  const rows = systemRows(result, lights);
+  const outside = rows.slice(3);
+  const r = copy.result;
+
   return (
     <>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {r.readAt(formatDateTime(result.finishedAt))}
+      </AppText>
+      <SegmentedTabs
+        label={r.tabsLabel}
+        options={RESULT_TABS.map((t) => ({ value: t, label: r.tabs[t] }))}
+        value={tab}
+        onChange={setTab}
+        testID="result-tab"
+      />
+
       <Appear index={0}>
-        <Card glow testID={`severity-${assessment.severity}`}>
-          <View style={styles.hero}>
+        <View
+          style={[styles.hero, { borderColor: hero.foreground, backgroundColor: hero.background }]}
+          testID={`severity-${assessment.severity}`}
+        >
+          <View style={styles.heroHead}>
             <PopIn>
-              <View
-                style={[
-                  styles.heroIcon,
-                  {
-                    backgroundColor: statusPalette[heroTone].background,
-                    boxShadow: `0 0 28px ${statusPalette[heroTone].foreground}55`,
-                  },
-                ]}
-              >
+              <View style={[styles.heroIcon, { borderColor: hero.foreground }]}>
                 <Ionicons
-                  name={statusPalette[heroTone].icon}
-                  size={56}
-                  color={statusPalette[heroTone].foreground}
+                  name={hero.icon}
+                  size={26}
+                  color={hero.foreground}
                   importantForAccessibility="no"
                 />
               </View>
             </PopIn>
-            <AppText variant="title" accessibilityRole="header" style={styles.center}>
-              {severity.title}
-            </AppText>
-            {recentlyCleared ? (
-              <View style={styles.topHint} testID="result-recently-cleared">
-                <Ionicons
-                  name={statusPalette.info.icon}
-                  size={20}
-                  color={statusPalette.info.foreground}
-                  importantForAccessibility="no"
-                />
-                <AppText style={styles.hintText}>{copy.readiness.recentlyClearedTop}</AppText>
-              </View>
-            ) : null}
-            {panelTone ? (
-              <AppText
-                variant="bodyStrong"
-                color={statusPalette[panelTone].foreground}
-                style={styles.center}
-                testID="result-panel-note"
-              >
-                {copy.dashboard.heroNote}
+            <View style={styles.flex}>
+              <AppText variant="label" color={hero.foreground} style={styles.upper}>
+                {r.resultLabel}
               </AppText>
-            ) : null}
-            <AppText color={colors.textSecondary} style={styles.center}>
-              {assessmentSummary(assessment)}
-            </AppText>
-            <View style={[styles.badges, styles.centerRow]}>
-              {assessmentBadges(assessment).map((b, i) => (
-                <StatusBadge key={b.label} tone={i === 0 ? clearedTone : b.tone} label={b.label} />
-              ))}
+              <AppText variant="subtitle" accessibilityRole="header">
+                {severity.title}
+              </AppText>
             </View>
-            <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
-              {copy.result.readAt(formatDateTime(result.finishedAt))}
-            </AppText>
           </View>
-        </Card>
-      </Appear>
-
-      <Appear index={1}>
-        <View style={styles.tiles} testID="result-tiles">
-          {summaryMetrics(result).map((m) => (
-            <MetricTile
-              key={m.key}
-              icon={m.icon}
-              label={m.label}
-              value={m.value}
-              tone={m.tone}
-              testID={`result-${m.key}`}
-            />
-          ))}
+          {recentlyCleared ? (
+            <AppText testID="result-recently-cleared">{copy.readiness.recentlyClearedTop}</AppText>
+          ) : null}
+          {panelTone ? (
+            <AppText
+              variant="bodyStrong"
+              color={statusPalette[panelTone].foreground}
+              testID="result-panel-note"
+            >
+              {copy.dashboard.heroNote}
+            </AppText>
+          ) : null}
+          <AppText color={colors.textSecondary}>{assessmentSummary(assessment)}</AppText>
+          <View style={styles.badges}>
+            {assessmentBadges(assessment).map((b, i) => (
+              <StatusBadge key={b.label} tone={i === 0 ? clearedTone : b.tone} label={b.label} />
+            ))}
+          </View>
         </View>
       </Appear>
 
       <DashboardAlerts result={result} />
 
-      {result.dtcs.length > 0 ? (
-        <Card>
-          <SectionTitle icon="warning-outline">{copy.result.faultsTitle}</SectionTitle>
-          {result.dtcs.map((dtc) => (
-            <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
-              <AppText variant="bodyStrong">{copy.result.faultCode(dtc.code)}</AppText>
-              {copy.fault.explain(dtc.code) ? (
-                <AppText>{copy.fault.explain(dtc.code)?.title}</AppText>
-              ) : null}
-              <AppText color={colors.textSecondary}>
-                {copy.fault.heading(copy.dtcSystems[dtc.system])}
+      {tab === 'SUMMARY' ? (
+        <>
+          <View style={styles.section} testID="result-tiles">
+            <AppText variant="subtitle" accessibilityRole="header">
+              {r.coveredTitle}
+            </AppText>
+            <Card testID="systems-status">
+              <CoverageRow
+                title={mil.label}
+                hint={r.hints.mil}
+                status={mil.value}
+                tone={mil.tone}
+              />
+              <CoverageRow
+                title={readiness.label}
+                hint={r.hints.readiness}
+                status={readiness.value}
+                tone={readiness.tone}
+              />
+              <CoverageRow
+                title={codes.label}
+                hint={r.hints.codes}
+                status={result.dtcs.length > 0 ? r.codesCount(result.dtcs.length) : codes.value}
+                tone={codes.tone}
+              />
+              <CoverageRow
+                title={battery.label}
+                hint={r.hints.battery}
+                status={battery.value}
+                tone={battery.tone}
+              />
+            </Card>
+          </View>
+
+          {outside.length > 0 ? (
+            <View style={styles.section}>
+              <AppText variant="subtitle" accessibilityRole="header">
+                {r.outsideTitle}
               </AppText>
-              <View style={styles.badges}>
-                {comparison?.newCodes.has(dtc.code) ? (
-                  <StatusBadge tone="info" label={copy.compare.newCode} />
-                ) : null}
-                {dtc.states.map((st) => (
-                  <StatusBadge
-                    key={st}
-                    tone={st === 'PENDING' ? 'info' : 'attention'}
-                    label={copy.dtcStates[st].label}
+              <Card>
+                {outside.map((row) => (
+                  <CoverageRow
+                    key={row.title}
+                    title={row.title}
+                    hint={row.tone === 'neutral' ? r.hints.outside : copy.dashboard.informedByYou}
+                    status={row.tone === 'neutral' ? '—' : row.status}
+                    tone={row.tone}
                   />
                 ))}
-              </View>
-              <Button
-                label={copy.result.seeDetails}
-                variant="secondary"
-                accessibilityHint={copy.result.faultCode(dtc.code)}
-                onPress={() => onOpenFault(dtc.code)}
+              </Card>
+            </View>
+          ) : null}
+
+          {result.dtcs.length > 0 ? (
+            <Card>
+              <SectionTitle icon="warning-outline">{r.faultsTitle}</SectionTitle>
+              {result.dtcs.map((dtc) => (
+                <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
+                  <AppText variant="bodyStrong">{r.faultCode(dtc.code)}</AppText>
+                  {copy.fault.explain(dtc.code) ? (
+                    <AppText>{copy.fault.explain(dtc.code)?.title}</AppText>
+                  ) : null}
+                  <AppText color={colors.textSecondary}>
+                    {copy.fault.heading(copy.dtcSystems[dtc.system])}
+                  </AppText>
+                  <View style={styles.badges}>
+                    {comparison?.newCodes.has(dtc.code) ? (
+                      <StatusBadge tone="info" label={copy.compare.newCode} />
+                    ) : null}
+                    {dtc.states.map((st) => (
+                      <StatusBadge
+                        key={st}
+                        tone={st === 'PENDING' ? 'info' : 'attention'}
+                        label={copy.dtcStates[st].label}
+                      />
+                    ))}
+                  </View>
+                  <Button
+                    label={r.seeDetails}
+                    variant="secondary"
+                    accessibilityHint={r.faultCode(dtc.code)}
+                    onPress={() => onOpenFault(dtc.code)}
+                  />
+                </View>
+              ))}
+            </Card>
+          ) : null}
+
+          <DashboardLightsCard resultId={result.id} />
+
+          <View style={styles.section}>
+            <AppText variant="subtitle" accessibilityRole="header">
+              {r.nextStepsTitle}
+            </AppText>
+            <Card>
+              <Bullets
+                items={[
+                  ...(panelTone ? [copy.dashboard.nextStepFirst] : []),
+                  ...nextStepsFor(assessment, result.dtcs.length),
+                ]}
               />
-            </View>
-          ))}
-        </Card>
+            </Card>
+            <NavRow
+              icon="sparkles-outline"
+              title={r.aiTitle}
+              subtitle={r.aiSubtitle}
+              onPress={() => router.navigate('/ia')}
+              testID="result-ai"
+            />
+          </View>
+        </>
       ) : null}
 
-      <DashboardLightsCard resultId={result.id} />
-
-      {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
-        <Card testID={`completeness-${assessment.completeness}`}>
-          <AppText variant="subtitle" accessibilityRole="header">
-            {copy.result.incompleteTitle}
-          </AppText>
-          {assessment.completeness !== 'COMPLETE' ? (
-            <AppText>{copy.completeness[assessment.completeness].body}</AppText>
-          ) : null}
-          {assessment.execution !== 'COMPLETED' ? (
-            <AppText>{copy.execution[assessment.execution].body}</AppText>
-          ) : null}
-          {assessment.incomplete.map(({ request, status }) => (
-            <View
-              key={request}
-              style={styles.row}
-              accessible
-              accessibilityLabel={`${copy.faultQueries[request] ?? request}: ${copy.queryStatus[status]}`}
-            >
-              <AppText>{copy.faultQueries[request] ?? request}</AppText>
-              <AppText variant="bodyStrong">{copy.queryStatus[status]}</AppText>
-            </View>
-          ))}
-        </Card>
-      ) : null}
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.result.nextStepsTitle}
-        </AppText>
-        <Bullets
-          items={[
-            ...(panelTone ? [copy.dashboard.nextStepFirst] : []),
-            ...nextStepsFor(assessment, result.dtcs.length),
-          ]}
-        />
-      </Card>
-
-      <Button
-        label={detailsOpen ? copy.result.hideDetails : copy.result.showDetails}
-        variant="ghost"
-        icon={detailsOpen ? 'chevron-up-outline' : 'chevron-down-outline'}
-        onPress={() => setDetailsOpen((v) => !v)}
-        testID="result-details-toggle"
-      />
-
-      {detailsOpen ? (
+      {tab === 'TECH' ? (
         <>
-          <Card testID="systems-status">
-            <SectionTitle icon="layers-outline">{copy.summary.systemsTitle}</SectionTitle>
-            {systemRows(result, lights).map((row) => (
-              <StatusRow key={row.title} title={row.title} status={row.status} tone={row.tone} />
-            ))}
+          {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
+            <Card testID={`completeness-${assessment.completeness}`}>
+              <AppText variant="subtitle" accessibilityRole="header">
+                {r.incompleteTitle}
+              </AppText>
+              {assessment.completeness !== 'COMPLETE' ? (
+                <AppText>{copy.completeness[assessment.completeness].body}</AppText>
+              ) : null}
+              {assessment.execution !== 'COMPLETED' ? (
+                <AppText>{copy.execution[assessment.execution].body}</AppText>
+              ) : null}
+              {assessment.incomplete.map(({ request, status }) => (
+                <CoverageRow
+                  key={request}
+                  title={copy.faultQueries[request] ?? request}
+                  hint={r.hints.query}
+                  status={copy.queryStatus[status]}
+                  tone="attention"
+                />
+              ))}
+            </Card>
+          ) : null}
+          <ReadinessCard readiness={result.readiness} />
+          <Card>
+            <AppText variant="subtitle" accessibilityRole="header">
+              {r.readingsTitle}
+            </AppText>
+            {READING_ORDER.map((request) => {
+              const reading = result.readings[request];
+              const label = r.readings[request];
+              return reading && label ? (
+                <ReadingRow key={request} label={label} reading={reading} />
+              ) : null;
+            })}
+            <ReadingRow label={r.batteryVoltage} reading={result.batteryVoltage} />
           </Card>
-
           {comparison ? (
             <Card testID="comparison">
               <AppText variant="subtitle" accessibilityRole="header">
@@ -350,27 +440,10 @@ export function ResultBody({
               ) : null}
             </Card>
           ) : null}
-
-          <ReadinessCard readiness={result.readiness} />
-
-          <Card>
-            <AppText variant="subtitle" accessibilityRole="header">
-              {copy.result.readingsTitle}
-            </AppText>
-            {READING_ORDER.map((request) => {
-              const reading = result.readings[request];
-              const label = copy.result.readings[request];
-              return reading && label ? (
-                <ReadingRow key={request} label={label} reading={reading} />
-              ) : null;
-            })}
-            <ReadingRow label={copy.result.batteryVoltage} reading={result.batteryVoltage} />
-          </Card>
-
           {result.limitations.length > 0 ? (
             <Card>
               <AppText variant="subtitle" accessibilityRole="header">
-                {copy.result.limitationsTitle}
+                {r.limitationsTitle}
               </AppText>
               <Bullets items={result.limitations.map((l) => copy.limitations[l])} />
             </Card>
@@ -378,24 +451,40 @@ export function ResultBody({
         </>
       ) : null}
 
-      <Button
-        label={copy.share.button}
-        variant="secondary"
-        icon="share-social-outline"
-        onPress={() => void Share.share({ message: buildShareText(result, lights) })}
-        testID="share-result"
-      />
+      {tab === 'REPORT' ? (
+        <>
+          <Card testID="result-report">
+            <AppText variant="subtitle" accessibilityRole="header">
+              {r.reportTitle}
+            </AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {r.reportHint}
+            </AppText>
+            <View style={styles.reportBox}>
+              <AppText variant="caption" selectable>
+                {buildShareText(result, lights)}
+              </AppText>
+            </View>
+          </Card>
+          <Button
+            label={copy.share.button}
+            variant="secondary"
+            icon="share-social-outline"
+            onPress={() => void Share.share({ message: buildShareText(result, lights) })}
+            testID="share-result"
+          />
+        </>
+      ) : null}
     </>
   );
 }
 
-const useStyles = makeStyles(({ colors, statusPalette }) => ({
+const useStyles = makeStyles(({ colors }) => ({
   footer: { gap: spacing.sm },
   bullets: { gap: spacing.sm },
   bullet: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  section: { gap: spacing.sm },
   dtc: {
     gap: spacing.sm,
     paddingTop: spacing.md,
@@ -403,27 +492,34 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
     borderTopColor: colors.border,
   },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
-  center: { textAlign: 'center' },
-  // flexShrink (não flex: 1): no Android, flex: 1 numa linha dentro de coluna centralizada
-  // media o texto sem quebra e deixava um vão embaixo.
-  hintText: { flexShrink: 1 },
-  topHint: {
-    flexDirection: 'row',
-    alignSelf: 'stretch',
-    alignItems: 'flex-start',
+  hero: {
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: radius.sm,
-    backgroundColor: statusPalette.info.background,
+    borderRadius: radius.lg,
+    borderWidth: 1,
   },
-  centerRow: { justifyContent: 'center' },
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   heroIcon: {
-    width: 104,
-    height: 104,
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
+  },
+  upper: { textTransform: 'uppercase', letterSpacing: 0.6 },
+  coverRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  coverStatus: { maxWidth: '45%', textAlign: 'right' },
+  reportBox: {
+    padding: spacing.md,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
   },
 }));

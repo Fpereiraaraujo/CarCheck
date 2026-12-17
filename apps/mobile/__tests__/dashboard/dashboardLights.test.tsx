@@ -94,7 +94,6 @@ describe('luzes do painel no resultado', () => {
       checked: true,
     });
 
-    await fireEvent.press(screen.getByTestId('result-details-toggle'));
     expect(
       screen.getByLabelText(`${copy.systems.AIRBAG}: ${copy.dashboard.systemLit}`, {
         exact: false,

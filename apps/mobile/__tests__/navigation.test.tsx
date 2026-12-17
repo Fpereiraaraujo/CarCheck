@@ -89,11 +89,11 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     expect(screen.getByText(copy.severity.NO_CODES_DETECTED.title)).toBeTruthy();
     expect(screen.queryByTestId(/^completeness-/)).toBeNull();
-    // Resumo visual no topo; leituras ficam nos detalhes, recolhidos.
+    // Resumo visual no topo; leituras ficam na aba Técnico.
     expect(screen.getByTestId('result-tiles')).toBeTruthy();
     expect(screen.getByTestId('dashboard-lights')).toBeTruthy();
     expect(screen.queryByText('92 °C')).toBeNull();
-    await fireEvent.press(screen.getByTestId('result-details-toggle'));
+    await fireEvent.press(screen.getByTestId('result-tab-TECH'));
     expect(screen.getByText('92 °C')).toBeTruthy();
 
     // A verificação foi guardada no histórico, marcada como simulada.
@@ -125,9 +125,11 @@ describe('fluxo principal (demonstração)', () => {
 
     expect(screen.getByText(copy.severity.ATTENTION.title)).toBeTruthy();
     expect(screen.getByLabelText(copy.completeness.PARTIAL.label)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('result-tab-TECH'));
     expect(
       screen.getByLabelText(`${copy.faultQueries.PENDING_DTCS}: ${copy.queryStatus.NO_DATA}`),
     ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('result-tab-SUMMARY'));
 
     await fireEvent.press(screen.getByRole('button', { name: copy.result.seeDetails }));
     expect(router.getPathname()).toBe('/falha/P0301');
