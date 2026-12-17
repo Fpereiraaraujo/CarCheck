@@ -21,6 +21,7 @@ export function Gauge({
   stroke = 12,
   sweep = 270,
   color,
+  trackColor,
   dimmed = false,
   children,
   accessibilityLabel,
@@ -31,6 +32,8 @@ export function Gauge({
   stroke?: number;
   sweep?: number;
   color?: string;
+  /** Cor do trilho vazio (padrão: superfície suave). */
+  trackColor?: string;
   /** Valor antigo (leitura atrasada): cor mais apagada. */
   dimmed?: boolean;
   children?: ReactNode;
@@ -63,7 +66,7 @@ export function Gauge({
             cx={c}
             cy={c}
             r={r}
-            stroke={colors.surfaceMuted}
+            stroke={trackColor ?? colors.surfaceMuted}
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={`${arc} ${circumference}`}

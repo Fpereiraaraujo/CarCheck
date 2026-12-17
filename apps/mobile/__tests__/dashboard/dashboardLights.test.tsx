@@ -40,6 +40,9 @@ describe('luzes do painel: armazenamento', () => {
     toggleLight('r1', 'ABS', 12);
     expect(getLights('r1')?.lights).toEqual(['AIRBAG']);
     expect(getLights('r2')).toBeNull();
+    // Desmarcar a última volta a "não respondido" (não vira "nenhuma acesa").
+    toggleLight('r1', 'AIRBAG', 13);
+    expect(getLights('r1')).toBeNull();
   });
 
   it('"nenhuma acesa" é resposta, diferente de não respondido', () => {
@@ -84,6 +87,9 @@ describe('luzes do painel no resultado', () => {
     expect(screen.getByTestId('alert-AIRBAG')).toBeTruthy();
     expect(screen.getByText(copy.dashboard.alerts.AIRBAG.title)).toBeTruthy();
     expect(screen.getByTestId('result-panel-note')).toBeTruthy();
+    // Próximos passos começam pelas luzes; o selo de gravidade não fica vermelho.
+    expect(screen.getByText(copy.dashboard.nextStepFirst)).toBeTruthy();
+    expect(screen.getByText(copy.severity.NO_CODES_DETECTED.label)).toBeTruthy();
     expect(screen.getByTestId('light-AIRBAG').props.accessibilityState).toMatchObject({
       checked: true,
     });

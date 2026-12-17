@@ -13,6 +13,11 @@ const unitSuffix: Record<Unit, string> = {
   none: '',
 };
 
+/** Valor com a unidade, no mesmo formato das outras telas (ex.: "15%", "92 °C"). */
+export function withUnit(value: number, unit: Unit): string {
+  return `${formatNumber(value, unit)}${unitSuffix[unit]}`;
+}
+
 /** Unidade sozinha, para mostrar abaixo do número (ex.: "rpm", "°C"). */
 export function unitLabel(unit: Unit): string {
   return unitSuffix[unit].trim();

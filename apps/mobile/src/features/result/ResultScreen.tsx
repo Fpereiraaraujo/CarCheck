@@ -210,7 +210,7 @@ export function ResultBody({
             </AppText>
             <View style={[styles.badges, styles.centerRow]}>
               {assessmentBadges(assessment).map((b, i) => (
-                <StatusBadge key={b.label} tone={i === 0 ? heroTone : b.tone} label={b.label} />
+                <StatusBadge key={b.label} tone={i === 0 ? clearedTone : b.tone} label={b.label} />
               ))}
             </View>
             <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
@@ -303,7 +303,12 @@ export function ResultBody({
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.result.nextStepsTitle}
         </AppText>
-        <Bullets items={nextStepsFor(assessment, result.dtcs.length)} />
+        <Bullets
+          items={[
+            ...(panelTone ? [copy.dashboard.nextStepFirst] : []),
+            ...nextStepsFor(assessment, result.dtcs.length),
+          ]}
+        />
       </Card>
 
       <Button

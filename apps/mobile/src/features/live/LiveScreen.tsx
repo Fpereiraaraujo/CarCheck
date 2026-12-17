@@ -83,7 +83,7 @@ export function LiveScreen() {
   const connected = connection.step === 'READY';
   // Desenho do carro na largura útil do cartão (tela e cartão têm 16 de margem cada lado).
   const { width } = useWindowDimensions();
-  const carWidth = Math.max(260, Math.min(380, Math.floor(Math.min(width, 640) - 4 * spacing.md)));
+  const carWidth = Math.max(260, Math.min(320, Math.floor(Math.min(width, 640) - 6 * spacing.md)));
 
   useEffect(() => {
     service.startLive();

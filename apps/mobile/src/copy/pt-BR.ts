@@ -127,7 +127,7 @@ export const copy = {
     lastValues: 'Últimos valores lidos antes da pausa.',
     chartsTitle: 'Últimos segundos',
     car: {
-      coolant: 'Temperatura do motor',
+      coolant: 'Temperatura',
       voltage: 'Tensão',
       speed: 'Velocidade',
       throttle: 'Acelerador',
@@ -906,6 +906,7 @@ export const copy = {
     heroNote: 'Há luz acesa no painel. Veja o aviso abaixo.',
     informedByYou: 'Informado por você, não lido pelo scanner.',
     systemLit: 'Luz acesa (informado por você)',
+    nextStepFirst: 'Primeiro, resolva o que as luzes acesas no painel indicam (aviso acima).',
     engineMismatch:
       'A central do motor informou a luz apagada nesta leitura. Se ela continua acesa, pode ser outra luz parecida ou uma falha intermitente: mostre a um mecânico.',
     short: {
@@ -946,7 +947,7 @@ export const copy = {
       },
       ABS: {
         title: 'Luz do ABS acesa',
-        body: 'O freio comum continua funcionando, mas o ABS, que evita travar as rodas, pode estar desligado. Esta verificação não lê o módulo do ABS: leve a uma oficina com scanner de ABS.',
+        body: 'O ABS, que evita travar as rodas numa freada forte, pode estar desligado. Esta verificação não lê o módulo do ABS: leve a uma oficina com scanner de ABS. Se a luz do freio também estiver acesa, procure ajuda antes de rodar.',
       },
       STEERING: {
         title: 'Luz da direção acesa',

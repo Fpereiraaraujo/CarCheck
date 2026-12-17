@@ -86,6 +86,11 @@ export function getLights(resultId: string): LightsAnswer | null {
 export function toggleLight(resultId: string, light: DashboardLight, now: number): void {
   const prev = current()[resultId]?.lights ?? [];
   const lights = prev.includes(light) ? prev.filter((l) => l !== light) : [...prev, light];
+  // Desmarcar a última luz volta a "não respondido": a pessoa não disse que nenhuma está acesa.
+  if (lights.length === 0) {
+    clearLights(resultId);
+    return;
+  }
   save({
     ...current(),
     [resultId]: { lights: DASHBOARD_LIGHTS.filter((l) => lights.includes(l)), at: now },

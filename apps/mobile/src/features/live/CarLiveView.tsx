@@ -5,7 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Gauge, gaugeFraction } from '@/design-system/components';
-import { formatNumber, formatReading, unitLabel } from '@/design-system/format';
+import { formatNumber, formatReading, unitLabel, withUnit } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, type IconName } from '@/design-system/tokens';
 
@@ -128,6 +128,7 @@ export function CarLiveView({
           dimmed={rpm?.stale ?? false}
           size={gauge}
           stroke={8}
+          trackColor={colors.border}
           accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
           testID="live-ENGINE_RPM"
         >
@@ -152,21 +153,21 @@ export function CarLiveView({
         icon="thermometer-outline"
         label={copy.live.car.coolant}
         reading={r.COOLANT_TEMP}
-        style={{ top: h * 0.315, left: w * 0.27, width: w * 0.46 }}
+        style={{ top: h * 0.315, left: w * 0.25, width: w * 0.5 }}
         testID="live-COOLANT_TEMP"
       />
       <Chip
         icon="battery-charging-outline"
         label={copy.live.car.voltage}
         reading={r.CONTROL_MODULE_VOLTAGE}
-        style={{ top: h * 0.005, right: 0, width: w * 0.3 }}
+        style={{ top: h * 0.005, right: 0, width: w * 0.34 }}
         testID="live-CONTROL_MODULE_VOLTAGE"
       />
       <Chip
         icon="speedometer-outline"
         label={copy.live.car.speed}
         reading={r.VEHICLE_SPEED}
-        style={{ top: h * 0.005, left: 0, width: w * 0.3 }}
+        style={{ top: h * 0.005, left: 0, width: w * 0.34 }}
         testID="live-VEHICLE_SPEED"
       />
       <Chip
@@ -230,7 +231,7 @@ function Chip({
         numberOfLines={1}
         adjustsFontSizeToFit
       >
-        {value ? `${formatNumber(value.value, value.unit)} ${unitLabel(value.unit)}` : text}
+        {value ? withUnit(value.value, value.unit) : text}
       </AppText>
     </View>
   );
