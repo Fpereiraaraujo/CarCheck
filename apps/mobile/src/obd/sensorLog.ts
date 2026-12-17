@@ -115,8 +115,9 @@ export function observedInterval(samples: readonly SensorSample[]): number | nul
 }
 
 /**
- * Pontos para o gráfico: no máximo `maxPoints`, cada um a média das válidas do seu grupo.
- * Grupo sem leitura válida e intervalo longo sem leitura viram `null` (linha quebrada).
+ * Pontos para o gráfico, no máximo `maxPoints`. Acima disso, cada grupo vira dois pontos (o
+ * menor e o maior, na ordem em que aconteceram): a decimação preserva picos em vez de achatar
+ * com média. Grupo sem leitura válida e intervalo longo sem leitura viram `null` (linha quebrada).
  */
 export function chartPoints(samples: readonly SensorSample[], maxPoints = 120): (number | null)[] {
   const withGaps: (number | null)[] = [];
@@ -126,11 +127,25 @@ export function chartPoints(samples: readonly SensorSample[], maxPoints = 120): 
     withGaps.push(s.value);
   });
   if (withGaps.length <= maxPoints) return withGaps;
-  const size = Math.ceil(withGaps.length / maxPoints);
+  const size = Math.ceil(withGaps.length / Math.max(1, Math.floor(maxPoints / 2)));
   const out: (number | null)[] = [];
   for (let i = 0; i < withGaps.length; i += size) {
-    const group = withGaps.slice(i, i + size).filter((v): v is number => v !== null);
-    out.push(group.length ? group.reduce((a, b) => a + b, 0) / group.length : null);
+    const group = withGaps.slice(i, i + size);
+    let lo = -1;
+    let hi = -1;
+    group.forEach((v, j) => {
+      if (v === null) return;
+      if (lo < 0 || v < (group[lo] as number)) lo = j;
+      if (hi < 0 || v > (group[hi] as number)) hi = j;
+    });
+    if (lo < 0) {
+      out.push(null);
+      continue;
+    }
+    const first = Math.min(lo, hi);
+    const second = Math.max(lo, hi);
+    out.push(group[first] as number);
+    if (second !== first) out.push(group[second] as number);
   }
   return out;
 }

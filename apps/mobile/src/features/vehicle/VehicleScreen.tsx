@@ -23,6 +23,7 @@ import {
   monthRange,
   useExpenses,
 } from '@/expenses/expenses';
+import { forgetCarLayout } from '@/features/live/liveLayout';
 import { carStatus, forgetCar, useMaintenance } from '@/maintenance/maintenance';
 import { refreshRemindersNow } from '@/maintenance/reminders';
 import {
@@ -93,6 +94,7 @@ function removeActiveCar() {
   if (id) {
     forgetCar(id);
     forgetCarExpenses(id);
+    forgetCarLayout(id);
   }
   refreshRemindersNow();
 }

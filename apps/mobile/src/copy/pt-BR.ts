@@ -160,6 +160,16 @@ export const copy = {
     connect: 'Conectar o scanner',
     updatedAt: (time: string) => `Atualizado às ${time}`,
     frozenAt: (time: string) => `Leitura parada. Valores da última atualização, às ${time}.`,
+    layout: {
+      edit: 'Personalizar',
+      done: 'Concluir',
+      reset: 'Restaurar ordem',
+      hint: 'Fixe com a estrela os sensores que quer no topo e use as setas para mudar a ordem. Fica salvo para este carro.',
+      pin: (name: string) => `Fixar no topo: ${name}`,
+      unpin: (name: string) => `Tirar do topo: ${name}`,
+      up: (name: string) => `Subir: ${name}`,
+      down: (name: string) => `Descer: ${name}`,
+    },
   },
 
   /** Detalhe de um sensor ao vivo (guia visual, tela 05). */

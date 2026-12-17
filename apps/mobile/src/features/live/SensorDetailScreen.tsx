@@ -1,5 +1,5 @@
 import { LIVE_READINGS, type LiveRequest, type Unit } from '@carcheck/obd-core';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 
@@ -50,6 +50,7 @@ export function isLiveRequest(id: unknown): id is LiveRequest {
 export function SensorDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const goBack = useGoBack();
+  const router = useRouter();
   const { state, service } = useObd();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -206,9 +207,25 @@ export function SensorDetailScreen() {
             ) : null}
           </>
         ) : (
-          <AppText color={colors.textSecondary} testID="sensor-empty">
-            {copy.sensor.noSamples}
-          </AppText>
+          <View style={styles.empty}>
+            <AppText color={colors.textSecondary} testID="sensor-empty">
+              {connected ? copy.sensor.noSamples : copy.live.notConnected}
+            </AppText>
+            {connected && !running ? (
+              <Button
+                label={copy.common.tryAgain}
+                variant="secondary"
+                onPress={() => service.startLive()}
+                testID="sensor-retry"
+              />
+            ) : !connected ? (
+              <Button
+                label={copy.live.connect}
+                variant="secondary"
+                onPress={() => router.push('/conexao')}
+              />
+            ) : null}
+          </View>
         )}
         {stats ? (
           <>
@@ -282,4 +299,5 @@ const useStyles = makeStyles(() => ({
   axisX: { flexDirection: 'row', justifyContent: 'space-between' },
   stats: { flexDirection: 'row', gap: spacing.sm },
   stat: { flex: 1, gap: 2 },
+  empty: { gap: spacing.sm },
 }));

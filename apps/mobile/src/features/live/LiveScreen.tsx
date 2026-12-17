@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -17,11 +18,19 @@ import {
 } from '@/design-system/components';
 import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { radius, spacing, type StatusTone } from '@/design-system/tokens';
+import { radius, spacing, touch, type IconName, type StatusTone } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
 import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
+import {
+  arrangedSensors,
+  DEFAULT_LAYOUT_KEY,
+  moveSensor,
+  resetLayout,
+  togglePin,
+  useLiveLayout,
+} from './liveLayout';
 import { Tachometer } from './Tachometer';
 
 type Mode = 'ESSENTIAL' | 'SPORT' | 'ADVANCED';
@@ -52,6 +61,44 @@ function shown(r: Reading<number> | undefined) {
   if (r?.status === 'OK') return { value: r.value, unit: r.unit, stale: false };
   if (r?.status === 'STALE') return { value: r.lastValue, unit: r.unit, stale: true };
   return null;
+}
+
+/** Botão só de ícone, com área de toque mínima e nome para leitor de tela. */
+function IconToggle({
+  icon,
+  label,
+  onPress,
+  color,
+  disabled = false,
+  testID,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  color?: string;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.iconButton, disabled && styles.disabled]}
+      testID={testID}
+    >
+      <Ionicons
+        name={icon}
+        size={20}
+        color={color ?? colors.accent}
+        importantForAccessibility="no"
+      />
+    </Pressable>
+  );
 }
 
 function MetricCard({
@@ -128,6 +175,9 @@ export function LiveScreen() {
   const [mode, setMode] = useState<Mode>('ESSENTIAL');
   const [category, setCategory] = useState<Category>('ALL');
   const [selected, setSelected] = useState<LiveRequest>('ENGINE_RPM');
+  const [editing, setEditing] = useState(false);
+  const layoutKey = vehicle?.id ?? DEFAULT_LAYOUT_KEY;
+  const layout = useLiveLayout(layoutKey);
 
   // Aba: lê só enquanto está na tela (sair da aba para a leitura e libera o scanner).
   useFocusEffect(
@@ -175,6 +225,16 @@ export function LiveScreen() {
       }).length
     : 0;
   const rate = running ? measuredRate(rpmTimes) : null;
+  // Avançado: ordem personalizada; sem suporte vai para o fim (fora da edição), sem repetir vazio.
+  const arranged = arrangedSensors(layout).filter(
+    (r) => category === 'ALL' || CATEGORY_OF[r] === category,
+  );
+  const listed = editing
+    ? arranged
+    : [
+        ...arranged.filter((r) => snapshot?.readings[r]?.status !== 'UNSUPPORTED'),
+        ...arranged.filter((r) => snapshot?.readings[r]?.status === 'UNSUPPORTED'),
+      ];
 
   const openSensor = (r: LiveRequest) =>
     router.push({ pathname: '/sensor/[id]', params: { id: r } });
@@ -336,39 +396,136 @@ export function LiveScreen() {
                   />
                 </Card>
                 <Card testID="live-grid">
-                  {LIVE_READINGS.filter(
-                    (r) => category === 'ALL' || CATEGORY_OF[r] === category,
-                  ).map((r) => {
+                  <View style={styles.listHead}>
+                    <AppText variant="label" color={colors.textSecondary} style={styles.flex}>
+                      {copy.live.sensorsCount(listed.length)}
+                    </AppText>
+                    {editing ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => resetLayout(layoutKey)}
+                        hitSlop={8}
+                        testID="live-layout-reset"
+                      >
+                        <AppText variant="caption" color={colors.accent}>
+                          {copy.live.layout.reset}
+                        </AppText>
+                      </Pressable>
+                    ) : null}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: editing }}
+                      onPress={() => setEditing(!editing)}
+                      hitSlop={8}
+                      style={styles.editToggle}
+                      testID="live-layout-edit"
+                    >
+                      <Ionicons
+                        name={editing ? 'checkmark' : 'options-outline'}
+                        size={16}
+                        color={colors.accent}
+                        importantForAccessibility="no"
+                      />
+                      <AppText variant="caption" color={colors.accent}>
+                        {editing ? copy.live.layout.done : copy.live.layout.edit}
+                      </AppText>
+                    </Pressable>
+                  </View>
+                  {editing ? (
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      {copy.live.layout.hint}
+                    </AppText>
+                  ) : null}
+                  {listed.map((r, index) => {
                     const reading = snapshot.readings[r];
                     const f = reading ? formatReading(reading) : null;
+                    const unsupported = reading?.status === 'UNSUPPORTED';
+                    const pinned = layout.pinned.includes(r);
                     const at =
                       reading?.status === 'OK'
                         ? clockTime(reading.at)
                         : reading?.status === 'STALE'
                           ? clockTime(reading.lastAt)
                           : null;
+                    const name = copy.live.tiles[r];
+                    if (editing) {
+                      const prev = listed[index - 1];
+                      const next = listed[index + 1];
+                      const canUp = !!prev && layout.pinned.includes(prev) === pinned;
+                      const canDown = !!next && layout.pinned.includes(next) === pinned;
+                      return (
+                        <View key={r} style={styles.sensorRow} testID={`live-edit-${r}`}>
+                          <AppText variant="bodyStrong" style={styles.flex}>
+                            {name}
+                          </AppText>
+                          <IconToggle
+                            icon={pinned ? 'star' : 'star-outline'}
+                            label={
+                              pinned ? copy.live.layout.unpin(name) : copy.live.layout.pin(name)
+                            }
+                            onPress={() => togglePin(layoutKey, r)}
+                            color={pinned ? colors.accent : colors.textSecondary}
+                            testID={`live-pin-${r}`}
+                          />
+                          <IconToggle
+                            icon="chevron-up"
+                            label={copy.live.layout.up(name)}
+                            onPress={() => moveSensor(layoutKey, r, -1)}
+                            disabled={!canUp}
+                            testID={`live-up-${r}`}
+                          />
+                          <IconToggle
+                            icon="chevron-down"
+                            label={copy.live.layout.down(name)}
+                            onPress={() => moveSensor(layoutKey, r, 1)}
+                            disabled={!canDown}
+                            testID={`live-down-${r}`}
+                          />
+                        </View>
+                      );
+                    }
                     return (
                       <Pressable
                         key={r}
                         accessibilityRole="button"
-                        accessibilityLabel={`${copy.result.readings[r] ?? r}: ${f?.text ?? copy.common.notRequested}`}
+                        accessibilityLabel={`${copy.result.readings[r] ?? r}: ${
+                          unsupported
+                            ? copy.live.unsupported
+                            : (f?.text ?? copy.common.notRequested)
+                        }`}
                         onPress={() => setSelected(r)}
-                        style={[styles.sensorRow, r === selected && styles.sensorSelected]}
+                        style={[
+                          styles.sensorRow,
+                          r === selected && styles.sensorSelected,
+                          unsupported && styles.unsupported,
+                        ]}
                         testID={`live-row-${r}`}
                       >
                         <View style={styles.flex}>
-                          <AppText variant="bodyStrong">{copy.live.tiles[r]}</AppText>
+                          <View style={styles.nameRow}>
+                            {pinned ? (
+                              <Ionicons
+                                name="star"
+                                size={12}
+                                color={colors.accent}
+                                importantForAccessibility="no"
+                              />
+                            ) : null}
+                            <AppText variant="bodyStrong">{name}</AppText>
+                          </View>
                           <AppText variant="caption" color={colors.textSecondary}>
-                            {at ? `${copy.live.source} · ${at}` : copy.live.source}
+                            {unsupported
+                              ? copy.live.unsupported
+                              : at
+                                ? `${copy.live.source} · ${at}`
+                                : copy.live.source}
                           </AppText>
                         </View>
                         <AppText
                           variant="bodyStrong"
                           color={f?.available ? colors.telemetry : colors.textSecondary}
                         >
-                          {reading?.status === 'UNSUPPORTED'
-                            ? '—'
-                            : (f?.text ?? copy.common.notRequested)}
+                          {unsupported ? '—' : (f?.text ?? copy.common.notRequested)}
                         </AppText>
                       </Pressable>
                     );
@@ -478,4 +635,15 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
     borderRadius: radius.sm,
   },
   sensorSelected: { backgroundColor: colors.primarySoft },
+  unsupported: { opacity: 0.6 },
+  listHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  editToggle: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  iconButton: {
+    width: touch.minSize,
+    height: touch.minSize,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabled: { opacity: 0.3 },
 }));

@@ -171,6 +171,14 @@ describe('fluxo principal (demonstração)', () => {
     expect(
       screen.getByLabelText(`${copy.sensor.details}. ${copy.live.tiles.CONTROL_MODULE_VOLTAGE}`),
     ).toBeTruthy();
+    // Personalizar: fixar a tensão no topo da lista (fica salvo para o carro).
+    await fireEvent.press(screen.getByTestId('live-categories-ALL'));
+    await fireEvent.press(screen.getByTestId('live-layout-edit'));
+    await fireEvent.press(screen.getByTestId('live-pin-CONTROL_MODULE_VOLTAGE'));
+    expect(screen.getByTestId('live-up-CONTROL_MODULE_VOLTAGE')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('live-layout-edit'));
+    const rows = screen.getAllByTestId(/^live-row-/);
+    expect(rows[0]?.props.testID).toBe('live-row-CONTROL_MODULE_VOLTAGE');
   });
 
   it('detalhe do sensor: abre pelo ao vivo, lê enquanto aberto e mostra mín/máx/média', async () => {

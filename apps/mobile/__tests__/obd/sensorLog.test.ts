@@ -121,7 +121,12 @@ describe('registro das leituras ao vivo da sessão', () => {
       ),
     ).toEqual([1, 2, null, 3]);
     const many = series(Array.from({ length: 8 }, (_, i) => [i * 100, i < 4 ? null : i]));
-    // 8 leituras em 4 pontos: grupos só com falha ficam null; os outros, a média.
-    expect(chartPoints(many, 4)).toEqual([null, null, 4.5, 6.5]);
+    // 8 leituras em grupos de 4: grupo só com falha fica null; o outro, menor e maior.
+    expect(chartPoints(many, 4)).toEqual([null, 4, 7]);
+    // Pico isolado não some na decimação (média achataria 900 em ~1.000).
+    const spike = series(
+      Array.from({ length: 12 }, (_, i) => [i * 100, i === 5 ? 3000 : 800] as [number, number]),
+    );
+    expect(Math.max(...(chartPoints(spike, 4) as number[]))).toBe(3000);
   });
 });
