@@ -167,6 +167,10 @@ describe('fluxo principal (demonstração)', () => {
     await fireEvent.press(screen.getByTestId('live-categories-ELECTRIC'));
     expect(screen.queryByTestId('live-row-ENGINE_RPM')).toBeNull();
     expect(screen.getByTestId('live-row-CONTROL_MODULE_VOLTAGE')).toBeTruthy();
+    // O gráfico acompanha o filtro (antes ficava num sensor fora da lista).
+    expect(
+      screen.getByLabelText(`${copy.sensor.details}. ${copy.live.tiles.CONTROL_MODULE_VOLTAGE}`),
+    ).toBeTruthy();
   });
 
   it('detalhe do sensor: abre pelo ao vivo, lê enquanto aberto e mostra mín/máx/média', async () => {

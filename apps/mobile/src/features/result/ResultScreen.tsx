@@ -113,11 +113,6 @@ export function ResultScreen() {
             />
           ) : null}
           <Button label={copy.result.checkAgain} onPress={checkAgain} />
-          <Button
-            label={copy.common.backHome}
-            variant="ghost"
-            onPress={() => router.replace('/')}
-          />
         </View>
       }
     >
@@ -126,6 +121,8 @@ export function ResultScreen() {
         comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
       />
+      {/* Fora do rodapé fixo: a aba Início já existe; o rodapé fica só com a ação principal. */}
+      <Button label={copy.common.backHome} variant="ghost" onPress={() => router.replace('/')} />
     </Screen>
   );
 }
@@ -195,6 +192,7 @@ export function ResultBody({
       ? panelTone
       : clearedTone;
   const hero = statusPalette[heroTone];
+  const extraBadges = assessmentBadges(assessment).slice(1);
   const [codes, mil, readiness, battery] = summaryMetrics(result) as [
     SummaryMetric,
     SummaryMetric,
@@ -256,11 +254,14 @@ export function ResultBody({
             </AppText>
           ) : null}
           <AppText color={colors.textSecondary}>{assessmentSummary(assessment)}</AppText>
-          <View style={styles.badges}>
-            {assessmentBadges(assessment).map((b, i) => (
-              <StatusBadge key={b.label} tone={i === 0 ? clearedTone : b.tone} label={b.label} />
-            ))}
-          </View>
+          {/* O título já diz a gravidade: aqui só os selos extras (leitura parcial, interrompida). */}
+          {extraBadges.length ? (
+            <View style={styles.badges}>
+              {extraBadges.map((b) => (
+                <StatusBadge key={b.label} tone={b.tone} label={b.label} />
+              ))}
+            </View>
+          ) : null}
         </View>
       </Appear>
 

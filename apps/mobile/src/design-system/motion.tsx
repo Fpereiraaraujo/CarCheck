@@ -2,7 +2,6 @@ import { useEffect, type ReactNode } from 'react';
 import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
-  FadeInDown,
   ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
@@ -21,7 +20,12 @@ import Animated, {
 
 const STAGGER_MS = 70;
 
-/** Bloco que entra subindo e aparecendo. `index` escalona blocos vizinhos. */
+/**
+ * Bloco que entra subindo e aparecendo. `index` escalona blocos vizinhos.
+ * Usa valores animados em vez de animação de entrada (`entering`): nas abas, uma tela montada
+ * por baixo da pilha podia ficar presa invisível (visto no emulador). Assim, o estado final
+ * (visível, no lugar) sempre chega no próximo quadro.
+ */
 export function Appear({
   index = 0,
   children,
@@ -31,17 +35,25 @@ export function Appear({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  return (
-    <Animated.View
-      entering={FadeInDown.duration(420)
-        .delay(index * STAGGER_MS)
-        .easing(Easing.out(Easing.cubic))
-        .reduceMotion(ReduceMotion.System)}
-      style={style}
-    >
-      {children}
-    </Animated.View>
-  );
+  const reduced = useReducedMotion();
+  const t = useSharedValue(reduced ? 1 : 0);
+  useEffect(() => {
+    if (reduced) {
+      t.set(1);
+      return;
+    }
+    t.set(
+      withDelay(
+        index * STAGGER_MS,
+        withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
+      ),
+    );
+  }, [t, reduced, index]);
+  const animated = useAnimatedStyle(() => ({
+    opacity: t.get(),
+    transform: [{ translateY: (1 - t.get()) * 12 }],
+  }));
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }
 
 /**

@@ -300,7 +300,14 @@ export function LiveScreen() {
                     label: copy.live.categories[c],
                   }))}
                   value={category}
-                  onChange={setCategory}
+                  onChange={(c) => {
+                    setCategory(c);
+                    // O gráfico acompanha o filtro: sensor fora da lista dá lugar ao primeiro dela.
+                    if (c !== 'ALL' && CATEGORY_OF[selected] !== c) {
+                      const first = LIVE_READINGS.find((r) => CATEGORY_OF[r] === c);
+                      if (first) setSelected(first);
+                    }
+                  }}
                   testID="live-categories"
                 />
                 <Card testID="live-chart">
@@ -374,6 +381,7 @@ export function LiveScreen() {
                 variant="caption"
                 color={running ? colors.telemetry : colors.textSecondary}
                 testID={stopped ? 'live-frozen' : undefined}
+                style={styles.flex}
               >
                 {stopped
                   ? copy.live.frozenAt(clockTime(snapshot.at))

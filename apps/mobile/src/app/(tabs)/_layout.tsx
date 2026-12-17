@@ -20,20 +20,30 @@ function tabIcon(active: IconName, idle: IconName) {
     size: number;
   }) {
     const { colors } = useTheme();
-    // Aba ativa: ícone numa pílula tingida (cor, forma e rótulo, nunca só cor).
+    // Aba ativa: ícone numa pílula tingida (cor, forma e rótulo, nunca só cor). A pílula fica
+    // atrás, fora do fluxo: a barra dá ao ícone uma largura fixa, e preenchimento ali deixava
+    // o ícone com largura zero (só um ponto na tela).
+    const iconSize = size - 2;
     return (
-      <View
-        style={{
-          paddingHorizontal: 14,
-          paddingVertical: 3,
-          borderRadius: 999,
-          backgroundColor: focused ? colors.primarySoft : 'transparent',
-        }}
-      >
+      <View style={{ width: iconSize, height: iconSize, overflow: 'visible' }}>
+        {focused ? (
+          <View
+            testID="tab-active-pill"
+            style={{
+              position: 'absolute',
+              top: -3,
+              bottom: -3,
+              left: -14,
+              right: -14,
+              borderRadius: 999,
+              backgroundColor: colors.primarySoft,
+            }}
+          />
+        ) : null}
         <Ionicons
           name={focused ? active : idle}
           color={typeof color === 'string' ? color : undefined}
-          size={size - 2}
+          size={iconSize}
         />
       </View>
     );

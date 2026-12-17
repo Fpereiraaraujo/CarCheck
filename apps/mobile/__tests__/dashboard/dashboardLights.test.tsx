@@ -87,9 +87,9 @@ describe('luzes do painel no resultado', () => {
     expect(screen.getByTestId('alert-AIRBAG')).toBeTruthy();
     expect(screen.getByText(copy.dashboard.alerts.AIRBAG.title)).toBeTruthy();
     expect(screen.getByTestId('result-panel-note')).toBeTruthy();
-    // Próximos passos começam pelas luzes; o selo de gravidade não fica vermelho.
+    // Próximos passos começam pelas luzes; a gravidade registrada continua a do scanner.
     expect(screen.getByText(copy.dashboard.nextStepFirst)).toBeTruthy();
-    expect(screen.getByText(copy.severity.NO_CODES_DETECTED.label)).toBeTruthy();
+    expect(screen.getByText(copy.severity.NO_CODES_DETECTED.title)).toBeTruthy();
     expect(screen.getByTestId('light-AIRBAG').props.accessibilityState).toMatchObject({
       checked: true,
     });

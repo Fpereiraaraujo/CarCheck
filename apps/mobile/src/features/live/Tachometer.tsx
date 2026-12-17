@@ -3,6 +3,7 @@ import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { AppText } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
+import { spacing } from '@/design-system/tokens';
 
 /** Início e amplitude do arco (graus, 0 = direita, sentido horário): de 135° a 405°. */
 export const TACH_START = 135;
@@ -70,18 +71,13 @@ export function Tachometer({
   const fill = colors.primary;
   return (
     <View
-      style={[styles.wrap, { width: size, height: size * 0.86 }, stale && styles.stale]}
+      style={[styles.wrap, { width: size }, stale && styles.stale]}
       accessible
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     >
-      <Svg
-        width={size}
-        height={size}
-        style={styles.svg}
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Circle cx={c} cy={c} r={rTrack + 8} fill={colors.surfaceMuted} opacity={0.5} />
+      <Svg width={size} height={size} importantForAccessibility="no-hide-descendants">
+        <Circle cx={c} cy={c} r={rTrack - 6} fill={colors.surfaceMuted} opacity={0.5} />
         <Path
           d={arc(c, rTrack, TACH_START, TACH_START + TACH_SWEEP)}
           stroke={colors.border}
@@ -158,6 +154,7 @@ export function Tachometer({
           </AppText>
         ) : null}
       </View>
+      {/* Legendas abaixo do desenho (antes ficavam por cima dos números 0 e 7). */}
       <View style={styles.bottom}>
         <AppText variant="label" color={colors.textSecondary} style={styles.upper}>
           {caption}
@@ -174,9 +171,8 @@ export function Tachometer({
 
 const useStyles = makeStyles(() => ({
   wrap: { alignSelf: 'center', alignItems: 'center' },
-  svg: { position: 'absolute', top: 0 },
   stale: { opacity: 0.55 },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bottom: { position: 'absolute', bottom: 0, alignItems: 'center' },
+  bottom: { alignItems: 'center', marginTop: -spacing.md, gap: 2 },
   upper: { textTransform: 'uppercase', letterSpacing: 0.6 },
 }));
