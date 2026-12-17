@@ -169,6 +169,37 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('live-row-CONTROL_MODULE_VOLTAGE')).toBeTruthy();
   });
 
+  it('detalhe do sensor: abre pelo ao vivo, lê enquanto aberto e mostra mín/máx/média', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
+    await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
+    await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
+    await advanceUntil(button(DEVICE));
+    await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
+    await advanceUntil(button(copy.live.open));
+    await fireEvent.press(screen.getByRole('button', { name: copy.live.open }));
+    await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
+    await fireEvent.press(screen.getByTestId('live-gauges-open'));
+    expect(router.getPathname()).toBe('/sensor/ENGINE_RPM');
+    expect(screen.getByTestId('simulated-banner')).toBeTruthy();
+    // Sair da aba não desliga a leitura: o detalhe continua recebendo valores novos.
+    await advanceUntil(() => screen.queryByTestId('sensor-stats') !== null);
+    await advanceUntil(() => screen.queryByTestId('sensor-fresh') !== null);
+    expect(screen.getByText(copy.sensor.sourceSimulated)).toBeTruthy();
+    expect(screen.getByText(copy.sensor.meaning.ENGINE_RPM)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sensor-window-SESSION'));
+    expect(screen.getByText(copy.sensor.windowCaption.SESSION)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
+    expect(screen.getByTestId('sensor-old')).toBeTruthy();
+    await pressBack();
+    expect(router.getPathname()).toBe('/ao-vivo');
+    // De volta à aba, a leitura recomeça sozinha.
+    await advanceUntil(() => screen.queryByTestId('live-tile-COOLANT_TEMP') !== null);
+    expect(screen.getByRole('button', { name: copy.live.stop })).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('live-tile-COOLANT_TEMP'));
+    expect(router.getPathname()).toBe('/sensor/COOLANT_TEMP');
+  });
+
   it('depois de verificar, o scanner continua conectado e "Verificar de novo" começa direto', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));

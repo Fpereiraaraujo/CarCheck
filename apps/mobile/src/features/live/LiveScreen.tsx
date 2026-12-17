@@ -9,12 +9,13 @@ import {
   Button,
   Card,
   ErrorState,
+  NavRow,
   Screen,
   SegmentedTabs,
   Sparkline,
   StatusPill,
 } from '@/design-system/components';
-import { formatNumber, formatReading, unitLabel } from '@/design-system/format';
+import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
@@ -35,11 +36,7 @@ const CATEGORY_OF: Record<LiveRequest, Exclude<Category, 'ALL'>> = {
   CONTROL_MODULE_VOLTAGE: 'ELECTRIC',
 };
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const clockTime = (ms: number) => {
-  const d = new Date(ms);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
+const clockTime = formatClock;
 
 /** Leituras de rotação por segundo, medidas pelos horários das últimas leituras recebidas. */
 export function measuredRate(times: readonly number[]): number | null {
@@ -62,11 +59,13 @@ function MetricCard({
   reading,
   trend,
   wide = false,
+  onOpen,
 }: {
   request: LiveRequest;
   reading: Reading<number> | undefined;
   trend: readonly (number | null)[];
   wide?: boolean;
+  onOpen: (request: LiveRequest) => void;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -74,10 +73,17 @@ function MetricCard({
   const v = shown(reading);
   const text = reading ? formatReading(reading).text : copy.common.notRequested;
   return (
-    <View
-      style={[styles.tile, wide && styles.wide, v?.stale && styles.stale]}
-      accessible
+    <Pressable
+      style={({ pressed }) => [
+        styles.tile,
+        wide && styles.wide,
+        v?.stale && styles.stale,
+        pressed && styles.pressed,
+      ]}
+      accessibilityRole="button"
       accessibilityLabel={`${copy.result.readings[request] ?? label}: ${text}`}
+      accessibilityHint={copy.sensor.details}
+      onPress={() => onOpen(request)}
       testID={`live-tile-${request}`}
     >
       <AppText variant="label" color={colors.textSecondary} numberOfLines={1}>
@@ -101,7 +107,7 @@ function MetricCard({
         </View>
       )}
       <Sparkline values={trend} color={colors.telemetry} testID={`live-tile-${request}-trend`} />
-    </View>
+    </Pressable>
   );
 }
 
@@ -170,19 +176,30 @@ export function LiveScreen() {
     : 0;
   const rate = running ? measuredRate(rpmTimes) : null;
 
+  const openSensor = (r: LiveRequest) =>
+    router.push({ pathname: '/sensor/[id]', params: { id: r } });
+
   const tach = (size: number) => (
     <Card testID="live-gauges">
-      <Tachometer
-        value={rpmShown?.value ?? null}
-        size={size}
-        valueText={rpmShown ? formatNumber(rpmShown.value, rpmShown.unit) : '—'}
-        unitText={rpmShown ? unitLabel(rpmShown.unit) : rpmText}
-        caption={copy.live.rpmCaption}
-        footnote={copy.live.rpmScale}
-        stale={!running || (rpmShown?.stale ?? false)}
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
-        testID="live-ENGINE_RPM"
-      />
+        accessibilityHint={copy.sensor.details}
+        onPress={() => openSensor('ENGINE_RPM')}
+        testID="live-gauges-open"
+      >
+        <Tachometer
+          value={rpmShown?.value ?? null}
+          size={size}
+          valueText={rpmShown ? formatNumber(rpmShown.value, rpmShown.unit) : '—'}
+          unitText={rpmShown ? unitLabel(rpmShown.unit) : rpmText}
+          caption={copy.live.rpmCaption}
+          footnote={copy.live.rpmScale}
+          stale={!running || (rpmShown?.stale ?? false)}
+          accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
+          testID="live-ENGINE_RPM"
+        />
+      </Pressable>
     </Card>
   );
   const card = (r: LiveRequest, wide = false) =>
@@ -193,6 +210,7 @@ export function LiveScreen() {
         reading={snapshot.readings[r]}
         trend={history.series[r] ?? []}
         wide={wide}
+        onOpen={openSensor}
       />
     ) : null;
 
@@ -302,6 +320,13 @@ export function LiveScreen() {
                   <AppText variant="caption" color={colors.textSecondary}>
                     {copy.live.chartHint}
                   </AppText>
+                  <NavRow
+                    icon="stats-chart"
+                    title={copy.sensor.details}
+                    subtitle={copy.live.tiles[selected]}
+                    onPress={() => openSensor(selected)}
+                    testID="live-chart-open"
+                  />
                 </Card>
                 <Card testID="live-grid">
                   {LIVE_READINGS.filter(
@@ -424,6 +449,7 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
   },
   wide: { flexBasis: '100%' },
   stale: { opacity: 0.55 },
+  pressed: { opacity: 0.8 },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
   flex: { flex: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

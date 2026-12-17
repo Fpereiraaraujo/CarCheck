@@ -115,3 +115,11 @@ export function parseKm(text: string): number | null | 'INVALID' {
 
 /** Hora atual fora do corpo do componente (regra de pureza do React Compiler). */
 export const nowMs = (): number => Date.now();
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** Hora com segundos (ex.: "14:05:09"), para leituras ao vivo. */
+export function formatClock(epochMs: number): string {
+  const d = new Date(epochMs);
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}

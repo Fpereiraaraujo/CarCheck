@@ -16,6 +16,7 @@ import {
   listDemoScenarios,
 } from './createObdService';
 import type { ObdService, ObdViewState } from './ObdService';
+import { recordLiveSnapshot, resetSensorLog } from './sensorLog';
 
 interface ObdContextValue {
   service: ObdService;
@@ -47,6 +48,23 @@ export function ObdProvider({
     [injected, isDev, scenarioId],
   );
   useEffect(() => () => service.dispose(), [service]);
+  // Registro das leituras ao vivo da sessão (tela de detalhe do sensor). Começa do zero a
+  // cada serviço novo e a cada nova conexão; nada sai do celular.
+  useEffect(() => {
+    resetSensorLog();
+    let wasReady = service.getState().connection.step === 'READY';
+    const record = () => {
+      const { live, connection } = service.getState();
+      const ready = connection.step === 'READY';
+      if (ready && !wasReady) resetSensorLog();
+      wasReady = ready;
+      if ((live.status === 'RUNNING' || live.status === 'PAUSED_MOVING') && live.snapshot) {
+        recordLiveSnapshot(live.snapshot);
+      }
+    };
+    record();
+    return service.subscribe(record);
+  }, [service]);
   const setScenario = useCallback((id: string) => setScenarioId(id), []);
   const demoAllowed = isDemoAllowed({ isDev });
   const scenarios = useMemo(() => listDemoScenarios({ isDev }), [isDev]);

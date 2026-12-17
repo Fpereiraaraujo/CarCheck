@@ -162,6 +162,54 @@ export const copy = {
     frozenAt: (time: string) => `Leitura parada. Valores da última atualização, às ${time}.`,
   },
 
+  /** Detalhe de um sensor ao vivo (guia visual, tela 05). */
+  sensor: {
+    open: (name: string) => `Ver detalhes: ${name}`,
+    details: 'Ver detalhes do sensor',
+    notFound: 'Sensor não encontrado.',
+    windowsLabel: 'Período do gráfico',
+    windows: { '30S': '30 s', '5MIN': '5 min', SESSION: 'Sessão' },
+    windowCaption: {
+      '30S': 'Últimos 30 segundos de leitura',
+      '5MIN': 'Últimos 5 minutos de leitura',
+      SESSION: 'Desde a conexão com o scanner',
+    },
+    min: 'Mínimo',
+    average: 'Média',
+    max: 'Máximo',
+    validCount: (valid: number, missing: number) =>
+      `${valid === 1 ? '1 leitura válida' : `${valid} leituras válidas`}${
+        missing > 0 ? ` · ${missing} sem resposta (não entram na conta)` : ''
+      }`,
+    noSamples: 'Ainda não há leituras válidas neste período.',
+    gapsNote: 'Trechos sem leitura ficam em branco no gráfico; o app não inventa valores.',
+    meaningTitle: 'O que significa?',
+    referenceNote:
+      'Os valores normais variam de carro para carro. O app não julga esta leitura sozinho.',
+    sourceTitle: 'Origem do dado',
+    source: 'Central do motor, pelo scanner',
+    sourceSimulated: 'Simulado (modo demonstração)',
+    sourceReplay: 'Gravação (não é leitura ao vivo)',
+    interval: (seconds: string) => `1 leitura a cada ${seconds} s (medido)`,
+    intervalUnknown: 'Frequência ainda não medida',
+    sessionOnly: 'As leituras ficam só no celular e somem na próxima conexão.',
+    parkedOnly: 'Use só com o carro parado.',
+    meaning: {
+      ENGINE_RPM:
+        'Quantas voltas por minuto o motor está dando. Com o motor quente e sem acelerar, costuma ficar estável; logo após a partida a frio, é normal ficar um pouco mais alta.',
+      VEHICLE_SPEED:
+        'Velocidade calculada pela central do motor. Aqui ela serve para confirmar que o carro está parado: a leitura ao vivo pausa quando ele anda.',
+      COOLANT_TEMP:
+        'Temperatura do líquido de arrefecimento do motor. Sobe nos primeiros minutos com o motor ligado e depois se estabiliza. Se a luz de temperatura acender no painel, procure um mecânico.',
+      ENGINE_LOAD:
+        'Quanto do esforço possível o motor está fazendo, calculado pela central. Sem acelerar, costuma ser baixo; sobe quando o motor trabalha mais.',
+      THROTTLE_POS:
+        'Abertura do acelerador informada pela central. Sem pisar no pedal, fica no mínimo do seu carro, que nem sempre é 0%.',
+      CONTROL_MODULE_VOLTAGE:
+        'Tensão elétrica que chega à central do motor. Com o motor ligado, reflete o sistema de carga; com o motor desligado, reflete a bateria.',
+    },
+  },
+
   tabs: {
     home: 'Início',
     live: 'Ao vivo',
