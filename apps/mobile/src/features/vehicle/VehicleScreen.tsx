@@ -45,6 +45,7 @@ import {
 } from '@/vehicle/vehicle';
 
 import { vehicleDetails } from './vehicleText';
+import { useGoBack } from '../shared/navigation';
 
 interface Draft {
   make: string;
@@ -97,6 +98,7 @@ function removeActiveCar() {
 }
 
 export function VehicleScreen() {
+  const goBack = useGoBack();
   const confirmDestructive = useConfirmDestructive();
   const { colors } = useTheme();
   const styles = useStyles();
@@ -140,7 +142,7 @@ export function VehicleScreen() {
     return (
       <Screen
         title={adding && vehicle ? copy.garage.addTitle : copy.vehicle.title}
-        inTabs
+        onBack={goBack}
         testID="vehicle-form"
       >
         <AppText color={colors.textSecondary}>{copy.vehicle.intro}</AppText>
@@ -210,7 +212,7 @@ export function VehicleScreen() {
   }
 
   return (
-    <Screen title={copy.vehicle.title} inTabs testID="vehicle-screen">
+    <Screen title={copy.vehicle.title} onBack={goBack} testID="vehicle-screen">
       {vehicle ? (
         <>
           {garage.cars.length > 1 ? (

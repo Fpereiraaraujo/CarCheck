@@ -65,7 +65,7 @@ describe('fluxo principal (demonstração)', () => {
 
   it('início → conexão → verificação → resultado, sempre com a faixa de demonstração', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
-    expect(screen.getByText(copy.home.greeting)).toBeTruthy();
+    expect(screen.getByTestId('home-vehicle')).toBeTruthy();
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
@@ -98,7 +98,8 @@ describe('fluxo principal (demonstração)', () => {
 
     // A verificação foi guardada no histórico, marcada como simulada.
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
-    await openTab(copy.tabs.history);
+    await openTab(copy.tabs.garage);
+    await fireEvent.press(screen.getByTestId('garage-history'));
     expect(router.getPathname()).toBe('/historico');
     expect(screen.getByText(copy.history.simulated)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/^Abrir verificação de/));
@@ -109,11 +110,13 @@ describe('fluxo principal (demonstração)', () => {
 
   it('código encontrado com leitura parcial mostra os dois, e o detalhe tem seção técnica', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
-    await openTab(copy.tabs.help);
+    await openTab(copy.tabs.garage);
+    await fireEvent.press(screen.getByTestId('garage-help'));
     await fireEvent.press(screen.getByRole('button', { name: copy.help.devScenarios }));
     await fireEvent.press(
       screen.getByLabelText(copy.devScenarios.choose('Código encontrado + leitura parcial')),
     );
+    await pressBack();
     await pressBack();
     await openTab(copy.tabs.home);
     expect(router.getPathname()).toBe('/');
@@ -164,9 +167,9 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.queryByText(copy.diagnostic.notConnectedTitle)).toBeNull();
     await advanceUntil(() => router.getPathname() === '/resultado');
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
-    expect(screen.getByText(copy.home.scannerConnected('OBDII (simulado)'))).toBeTruthy();
+    expect(screen.getByText(`${copy.home.demo}: OBDII (simulado)`)).toBeTruthy();
     // ADR 0005: a última verificação simulada aparece marcada também no Início.
-    expect(screen.getAllByText(copy.history.simulated).length).toBeGreaterThan(0);
+    expect(screen.getByText(copy.vehicleHero.simulated)).toBeTruthy();
   });
 
   it('erro de conexão mostra mensagem com ação', async () => {
@@ -244,6 +247,6 @@ describe('primeira abertura', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.onboarding.start }));
     expect(router.getPathname()).toBe('/');
     expect(prefs.get('onboarding.done')).toBe('1');
-    expect(screen.getByText(copy.home.greeting)).toBeTruthy();
+    expect(screen.getByTestId('home-vehicle')).toBeTruthy();
   });
 });

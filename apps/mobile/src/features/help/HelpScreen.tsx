@@ -7,15 +7,17 @@ import { APPEARANCES, setAppearance, useAppearance } from '@/preferences/appeara
 import { spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useDemoScenario } from '@/obd/ObdProvider';
+import { useGoBack } from '../shared/navigation';
 
 export function HelpScreen() {
   const appearance = useAppearance();
   const { colors } = useTheme();
   const styles = useStyles();
+  const goBack = useGoBack();
   const router = useRouter();
   const demo = useDemoScenario();
   return (
-    <Screen title={copy.help.title} inTabs testID="help-screen">
+    <Screen title={copy.help.title} onBack={goBack} testID="help-screen">
       <Card>
         <ChoiceChips
           label={copy.help.appearanceTitle}

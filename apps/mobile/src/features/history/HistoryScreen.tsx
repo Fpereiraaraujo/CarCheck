@@ -12,6 +12,7 @@ import type { HistoryEntry } from '@/history/HistoryStore';
 import { useHistory } from '@/history/HistoryProvider';
 
 import { assessmentBadges } from '../result/assessmentView';
+import { useGoBack } from '../shared/navigation';
 
 function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => void }) {
   const { colors } = useTheme();
@@ -55,10 +56,11 @@ function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => v
 export function HistoryScreen() {
   const confirmDestructive = useConfirmDestructive();
   const { colors } = useTheme();
+  const goBack = useGoBack();
   const router = useRouter();
   const { entries, loaded, clear } = useHistory();
   return (
-    <Screen title={copy.history.title} inTabs testID="history-screen">
+    <Screen title={copy.history.title} onBack={goBack} testID="history-screen">
       <AppText color={colors.textSecondary}>{copy.history.intro}</AppText>
       {!loaded ? (
         <AppText color={colors.textSecondary}>{copy.history.loading}</AppText>

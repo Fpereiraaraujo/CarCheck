@@ -27,7 +27,6 @@ import { useObd } from '@/obd/ObdProvider';
 
 import { DashboardAlerts, DashboardLightsCard, lightsTone } from '../dashboard/DashboardLights';
 import { attachResult, canAttach, usePurchaseDraft } from '../purchase/purchaseDraft';
-import { useGoBack } from '../shared/navigation';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
 import { readinessView } from './readinessView';
@@ -64,15 +63,15 @@ export function ResultScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
-  const goBack = useGoBack();
   const { state, service } = useObd();
-  const result = state.lastResult;
   const { entries } = useHistory();
+  // Aba Diagnóstico: a verificação desta sessão ou, se não houver, a última salva.
+  const result = state.lastResult ?? entries[0]?.result ?? null;
   const purchase = usePurchaseDraft();
 
   if (!result) {
     return (
-      <Screen title={copy.result.screenTitle} origin={state.origin} onBack={goBack}>
+      <Screen title={copy.result.screenTitle} origin={state.origin} inTabs>
         <Card>
           <AppText variant="subtitle" accessibilityRole="header">
             {copy.result.emptyTitle}
@@ -97,7 +96,7 @@ export function ResultScreen() {
     <Screen
       title={copy.result.screenTitle}
       origin={result.origin}
-      onBack={() => router.replace('/')}
+      inTabs
       testID="result-screen"
       footer={
         <View style={styles.footer}>

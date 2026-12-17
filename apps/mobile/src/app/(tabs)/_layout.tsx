@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
-import type { ColorValue } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
@@ -19,18 +19,29 @@ function tabIcon(active: IconName, idle: IconName) {
     focused: boolean;
     size: number;
   }) {
+    const { colors } = useTheme();
+    // Aba ativa: ícone numa pílula tingida (cor, forma e rótulo, nunca só cor).
     return (
-      <Ionicons
-        name={focused ? active : idle}
-        color={typeof color === 'string' ? color : undefined}
-        size={size}
-      />
+      <View
+        style={{
+          paddingHorizontal: 14,
+          paddingVertical: 3,
+          borderRadius: 999,
+          backgroundColor: focused ? colors.primarySoft : 'transparent',
+        }}
+      >
+        <Ionicons
+          name={focused ? active : idle}
+          color={typeof color === 'string' ? color : undefined}
+          size={size - 2}
+        />
+      </View>
     );
   }
   return TabIcon;
 }
 
-/** Abas principais. Conexão, verificação e resultado abrem por cima, sem as abas. */
+/** Abas do guia visual: Início, Ao vivo, Diagnóstico, Garagem e IA. Conexão e verificação abrem por cima. */
 export default function TabsLayout() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -67,27 +78,35 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="meu-carro"
+        name="ao-vivo"
         options={{
-          title: copy.tabs.vehicle,
-          tabBarButtonTestID: `tab-${copy.tabs.vehicle}`,
+          title: copy.tabs.live,
+          tabBarButtonTestID: `tab-${copy.tabs.live}`,
+          tabBarIcon: tabIcon('pulse', 'pulse-outline'),
+        }}
+      />
+      <Tabs.Screen
+        name="resultado"
+        options={{
+          title: copy.tabs.diagnostic,
+          tabBarButtonTestID: `tab-${copy.tabs.diagnostic}`,
+          tabBarIcon: tabIcon('scan', 'scan-outline'),
+        }}
+      />
+      <Tabs.Screen
+        name="garagem"
+        options={{
+          title: copy.tabs.garage,
+          tabBarButtonTestID: `tab-${copy.tabs.garage}`,
           tabBarIcon: tabIcon('car', 'car-outline'),
         }}
       />
       <Tabs.Screen
-        name="historico"
+        name="ia"
         options={{
-          title: copy.tabs.history,
-          tabBarButtonTestID: `tab-${copy.tabs.history}`,
-          tabBarIcon: tabIcon('time', 'time-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="ajuda"
-        options={{
-          title: copy.tabs.help,
-          tabBarButtonTestID: `tab-${copy.tabs.help}`,
-          tabBarIcon: tabIcon('help-circle', 'help-circle-outline'),
+          title: copy.tabs.ai,
+          tabBarButtonTestID: `tab-${copy.tabs.ai}`,
+          tabBarIcon: tabIcon('sparkles', 'sparkles-outline'),
         }}
       />
     </Tabs>

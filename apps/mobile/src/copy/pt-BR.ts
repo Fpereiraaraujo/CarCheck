@@ -41,6 +41,8 @@ export const copy = {
     appName: 'CarCheck',
     back: 'Voltar',
     backHome: 'Voltar ao início',
+    today: 'Hoje',
+    yesterday: 'Ontem',
     cancel: 'Cancelar',
     tryAgain: 'Tentar de novo',
     simulatedBanner: 'Modo demonstração: dados simulados. Nenhum carro de verdade foi lido.',
@@ -142,9 +144,60 @@ export const copy = {
 
   tabs: {
     home: 'Início',
-    vehicle: 'Meu carro',
-    history: 'Histórico',
-    help: 'Ajuda',
+    live: 'Ao vivo',
+    diagnostic: 'Diagnóstico',
+    garage: 'Garagem',
+    ai: 'IA',
+  },
+
+  /** Cartão do carro (Início e Garagem). */
+  vehicleHero: {
+    label: 'Meu veículo',
+    empty: 'Cadastre o seu carro',
+    emptyHint: 'Modelo, ano e motor. Fica só no celular.',
+    open: (name: string) => `Abrir meu veículo: ${name}`,
+    noCheck: 'Sem verificação',
+    partial: 'Verificação parcial',
+    noCodes: 'Sem códigos de falha',
+    codes: (n: number) => (n === 1 ? '1 código de falha' : `${n} códigos de falha`),
+    simulated: 'Verificação simulada',
+  },
+
+  garageHub: {
+    title: 'Minha garagem',
+    subtitle: 'Seu carro, verificações e cuidados',
+    overview: 'Visão do veículo',
+    mileage: 'Quilometragem',
+    mileageSource: 'Informada por você',
+    mileageEmpty: 'Não informada',
+    lastCheck: 'Último diagnóstico',
+    lastCheckNone: 'Nenhum',
+    manage: 'Gerencie seu carro',
+    rows: {
+      history: { title: 'Histórico de verificações', subtitle: 'Resultados e registros' },
+      maintenance: { title: 'Manutenções', subtitle: 'Óleo, filtros, pneus e revisões' },
+      expenses: { title: 'Gastos', subtitle: 'Combustível, peças e serviços' },
+      purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
+      vehicle: { title: 'Dados do carro', subtitle: 'Modelo, ano, motor e quilometragem' },
+      help: { title: 'Ajuda e ajustes', subtitle: 'Tema, testar o scanner e dúvidas' },
+    },
+  },
+
+  ai: {
+    title: 'Mecânico IA',
+    badge: 'Em breve',
+    intro:
+      'Um assistente que explica o resultado da verificação em linguagem simples, com o contexto do seu carro.',
+    willDo: 'O que ele vai fazer',
+    items: [
+      'Explicar códigos de falha e luzes acesas, com hipóteses e o que conferir primeiro.',
+      'Dizer o que a leitura não cobre e o que ainda falta consultar.',
+      'Responder dúvidas sobre os dados ao vivo e os autotestes da central.',
+    ],
+    limits:
+      'Ele só lê os dados que você autorizar. Não manda comandos para o carro e não substitui a avaliação de um mecânico.',
+    notYet: 'Ainda não está disponível nesta versão do app. Nenhuma resposta aqui é inventada.',
+    seeResult: 'Ver o último resultado',
   },
 
   vehicle: {
@@ -638,6 +691,21 @@ export const copy = {
     lastCheckEmpty: 'Você ainda não fez nenhuma verificação.',
     lastCheckAt: (when: string) => `Feita em ${when}`,
     seeResult: 'Ver resultado',
+    lastReading: 'Última leitura',
+    coolant: 'Temperatura',
+    coolantHint: 'Líquido de arrefecimento',
+    voltage: 'Tensão da central',
+    voltageHint: 'Informada pela central do motor',
+    explore: 'Explore seu carro',
+    connected: 'Conectado',
+    disconnected: 'Desconectado',
+    demo: 'Demonstração',
+    exploreRows: {
+      live: { title: 'Dados ao vivo', subtitle: 'Acompanhe os sensores com o carro parado' },
+      ai: { title: 'Mecânico IA', subtitle: 'Entenda o que o seu carro diz (em breve)' },
+      history: { title: 'Histórico', subtitle: 'Veja as verificações anteriores' },
+      purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
+    },
   },
 
   connection: {

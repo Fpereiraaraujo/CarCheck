@@ -34,6 +34,8 @@ export const lightColors = {
   backdrop: 'radial-gradient(circle at 50% 0%, #E4DCFF 0%, #F6F5FF 55%)',
 
   focus: '#5235E8',
+  /** Ciano técnico: dados ao vivo e gráficos. */
+  telemetry: '#0E7490',
 };
 
 export type Palette = Record<keyof typeof lightColors, string>;
@@ -43,26 +45,29 @@ export type Palette = Record<keyof typeof lightColors, string>;
  * branco e `accent` lilás para texto e ícones sobre o fundo.
  */
 export const darkColors: Palette = {
-  background: '#0A0B1E',
-  surface: '#141633',
-  surfaceMuted: '#1D2048',
-  border: '#2E2F66',
+  // Guia visual de 17/12: fundo quase preto, superfícies azul-ardósia, borda discreta.
+  background: '#080B14',
+  surface: '#121827',
+  surfaceMuted: '#182134',
+  border: '#273248',
 
-  text: '#F5F5FF',
-  textSecondary: '#B3B5D6',
+  text: '#F6F7FC',
+  textSecondary: '#94A3B8',
   textOnPrimary: '#FFFFFF',
 
-  primary: '#6D4AFF',
-  primaryPressed: '#5A38F0',
-  primarySoft: '#2A2370',
-  accent: '#A594FF',
-  heroStart: '#5B3DF5',
-  heroEnd: '#3A1FB8',
-  onPrimarySoft: '#E4DEFF',
-  glow: '#7C5CFF',
-  backdrop: 'radial-gradient(circle at 50% 0%, #2B2180 0%, #0A0B1E 60%)',
+  primary: '#7957FF',
+  primaryPressed: '#6847F0',
+  primarySoft: '#241C4D',
+  accent: '#B59BFF',
+  // Cartão de destaque escuro (sem degradê roxo em toda tela, pedido do guia).
+  heroStart: '#2B2466',
+  heroEnd: '#2B2466',
+  onPrimarySoft: '#D9D0FF',
+  glow: '#7957FF',
+  backdrop: 'radial-gradient(circle at 50% 0%, #10162A 0%, #080B14 55%)',
 
-  focus: '#A594FF',
+  focus: '#B59BFF',
+  telemetry: '#59D7FB',
 };
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -89,12 +94,12 @@ export const lightStatus: Record<StatusTone, StatusStyle> = {
 };
 
 export const darkStatus: Record<StatusTone, StatusStyle> = {
-  ok: { background: '#0E2E25', foreground: '#6EE7B7', icon: 'checkmark-circle' },
-  attention: { background: '#33260A', foreground: '#FCD34D', icon: 'alert-circle' },
-  serious: { background: '#3A1420', foreground: '#FDA4AF', icon: 'warning' },
-  neutral: { background: '#24264D', foreground: '#E4E5F5', icon: 'help-circle' },
-  info: { background: '#18244F', foreground: '#A5B8FF', icon: 'information-circle' },
-  simulated: { background: '#2E1F5E', foreground: '#DDD6FE', icon: 'flask' },
+  ok: { background: '#0F2A24', foreground: '#45DFB0', icon: 'checkmark-circle' },
+  attention: { background: '#2E2313', foreground: '#FFBF68', icon: 'alert-circle' },
+  serious: { background: '#34161D', foreground: '#FF7180', icon: 'warning' },
+  neutral: { background: '#1E2638', foreground: '#CBD5E1', icon: 'help-circle' },
+  info: { background: '#0F2633', foreground: '#59D7FB', icon: 'information-circle' },
+  simulated: { background: '#231C45', foreground: '#B59BFF', icon: 'flask' },
 };
 
 export const spacing = {
@@ -115,23 +120,39 @@ export const radius = {
 
 /** Tamanhos em pontos; o sistema multiplica pela escala de fonte do aparelho. */
 /**
- * Fonte de marca (Sora, OFL-1.1) embutida no build pelo plugin do expo-font
- * como família XML no Android: `fontWeight` escolhe o arquivo certo (600, 700
- * ou 800). Sem o build nativo novo, o Android cai na fonte do sistema.
+ * Fonte do app: Inter (OFL-1.1), embutida no build pelo plugin do expo-font como família XML
+ * no Android; `fontWeight` escolhe o arquivo (400, 600 ou 700). Números de dados usam dígitos
+ * tabulares para não "pular" quando o valor muda. Sem o build nativo novo, cai na do sistema.
  */
-export const brandFont = 'Sora';
+export const brandFont = 'Inter';
+
+const tabular = ['tabular-nums'] as 'tabular-nums'[];
 
 export const typography = {
-  display: { fontSize: 30, lineHeight: 38, fontWeight: '800', fontFamily: brandFont },
-  title: { fontSize: 22, lineHeight: 29, fontWeight: '700', fontFamily: brandFont },
-  subtitle: { fontSize: 18, lineHeight: 25, fontWeight: '700', fontFamily: brandFont },
-  body: { fontSize: 16, lineHeight: 23, fontWeight: '400' },
-  bodyStrong: { fontSize: 16, lineHeight: 23, fontWeight: '600' },
-  caption: { fontSize: 14, lineHeight: 19, fontWeight: '400' },
+  display: { fontSize: 28, lineHeight: 34, fontWeight: '700', fontFamily: brandFont },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '700', fontFamily: brandFont },
+  subtitle: { fontSize: 17, lineHeight: 23, fontWeight: '600', fontFamily: brandFont },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '400', fontFamily: brandFont },
+  bodyStrong: { fontSize: 15, lineHeight: 22, fontWeight: '600', fontFamily: brandFont },
+  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400', fontFamily: brandFont },
   /** Rótulo curto de bloco de dado (ex.: "Bateria"). */
-  label: { fontSize: 13, lineHeight: 17, fontWeight: '600' },
-  /** Número em destaque (ex.: "14,1 V"). */
-  metric: { fontSize: 24, lineHeight: 31, fontWeight: '800', fontFamily: brandFont },
+  label: { fontSize: 12, lineHeight: 16, fontWeight: '600', fontFamily: brandFont },
+  /** Número de dado (ex.: "14,1 V"). */
+  metric: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '700',
+    fontFamily: brandFont,
+    fontVariant: tabular,
+  },
+  /** Número central de instrumento (ex.: rotação no conta-giros). */
+  hero: {
+    fontSize: 40,
+    lineHeight: 46,
+    fontWeight: '700',
+    fontFamily: brandFont,
+    fontVariant: tabular,
+  },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;

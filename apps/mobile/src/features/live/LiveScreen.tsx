@@ -11,7 +11,6 @@ import { radius, spacing, type IconName } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
 
-import { useGoBack } from '../shared/navigation';
 import { CarLiveView } from './CarLiveView';
 import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
 
@@ -77,7 +76,6 @@ export function LiveScreen() {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const router = useRouter();
-  const goBack = useGoBack();
   const { state, service } = useObd();
   const { live, connection } = state;
   const connected = connection.step === 'READY';
@@ -206,7 +204,7 @@ export function LiveScreen() {
     <Screen
       title={copy.live.title}
       origin={state.origin}
-      onBack={goBack}
+      inTabs
       footer={footer}
       testID="live-screen"
     >

@@ -64,6 +64,20 @@ export function formatDateTime(epochMs: number): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} às ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** "Hoje, 21:05", "Ontem, 18:40" ou "12/12/2026, 09:10" (fuso do aparelho). */
+export function formatShortWhen(epochMs: number, now: number): string {
+  const d = new Date(epochMs);
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const day = (t: number) => {
+    const x = new Date(t);
+    return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  };
+  const diff = Math.round((day(now) - day(epochMs)) / 86_400_000);
+  if (diff === 0) return `${copy.common.today}, ${time}`;
+  if (diff === 1) return `${copy.common.yesterday}, ${time}`;
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${time}`;
+}
+
 /** dd/mm/aaaa no fuso do aparelho. */
 export function formatDate(epochMs: number): string {
   const d = new Date(epochMs);
