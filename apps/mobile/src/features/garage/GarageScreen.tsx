@@ -76,6 +76,13 @@ export function GarageScreen() {
           testID="garage-history"
         />
         <NavRow
+          icon="recording-outline"
+          title={g.rows.recordings.title}
+          subtitle={g.rows.recordings.subtitle}
+          onPress={() => router.push('/sessoes')}
+          testID="garage-recordings"
+        />
+        <NavRow
           icon="construct-outline"
           title={g.rows.maintenance.title}
           subtitle={g.rows.maintenance.subtitle}

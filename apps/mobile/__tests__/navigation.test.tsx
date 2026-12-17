@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { copy } from '@/copy/pt-BR';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { MemoryHistoryStore } from '@/history/HistoryStore';
+import { resetRecordingForTests } from '@/obd/liveRecording';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
@@ -60,6 +61,7 @@ describe('fluxo principal (demonstração)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     setPreferencesForTests(new MemoryPreferences({ 'onboarding.done': '1' }));
+    resetRecordingForTests();
   });
   afterEach(() => jest.useRealTimers());
 
@@ -210,6 +212,37 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByRole('button', { name: copy.live.stop })).toBeTruthy();
     await fireEvent.press(screen.getByTestId('live-tile-COOLANT_TEMP'));
     expect(router.getPathname()).toBe('/sensor/COOLANT_TEMP');
+  });
+
+  it('gravar sessão no ao vivo: guarda, abre na Garagem e apaga', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
+    await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
+    await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
+    await advanceUntil(button(DEVICE));
+    await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
+    await advanceUntil(button(copy.live.open));
+    await fireEvent.press(screen.getByRole('button', { name: copy.live.open }));
+    await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
+    await fireEvent.press(screen.getByTestId('recording-start'));
+    expect(screen.getByTestId('recording-active')).toBeTruthy();
+    await advanceUntil(() => screen.queryByText(copy.recording.readings(6)) !== null);
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+    });
+    await fireEvent.press(screen.getByTestId('recording-stop'));
+    expect(screen.getByText(copy.recording.saved)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('recording-open'));
+    expect(router.getPathname()).toMatch(/^\/sessoes\/rec-/);
+    // Sessão do modo demonstração: marcada como simulada.
+    expect(screen.getByTestId('simulated-banner')).toBeTruthy();
+    expect(screen.getByTestId('recording-sensor-ENGINE_RPM')).toBeTruthy();
+    expect(screen.getByText(copy.recording.ends.USER)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('recording-remove'));
+    await fireEvent.press(screen.getByRole('button', { name: copy.history.confirm }));
+    await openTab(copy.tabs.garage);
+    await fireEvent.press(screen.getByTestId('garage-recordings'));
+    expect(screen.getByText(copy.recording.empty)).toBeTruthy();
   });
 
   it('depois de verificar, o scanner continua conectado e "Verificar de novo" começa direto', async () => {

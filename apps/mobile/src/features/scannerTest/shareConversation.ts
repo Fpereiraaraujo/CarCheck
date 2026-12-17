@@ -12,6 +12,7 @@ export async function shareConversation(
   text: string,
   fileName: string,
   dialogTitle: string,
+  mimeType = 'text/plain',
 ): Promise<ConversationShareOutcome> {
   if (!hasNativeModule('FileSystem') || !hasNativeModule('ExpoSharing')) return shareText(text);
   let FS: typeof import('expo-file-system');
@@ -29,7 +30,7 @@ export async function shareConversation(
     const file = new FS.File(FS.Paths.cache, fileName);
     file.create({ overwrite: true });
     await file.write(text);
-    await Sharing.shareAsync(file.uri, { mimeType: 'text/plain', dialogTitle });
+    await Sharing.shareAsync(file.uri, { mimeType, dialogTitle });
     return 'FILE';
   } catch {
     return 'FAILED';

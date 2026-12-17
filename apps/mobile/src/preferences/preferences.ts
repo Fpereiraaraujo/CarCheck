@@ -23,7 +23,8 @@ export type PreferenceKey =
   | 'appearance'
   | 'purchase.draft'
   | 'dashboard.lights'
-  | 'live.layout';
+  | 'live.layout'
+  | 'live.recordings';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

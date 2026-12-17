@@ -1,4 +1,4 @@
-import { LIVE_READINGS, type LiveRequest, type Unit } from '@carcheck/obd-core';
+import { LIVE_READINGS, type LiveRequest } from '@carcheck/obd-core';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -20,6 +20,7 @@ import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
 import {
   chartPoints,
+  LIVE_UNITS,
   observedInterval,
   SENSOR_WINDOWS,
   sensorStats,
@@ -27,16 +28,6 @@ import {
   windowSamples,
   type SensorWindow,
 } from '@/obd/sensorLog';
-
-/** Unidade de cada sensor ao vivo (a mesma que o decodificador do núcleo usa). */
-const UNIT_OF: Record<LiveRequest, Unit> = {
-  ENGINE_RPM: 'rpm',
-  VEHICLE_SPEED: 'km/h',
-  COOLANT_TEMP: 'celsius',
-  ENGINE_LOAD: 'percent',
-  THROTTLE_POS: 'percent',
-  CONTROL_MODULE_VOLTAGE: 'volt',
-};
 
 export function isLiveRequest(id: unknown): id is LiveRequest {
   return typeof id === 'string' && (LIVE_READINGS as readonly string[]).includes(id);
@@ -74,7 +65,7 @@ export function SensorDetailScreen() {
     );
   }
 
-  const unit = UNIT_OF[id];
+  const unit = LIVE_UNITS[id];
   const live = state.live;
   const snapshot =
     live.status === 'RUNNING' ||

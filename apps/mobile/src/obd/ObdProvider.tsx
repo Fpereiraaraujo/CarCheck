@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { nowMs } from '@/design-system/format';
+
 import {
   createObdService,
   DEFAULT_DEMO_SCENARIO,
@@ -16,6 +18,8 @@ import {
   listDemoScenarios,
 } from './createObdService';
 import type { ObdService, ObdViewState } from './ObdService';
+
+import { feedRecording, stopRecording } from './liveRecording';
 import { recordLiveSnapshot, resetSensorLog } from './sensorLog';
 
 interface ObdContextValue {
@@ -57,13 +61,20 @@ export function ObdProvider({
       const { live, connection } = service.getState();
       const ready = connection.step === 'READY';
       if (ready && !wasReady) resetSensorLog();
+      // Gravação de sessão: a conexão caiu, guarda o que já foi gravado.
+      if (!ready && wasReady) stopRecording('DISCONNECTED', nowMs());
       wasReady = ready;
       if ((live.status === 'RUNNING' || live.status === 'PAUSED_MOVING') && live.snapshot) {
         recordLiveSnapshot(live.snapshot);
+        feedRecording(live.snapshot);
       }
     };
     record();
-    return service.subscribe(record);
+    const unsubscribe = service.subscribe(record);
+    return () => {
+      unsubscribe();
+      stopRecording('DISCONNECTED', nowMs());
+    };
   }, [service]);
   const setScenario = useCallback((id: string) => setScenarioId(id), []);
   const demoAllowed = isDemoAllowed({ isDev });

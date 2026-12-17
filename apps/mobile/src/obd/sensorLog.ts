@@ -1,4 +1,4 @@
-import { LIVE_READINGS, type LiveRequest, type LiveSnapshot } from '@carcheck/obd-core';
+import { LIVE_READINGS, type LiveRequest, type LiveSnapshot, type Unit } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -10,6 +10,16 @@ export interface SensorSample {
   at: number;
   value: number | null;
 }
+
+/** Unidade de cada sensor ao vivo (a mesma que o decodificador do núcleo usa). */
+export const LIVE_UNITS: Record<LiveRequest, Unit> = {
+  ENGINE_RPM: 'rpm',
+  VEHICLE_SPEED: 'km/h',
+  COOLANT_TEMP: 'celsius',
+  ENGINE_LOAD: 'percent',
+  THROTTLE_POS: 'percent',
+  CONTROL_MODULE_VOLTAGE: 'volt',
+};
 
 export type SensorWindow = '30S' | '5MIN' | 'SESSION';
 

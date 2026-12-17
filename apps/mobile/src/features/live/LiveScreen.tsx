@@ -31,6 +31,7 @@ import {
   togglePin,
   useLiveLayout,
 } from './liveLayout';
+import { RecordingControl } from './RecordingControl';
 import { Tachometer } from './Tachometer';
 
 type Mode = 'ESSENTIAL' | 'SPORT' | 'ADVANCED';
@@ -315,6 +316,7 @@ export function LiveScreen() {
           onChange={setMode}
           testID="live-modes"
         />
+        <RecordingControl origin={state.origin} canStart={connected} />
         {snapshot ? (
           <>
             {mode === 'ESSENTIAL' ? (

@@ -172,6 +172,42 @@ export const copy = {
     },
   },
 
+  /** Gravação de sessão do Ao vivo (guia visual: "Gravar sessão"). */
+  recording: {
+    start: 'Gravar sessão',
+    stop: 'Parar gravação',
+    recording: (time: string) => `Gravando · ${time}`,
+    readings: (n: number) => (n === 1 ? '1 leitura' : `${n} leituras`),
+    hint: 'Grava as leituras enquanto o Ao vivo está lendo. Fica só no celular.',
+    saved: 'Sessão salva.',
+    open: 'Ver sessão',
+    nothing: 'Nada foi gravado: nenhuma leitura chegou.',
+    title: 'Sessões gravadas',
+    subtitle: 'Leituras do Ao vivo que você gravou',
+    empty: 'Nenhuma sessão gravada. No Ao vivo, toque em "Gravar sessão".',
+    openItem: (when: string) => `Abrir sessão de ${when}`,
+    minutes: (min: number, sec: number) =>
+      min > 0 ? `${min} min ${String(sec).padStart(2, '0')} s` : `${sec} s`,
+    simulated: 'Simulada',
+    ends: {
+      USER: 'Parada por você',
+      DISCONNECTED: 'Parou quando o scanner desconectou',
+      LIMIT: 'Parou sozinha no limite de 20 minutos',
+    },
+    detailTitle: 'Sessão gravada',
+    duration: 'Duração',
+    sensorsTitle: 'Sensores',
+    noValid: 'Sem leituras válidas deste sensor.',
+    exportCsv: 'Exportar CSV',
+    exportDialog: 'Exportar sessão',
+    exportFailed: 'Não foi possível exportar agora. Tente de novo.',
+    csvNote: 'Uma linha por leitura, com horário. Lacunas ficam vazias, sem valor inventado.',
+    remove: 'Apagar sessão',
+    removeTitle: 'Apagar esta sessão?',
+    removeBody: 'As leituras gravadas somem do celular. Não dá para desfazer.',
+    notFound: 'Sessão não encontrada.',
+  },
+
   /** Detalhe de um sensor ao vivo (guia visual, tela 05). */
   sensor: {
     open: (name: string) => `Ver detalhes: ${name}`,
@@ -257,6 +293,7 @@ export const copy = {
       expenses: { title: 'Gastos', subtitle: 'Combustível, peças e serviços' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
       vehicle: { title: 'Dados do carro', subtitle: 'Modelo, ano, motor e quilometragem' },
+      recordings: { title: 'Sessões gravadas', subtitle: 'Leituras do Ao vivo, com exportação' },
       help: { title: 'Ajuda e ajustes', subtitle: 'Tema, testar o scanner e dúvidas' },
     },
   },
