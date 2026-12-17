@@ -1,0 +1,35 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
+
+import type { ObdService } from './ObdService';
+
+/**
+ * Quantas telas em foco querem o Ao vivo lendo, por serviço. Ao abrir o detalhe do sensor por
+ * cima da aba, o foco da tela nova chega antes da saída da aba: sem a contagem, a saída da aba
+ * parava a leitura que a tela nova tinha acabado de pedir (visto no emulador).
+ */
+const holders = new WeakMap<ObdService, number>();
+
+export function acquireLive(service: ObdService): () => void {
+  const n = holders.get(service) ?? 0;
+  holders.set(service, n + 1);
+  if (n === 0) service.startLive();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const left = Math.max(0, (holders.get(service) ?? 1) - 1);
+    holders.set(service, left);
+    if (left === 0) service.stopLive();
+  };
+}
+
+/** Lê ao vivo enquanto a tela está em foco (e `enabled`); para quando nenhuma tela quer mais. */
+export function useLiveWhileFocused(service: ObdService, enabled = true): void {
+  useFocusEffect(
+    useCallback(() => {
+      if (!enabled) return undefined;
+      return acquireLive(service);
+    }, [service, enabled]),
+  );
+}

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -20,6 +20,7 @@ import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-sy
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName, type StatusTone } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
+import { useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
@@ -181,12 +182,7 @@ export function LiveScreen() {
   const layout = useLiveLayout(layoutKey);
 
   // Aba: lê só enquanto está na tela (sair da aba para a leitura e libera o scanner).
-  useFocusEffect(
-    useCallback(() => {
-      service.startLive();
-      return () => service.stopLive();
-    }, [service]),
-  );
+  useLiveWhileFocused(service);
 
   const current =
     live.status === 'RUNNING' || live.status === 'PAUSED_MOVING' ? live.snapshot : null;

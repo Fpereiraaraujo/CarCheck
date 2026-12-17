@@ -1,6 +1,6 @@
 import { LIVE_READINGS, type LiveRequest } from '@carcheck/obd-core';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -18,6 +18,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing, type StatusTone } from '@/design-system/tokens';
 import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
+import { useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import {
   chartPoints,
   LIVE_UNITS,
@@ -49,13 +50,7 @@ export function SensorDetailScreen() {
   const [period, setPeriod] = useState<SensorWindow>('30S');
   const connected = state.connection.step === 'READY';
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!connected) return undefined;
-      service.startLive();
-      return () => service.stopLive();
-    }, [service, connected]),
-  );
+  useLiveWhileFocused(service, connected);
 
   if (!isLiveRequest(id)) {
     return (

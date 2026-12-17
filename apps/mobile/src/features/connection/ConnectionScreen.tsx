@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ConnectionState } from '@carcheck/obd-core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -353,7 +354,7 @@ function DeviceRow({
         {...(likely ? {} : { color: colors.textSecondary, background: colors.surfaceMuted })}
       />
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={2}>
           {name}
         </AppText>
         <AppText variant="caption" color={colors.textSecondary}>
@@ -364,7 +365,13 @@ function DeviceRow({
               : copy.connection.otherDevice}
         </AppText>
       </View>
-      {likely ? <StatusPill tone="ok" label={copy.connection.found} /> : null}
+      {/* Sem selo "Encontrado" aqui: a legenda já diz e o selo cortava o nome em telas estreitas. */}
+      <Ionicons
+        name="chevron-forward"
+        size={20}
+        color={colors.textSecondary}
+        importantForAccessibility="no"
+      />
     </Pressable>
   );
 }
