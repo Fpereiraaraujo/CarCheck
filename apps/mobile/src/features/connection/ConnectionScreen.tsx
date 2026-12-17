@@ -1,7 +1,7 @@
 import type { ConnectionState } from '@carcheck/obd-core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -10,11 +10,13 @@ import {
   Card,
   IconBadge,
   ErrorState,
+  ProgressBar,
   Screen,
+  StatusPill,
   StepList,
   type StepItem,
 } from '@/design-system/components';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
@@ -192,11 +194,11 @@ export function ConnectionScreen() {
     const lastId = lastScannerId();
     const groups = splitDevices(connection.devices, lastId);
     const deviceButton = (device: { id: string; name: string }, variant: 'secondary' | 'ghost') => (
-      <Button
+      <DeviceRow
         key={device.id}
-        label={device.id === lastId ? copy.connection.lastUsed(device.name) : device.name}
-        variant={variant}
-        accessibilityHint={copy.connection.connectTo(device.name)}
+        name={device.name}
+        isLast={device.id === lastId}
+        likely={variant === 'secondary'}
         onPress={() => {
           setConnecting(true);
           service.connect(device.id);
@@ -225,14 +227,47 @@ export function ConnectionScreen() {
     footer = <Button label={copy.common.cancel} variant="ghost" onPress={cancel} />;
   } else {
     const ready = connection.step === 'READY';
+    const steps = stepsFor(connection);
+    const done = steps.filter((st) => st.state === 'done').length;
+    const device = 'device' in connection ? connection.device : null;
     body = (
-      <Card>
+      <>
+        {device ? (
+          <Card>
+            <View style={styles.deviceHead}>
+              <IconBadge name="bluetooth" size={48} />
+              <View style={styles.flex}>
+                <AppText variant="subtitle" numberOfLines={1}>
+                  {device.name}
+                </AppText>
+                <StatusPill
+                  tone={ready ? 'ok' : 'info'}
+                  label={ready ? copy.home.connected : copy.connection.progressTitle}
+                />
+              </View>
+            </View>
+          </Card>
+        ) : null}
         <AppText variant="subtitle" accessibilityRole="header">
-          {ready ? copy.connection.readyTitle : copy.connection.progressTitle}
+          {ready ? copy.connection.readyTitle : copy.connection.inProgress}
         </AppText>
         {ready ? <AppText color={colors.textSecondary}>{copy.connection.readyBody}</AppText> : null}
-        <StepList steps={stepsFor(connection)} />
-      </Card>
+        <Card>
+          <StepList steps={steps} />
+        </Card>
+        <Card testID="connection-progress">
+          <ProgressBar
+            done={done}
+            total={steps.length}
+            label={`${copy.connection.progressLabel}: ${copy.connection.progressCount(done, steps.length)}`}
+          />
+        </Card>
+        {!ready ? (
+          <AppText variant="caption" color={colors.textSecondary}>
+            {copy.connection.progressTip}
+          </AppText>
+        ) : null}
+      </>
     );
     footer = ready ? (
       <View style={styles.devices}>
@@ -259,7 +294,7 @@ export function ConnectionScreen() {
         />
       </View>
     ) : (
-      <Button label={copy.common.cancel} variant="secondary" onPress={cancel} />
+      <Button label={copy.connection.cancelConnection} variant="secondary" onPress={cancel} />
     );
   }
 
@@ -268,7 +303,16 @@ export function ConnectionScreen() {
       title={copy.connection.title}
       origin={state.origin}
       onBack={goBack}
-      footer={footer}
+      footer={
+        footer ? (
+          <View style={styles.devices}>
+            {footer}
+            <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
+              {copy.connection.parkedOnly}
+            </AppText>
+          </View>
+        ) : null
+      }
       testID="connection-screen"
     >
       {body}
@@ -276,7 +320,69 @@ export function ConnectionScreen() {
   );
 }
 
-const useStyles = makeStyles(() => ({
+/** Aparelho da lista: provável scanner em destaque; outros pareados mais discretos. */
+function DeviceRow({
+  name,
+  isLast,
+  likely,
+  onPress,
+}: {
+  name: string;
+  isLast: boolean;
+  likely: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const label = isLast ? copy.connection.lastUsed(name) : name;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={copy.connection.connectTo(name)}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.deviceRow,
+        !likely && styles.deviceOther,
+        pressed && { backgroundColor: colors.surfaceMuted },
+      ]}
+    >
+      <IconBadge
+        name={likely ? 'bluetooth' : 'phone-portrait-outline'}
+        size={40}
+        {...(likely ? {} : { color: colors.textSecondary, background: colors.surfaceMuted })}
+      />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {name}
+        </AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {isLast
+            ? copy.connection.lastUsedShort
+            : likely
+              ? copy.connection.likelyScanner
+              : copy.connection.otherDevice}
+        </AppText>
+      </View>
+      {likely ? <StatusPill tone="ok" label={copy.connection.found} /> : null}
+    </Pressable>
+  );
+}
+
+const useStyles = makeStyles(({ colors }) => ({
+  deviceRow: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  deviceOther: { backgroundColor: 'transparent' },
+  deviceHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   illustration: { alignItems: 'center', paddingVertical: spacing.sm },
   instruction: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
@@ -287,4 +393,5 @@ const useStyles = makeStyles(() => ({
     paddingVertical: spacing.sm,
   },
   devices: { gap: spacing.sm },
+  center: { textAlign: 'center' },
 }));
