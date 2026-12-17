@@ -160,14 +160,14 @@ export function CarLiveView({
         icon="battery-charging-outline"
         label={copy.live.car.voltage}
         reading={r.CONTROL_MODULE_VOLTAGE}
-        style={{ top: h * 0.005, right: 0, width: w * 0.34 }}
+        style={{ top: h * 0.005, right: 0, width: w * 0.38 }}
         testID="live-CONTROL_MODULE_VOLTAGE"
       />
       <Chip
         icon="speedometer-outline"
         label={copy.live.car.speed}
         reading={r.VEHICLE_SPEED}
-        style={{ top: h * 0.005, left: 0, width: w * 0.34 }}
+        style={{ top: h * 0.005, left: 0, width: w * 0.38 }}
         testID="live-VEHICLE_SPEED"
       />
       <Chip
@@ -220,6 +220,8 @@ function Chip({
           variant="caption"
           color={colors.textSecondary}
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
           style={styles.flex}
         >
           {label}

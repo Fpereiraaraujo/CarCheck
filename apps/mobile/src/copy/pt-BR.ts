@@ -133,7 +133,7 @@ export const copy = {
       voltage: 'Tensão',
       speed: 'Velocidade',
       throttle: 'Acelerador',
-      load: 'Carga do motor',
+      load: 'Carga',
     },
     stoppedBody: 'Leitura parada.',
     notConnected: 'Conecte o scanner para ver os dados ao vivo.',
