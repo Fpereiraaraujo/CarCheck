@@ -56,6 +56,22 @@ describe('valores de referência (SAE J1979)', () => {
       value: 14.1,
     });
   });
+  it.each([
+    ['41 0B 23', 'INTAKE_PRESSURE', 35, 'kpa'],
+    ['41 0F 46', 'INTAKE_AIR_TEMP', 30, 'celsius'],
+    ['41 10 01 F4', 'MAF_FLOW', 5, 'g/s'],
+    ['41 0E 94', 'TIMING_ADVANCE', 10, 'degree'],
+    ['41 0E 00', 'TIMING_ADVANCE', -64, 'degree'],
+    ['41 06 80', 'SHORT_FUEL_TRIM_1', 0, 'percent'],
+    ['41 07 70', 'LONG_FUEL_TRIM_1', -12.5, 'percent'],
+    ['41 33 5E', 'BARO_PRESSURE', 94, 'kpa'],
+  ] as const)('ADR 0010: %s → %s = %s %s', (line, request, value, unit) => {
+    expect(decodePid(msgs([line]), PID_SPECS[request])).toMatchObject({ status: 'OK', value });
+    expect(PID_SPECS[request].unit).toBe(unit);
+  });
+  it('ADR 0010: resposta incompleta não vira zero', () => {
+    expect(decodePid(msgs(['41 10 01']), PID_SPECS.MAF_FLOW).status).toBe('INVALID');
+  });
   it('ADR 0009: 41 21 00 2A → 42 km com a luz acesa', () => {
     expect(decodePid(msgs(['41 21 00 2A']), PID_SPECS.DISTANCE_WITH_MIL)).toMatchObject({
       status: 'OK',

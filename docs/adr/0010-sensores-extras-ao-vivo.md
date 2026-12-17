@@ -1,6 +1,6 @@
 # ADR 0010 — Sensores extras do modo 01 para o Ao vivo (Esportivo e Avançado)
 
-**Status:** Proposta em 17/12/2026. Aguarda aprovação do Fernando e revisão independente (ADR 0004). Nada desta ADR está implementado.
+**Status:** Aprovada pelo Fernando em 17/12/2026 (card) e implementada na branch `m4/redesign`. Falta a revisão independente antes do merge (ADR 0004).
 
 ## Contexto
 

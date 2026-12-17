@@ -173,6 +173,12 @@ describe('fluxo principal (demonstração)', () => {
     expect(
       screen.getByLabelText(`${copy.sensor.details}. ${copy.live.tiles.CONTROL_MODULE_VOLTAGE}`),
     ).toBeTruthy();
+    // ADR 0010: filtro Emissões com as correções de combustível; MAF não aparece (carro não tem).
+    await fireEvent.press(screen.getByTestId('live-categories-EMISSIONS'));
+    expect(screen.getByTestId('live-row-SHORT_FUEL_TRIM_1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('live-categories-ENGINE'));
+    expect(screen.getByTestId('live-row-INTAKE_AIR_TEMP')).toBeTruthy();
+    expect(screen.queryByTestId('live-row-MAF_FLOW')).toBeNull();
     // Personalizar: fixar a tensão no topo da lista (fica salvo para o carro).
     await fireEvent.press(screen.getByTestId('live-categories-ALL'));
     await fireEvent.press(screen.getByTestId('live-layout-edit'));

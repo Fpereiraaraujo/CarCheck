@@ -1,4 +1,4 @@
-import { LIVE_READINGS } from '@carcheck/obd-core';
+import { ALL_LIVE_READINGS } from '@carcheck/obd-core';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -76,7 +76,7 @@ export function RecordingDetailScreen() {
       <AppText variant="subtitle" accessibilityRole="header">
         {copy.recording.sensorsTitle}
       </AppText>
-      {LIVE_READINGS.filter((r) => rec.samples[r]?.length).map((r) => {
+      {ALL_LIVE_READINGS.filter((r) => rec.samples[r]?.length).map((r) => {
         const samples = rec.samples[r] ?? [];
         const stats = sensorStats(samples);
         const interval = observedInterval(samples);

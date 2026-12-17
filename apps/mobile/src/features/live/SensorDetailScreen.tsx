@@ -1,4 +1,4 @@
-import { LIVE_READINGS, type LiveRequest } from '@carcheck/obd-core';
+import { ALL_LIVE_READINGS, type LiveRequest } from '@carcheck/obd-core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -19,7 +19,8 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing, type StatusTone } from '@/design-system/tokens';
 import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
-import { useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
+import { shownLiveSensors } from '@/obd/liveSupport';
+import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import {
   chartSamples,
   LIVE_UNITS,
@@ -43,7 +44,7 @@ function LegendItem({ color, label }: { color: string; label: string }) {
 }
 
 export function isLiveRequest(id: unknown): id is LiveRequest {
-  return typeof id === 'string' && (LIVE_READINGS as readonly string[]).includes(id);
+  return typeof id === 'string' && (ALL_LIVE_READINGS as readonly string[]).includes(id);
 }
 
 /**
@@ -64,6 +65,8 @@ export function SensorDetailScreen() {
   const connected = state.connection.step === 'READY';
 
   useLiveWhileFocused(service, connected);
+  // Extras (ADR 0010) só são lidos quando estão na tela: este e o comparado.
+  useLiveExtrasWhileFocused(service, [id, compare].filter(isLiveRequest));
 
   if (!isLiveRequest(id)) {
     return (
@@ -317,10 +320,12 @@ export function SensorDetailScreen() {
 
       <ChoiceChips
         label={copy.sensor.compareLabel}
-        options={LIVE_READINGS.filter((r) => r !== id).map((r) => ({
-          value: r,
-          label: copy.live.tiles[r],
-        }))}
+        options={shownLiveSensors(state, snapshot)
+          .filter((r) => r !== id)
+          .map((r) => ({
+            value: r,
+            label: copy.live.tiles[r],
+          }))}
         value={compare}
         onChange={setCompare}
         testID="sensor-compare"

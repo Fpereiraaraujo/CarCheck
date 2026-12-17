@@ -15,7 +15,26 @@ export const LIVE_READINGS = [
   'CONTROL_MODULE_VOLTAGE',
 ] as const satisfies readonly PidRequest[];
 
-export type LiveRequest = (typeof LIVE_READINGS)[number];
+/**
+ * Sensores extras do Ao vivo (ADR 0010): pedidos só quando a tela mostra e o carro diz que
+ * tem, no rodízio das leituras lentas. Fora da verificação completa.
+ */
+export const LIVE_EXTRA_READINGS = [
+  'INTAKE_AIR_TEMP',
+  'INTAKE_PRESSURE',
+  'MAF_FLOW',
+  'TIMING_ADVANCE',
+  'SHORT_FUEL_TRIM_1',
+  'LONG_FUEL_TRIM_1',
+  'BARO_PRESSURE',
+] as const satisfies readonly PidRequest[];
+
+export type LiveBaseRequest = (typeof LIVE_READINGS)[number];
+export type LiveExtraRequest = (typeof LIVE_EXTRA_READINGS)[number];
+export type LiveRequest = LiveBaseRequest | LiveExtraRequest;
+
+/** Todos os sensores que o Ao vivo sabe mostrar, base primeiro. */
+export const ALL_LIVE_READINGS: readonly LiveRequest[] = [...LIVE_READINGS, ...LIVE_EXTRA_READINGS];
 
 /** Acima disto (km/h) o carro está andando e o ao vivo para. */
 export const LIVE_MAX_SPEED_KMH = 3;
@@ -35,7 +54,17 @@ export const LIVE_SLOW_READINGS = [
  * FULL: todas as leituras (primeira rodada). SPEED_ONLY: só a velocidade (para saber quando o
  * carro parou e retomar sozinho). `{ slow }`: rodada curta com a leitura lenta de índice `slow`.
  */
-export type LiveRoundPlan = 'FULL' | 'SPEED_ONLY' | { slow: number };
+export type LiveRoundPlan =
+  | 'FULL'
+  | 'SPEED_ONLY'
+  | {
+      slow: number;
+      /**
+       * Rodízio desta rodada (padrão: LIVE_SLOW_READINGS). Quem chama acrescenta os extras que
+       * a tela mostra (ADR 0010); rotação e velocidade nunca entram aqui.
+       */
+      rotation?: readonly LiveRequest[];
+    };
 
 /** A velocidade é lida de novo depois de tantas outras leituras na mesma rodada. */
 export const LIVE_SPEED_RECHECK_EVERY = 2;
@@ -143,7 +172,9 @@ export async function readLiveSnapshot(
   let order: readonly LiveRequest[] = LIVE_READINGS;
   if (plan !== 'FULL') {
     // Rotação + a próxima leitura lenta que o carro tem (pula as não suportadas).
-    const slow = LIVE_SLOW_READINGS.filter((r) => ctx.supportedPids.has(PID_OF[r]));
+    const slow = (plan.rotation ?? LIVE_SLOW_READINGS).filter(
+      (r) => r !== 'ENGINE_RPM' && r !== 'VEHICLE_SPEED' && ctx.supportedPids.has(PID_OF[r]),
+    );
     const pick = slow.length ? slow[plan.slow % slow.length] : undefined;
     order = pick ? ['ENGINE_RPM', pick] : ['ENGINE_RPM'];
   }

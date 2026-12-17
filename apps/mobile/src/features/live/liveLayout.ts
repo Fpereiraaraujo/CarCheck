@@ -1,4 +1,4 @@
-import { LIVE_READINGS, type LiveRequest } from '@carcheck/obd-core';
+import { ALL_LIVE_READINGS, type LiveRequest } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 import { preferences } from '@/preferences/preferences';
@@ -20,9 +20,9 @@ export interface LiveLayout {
 type Layouts = Record<string, LiveLayout>;
 
 const isRequest = (v: unknown): v is LiveRequest =>
-  typeof v === 'string' && (LIVE_READINGS as readonly string[]).includes(v);
+  typeof v === 'string' && (ALL_LIVE_READINGS as readonly string[]).includes(v);
 
-export const DEFAULT_LAYOUT: LiveLayout = { order: [...LIVE_READINGS], pinned: [] };
+export const DEFAULT_LAYOUT: LiveLayout = { order: [...ALL_LIVE_READINGS], pinned: [] };
 
 /** Completa a ordem com sensores que faltarem (novos no app) e tira repetidos e desconhecidos. */
 function normalize(order: unknown, pinned: unknown): LiveLayout {
@@ -34,7 +34,7 @@ function normalize(order: unknown, pinned: unknown): LiveLayout {
       ordered.push(r);
     }
   }
-  for (const r of LIVE_READINGS) if (!seen.has(r)) ordered.push(r);
+  for (const r of ALL_LIVE_READINGS) if (!seen.has(r)) ordered.push(r);
   const pins = Array.isArray(pinned) ? pinned.filter(isRequest) : [];
   return { order: ordered, pinned: ordered.filter((r) => pins.includes(r)) };
 }

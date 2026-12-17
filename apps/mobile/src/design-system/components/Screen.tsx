@@ -1,8 +1,8 @@
 import type { DataOrigin } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
 
@@ -10,6 +10,8 @@ import { spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { SimulatedDataBanner } from './SimulatedDataBanner';
+
+const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export interface ScreenProps {
   title?: string;
@@ -38,10 +40,21 @@ export function Screen({
 }: ScreenProps) {
   const { colors } = useTheme();
   const styles = useStyles();
+  // Margens da área segura por JS, não pelo SafeAreaView nativo: no Android, ao voltar para
+  // uma aba, o nativo às vezes ficava sem margem (faixa por cima da barra de status, tela vazia).
+  // Sem provedor (testes de tela isolada): sem margens.
+  const insets = useContext(SafeAreaInsetsContext) ?? NO_INSETS;
   return (
-    <SafeAreaView
-      style={styles.safeArea}
-      edges={inTabs ? ['top', 'left', 'right'] : ['top', 'bottom', 'left', 'right']}
+    <View
+      style={[
+        styles.safeArea,
+        {
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: inTabs ? 0 : insets.bottom,
+        },
+      ]}
       testID={testID}
     >
       {origin ? <SimulatedDataBanner origin={origin} /> : null}
@@ -74,7 +87,7 @@ export function Screen({
           <View style={styles.inner}>{footer}</View>
         </View>
       ) : null}
-    </SafeAreaView>
+    </View>
   );
 }
 

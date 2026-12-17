@@ -128,10 +128,13 @@ export const copy = {
     lastValid: 'Última leitura válida',
     historyTag: 'Histórico',
     source: 'Central do motor',
-    categories: { ALL: 'Todos', ENGINE: 'Motor', ELECTRIC: 'Elétrico' },
+    categories: { ALL: 'Todos', ENGINE: 'Motor', ELECTRIC: 'Elétrico', EMISSIONS: 'Emissões' },
+    droppedExtra: 'Parou de responder; volta a ser lido na próxima conexão',
     chartHint: 'Últimos segundos · toque num sensor para ver o gráfico',
     unsupported: 'Não informado por este carro',
     sportNote: 'Visualização com o carro parado. Não use para testar aceleração nem velocidade.',
+    sportPick:
+      'Para escolher os indicadores daqui, fixe até 4 sensores com a estrela no modo Avançado.',
     tiles: {
       COOLANT_TEMP: 'Temperatura',
       VEHICLE_SPEED: 'Velocidade',
@@ -139,6 +142,13 @@ export const copy = {
       CONTROL_MODULE_VOLTAGE: 'Tensão da central',
       THROTTLE_POS: 'Acelerador',
       ENGINE_RPM: 'Rotação',
+      INTAKE_AIR_TEMP: 'Ar de admissão',
+      INTAKE_PRESSURE: 'Pressão do coletor',
+      MAF_FLOW: 'Fluxo de ar',
+      TIMING_ADVANCE: 'Avanço da ignição',
+      SHORT_FUEL_TRIM_1: 'Correção curta',
+      LONG_FUEL_TRIM_1: 'Correção longa',
+      BARO_PRESSURE: 'Pressão atmosférica',
     },
     intro:
       'Use só com o carro parado. A rotação e a velocidade atualizam a cada segundo; as outras leituras, a cada poucos segundos.',
@@ -257,6 +267,20 @@ export const copy = {
         'Abertura do acelerador informada pela central. Sem pisar no pedal, fica no mínimo do seu carro, que nem sempre é 0%.',
       CONTROL_MODULE_VOLTAGE:
         'Tensão elétrica que chega à central do motor. Com o motor ligado, reflete o sistema de carga; com o motor desligado, reflete a bateria.',
+      INTAKE_AIR_TEMP:
+        'Temperatura do ar que entra no motor. Costuma ficar perto da temperatura ambiente e sobe com o motor quente e o carro parado.',
+      INTAKE_PRESSURE:
+        'Pressão do ar dentro do coletor de admissão, depois do acelerador. Sem acelerar, fica bem abaixo da pressão atmosférica; sobe quando o acelerador abre.',
+      MAF_FLOW:
+        'Quanto ar entra no motor por segundo, medido pelo sensor de fluxo de ar. Sobe com a rotação e com o acelerador.',
+      TIMING_ADVANCE:
+        'Quantos graus antes do ponto morto superior a faísca acontece no primeiro cilindro. A central muda isso o tempo todo conforme a rotação e a carga.',
+      SHORT_FUEL_TRIM_1:
+        'Quanto a central está ajustando a mistura de ar e combustível agora, a partir da sonda. Oscilar em volta de zero é o funcionamento normal desse ajuste.',
+      LONG_FUEL_TRIM_1:
+        'Ajuste da mistura que a central aprendeu com o tempo. Valores longe de zero por muito tempo podem indicar algo a conferir com um mecânico; o limite varia por carro.',
+      BARO_PRESSURE:
+        'Pressão do ar em volta do carro, que depende da altitude. Serve de referência para outras leituras da central.',
     },
   },
 
@@ -753,6 +777,13 @@ export const copy = {
       DISTANCE_WITH_MIL: 'Distância com a luz da injeção acesa',
       DISTANCE_SINCE_CLEAR: 'Distância desde que a memória de falhas foi zerada',
       TIME_SINCE_CLEAR: 'Tempo de motor desde que a memória de falhas foi zerada',
+      INTAKE_PRESSURE: 'Pressão no coletor de admissão',
+      INTAKE_AIR_TEMP: 'Temperatura do ar de admissão',
+      MAF_FLOW: 'Fluxo de ar (MAF)',
+      TIMING_ADVANCE: 'Avanço da ignição',
+      SHORT_FUEL_TRIM_1: 'Correção de combustível de curto prazo',
+      LONG_FUEL_TRIM_1: 'Correção de combustível de longo prazo',
+      BARO_PRESSURE: 'Pressão atmosférica',
     },
     conversationTitle: 'Gravação da conversa',
     conversationBody:
@@ -900,6 +931,13 @@ export const copy = {
     STORED_DTCS: 'Procurando falhas confirmadas',
     PENDING_DTCS: 'Procurando falhas pendentes',
     PERMANENT_DTCS: 'Procurando falhas permanentes',
+    INTAKE_PRESSURE: 'Lendo a pressão no coletor de admissão',
+    INTAKE_AIR_TEMP: 'Lendo a temperatura do ar de admissão',
+    MAF_FLOW: 'Lendo o fluxo de ar',
+    TIMING_ADVANCE: 'Lendo o avanço da ignição',
+    SHORT_FUEL_TRIM_1: 'Lendo a correção de combustível',
+    LONG_FUEL_TRIM_1: 'Lendo a correção de combustível',
+    BARO_PRESSURE: 'Lendo a pressão atmosférica',
   } satisfies Record<EcuRequestId, string>,
 
   /** Gravidade: o que foi encontrado. Nunca diz nada sobre o que deixou de ser lido. */
@@ -1034,6 +1072,13 @@ export const copy = {
       DISTANCE_WITH_MIL: 'Distância rodada com a luz da injeção acesa',
       DISTANCE_SINCE_CLEAR: 'Distância desde que a memória de falhas foi zerada',
       TIME_SINCE_CLEAR: 'Motor ligado desde que a memória de falhas foi zerada',
+      INTAKE_PRESSURE: 'Pressão no coletor de admissão',
+      INTAKE_AIR_TEMP: 'Temperatura do ar de admissão',
+      MAF_FLOW: 'Fluxo de ar (MAF)',
+      TIMING_ADVANCE: 'Avanço da ignição',
+      SHORT_FUEL_TRIM_1: 'Correção de combustível de curto prazo',
+      LONG_FUEL_TRIM_1: 'Correção de combustível de longo prazo',
+      BARO_PRESSURE: 'Pressão atmosférica',
     } as Partial<Record<EcuRequestId, string>>,
     batteryVoltage: 'Tensão da bateria (medida pelo scanner)',
     incompleteTitle: 'O que não foi concluído',

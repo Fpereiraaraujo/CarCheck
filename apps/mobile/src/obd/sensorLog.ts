@@ -1,4 +1,9 @@
-import { LIVE_READINGS, type LiveRequest, type LiveSnapshot, type Unit } from '@carcheck/obd-core';
+import {
+  ALL_LIVE_READINGS,
+  type LiveRequest,
+  type LiveSnapshot,
+  type Unit,
+} from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -19,6 +24,13 @@ export const LIVE_UNITS: Record<LiveRequest, Unit> = {
   ENGINE_LOAD: 'percent',
   THROTTLE_POS: 'percent',
   CONTROL_MODULE_VOLTAGE: 'volt',
+  INTAKE_AIR_TEMP: 'celsius',
+  INTAKE_PRESSURE: 'kpa',
+  MAF_FLOW: 'g/s',
+  TIMING_ADVANCE: 'degree',
+  SHORT_FUEL_TRIM_1: 'percent',
+  LONG_FUEL_TRIM_1: 'percent',
+  BARO_PRESSURE: 'kpa',
 };
 
 export type SensorWindow = '30S' | '5MIN' | 'SESSION';
@@ -52,7 +64,7 @@ export function recordSnapshot(
 ): SensorLog {
   let changed = false;
   const samples = { ...log.samples };
-  for (const request of LIVE_READINGS) {
+  for (const request of ALL_LIVE_READINGS) {
     const reading = snapshot.readings[request];
     if (!reading) continue;
     let sample: SensorSample | null = null;

@@ -10,6 +10,9 @@ const unitSuffix: Record<Unit, string> = {
   percent: '%',
   km: ' km',
   minutes: ' min',
+  kpa: ' kPa',
+  'g/s': ' g/s',
+  degree: '°',
   none: '',
 };
 
@@ -25,7 +28,7 @@ export function unitLabel(unit: Unit): string {
 
 /** Número no formato brasileiro (vírgula decimal), sem depender de Intl. */
 export function formatNumber(value: number, unit: Unit): string {
-  const decimals = unit === 'volt' ? 1 : 0;
+  const decimals = unit === 'volt' || unit === 'g/s' || unit === 'degree' ? 1 : 0;
   const text = value.toFixed(decimals).replace('.', ',');
   // Contadores (km, minutos) chegam a 65.535: separador de milhar ajuda a ler.
   return unit === 'km' || unit === 'minutes' ? text.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : text;

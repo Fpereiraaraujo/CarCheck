@@ -5,6 +5,7 @@ import type {
   DataOrigin,
   DiagnosticProgress,
   DiagnosticResult,
+  LiveExtraRequest,
   LiveSnapshot,
   Trace,
 } from '@carcheck/obd-core';
@@ -62,6 +63,13 @@ export interface ObdService {
   /** Começa a ler dados ao vivo em ciclo, até `stopLive` ou o carro andar. */
   startLive(): void;
   stopLive(): void;
+  /**
+   * Sensores extras (ADR 0010) que a tela mostra agora. Só eles entram no rodízio, e só se o
+   * carro informar suporte.
+   */
+  setLiveExtras(requests: readonly LiveExtraRequest[]): void;
+  /** Extras que pararam de responder e saíram do rodízio até a próxima conexão. */
+  droppedLiveExtras(): readonly LiveExtraRequest[];
   cancel(): void;
   disconnect(): void;
   dispose(): void;

@@ -46,6 +46,12 @@ export class UnavailableObdService implements ObdService {
 
   stopLive(): void {}
 
+  setLiveExtras(): void {}
+
+  droppedLiveExtras(): readonly never[] {
+    return [];
+  }
+
   cancel(): void {}
 
   disconnect(): void {

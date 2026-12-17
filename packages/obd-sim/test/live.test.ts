@@ -54,6 +54,32 @@ describe('dados ao vivo', () => {
     assertAllWritesAllowed(transport.writtenLines);
   });
 
+  it('ADR 0010: extras entram no rodízio só quando pedidos e só se o carro tem', async () => {
+    const { clock, transport, session } = await ready('sem-falhas');
+    const rotation = ['COOLANT_TEMP', 'INTAKE_AIR_TEMP', 'MAF_FLOW', 'INTAKE_PRESSURE'] as const;
+    const sent: string[] = [];
+    const values: Record<string, unknown> = {};
+    for (let slow = 0; slow < 3; slow++) {
+      const before = transport.writtenLines.length;
+      const out = await clock.drive(session.readLive(new CancelToken(), { slow, rotation }));
+      expect(out?.stop).toBeNull();
+      sent.push(...transport.writtenLines.slice(before));
+      Object.assign(values, out?.snapshot.readings);
+    }
+    // MAF (0110) não está na tabela de suportados deste carro: nunca é pedido.
+    expect(sent).not.toContain('0110');
+    expect(sent).toEqual(expect.arrayContaining(['0105', '010F', '010B']));
+    expect(values.INTAKE_AIR_TEMP).toMatchObject({ status: 'OK', value: 30, unit: 'celsius' });
+    expect(values.INTAKE_PRESSURE).toMatchObject({ status: 'OK', value: 35, unit: 'kpa' });
+    // Sem pedido, a rodada FULL continua só com os 6 sensores de antes.
+    const before = transport.writtenLines.length;
+    await clock.drive(session.readLive(new CancelToken()));
+    expect(transport.writtenLines.slice(before).some((l) => ['010F', '010B'].includes(l))).toBe(
+      false,
+    );
+    assertAllWritesAllowed(transport.writtenLines);
+  });
+
   it('cenário sem-velocidade: para antes de ler qualquer outro PID', async () => {
     const { clock, transport, session } = await ready('sem-velocidade');
     const before = transport.writtenLines.length;

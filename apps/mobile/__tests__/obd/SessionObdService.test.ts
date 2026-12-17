@@ -117,6 +117,69 @@ describe('SessionObdService sobre o simulador', () => {
       expect(h.transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
     });
 
+    it('parar e voltar no meio de uma leitura (troca de tela): continua lendo', async () => {
+      const h = build('sensores-variaveis');
+      await connect(h);
+      h.service.startLive();
+      await h.until((s) => s.live.status === 'RUNNING' && s.live.snapshot !== null);
+      // Uma rodada está no scanner agora; a tela sai e outra entra logo em seguida.
+      const sent = h.transport.writtenLines.length;
+      await h.until(() => h.transport.writtenLines.length > sent);
+      h.service.stopLive();
+      h.service.startLive();
+      const restarted = await h.until(
+        (s) => s.live.status === 'RUNNING' && s.live.snapshot !== null,
+      );
+      if (restarted.live.status !== 'RUNNING' || !restarted.live.snapshot) throw new Error('parou');
+      const at = restarted.live.snapshot.at;
+      await h.until((s) => s.live.status === 'RUNNING' && (s.live.snapshot?.at ?? 0) > at);
+      h.service.stopLive();
+    });
+
+    it('ADR 0010: extras pedidos pela tela entram no rodízio; sem pedido, não', async () => {
+      const h = build('sem-falhas');
+      await connect(h);
+      h.service.startLive();
+      await h.clock.advance(8000);
+      expect(h.transport.writtenLines).not.toContain('010F');
+      h.service.setLiveExtras(['INTAKE_AIR_TEMP', 'MAF_FLOW']);
+      const s = await h.until(
+        (st) =>
+          st.live.status === 'RUNNING' && st.live.snapshot?.readings.INTAKE_AIR_TEMP !== undefined,
+      );
+      if (s.live.status !== 'RUNNING') throw new Error('parou');
+      expect(s.live.snapshot?.readings.INTAKE_AIR_TEMP).toMatchObject({ status: 'OK', value: 30 });
+      // MAF não está na tabela deste carro: nunca é pedido.
+      expect(h.transport.writtenLines).not.toContain('0110');
+      expect(h.transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
+      h.service.stopLive();
+    });
+
+    it('ADR 0010: extra que não responde 3 vezes sai do rodízio até reconectar', async () => {
+      // Carro que declara MAF (0x10) mas não responde a ele.
+      const base = findScenario('sem-falhas');
+      if (!base.vehicle.reachable) throw new Error('cenário');
+      const engine = base.vehicle.ecus[0]!;
+      const scenario: SimScenario = {
+        ...base,
+        id: 'maf-mudo',
+        vehicle: {
+          ...base.vehicle,
+          ecus: [{ ...engine, supportedPids: [...engine.supportedPids, 0x10] }],
+        },
+      };
+      const h = build(scenario);
+      await connect(h);
+      h.service.setLiveExtras(['MAF_FLOW']);
+      h.service.startLive();
+      await h.until(() => h.service.droppedLiveExtras().includes('MAF_FLOW'));
+      const asked = h.transport.writtenLines.filter((l) => l === '0110').length;
+      expect(asked).toBe(3);
+      await h.clock.advance(10_000);
+      expect(h.transport.writtenLines.filter((l) => l === '0110').length).toBe(asked);
+      h.service.stopLive();
+    });
+
     it('carro andando: pausa, só confere a velocidade e retoma sozinho ao parar', async () => {
       const base = findScenario('sem-falhas');
       if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');

@@ -1,3 +1,5 @@
+import { ALL_LIVE_READINGS } from '@carcheck/obd-core';
+
 import {
   arrangedSensors,
   DEFAULT_LAYOUT,
@@ -54,7 +56,7 @@ describe('personalização dos sensores do Avançado', () => {
       }),
     );
     expect(partial.x?.order[0]).toBe('COOLANT_TEMP');
-    expect(partial.x?.order).toHaveLength(6);
+    expect(partial.x?.order).toHaveLength(ALL_LIVE_READINGS.length);
     expect(partial.x?.pinned).toEqual([]);
   });
 });

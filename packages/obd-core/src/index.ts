@@ -43,12 +43,16 @@ export {
   type AllowedText,
 } from './policy/commands';
 export {
+  ALL_LIVE_READINGS,
+  LIVE_EXTRA_READINGS,
   LIVE_MAX_SPEED_KMH,
   LIVE_READINGS,
   LIVE_SLOW_READINGS,
   LIVE_SPEED_RECHECK_EVERY,
   readLiveSnapshot,
   type LiveOutcome,
+  type LiveBaseRequest,
+  type LiveExtraRequest,
   type LiveRoundPlan,
   type LiveRequest,
   type LiveSnapshot,

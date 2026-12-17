@@ -1,5 +1,5 @@
 import {
-  LIVE_READINGS,
+  ALL_LIVE_READINGS,
   type DataOrigin,
   type LiveRequest,
   type LiveSnapshot,
@@ -56,7 +56,7 @@ type Compact = Omit<LiveRecording, 'samples'> & {
 
 function compact(r: LiveRecording): Compact {
   const samples: Compact['samples'] = {};
-  for (const req of LIVE_READINGS) {
+  for (const req of ALL_LIVE_READINGS) {
     const list = r.samples[req];
     if (list?.length) samples[req] = list.map((s) => [s.at - r.startedAt, s.value]);
   }
@@ -82,7 +82,7 @@ export function parseRecordings(json: string | null): LiveRecording[] {
         continue;
       }
       const samples: LiveRecording['samples'] = {};
-      for (const req of LIVE_READINGS) {
+      for (const req of ALL_LIVE_READINGS) {
         const list = item.samples?.[req];
         if (!Array.isArray(list)) continue;
         samples[req] = list.flatMap((p) =>
@@ -164,7 +164,7 @@ export function stopRecording(end: RecordingEnd, now: number): string | null {
   active = null;
   const samples: LiveRecording['samples'] = {};
   let total = 0;
-  for (const req of LIVE_READINGS) {
+  for (const req of ALL_LIVE_READINGS) {
     const list = (rec.log.samples[req] ?? []).filter((s) => s.at >= rec.startedAt);
     if (list.length) {
       samples[req] = list;
@@ -230,7 +230,7 @@ let stateCache: { a: ActiveRecording | null; s: string | null; v: RecordingState
 function recordingState(): RecordingState {
   if (!stateCache || stateCache.a !== active || stateCache.s !== lastSaved) {
     const samples = active
-      ? LIVE_READINGS.reduce((n, r) => n + (active?.log.samples[r]?.length ?? 0), 0)
+      ? ALL_LIVE_READINGS.reduce((n, r) => n + (active?.log.samples[r]?.length ?? 0), 0)
       : 0;
     stateCache = {
       a: active,
@@ -276,7 +276,7 @@ const UNIT_CSV: Record<string, string> = {
  */
 export function recordingCsv(rec: LiveRecording): string {
   const lines = ['origem;sensor;unidade;horario;segundos_desde_inicio;valor;estado'];
-  for (const req of LIVE_READINGS) {
+  for (const req of ALL_LIVE_READINGS) {
     for (const s of rec.samples[req] ?? []) {
       lines.push(
         [

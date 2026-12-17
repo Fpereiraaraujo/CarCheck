@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
+import { ALL_LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
@@ -20,7 +20,8 @@ import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-sy
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName, type StatusTone } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
-import { useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
+import { isLiveExtra, shownLiveSensors } from '@/obd/liveSupport';
+import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
@@ -36,7 +37,7 @@ import { RecordingControl } from './RecordingControl';
 import { Tachometer } from './Tachometer';
 
 type Mode = 'ESSENTIAL' | 'SPORT' | 'ADVANCED';
-type Category = 'ALL' | 'ENGINE' | 'ELECTRIC';
+type Category = 'ALL' | 'ENGINE' | 'ELECTRIC' | 'EMISSIONS';
 const MODES: Mode[] = ['ESSENTIAL', 'SPORT', 'ADVANCED'];
 const CATEGORY_OF: Record<LiveRequest, Exclude<Category, 'ALL'>> = {
   ENGINE_RPM: 'ENGINE',
@@ -45,7 +46,15 @@ const CATEGORY_OF: Record<LiveRequest, Exclude<Category, 'ALL'>> = {
   ENGINE_LOAD: 'ENGINE',
   THROTTLE_POS: 'ENGINE',
   CONTROL_MODULE_VOLTAGE: 'ELECTRIC',
+  INTAKE_AIR_TEMP: 'ENGINE',
+  INTAKE_PRESSURE: 'ENGINE',
+  MAF_FLOW: 'ENGINE',
+  TIMING_ADVANCE: 'ENGINE',
+  BARO_PRESSURE: 'ENGINE',
+  SHORT_FUEL_TRIM_1: 'EMISSIONS',
+  LONG_FUEL_TRIM_1: 'EMISSIONS',
 };
+const CATEGORIES: readonly Category[] = ['ALL', 'ENGINE', 'ELECTRIC', 'EMISSIONS'];
 
 const clockTime = formatClock;
 
@@ -194,7 +203,7 @@ export function LiveScreen() {
   const [history, setHistory] = useState(EMPTY_LIVE_HISTORY);
   const [rpmTimes, setRpmTimes] = useState<number[]>([]);
   if (snapshot && snapshot.at !== history.at) {
-    setHistory(appendLiveSample(history, snapshot, LIVE_READINGS));
+    setHistory(appendLiveSample(history, snapshot, ALL_LIVE_READINGS));
     const rpm = snapshot.readings.ENGINE_RPM;
     if (rpm?.status === 'OK' && rpm.at !== rpmTimes.at(-1)) {
       setRpmTimes([...rpmTimes, rpm.at].slice(-10));
@@ -215,8 +224,10 @@ export function LiveScreen() {
   const rpm = snapshot?.readings.ENGINE_RPM;
   const rpmShown = shown(rpm);
   const rpmText = rpm ? formatReading(rpm).text : copy.common.notRequested;
+  // Sensores que fazem sentido aqui: base sempre; extras (ADR 0010) só se o carro tem.
+  const available = shownLiveSensors(state, snapshot);
   const supported = snapshot
-    ? LIVE_READINGS.filter((r) => {
+    ? ALL_LIVE_READINGS.filter((r) => {
         const s = snapshot.readings[r]?.status;
         return s !== undefined && s !== 'UNSUPPORTED';
       }).length
@@ -224,7 +235,10 @@ export function LiveScreen() {
   const rate = running ? measuredRate(rpmTimes) : null;
   // Avançado: ordem personalizada; sem suporte vai para o fim (fora da edição), sem repetir vazio.
   const arranged = arrangedSensors(layout).filter(
-    (r) => category === 'ALL' || CATEGORY_OF[r] === category,
+    (r) => available.includes(r) && (category === 'ALL' || CATEGORY_OF[r] === category),
+  );
+  const categories = CATEGORIES.filter(
+    (c) => c === 'ALL' || available.some((r) => CATEGORY_OF[r] === c),
   );
   const listed = editing
     ? arranged
@@ -232,6 +246,25 @@ export function LiveScreen() {
         ...arranged.filter((r) => snapshot?.readings[r]?.status !== 'UNSUPPORTED'),
         ...arranged.filter((r) => snapshot?.readings[r]?.status === 'UNSUPPORTED'),
       ];
+
+  // Esportivo: os fixados no Avançado (até 4) ou, sem fixados, carga, acelerador e admissão.
+  const pinnedForSport = layout.pinned.filter(
+    (r) => r !== 'ENGINE_RPM' && r !== 'VEHICLE_SPEED' && available.includes(r),
+  );
+  const sportTiles: LiveRequest[] = pinnedForSport.length
+    ? pinnedForSport.slice(0, 4)
+    : [
+        'ENGINE_LOAD',
+        'THROTTLE_POS',
+        available.includes('INTAKE_PRESSURE') ? 'INTAKE_PRESSURE' : 'COOLANT_TEMP',
+        available.includes('INTAKE_AIR_TEMP') ? 'INTAKE_AIR_TEMP' : 'CONTROL_MODULE_VOLTAGE',
+      ];
+  // Só os extras que estão na tela entram no rodízio do scanner.
+  useLiveExtrasWhileFocused(
+    service,
+    mode === 'SPORT' ? sportTiles : mode === 'ADVANCED' ? listed : [],
+  );
+  const dropped = service.droppedLiveExtras();
 
   const openSensor = (r: LiveRequest) =>
     router.push({ pathname: '/sensor/[id]', params: { id: r } });
@@ -335,17 +368,13 @@ export function LiveScreen() {
                 {tach(Math.min(tachSize + 20, 300))}
                 <View style={styles.grid} testID="live-grid">
                   {card('VEHICLE_SPEED', true)}
-                  {(
-                    [
-                      'ENGINE_LOAD',
-                      'THROTTLE_POS',
-                      'COOLANT_TEMP',
-                      'CONTROL_MODULE_VOLTAGE',
-                    ] as const
-                  ).map((r) => card(r))}
+                  {sportTiles.map((r) => card(r))}
                 </View>
                 <AppText variant="caption" color={colors.textSecondary}>
                   {copy.live.sportNote}
+                </AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {copy.live.sportPick}
                 </AppText>
               </>
             ) : null}
@@ -353,7 +382,7 @@ export function LiveScreen() {
               <>
                 <SegmentedTabs
                   label={copy.live.categories.ALL}
-                  options={(['ALL', 'ENGINE', 'ELECTRIC'] as const).map((c) => ({
+                  options={categories.map((c) => ({
                     value: c,
                     label: copy.live.categories[c],
                   }))}
@@ -362,7 +391,9 @@ export function LiveScreen() {
                     setCategory(c);
                     // O gráfico acompanha o filtro: sensor fora da lista dá lugar ao primeiro dela.
                     if (c !== 'ALL' && CATEGORY_OF[selected] !== c) {
-                      const first = LIVE_READINGS.find((r) => CATEGORY_OF[r] === c);
+                      const first = arrangedSensors(layout).find(
+                        (r) => available.includes(r) && CATEGORY_OF[r] === c,
+                      );
                       if (first) setSelected(first);
                     }
                   }}
@@ -514,9 +545,11 @@ export function LiveScreen() {
                           <AppText variant="caption" color={colors.textSecondary}>
                             {unsupported
                               ? copy.live.unsupported
-                              : at
-                                ? `${copy.live.source} · ${at}`
-                                : copy.live.source}
+                              : isLiveExtra(r) && dropped.includes(r)
+                                ? copy.live.droppedExtra
+                                : at
+                                  ? `${copy.live.source} · ${at}`
+                                  : copy.live.source}
                           </AppText>
                         </View>
                         <AppText

@@ -26,13 +26,23 @@ const ENGINE_VALUES: SimEcu['values'] = {
   0x31: 12400,
   0x42: 14.1,
   0x4e: 21000,
+  // ADR 0010: sensores extras do Ao vivo (sem MAF: como o Cerato 1.6, só MAP).
+  0x06: 1.6,
+  0x07: -3.1,
+  0x0b: 35,
+  0x0e: 10,
+  0x0f: 30,
+  0x33: 94,
 };
 
 /** Central do motor de referência: 850 rpm, 92 °C, parado, 14,1 V. */
 function engine(overrides: Partial<SimEcu> = {}): SimEcu {
   return {
     address: '7E8',
-    supportedPids: [0x01, 0x04, 0x05, 0x0c, 0x0d, 0x11, 0x21, 0x31, 0x42, 0x4e],
+    supportedPids: [
+      0x01, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x11, 0x21, 0x31, 0x33, 0x42,
+      0x4e,
+    ],
     values: ENGINE_VALUES,
     dtcs: { stored: [], pending: [], permanent: [] },
     ...overrides,
@@ -195,6 +205,12 @@ export const SCENARIOS: SimScenario[] = [
             0x0d: 0,
             0x11: 15,
             0x42: (t) => 13.8 + 0.4 * Math.sin(t / 700),
+            0x06: (t) => 2 * Math.sin(t / 900),
+            0x07: -3.1,
+            0x0b: (t) => 34 + 3 * Math.sin(t / 600),
+            0x0e: (t) => 10 + 2 * Math.sin(t / 800),
+            0x0f: (t) => Math.min(45, 28 + t / 2000),
+            0x33: 94,
           },
         }),
       ],

@@ -72,6 +72,45 @@ export const PID_SPECS = {
   DISTANCE_SINCE_CLEAR: { pid: 0x31, length: 2, unit: 'km', kind: 'MEASURED', decode: ab },
   /** 0x4E Tempo de motor ligado desde que os códigos foram apagados: 256A + B (min). ADR 0009. */
   TIME_SINCE_CLEAR: { pid: 0x4e, length: 2, unit: 'minutes', kind: 'MEASURED', decode: ab },
+  // ADR 0010 (aprovada pelo Fernando em 17/12/2026): só leitura, só no Ao vivo.
+  /** 0x0B Pressão absoluta no coletor de admissão: A (kPa). */
+  INTAKE_PRESSURE: { pid: 0x0b, length: 1, unit: 'kpa', kind: 'MEASURED', decode: a },
+  /** 0x0F Temperatura do ar de admissão: A − 40 (°C). */
+  INTAKE_AIR_TEMP: {
+    pid: 0x0f,
+    length: 1,
+    unit: 'celsius',
+    kind: 'MEASURED',
+    decode: (b) => a(b) - 40,
+  },
+  /** 0x10 Fluxo de ar (MAF): (256A + B) / 100 (g/s). */
+  MAF_FLOW: { pid: 0x10, length: 2, unit: 'g/s', kind: 'MEASURED', decode: (b) => ab(b) / 100 },
+  /** 0x0E Avanço da ignição, cilindro 1: A / 2 − 64 (graus antes do PMS). */
+  TIMING_ADVANCE: {
+    pid: 0x0e,
+    length: 1,
+    unit: 'degree',
+    kind: 'MEASURED',
+    decode: (b) => a(b) / 2 - 64,
+  },
+  /** 0x06 Correção de combustível de curto prazo, banco 1: (A − 128) × 100 / 128 (%). */
+  SHORT_FUEL_TRIM_1: {
+    pid: 0x06,
+    length: 1,
+    unit: 'percent',
+    kind: 'CALCULATED',
+    decode: (b) => ((a(b) - 128) * 100) / 128,
+  },
+  /** 0x07 Correção de combustível de longo prazo, banco 1: (A − 128) × 100 / 128 (%). */
+  LONG_FUEL_TRIM_1: {
+    pid: 0x07,
+    length: 1,
+    unit: 'percent',
+    kind: 'CALCULATED',
+    decode: (b) => ((a(b) - 128) * 100) / 128,
+  },
+  /** 0x33 Pressão barométrica: A (kPa). */
+  BARO_PRESSURE: { pid: 0x33, length: 1, unit: 'kpa', kind: 'MEASURED', decode: a },
 } as const satisfies Record<string, PidSpec>;
 
 export type PidReading =

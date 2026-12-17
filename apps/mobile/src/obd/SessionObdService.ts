@@ -1,7 +1,10 @@
 import {
   CancelToken,
   DIAGNOSTIC_PLAN,
+  LIVE_EXTRA_READINGS,
+  LIVE_SLOW_READINGS,
   type Clock,
+  type LiveExtraRequest,
   type ConversationRecorder,
   type DeviceCandidate,
   type LiveRoundPlan,
@@ -22,6 +25,10 @@ export const LIVE_INTERVAL_MS = 100;
 export const LIVE_PAUSED_POLL_MS = 1000;
 /** Quantas leituras seguidas com o carro parado antes de retomar sozinho. */
 export const LIVE_RESUME_AFTER_STOPPED = 2;
+/** Sensor extra (ADR 0010) que falha tantas vezes seguidas sai do rodízio até reconectar. */
+export const LIVE_EXTRA_MAX_FAILURES = 3;
+/** Rodadas seguidas com a sessão ocupada antes de o Ao vivo desistir (~1 s). */
+export const LIVE_BUSY_RETRIES = 10;
 
 /**
  * Junta a rodada nova com a anterior: rodadas curtas não leem tudo, então o que não veio
@@ -78,6 +85,12 @@ export class SessionObdService implements ObdService {
   private readonly listeners = new Set<() => void>();
   private token: CancelToken | null = null;
   private liveToken: CancelToken | null = null;
+  /** Laço de leitura ao vivo em curso (ou o último), para o próximo esperar. */
+  private liveRun: Promise<void> = Promise.resolve();
+  /** Sensores extras que a tela mostra agora (ADR 0010). */
+  private liveExtras: LiveExtraRequest[] = [];
+  private readonly extraFailures = new Map<LiveExtraRequest, number>();
+  private readonly droppedExtras = new Set<LiveExtraRequest>();
   private readonly offSession: () => void;
   private readonly clock: Clock;
   private lastDevice: DeviceCandidate | null = null;
@@ -121,6 +134,8 @@ export class SessionObdService implements ObdService {
   }
 
   connect(deviceId: string): void {
+    this.extraFailures.clear();
+    this.droppedExtras.clear();
     this.token?.cancel();
     this.token = new CancelToken();
     void this.session.connect(deviceId, this.token);
@@ -171,7 +186,18 @@ export class SessionObdService implements ObdService {
     const token = new CancelToken();
     this.liveToken = token;
     this.update({ live: { status: 'RUNNING', snapshot: null } });
-    void this.liveLoop(token);
+    // Parar e voltar logo (trocar de tela): a rodada anterior ainda pode estar no scanner.
+    // A nova leitura espera ela terminar em vez de encontrar a sessão ocupada e desistir.
+    const previous = this.liveRun;
+    this.liveRun = previous.then(() => (token.cancelled ? undefined : this.liveLoop(token)));
+  }
+
+  setLiveExtras(requests: readonly LiveExtraRequest[]): void {
+    this.liveExtras = LIVE_EXTRA_READINGS.filter((r) => requests.includes(r));
+  }
+
+  droppedLiveExtras(): readonly LiveExtraRequest[] {
+    return LIVE_EXTRA_READINGS.filter((r) => this.droppedExtras.has(r));
   }
 
   stopLive(): void {
@@ -220,18 +246,33 @@ export class SessionObdService implements ObdService {
     let current: LiveSnapshot | null = null;
     let paused = false;
     let calm = 0;
+    let busy = 0;
     while (!token.cancelled) {
       const plan: LiveRoundPlan = paused
         ? 'SPEED_ONLY'
         : round === 0
           ? 'FULL'
-          : { slow: round - 1 };
+          : {
+              slow: round - 1,
+              rotation: [
+                ...LIVE_SLOW_READINGS,
+                ...this.liveExtras.filter((r) => !this.droppedExtras.has(r)),
+              ],
+            };
       const out = await this.session.readLive(token, plan);
-      if (token.cancelled || !out) break;
+      if (token.cancelled) break;
+      if (!out) {
+        // Sessão ocupada ou sem conexão: tenta de novo por pouco tempo antes de desistir.
+        if (++busy > LIVE_BUSY_RETRIES) break;
+        await this.wait(token, LIVE_INTERVAL_MS);
+        continue;
+      }
+      busy = 0;
       if (out.stop === 'CONNECTION_LOST') {
         this.update({ live: { status: 'FAILED', code: 'CONNECTION_LOST' } });
         return;
       }
+      this.countExtraFailures(out.snapshot);
       current = mergeLiveSnapshot(current, out.snapshot);
       // Sem velocidade não dá para confirmar que o carro está parado: para de vez.
       if (out.stop === 'SPEED_UNAVAILABLE') {
@@ -265,6 +306,20 @@ export class SessionObdService implements ObdService {
     if (this.state.live.status === 'RUNNING') this.update({ live: { status: 'IDLE' } });
     else if (this.state.live.status === 'PAUSED_MOVING')
       this.update({ live: { ...this.state.live, resuming: false } });
+  }
+
+  /** Extras que não respondem 3 vezes seguidas saem do rodízio (limite de tentativas, ADR 0010). */
+  private countExtraFailures(snapshot: LiveSnapshot): void {
+    for (const r of LIVE_EXTRA_READINGS) {
+      const reading = snapshot.readings[r];
+      if (!reading) continue;
+      if (reading.status === 'OK') this.extraFailures.set(r, 0);
+      else if (reading.status !== 'UNSUPPORTED') {
+        const n = (this.extraFailures.get(r) ?? 0) + 1;
+        this.extraFailures.set(r, n);
+        if (n >= LIVE_EXTRA_MAX_FAILURES) this.droppedExtras.add(r);
+      }
+    }
   }
 
   private wait(token: CancelToken, ms: number): Promise<void> {

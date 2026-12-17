@@ -1,6 +1,8 @@
+import type { LiveExtraRequest, LiveRequest } from '@carcheck/obd-core';
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 
+import { extrasIn } from './liveSupport';
 import type { ObdService } from './ObdService';
 
 /**
@@ -31,5 +33,21 @@ export function useLiveWhileFocused(service: ObdService, enabled = true): void {
       if (!enabled) return undefined;
       return acquireLive(service);
     }, [service, enabled]),
+  );
+}
+
+/**
+ * Diz ao serviço quais sensores extras (ADR 0010) esta tela mostra, enquanto ela está em foco.
+ * Só eles entram no rodízio do scanner.
+ */
+export function useLiveExtrasWhileFocused(
+  service: ObdService,
+  requests: readonly LiveRequest[],
+): void {
+  const key = extrasIn(requests).join(',');
+  useFocusEffect(
+    useCallback(() => {
+      service.setLiveExtras(key ? (key.split(',') as LiveExtraRequest[]) : []);
+    }, [service, key]),
   );
 }

@@ -206,6 +206,19 @@ export class Elm327Emulator {
         return [[0x41, pid, Math.round(value) & 0xff]];
       case 0x42:
         return [[0x41, pid, ...two(Math.round(value * 1000))]];
+      // ADR 0010: sensores extras do Ao vivo.
+      case 0x06:
+      case 0x07:
+        return [[0x41, pid, Math.min(Math.max(Math.round((value * 128) / 100 + 128), 0), 255)]];
+      case 0x0b:
+      case 0x33:
+        return [[0x41, pid, Math.round(value) & 0xff]];
+      case 0x0e:
+        return [[0x41, pid, Math.min(Math.max(Math.round((value + 64) * 2), 0), 255)]];
+      case 0x0f:
+        return [[0x41, pid, (Math.round(value) + 40) & 0xff]];
+      case 0x10:
+        return [[0x41, pid, ...two(Math.round(value * 100))]];
       case 0x21:
       case 0x31:
       case 0x4e:

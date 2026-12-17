@@ -20,6 +20,13 @@ export type EcuRequestId =
   | 'DISTANCE_WITH_MIL'
   | 'DISTANCE_SINCE_CLEAR'
   | 'TIME_SINCE_CLEAR'
+  | 'INTAKE_PRESSURE'
+  | 'INTAKE_AIR_TEMP'
+  | 'MAF_FLOW'
+  | 'TIMING_ADVANCE'
+  | 'SHORT_FUEL_TRIM_1'
+  | 'LONG_FUEL_TRIM_1'
+  | 'BARO_PRESSURE'
   | 'STORED_DTCS'
   | 'PENDING_DTCS'
   | 'PERMANENT_DTCS';
@@ -29,7 +36,18 @@ export type ReadingStatus =
 
 export type ValueKind = 'MEASURED' | 'CALCULATED' | 'ESTIMATED';
 
-export type Unit = 'rpm' | 'celsius' | 'km/h' | 'volt' | 'percent' | 'km' | 'minutes' | 'none';
+export type Unit =
+  | 'rpm'
+  | 'celsius'
+  | 'km/h'
+  | 'volt'
+  | 'percent'
+  | 'km'
+  | 'minutes'
+  | 'kpa'
+  | 'g/s'
+  | 'degree'
+  | 'none';
 
 /**
  * Uma leitura sempre carrega seu estado. Valor só existe quando `status` é OK ou STALE:
