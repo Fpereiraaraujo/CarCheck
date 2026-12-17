@@ -203,6 +203,10 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByText(copy.sensor.meaning.ENGINE_RPM)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('sensor-window-SESSION'));
     expect(screen.getByText(copy.sensor.windowCaption.SESSION)).toBeTruthy();
+    // Comparar com a temperatura: legenda com as duas unidades e escala própria de cada um.
+    await fireEvent.press(screen.getByTestId('sensor-compare-COOLANT_TEMP'));
+    expect(screen.getByTestId('sensor-legend')).toBeTruthy();
+    expect(screen.getByText(copy.sensor.compareNote)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
     expect(screen.getByTestId('sensor-old')).toBeTruthy();
     await pressBack();

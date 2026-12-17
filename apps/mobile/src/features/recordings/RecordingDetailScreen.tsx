@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, Sparkline } from '@/design-system/components';
+import { AppText, Button, Card, Screen, TimeChart } from '@/design-system/components';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatClock, formatDateTime, formatNumber, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { deleteRecording, recordingCsv, useRecordings } from '@/obd/liveRecording';
-import { chartPoints, LIVE_UNITS, observedInterval, sensorStats } from '@/obd/sensorLog';
+import { chartSamples, LIVE_UNITS, observedInterval, sensorStats } from '@/obd/sensorLog';
 
 import { shareConversation } from '../scannerTest/shareConversation';
 import { useGoBack } from '../shared/navigation';
@@ -90,9 +90,10 @@ export function RecordingDetailScreen() {
                 {stats.valid >= 2 ? (
                   <View style={styles.chartRow}>
                     <View style={styles.flex}>
-                      <Sparkline
-                        values={chartPoints(samples)}
-                        color={colors.telemetry}
+                      <TimeChart
+                        from={rec.startedAt}
+                        to={rec.endedAt}
+                        series={[{ points: chartSamples(samples), color: colors.telemetry }]}
                         height={90}
                       />
                     </View>

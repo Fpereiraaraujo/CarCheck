@@ -2,6 +2,7 @@ import type { LiveSnapshot, Reading } from '@carcheck/obd-core';
 
 import {
   chartPoints,
+  chartSamples,
   EMPTY_SENSOR_LOG,
   observedInterval,
   recordSnapshot,
@@ -128,5 +129,24 @@ describe('registro das leituras ao vivo da sessão', () => {
       Array.from({ length: 12 }, (_, i) => [i * 100, i === 5 ? 3000 : 800] as [number, number]),
     );
     expect(Math.max(...(chartPoints(spike, 4) as number[]))).toBe(3000);
+  });
+
+  it('gráfico com tempo: lacuna marcada no horário certo e picos mantidos com o horário', () => {
+    expect(
+      chartSamples(
+        series([
+          [0, 1],
+          [1000 + SENSOR_GAP_MS, 2],
+        ]),
+      ),
+    ).toEqual([
+      { at: 0, value: 1 },
+      { at: 1, value: null },
+      { at: 1000 + SENSOR_GAP_MS, value: 2 },
+    ]);
+    const spike = series(
+      Array.from({ length: 12 }, (_, i) => [i * 100, i === 5 ? 3000 : 800] as [number, number]),
+    );
+    expect(chartSamples(spike, 4)).toContainEqual({ at: 500, value: 3000 });
   });
 });

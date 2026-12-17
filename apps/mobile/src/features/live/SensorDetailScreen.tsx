@@ -10,8 +10,9 @@ import {
   Card,
   Screen,
   SegmentedTabs,
-  Sparkline,
+  ChoiceChips,
   StatusPill,
+  TimeChart,
 } from '@/design-system/components';
 import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -20,15 +21,26 @@ import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
 import { useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import {
-  chartPoints,
+  chartSamples,
   LIVE_UNITS,
   observedInterval,
+  SENSOR_WINDOW_MS,
   SENSOR_WINDOWS,
   sensorStats,
   useSensorLog,
-  windowSamples,
+  type SensorSample,
   type SensorWindow,
 } from '@/obd/sensorLog';
+
+function LegendItem({ color, label }: { color: string; label: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <AppText variant="caption">{label}</AppText>
+    </View>
+  );
+}
 
 export function isLiveRequest(id: unknown): id is LiveRequest {
   return typeof id === 'string' && (LIVE_READINGS as readonly string[]).includes(id);
@@ -48,6 +60,7 @@ export function SensorDetailScreen() {
   const styles = useStyles();
   const log = useSensorLog();
   const [period, setPeriod] = useState<SensorWindow>('30S');
+  const [compare, setCompare] = useState<LiveRequest | null>(null);
   const connected = state.connection.step === 'READY';
 
   useLiveWhileFocused(service, connected);
@@ -71,12 +84,21 @@ export function SensorDetailScreen() {
   const reading = snapshot?.readings[id];
   const all = log.samples[id] ?? [];
   const lastValid = [...all].reverse().find((s) => s.value !== null);
-  const samples = windowSamples(all, period);
+  // Comparação: a outra série usa o mesmo período e o mesmo eixo de tempo, com escala própria.
+  const otherAll = compare && compare !== id ? (log.samples[compare] ?? []) : [];
+  const end = Math.max(all.at(-1)?.at ?? -Infinity, otherAll.at(-1)?.at ?? -Infinity);
+  const start =
+    period === 'SESSION'
+      ? Math.min(all[0]?.at ?? Infinity, otherAll[0]?.at ?? Infinity)
+      : end - SENSOR_WINDOW_MS[period];
+  const inRange = (list: readonly SensorSample[]) =>
+    list.filter((x) => x.at >= start && x.at <= end);
+  const samples = Number.isFinite(end) ? inRange(all) : [];
+  const otherSamples = Number.isFinite(end) ? inRange(otherAll) : [];
   const stats = sensorStats(samples);
+  const otherStats = sensorStats(otherSamples);
   const interval = observedInterval(samples);
-  const points = chartPoints(samples);
-  const first = samples[0];
-  const last = samples.at(-1);
+  const otherUnit = compare ? LIVE_UNITS[compare] : null;
 
   const running = live.status === 'RUNNING';
   const paused = live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED';
@@ -168,28 +190,69 @@ export function SensorDetailScreen() {
         </AppText>
         {stats && stats.valid >= 2 ? (
           <>
-            <View style={styles.chartRow}>
-              <View style={styles.flex}>
-                <Sparkline values={points} color={colors.telemetry} height={140} />
+            {compare && otherUnit ? (
+              <View style={styles.legend} testID="sensor-legend">
+                <LegendItem
+                  color={colors.telemetry}
+                  label={`${copy.live.tiles[id]} (${unitLabel(unit)})`}
+                />
+                <LegendItem
+                  color={colors.accent}
+                  label={`${copy.live.tiles[compare]} (${unitLabel(otherUnit)})`}
+                />
               </View>
+            ) : null}
+            <View style={styles.chartRow}>
               <View style={styles.axisY}>
-                <AppText variant="caption" color={colors.textSecondary}>
+                <AppText variant="caption" color={colors.telemetry}>
                   {formatNumber(stats.max, unit)}
                 </AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
+                <AppText variant="caption" color={colors.telemetry}>
                   {formatNumber(stats.min, unit)}
                 </AppText>
               </View>
-            </View>
-            {first && last ? (
-              <View style={styles.axisX}>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {formatClock(first.at)}
-                </AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {formatClock(last.at)}
-                </AppText>
+              <View style={styles.flex}>
+                <TimeChart
+                  from={start}
+                  to={end}
+                  series={[
+                    { points: chartSamples(samples), color: colors.telemetry },
+                    ...(compare && otherSamples.length
+                      ? [
+                          {
+                            points: chartSamples(otherSamples),
+                            color: colors.accent,
+                            testID: 'sensor-compare-series',
+                          },
+                        ]
+                      : []),
+                  ]}
+                  testID="sensor-timechart"
+                />
               </View>
+              {compare && otherUnit ? (
+                <View style={styles.axisYRight}>
+                  <AppText variant="caption" color={colors.accent}>
+                    {otherStats ? formatNumber(otherStats.max, otherUnit) : '—'}
+                  </AppText>
+                  <AppText variant="caption" color={colors.accent}>
+                    {otherStats ? formatNumber(otherStats.min, otherUnit) : '—'}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.axisX}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {formatClock(start)}
+              </AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {formatClock(end)}
+              </AppText>
+            </View>
+            {compare && !otherStats ? (
+              <AppText variant="caption" color={colors.textSecondary} testID="sensor-compare-empty">
+                {copy.sensor.compareEmpty(copy.live.tiles[compare])}
+              </AppText>
             ) : null}
           </>
         ) : (
@@ -252,6 +315,22 @@ export function SensorDetailScreen() {
         </AppText>
       </Card>
 
+      <ChoiceChips
+        label={copy.sensor.compareLabel}
+        options={LIVE_READINGS.filter((r) => r !== id).map((r) => ({
+          value: r,
+          label: copy.live.tiles[r],
+        }))}
+        value={compare}
+        onChange={setCompare}
+        testID="sensor-compare"
+      />
+      {compare ? (
+        <AppText variant="caption" color={colors.textSecondary}>
+          {copy.sensor.compareNote}
+        </AppText>
+      ) : null}
+
       <Card testID="sensor-meaning">
         <AppText variant="bodyStrong">{copy.sensor.meaningTitle}</AppText>
         <AppText color={colors.textSecondary}>{copy.sensor.meaning[id]}</AppText>
@@ -282,6 +361,10 @@ const useStyles = makeStyles(() => ({
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexWrap: 'wrap' },
   chartRow: { flexDirection: 'row', gap: spacing.sm },
   axisY: { justifyContent: 'space-between', alignItems: 'flex-end', paddingVertical: 2 },
+  axisYRight: { justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: 2 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
   axisX: { flexDirection: 'row', justifyContent: 'space-between' },
   stats: { flexDirection: 'row', gap: spacing.sm },
   stat: { flex: 1, gap: 2 },

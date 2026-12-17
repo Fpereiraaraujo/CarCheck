@@ -24,7 +24,7 @@ export const LIVE_UNITS: Record<LiveRequest, Unit> = {
 export type SensorWindow = '30S' | '5MIN' | 'SESSION';
 
 export const SENSOR_WINDOWS: readonly SensorWindow[] = ['30S', '5MIN', 'SESSION'];
-const WINDOW_MS: Record<Exclude<SensorWindow, 'SESSION'>, number> = {
+export const SENSOR_WINDOW_MS: Record<Exclude<SensorWindow, 'SESSION'>, number> = {
   '30S': 30_000,
   '5MIN': 300_000,
 };
@@ -82,7 +82,7 @@ export function windowSamples(
 ): SensorSample[] {
   const last = samples.at(-1);
   if (!last || window === 'SESSION') return [...samples];
-  const from = last.at - WINDOW_MS[window];
+  const from = last.at - SENSOR_WINDOW_MS[window];
   return samples.filter((s) => s.at >= from);
 }
 
@@ -125,39 +125,46 @@ export function observedInterval(samples: readonly SensorSample[]): number | nul
 }
 
 /**
- * Pontos para o gráfico, no máximo `maxPoints`. Acima disso, cada grupo vira dois pontos (o
- * menor e o maior, na ordem em que aconteceram): a decimação preserva picos em vez de achatar
- * com média. Grupo sem leitura válida e intervalo longo sem leitura viram `null` (linha quebrada).
+ * Leituras para o gráfico com eixo de tempo, no máximo ~`maxPoints`. Acima disso, cada grupo vira
+ * duas leituras (a menor e a maior, na ordem em que aconteceram): a decimação preserva picos em
+ * vez de achatar com média. Grupo sem leitura válida e intervalo longo sem leitura viram uma
+ * lacuna (`value: null`), que quebra a linha.
  */
-export function chartPoints(samples: readonly SensorSample[], maxPoints = 120): (number | null)[] {
-  const withGaps: (number | null)[] = [];
+export function chartSamples(samples: readonly SensorSample[], maxPoints = 120): SensorSample[] {
+  const withGaps: SensorSample[] = [];
   samples.forEach((s, i) => {
     const prev = samples[i - 1];
-    if (prev && s.at - prev.at > SENSOR_GAP_MS) withGaps.push(null);
-    withGaps.push(s.value);
+    if (prev && s.at - prev.at > SENSOR_GAP_MS) withGaps.push({ at: prev.at + 1, value: null });
+    withGaps.push(s);
   });
   if (withGaps.length <= maxPoints) return withGaps;
   const size = Math.ceil(withGaps.length / Math.max(1, Math.floor(maxPoints / 2)));
-  const out: (number | null)[] = [];
+  const out: SensorSample[] = [];
   for (let i = 0; i < withGaps.length; i += size) {
     const group = withGaps.slice(i, i + size);
     let lo = -1;
     let hi = -1;
-    group.forEach((v, j) => {
-      if (v === null) return;
-      if (lo < 0 || v < (group[lo] as number)) lo = j;
-      if (hi < 0 || v > (group[hi] as number)) hi = j;
+    group.forEach((s, j) => {
+      if (s.value === null) return;
+      if (lo < 0 || s.value < (group[lo]?.value ?? Infinity)) lo = j;
+      if (hi < 0 || s.value > (group[hi]?.value ?? -Infinity)) hi = j;
     });
+    const firstOfGroup = group[0];
     if (lo < 0) {
-      out.push(null);
+      if (firstOfGroup) out.push({ at: firstOfGroup.at, value: null });
       continue;
     }
-    const first = Math.min(lo, hi);
-    const second = Math.max(lo, hi);
-    out.push(group[first] as number);
-    if (second !== first) out.push(group[second] as number);
+    const a = group[Math.min(lo, hi)];
+    const b = group[Math.max(lo, hi)];
+    if (a) out.push(a);
+    if (b && b !== a) out.push(b);
   }
   return out;
+}
+
+/** Só os valores de `chartSamples` (gráficos sem eixo de tempo, como os mini-gráficos). */
+export function chartPoints(samples: readonly SensorSample[], maxPoints = 120): (number | null)[] {
+  return chartSamples(samples, maxPoints).map((s) => s.value);
 }
 
 // Registro da sessão atual (um por app).

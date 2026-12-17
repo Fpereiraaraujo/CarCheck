@@ -18,6 +18,7 @@ export { SectionTitle } from './SectionTitle';
 export { SegmentedTabs } from './SegmentedTabs';
 export { SimulatedDataBanner } from './SimulatedDataBanner';
 export { Sparkline } from './Sparkline';
+export { seriesPaths, seriesRange, TimeChart, type TimeSeries } from './TimeChart';
 export { StatusBadge } from './StatusBadge';
 export { StatusPill } from './StatusPill';
 export { StatusRow } from './StatusRow';

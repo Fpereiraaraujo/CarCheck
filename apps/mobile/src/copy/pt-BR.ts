@@ -240,6 +240,10 @@ export const copy = {
     intervalUnknown: 'Frequência ainda não medida',
     sessionOnly: 'As leituras ficam só no celular e somem na próxima conexão.',
     parkedOnly: 'Use só com o carro parado.',
+    compareLabel: 'Comparar com',
+    compareNote:
+      'Cada sensor tem a sua escala: os números da esquerda são deste sensor e os da direita, do outro, na cor da linha.',
+    compareEmpty: (name: string) => `${name}: sem leituras válidas neste período.`,
     meaning: {
       ENGINE_RPM:
         'Quantas voltas por minuto o motor está dando. Com o motor quente e sem acelerar, costuma ficar estável; logo após a partida a frio, é normal ficar um pouco mais alta.',
