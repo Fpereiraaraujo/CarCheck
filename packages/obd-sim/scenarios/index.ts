@@ -135,6 +135,28 @@ export const SCENARIOS: SimScenario[] = [
     },
   },
   {
+    id: 'modulos-kia',
+    label: 'Kia com airbag e ABS (descoberta)',
+    description:
+      'Motor sem falhas; airbag (7D2→7DA, KWP) com B0001 e ABS (7D1→7D9, UDS) sem códigos. Câmbio não responde.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine()],
+      modules: [
+        { request: '7D1', response: '7D9', protocol: 'UDS', dtcs: [] },
+        { request: '7D2', response: '7DA', protocol: 'KWP', dtcs: ['B0001'] },
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
     id: 'codigos-apagados',
     label: 'Códigos apagados há pouco',
     description:

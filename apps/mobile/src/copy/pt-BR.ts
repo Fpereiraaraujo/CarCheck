@@ -879,6 +879,23 @@ export const copy = {
     kmValue: (km: string) => `${km} km`,
   },
 
+  probe: {
+    title: 'Airbag, ABS e câmbio (Kia/Hyundai)',
+    intro:
+      'Teste só de leitura: o app procura esses módulos no endereço usado pela Kia/Hyundai e pede a lista de falhas. Nada é apagado. Depois, compartilhe a gravação abaixo para a gente montar a leitura completa.',
+    action: 'Procurar módulos',
+    running: 'Procurando…',
+    modules: { ABS: 'Freio ABS', SRS: 'Airbag', TCM: 'Câmbio automático' },
+    status: {
+      DATA: 'Respondeu',
+      NEGATIVE: 'Respondeu, mas recusou este pedido',
+      NO_DATA: 'Não respondeu',
+      ERROR: 'Erro de comunicação',
+    },
+    restoreFailed: 'O scanner ficou num estado incerto. Conecte de novo antes de continuar.',
+    cancelled: 'Cancelado.',
+  },
+
   scannerTest: {
     title: 'Testar o scanner',
     intro:

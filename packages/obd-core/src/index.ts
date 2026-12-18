@@ -25,6 +25,13 @@ export {
 } from './diagnostic/assessment';
 export { CLEAR_TIMEOUT_MS, type ClearOutcome } from './diagnostic/clear';
 export {
+  PROBE_MODULES,
+  type ProbeModuleId,
+  type ProbeModuleResult,
+  type ProbeOutcome,
+  type ProbeReply,
+} from './diagnostic/probe';
+export {
   DIAGNOSTIC_PLAN,
   RULES_VERSION,
   runDiagnostic,
@@ -39,6 +46,7 @@ export {
   CommandPolicy,
   ECU_REQUESTS,
   ForbiddenCommandError,
+  PROBE_COMMANDS,
   SERVICE_REQUESTS,
   type ServiceRequestId,
   type AdapterCommandId,

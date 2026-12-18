@@ -100,6 +100,13 @@ describe('CommandPolicy (ADR 0004)', () => {
     expect(Object.keys(CoreIndex)).not.toContain('mintServiceCommand');
   });
 
+  it('ADR 0012: comandos da descoberta ficam fora da allowlist de leitura', () => {
+    for (const text of ['ATSH7D1', 'ATSH7D2', 'ATCRA7DA', '1902FF', '1800FF00', 'ATSH7DF']) {
+      expect(CommandPolicy.isAllowedLine(text)).toBe(false);
+    }
+    expect(Object.keys(CoreIndex)).not.toContain('mintProbeCommand');
+  });
+
   it('ADR 0011: a fila aceita o 04 só do caminho protegido, nunca uma cópia', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => '44\r>');

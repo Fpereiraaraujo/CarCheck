@@ -13,6 +13,7 @@ import {
   type Trace,
   type ConnectionState,
   type ObdSession,
+  type ProbeOutcome,
   type VoltageOutcome,
 } from '@carcheck/obd-core';
 
@@ -197,6 +198,24 @@ export class SessionObdService implements ObdService {
         this.update({
           clear: outcome ? { status: 'DONE', outcome } : { status: 'IDLE' },
         });
+      });
+  }
+
+  probeModules(): Promise<ProbeOutcome | null> {
+    if (
+      this.state.connection.step !== 'READY' ||
+      this.state.diagnostic.status === 'RUNNING' ||
+      this.state.clear.status === 'RUNNING'
+    )
+      return Promise.resolve(null);
+    this.stopLive();
+    const token = new CancelToken();
+    this.token = token;
+    return this.liveRun
+      .then(() => this.session.probeModules(token))
+      .then((out) => {
+        this.checkpoint();
+        return out;
       });
   }
 

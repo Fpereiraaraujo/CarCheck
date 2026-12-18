@@ -8,6 +8,7 @@ import type {
   DiagnosticResult,
   LiveExtraRequest,
   LiveSnapshot,
+  ProbeOutcome,
   Trace,
   VoltageOutcome,
 } from '@carcheck/obd-core';
@@ -87,6 +88,11 @@ export interface ObdService {
    * outra leitura estiver em curso.
    */
   readVoltage(): Promise<VoltageOutcome | null>;
+  /**
+   * Descoberta de ABS, airbag e câmbio (ADR 0012, proposta): só leitura de códigos, para a
+   * gravação do teste no carro. Null se não estiver pronto ou ocupado.
+   */
+  probeModules(): Promise<ProbeOutcome | null>;
   /** Volta o estado de apagar para IDLE (ao sair da tela). */
   resetClear(): void;
   cancel(): void;

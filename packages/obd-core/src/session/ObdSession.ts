@@ -3,6 +3,7 @@ import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { CommandQueue } from '../elm327/queue';
 import { clearTroubleCodes, type ClearOutcome } from '../diagnostic/clear';
+import { probeModules, type ProbeOutcome } from '../diagnostic/probe';
 import { runDiagnostic, type EngineOutcome } from '../diagnostic/engine';
 import { readLiveSnapshot, type LiveOutcome, type LiveRoundPlan } from '../diagnostic/live';
 import type {
@@ -236,6 +237,32 @@ export class ObdSession {
         token,
       );
       if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
+      return outcome;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Descoberta de ABS, airbag e câmbio (ADR 0012, proposta): só leitura de códigos. Se não der
+   * para voltar o cabeçalho ao padrão, a sessão cai para ERROR e pede reconexão (o ATZ da
+   * conexão zera tudo).
+   */
+  async probeModules(token: CancelToken): Promise<ProbeOutcome | null> {
+    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    this.busy = true;
+    try {
+      const outcome = await probeModules(
+        {
+          protocol: this.protocol,
+          clock: this.clock,
+          origin: this.transport.origin,
+          ...this.ready,
+        },
+        token,
+      );
+      if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
+      else if (!outcome.restored) this.fail('ADAPTER_NOT_RESPONDING');
       return outcome;
     } finally {
       this.busy = false;

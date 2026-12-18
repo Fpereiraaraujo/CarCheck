@@ -55,7 +55,8 @@ export const ECU_REQUESTS = {
 export type AllowedText =
   | (typeof ADAPTER_COMMANDS)[AdapterCommandId]
   | (typeof ECU_REQUESTS)[EcuRequestId]
-  | (typeof SERVICE_REQUESTS)[ServiceRequestId];
+  | (typeof SERVICE_REQUESTS)[ServiceRequestId]
+  | (typeof PROBE_COMMANDS)[ProbeCommandId];
 
 declare const allowedBrand: unique symbol;
 
@@ -74,6 +75,27 @@ export const SERVICE_REQUESTS = {
 } as const;
 
 export type ServiceRequestId = keyof typeof SERVICE_REQUESTS;
+
+/**
+ * Descoberta de módulos (ADR 0012, proposta): troca o cabeçalho para falar com ABS, airbag e
+ * câmbio dos Hyundai/Kia e pede só a LEITURA dos códigos (UDS 19 02 FF e KWP 18 00 FF 00).
+ * Nada que apague ou altere. Só `ObdSession.probeModules` cria estes comandos, e ela sempre
+ * volta o cabeçalho e o filtro ao padrão no fim.
+ */
+export const PROBE_COMMANDS = {
+  HEADER_ABS: 'ATSH7D1',
+  FILTER_ABS: 'ATCRA7D9',
+  HEADER_SRS: 'ATSH7D2',
+  FILTER_SRS: 'ATCRA7DA',
+  HEADER_TCM: 'ATSH7E1',
+  FILTER_TCM: 'ATCRA7E9',
+  READ_DTC_UDS: '1902FF',
+  READ_DTC_KWP: '1800FF00',
+  HEADER_DEFAULT: 'ATSH7DF',
+  FILTER_DEFAULT: 'ATCRA',
+} as const;
+
+export type ProbeCommandId = keyof typeof PROBE_COMMANDS;
 
 const minted = new WeakSet<object>();
 
@@ -113,7 +135,9 @@ export const CommandPolicy = {
    */
   assertSendable(command: AllowedCommand): void {
     if (ALLOWED_TEXTS.has(command.text)) return;
-    const isService = (Object.values(SERVICE_REQUESTS) as string[]).includes(command.text);
+    const isService = (
+      [...Object.values(SERVICE_REQUESTS), ...Object.values(PROBE_COMMANDS)] as string[]
+    ).includes(command.text);
     if (isService && minted.has(command)) return;
     throw new ForbiddenCommandError(command.text);
   },
@@ -128,6 +152,13 @@ export const CommandPolicy = {
  */
 export function mintServiceCommand(id: ServiceRequestId): AllowedCommand {
   const command = make(SERVICE_REQUESTS[id]);
+  minted.add(command);
+  return command;
+}
+
+/** Comando da descoberta de módulos (ADR 0012). Uso interno: só `ObdSession.probeModules`. */
+export function mintProbeCommand(id: ProbeCommandId): AllowedCommand {
+  const command = make(PROBE_COMMANDS[id]);
   minted.add(command);
   return command;
 }

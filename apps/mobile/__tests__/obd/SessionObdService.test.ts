@@ -88,6 +88,18 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
+  it('ADR 0012: descoberta de módulos acha airbag e ABS e devolve o scanner ao padrão', async () => {
+    const h = build('modulos-kia');
+    await connect(h);
+    const p = h.service.probeModules();
+    await h.clock.advance(20_000);
+    const out = await p;
+    expect(out).toMatchObject({ status: 'DONE', restored: true });
+    expect(h.service.getState().connection.step).toBe('READY');
+    expect(h.transport.writtenLines.slice(-2)).toEqual(['ATCRA', 'ATSH7DF']);
+    h.service.dispose();
+  });
+
   it('não começa verificação antes de estar pronto', () => {
     const h = build('sem-falhas');
     h.service.runDiagnostic();

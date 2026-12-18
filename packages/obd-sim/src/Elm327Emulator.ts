@@ -32,6 +32,8 @@ export class Elm327Emulator {
   /** Centrais que já apagaram os códigos (modo 04) nesta conexão simulada. */
   private readonly cleared = new Set<string>();
   private voltageReads = 0;
+  /** Cabeçalho atual (ATSH). null = padrão (pedido funcional 7DF). */
+  private header: string | null = null;
 
   constructor(
     private readonly scenario: SimScenario,
@@ -108,8 +110,16 @@ export class Elm327Emulator {
 
   private at(cmd: string): string[] {
     const a = this.scenario.adapter;
+    if (cmd.startsWith('ATSH')) {
+      const h = cmd.slice(4);
+      if (!/^[0-9A-F]{3}$/.test(h)) return ['?'];
+      this.header = h === '7DF' ? null : h;
+      return ['OK'];
+    }
+    if (cmd.startsWith('ATCRA')) return /^([0-9A-F]{3})?$/.test(cmd.slice(5)) ? ['OK'] : ['?'];
     switch (cmd) {
       case 'ATZ':
+        this.header = null;
         this.echo = true;
         this.linefeeds = true;
         this.spaces = true;
@@ -160,6 +170,7 @@ export class Elm327Emulator {
     const v = this.scenario.vehicle;
     if (!v.reachable) return [v.reply];
     const service = Number.parseInt(cmd.slice(0, 2), 16);
+    if (this.header !== null) return this.moduleRequest(cmd, v.family);
     const responses: { ecu: SimEcu; data: number[][] }[] = [];
 
     for (const ecu of v.ecus) {
@@ -274,6 +285,26 @@ export class Elm327Emulator {
       messages.push([response, ...chunk]);
     }
     return messages;
+  }
+
+  /** Pedido com cabeçalho trocado (ADR 0012): só módulos do cenário, só leitura de códigos. */
+  private moduleRequest(cmd: string, family: 'CAN11' | 'CAN29' | 'LEGACY'): string[] {
+    const v = this.scenario.vehicle;
+    if (!v.reachable) return [v.reply];
+    const m = v.modules?.find((x) => x.request === this.header);
+    if (!m) return ['NO DATA'];
+    const code = m.dtcs[0];
+    if (cmd === '1902FF') {
+      if (m.protocol !== 'UDS') return this.format(m.response, [0x7f, 0x19, 0x11], family);
+      const dtc = code ? [...dtcToBytes(code), 0x00, 0x09] : [];
+      return this.format(m.response, [0x59, 0x02, 0xff, ...dtc], family);
+    }
+    if (cmd === '1800FF00') {
+      if (m.protocol !== 'KWP') return this.format(m.response, [0x7f, 0x18, 0x11], family);
+      const dtc = code ? [...dtcToBytes(code), 0x60] : [];
+      return this.format(m.response, [0x58, code ? 1 : 0, ...dtc], family);
+    }
+    return ['NO DATA'];
   }
 
   /** Modo 04 (ADR 0011): apaga só o estado desta conexão simulada; o cenário não muda. */
