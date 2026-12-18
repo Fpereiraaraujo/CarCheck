@@ -397,6 +397,22 @@ export const copy = {
     notFound: 'Esta verificação não está mais no histórico.',
   },
 
+  liveAlerts: {
+    OVERHEAT: {
+      title: (v: number) => `Motor superaquecendo: ${Math.round(Number(v))} °C`,
+      body: 'Pare em local seguro e desligue o motor. Não abra o reservatório de água quente: espere esfriar.',
+    },
+    HOT: {
+      title: (v: number) => `Motor quente: ${Math.round(Number(v))} °C`,
+      body: 'Acima do usual. Fique de olho no marcador; se continuar subindo, pare e desligue o motor.',
+    },
+    NOT_CHARGING: {
+      title: (v: number) =>
+        `Bateria sem carga do alternador: ${Number(v).toFixed(1).replace('.', ',')} V`,
+      body: 'Com o motor ligado, a tensão deveria passar de 13 V. Pode ser alternador, correia ou mau contato.',
+    },
+  },
+
   battery: {
     title: 'Bateria e partida',
     intro:

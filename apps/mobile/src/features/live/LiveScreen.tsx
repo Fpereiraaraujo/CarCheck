@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ALL_LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, useWindowDimensions, Vibration, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -19,6 +19,7 @@ import {
 import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName, type StatusTone } from '@/design-system/tokens';
+import { liveAlerts } from '@/obd/liveAlerts';
 import { useObd } from '@/obd/ObdProvider';
 import { isLiveExtra, shownLiveSensors } from '@/obd/liveSupport';
 import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
@@ -175,7 +176,7 @@ function MetricCard({
  * Valor ausente nunca vira zero; valor antigo aparece apagado e marcado.
  */
 export function LiveScreen() {
-  const { colors } = useTheme();
+  const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
@@ -209,6 +210,14 @@ export function LiveScreen() {
       setRpmTimes([...rpmTimes, rpm.at].slice(-10));
     }
   }
+
+  // Alertas só com leitura atual (não com a tela congelada depois de parar).
+  const alerts = liveAlerts(current);
+  const alertKey = alerts.map((a) => a.id).join(',');
+  useEffect(() => {
+    // Vibra quando um alerta novo aparece (sem som: ninguém precisa pegar o celular).
+    if (alertKey) Vibration.vibrate(400);
+  }, [alertKey]);
 
   const running = live.status === 'RUNNING';
   const paused = live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED';
@@ -317,6 +326,24 @@ export function LiveScreen() {
   } else {
     body = (
       <>
+        {alerts.map((a) => (
+          <Card
+            key={a.id}
+            testID={`live-alert-${a.id}`}
+            style={[
+              styles.warn,
+              {
+                borderColor: statusPalette[a.tone].foreground,
+                backgroundColor: statusPalette[a.tone].background,
+              },
+            ]}
+          >
+            <AppText variant="subtitle" accessibilityRole="alert">
+              {copy.liveAlerts[a.id].title(a.value)}
+            </AppText>
+            <AppText>{copy.liveAlerts[a.id].body}</AppText>
+          </Card>
+        ))}
         {live.status === 'PAUSED_NO_SPEED' ? (
           <Card testID="live-no-speed" style={styles.warn}>
             <AppText variant="subtitle" accessibilityRole="header" color={colors.text}>

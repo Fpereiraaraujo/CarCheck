@@ -77,6 +77,74 @@ const shiftSolenoid = (letter: string): DtcExplanation => ({
   causes: ['Solenoide com defeito', 'Fio ou conector danificado', 'Óleo do câmbio sujo'],
 });
 
+/** Sensor com problema elétrico (sinal baixo, alto, intermitente ou fora da faixa). */
+const sensorSignal = (
+  sensor: string,
+  problem: string,
+  effect: string,
+  extra: readonly string[] = [],
+): DtcExplanation => ({
+  title: `${sensor}: ${problem}`,
+  explanation: `A central não está recebendo um sinal confiável do ${sensor.toLowerCase()}. ${effect}`,
+  causes: [`${sensor} com defeito`, 'Fio rompido, em curto ou conector com mau contato', ...extra],
+});
+
+/** Sinal elétrico de um atuador (válvula, relé, motor) fora do esperado. */
+const actuatorCircuit = (part: string, problem: string, effect: string): DtcExplanation => ({
+  title: `${part}: ${problem}`,
+  explanation: `A central percebeu um problema elétrico no comando do ${part.toLowerCase()}. ${effect}`,
+  causes: [
+    `${part} com defeito`,
+    'Fio rompido, em curto ou conector com mau contato',
+    'Fusível ou relé',
+  ],
+});
+
+const injectorLevel = (cylinder: number, level: 'baixo' | 'alto'): DtcExplanation => ({
+  title: `Bico injetor do cilindro ${cylinder}: sinal ${level} no circuito`,
+  explanation:
+    'A central percebeu tensão fora do esperado no comando do bico injetor desse cilindro. O motor pode falhar ou tremer.',
+  causes: [
+    'Bico injetor com defeito',
+    'Fio em curto ou conector danificado',
+    'Problema no chicote',
+  ],
+});
+
+const o2Bank2 = (sensor: 1 | 2, problem: string, explanation: string): DtcExplanation => ({
+  ...o2Sensor(sensor, problem, explanation),
+  title: `Sonda lambda ${sensor === 1 ? 'antes' : 'depois'} do catalisador (banco 2): ${problem}`,
+});
+
+const internalModule = (problem: string): DtcExplanation => ({
+  title: `Central do motor: ${problem}`,
+  explanation:
+    'A própria central do motor detectou uma falha interna ou de programação. O carro pode apresentar comportamento estranho ou entrar em modo de emergência.',
+  causes: [
+    'Tensão da bateria baixa ou instável',
+    'Aterramento ou alimentação da central com mau contato',
+    'Central com defeito ou programação corrompida',
+  ],
+});
+
+const transSolenoidElectrical = (letter: string): DtcExplanation => ({
+  title: `Câmbio: solenoide de troca de marcha ${letter} com problema elétrico`,
+  explanation:
+    'O módulo do câmbio percebeu um problema no circuito de uma das válvulas de troca. O câmbio pode travar em uma marcha (modo de emergência).',
+  causes: ['Solenoide com defeito', 'Fio ou conector danificado', 'Chicote do câmbio com problema'],
+});
+
+const throttleSafety = (what: string): DtcExplanation => ({
+  title: `Acelerador eletrônico: ${what}`,
+  explanation:
+    'A central percebeu um problema no controle da borboleta e limitou o motor por segurança. O carro pode ficar sem força ou em marcha lenta.',
+  causes: [
+    'Corpo de borboleta sujo ou com defeito',
+    'Pedal do acelerador com defeito',
+    'Fio ou conector com mau contato',
+  ],
+});
+
 export const DTC_CATALOG: Readonly<Record<string, DtcExplanation>> = {
   P0010: {
     title: 'Comando de válvulas variável (admissão, banco 1): problema no circuito',
@@ -778,6 +846,620 @@ export const DTC_CATALOG: Readonly<Record<string, DtcExplanation>> = {
       'A sonda lambda antes do catalisador indica mistura rica o tempo todo, mesmo quando a central corrige.',
     causes: ['Sonda lambda contaminada', 'Bico injetor vazando', 'Pressão de combustível alta'],
   },
+  // --- Ampliação de 18/12 (lacuna apontada na análise de concorrentes) ---
+  P0119: sensorSignal(
+    'Sensor de temperatura do motor',
+    'sinal intermitente',
+    'O ponteiro de temperatura pode oscilar e a ventoinha pode ligar fora de hora.',
+  ),
+  P0124: sensorSignal(
+    'Sensor de posição da borboleta (A)',
+    'sinal intermitente',
+    'O motor pode dar trancos ou falhar na aceleração.',
+  ),
+  P0139: o2Sensor(
+    2,
+    'resposta lenta',
+    'A sonda depois do catalisador demora a reagir às mudanças da mistura.',
+  ),
+  P0140: o2Sensor(2, 'sem atividade', 'A sonda depois do catalisador não está variando o sinal.'),
+  P0150: o2Bank2(1, 'problema no circuito', 'A central não recebe um sinal válido dessa sonda.'),
+  P0151: o2Bank2(
+    1,
+    'sinal baixo',
+    'A sonda indica mistura pobre o tempo todo ou o fio está em curto.',
+  ),
+  P0152: o2Bank2(
+    1,
+    'sinal alto',
+    'A sonda indica mistura rica o tempo todo ou o fio está em curto.',
+  ),
+  P0153: o2Bank2(1, 'resposta lenta', 'A sonda demora a reagir às mudanças da mistura.'),
+  P0154: o2Bank2(1, 'sem atividade', 'A sonda não está variando o sinal.'),
+  P0155: {
+    title: 'Aquecedor da sonda lambda antes do catalisador (banco 2): problema no circuito',
+    explanation:
+      'A sonda tem um aquecedor para funcionar logo depois da partida. A central percebeu um problema elétrico nele.',
+    causes: ['Sonda lambda com defeito', 'Fusível do aquecedor', 'Fio ou conector danificado'],
+  },
+  P0157: o2Bank2(
+    2,
+    'sinal baixo',
+    'A sonda indica mistura pobre o tempo todo ou o fio está em curto.',
+  ),
+  P0158: o2Bank2(
+    2,
+    'sinal alto',
+    'A sonda indica mistura rica o tempo todo ou o fio está em curto.',
+  ),
+  P0161: {
+    title: 'Aquecedor da sonda lambda depois do catalisador (banco 2): problema no circuito',
+    explanation:
+      'A sonda tem um aquecedor para funcionar logo depois da partida. A central percebeu um problema elétrico nele.',
+    causes: ['Sonda lambda com defeito', 'Fusível do aquecedor', 'Fio ou conector danificado'],
+  },
+  P0174: {
+    title: 'Mistura pobre (banco 2)',
+    explanation:
+      'A central está colocando mais combustível do que o normal no lado 2 do motor e chegou ao limite. Se vier junto com o P0171, a causa costuma ser comum aos dois lados.',
+    causes: [
+      'Entrada de ar falso',
+      'Bomba ou filtro de combustível fraco',
+      'Sensor de fluxo de ar sujo',
+    ],
+  },
+  P0175: {
+    title: 'Mistura rica (banco 2)',
+    explanation:
+      'A central está tirando combustível além do limite no lado 2 do motor para compensar excesso de combustível.',
+    causes: ['Bico injetor vazando', 'Pressão de combustível alta', 'Filtro de ar muito sujo'],
+  },
+  P0217: {
+    title: 'Motor superaquecido',
+    explanation:
+      'A temperatura do motor passou do limite. Superaquecer pode empenar o cabeçote e queimar a junta: pare em local seguro e desligue o motor.',
+    causes: [
+      'Nível de água baixo ou vazamento',
+      'Ventoinha que não liga',
+      'Válvula termostática travada fechada',
+      'Bomba d’água com defeito',
+    ],
+  },
+  P0222: sensorSignal(
+    'Sensor de posição da borboleta (B)',
+    'sinal baixo',
+    'O carro pode entrar em modo de emergência, com pouca força.',
+  ),
+  P0223: sensorSignal(
+    'Sensor de posição da borboleta (B)',
+    'sinal alto',
+    'O carro pode entrar em modo de emergência, com pouca força.',
+  ),
+  P0261: injectorLevel(1, 'baixo'),
+  P0262: injectorLevel(1, 'alto'),
+  P0264: injectorLevel(2, 'baixo'),
+  P0265: injectorLevel(2, 'alto'),
+  P0267: injectorLevel(3, 'baixo'),
+  P0268: injectorLevel(3, 'alto'),
+  P0270: injectorLevel(4, 'baixo'),
+  P0271: injectorLevel(4, 'alto'),
+  P0299: {
+    title: 'Turbo: pressão abaixo do esperado',
+    explanation:
+      'O turbo não está gerando a pressão que a central pediu. O carro perde força, principalmente em subidas e retomadas.',
+    causes: [
+      'Mangueira do turbo solta ou furada',
+      'Válvula de alívio (wastegate) com problema',
+      'Turbo desgastado',
+      'Sensor de pressão com defeito',
+    ],
+  },
+  P0307: misfire('no cilindro 7'),
+  P0308: misfire('no cilindro 8'),
+  P0316: misfire('logo depois da partida'),
+  P0326: sensorSignal(
+    'Sensor de detonação 1',
+    'sinal fora da faixa',
+    'Sem ele, a central atrasa a ignição por segurança e o carro pode perder força e gastar mais.',
+  ),
+  P0332: sensorSignal(
+    'Sensor de detonação 2',
+    'sinal baixo',
+    'A central atrasa a ignição por segurança e o carro pode perder força.',
+  ),
+  P0333: sensorSignal(
+    'Sensor de detonação 2',
+    'sinal alto',
+    'A central atrasa a ignição por segurança e o carro pode perder força.',
+  ),
+  P0337: sensorSignal(
+    'Sensor de rotação',
+    'sinal baixo',
+    'Sem esse sinal o motor pode morrer ou não pegar.',
+    ['Roda fônica danificada ou suja'],
+  ),
+  P0338: sensorSignal(
+    'Sensor de rotação',
+    'sinal alto',
+    'Sem esse sinal o motor pode morrer ou não pegar.',
+    ['Roda fônica danificada ou suja'],
+  ),
+  P0339: sensorSignal(
+    'Sensor de rotação',
+    'sinal intermitente',
+    'O motor pode morrer de repente e voltar a funcionar.',
+    ['Roda fônica danificada ou suja'],
+  ),
+  P0342: sensorSignal(
+    'Sensor de fase (comando de válvulas)',
+    'sinal baixo',
+    'A partida pode demorar mais e o motor pode falhar.',
+  ),
+  P0343: sensorSignal(
+    'Sensor de fase (comando de válvulas)',
+    'sinal alto',
+    'A partida pode demorar mais e o motor pode falhar.',
+  ),
+  P0344: sensorSignal(
+    'Sensor de fase (comando de válvulas)',
+    'sinal intermitente',
+    'O motor pode falhar ou morrer de vez em quando.',
+  ),
+  P0345: sensorSignal(
+    'Sensor de fase do banco 2',
+    'problema no circuito',
+    'A partida pode demorar mais e o motor pode falhar.',
+  ),
+  P0350: coil('(primário ou secundário)'),
+  P0400: {
+    title: 'Recirculação dos gases (EGR): fluxo com problema',
+    explanation:
+      'A válvula que devolve parte dos gases do escapamento para a admissão não está deixando passar o fluxo esperado.',
+    causes: [
+      'Válvula EGR suja de carvão ou travada',
+      'Passagens entupidas',
+      'Sensor ou mangueira com defeito',
+    ],
+  },
+  P0402: {
+    title: 'Recirculação dos gases (EGR): fluxo excessivo',
+    explanation:
+      'Está passando mais gás do escapamento para a admissão do que o esperado. A marcha lenta pode ficar irregular e o motor pode morrer.',
+    causes: ['Válvula EGR travada aberta', 'Sensor de posição da EGR com defeito'],
+  },
+  P0403: actuatorCircuit(
+    'Válvula EGR',
+    'problema no circuito de comando',
+    'A recirculação dos gases pode parar de funcionar.',
+  ),
+  P0404: {
+    title: 'Válvula EGR: posição fora da faixa esperada',
+    explanation: 'A válvula EGR não está na posição que a central pediu.',
+    causes: ['Válvula EGR suja ou travada', 'Sensor de posição da EGR com defeito'],
+  },
+  P0410: actuatorCircuit(
+    'Sistema de ar secundário',
+    'mau funcionamento',
+    'Esse sistema ajuda o catalisador a aquecer logo depois da partida.',
+  ),
+  P0411: {
+    title: 'Sistema de ar secundário: fluxo incorreto',
+    explanation:
+      'O ar injetado no escapamento depois da partida não está no fluxo esperado. Afeta as emissões nos primeiros minutos.',
+    causes: [
+      'Bomba de ar secundário com defeito',
+      'Válvula de retenção travada',
+      'Mangueira solta',
+    ],
+  },
+  P0422: {
+    title: 'Catalisador principal com eficiência abaixo do limite (banco 1)',
+    explanation:
+      'Comparando as sondas lambda, a central concluiu que o catalisador principal não está limpando os gases como deveria.',
+    causes: ['Catalisador desgastado', 'Sonda lambda com defeito', 'Vazamento no escapamento'],
+  },
+  P0430: {
+    title: 'Catalisador com eficiência abaixo do limite (banco 2)',
+    explanation:
+      'Comparando as sondas lambda do lado 2, a central concluiu que o catalisador não está limpando os gases como deveria.',
+    causes: [
+      'Catalisador desgastado',
+      'Sonda lambda depois do catalisador com defeito',
+      'Vazamento no escapamento',
+    ],
+  },
+  P0444: actuatorCircuit(
+    'Válvula de purga do canister',
+    'circuito aberto',
+    'Os vapores do tanque podem não ser reaproveitados e o cheiro de gasolina pode aparecer.',
+  ),
+  P0445: actuatorCircuit(
+    'Válvula de purga do canister',
+    'circuito em curto',
+    'Os vapores do tanque podem não ser reaproveitados.',
+  ),
+  P0451: sensorSignal(
+    'Sensor de pressão do tanque (canister)',
+    'sinal fora da faixa',
+    'A central não consegue conferir se o sistema de vapores do tanque está vedado.',
+  ),
+  P0452: sensorSignal(
+    'Sensor de pressão do tanque (canister)',
+    'sinal baixo',
+    'A central não consegue conferir se o sistema de vapores do tanque está vedado.',
+  ),
+  P0453: sensorSignal(
+    'Sensor de pressão do tanque (canister)',
+    'sinal alto',
+    'A central não consegue conferir se o sistema de vapores do tanque está vedado.',
+  ),
+  P0458: actuatorCircuit(
+    'Válvula de purga do canister',
+    'sinal baixo no circuito',
+    'Os vapores do tanque podem não ser reaproveitados.',
+  ),
+  P0459: actuatorCircuit(
+    'Válvula de purga do canister',
+    'sinal alto no circuito',
+    'Os vapores do tanque podem não ser reaproveitados.',
+  ),
+  P0460: sensorSignal(
+    'Sensor de nível de combustível',
+    'problema no circuito',
+    'O marcador de combustível pode mostrar um valor errado.',
+    ['Boia do tanque travada'],
+  ),
+  P0464: sensorSignal(
+    'Sensor de nível de combustível',
+    'sinal intermitente',
+    'O marcador de combustível pode oscilar.',
+    ['Boia do tanque com desgaste'],
+  ),
+  P0481: actuatorCircuit(
+    'Ventoinha 2',
+    'problema no circuito de comando',
+    'O motor pode esquentar mais no trânsito ou com o ar-condicionado ligado.',
+  ),
+  P0496: {
+    title: 'Canister: fluxo de purga alto demais',
+    explanation:
+      'A válvula de purga está deixando passar vapor do tanque quando não deveria. A partida depois de abastecer pode ficar difícil.',
+    causes: ['Válvula de purga travada aberta', 'Mangueira ligada no lugar errado'],
+  },
+  P0497: {
+    title: 'Canister: fluxo de purga baixo demais',
+    explanation:
+      'Quase não está passando vapor do tanque quando a central abre a válvula de purga.',
+    causes: [
+      'Válvula de purga travada fechada',
+      'Mangueira entupida ou dobrada',
+      'Canister saturado',
+    ],
+  },
+  P0502: sensorSignal(
+    'Sensor de velocidade',
+    'sinal baixo',
+    'O velocímetro pode parar e as trocas do câmbio automático podem ficar estranhas.',
+  ),
+  P0503: sensorSignal(
+    'Sensor de velocidade',
+    'sinal intermitente ou irregular',
+    'O velocímetro pode oscilar.',
+  ),
+  P0504: {
+    title: 'Interruptor do pedal de freio: os dois sinais não concordam',
+    explanation:
+      'O interruptor do freio manda dois sinais que precisam concordar. A luz de freio, o piloto automático e a partida podem ser afetados.',
+    causes: [
+      'Interruptor do pedal de freio desregulado ou com defeito',
+      'Fio ou conector danificado',
+    ],
+  },
+  P0508: actuatorCircuit(
+    'Válvula de marcha lenta',
+    'sinal baixo no circuito',
+    'A marcha lenta pode ficar irregular ou o motor pode morrer ao parar.',
+  ),
+  P0509: actuatorCircuit(
+    'Válvula de marcha lenta',
+    'sinal alto no circuito',
+    'A marcha lenta pode ficar alta ou irregular.',
+  ),
+  P0511: actuatorCircuit(
+    'Válvula de marcha lenta',
+    'problema no circuito',
+    'A marcha lenta pode ficar irregular ou o motor pode morrer ao parar.',
+  ),
+  P0520: sensorSignal(
+    'Sensor de pressão do óleo',
+    'problema no circuito',
+    'A luz ou o marcador de óleo pode mostrar um valor errado. Confira o nível do óleo antes de rodar.',
+  ),
+  P0521: sensorSignal(
+    'Sensor de pressão do óleo',
+    'sinal fora da faixa',
+    'Pode ser o sensor, mas também pressão de óleo de verdade fora do normal. Confira o nível do óleo antes de rodar.',
+    ['Óleo baixo ou muito velho'],
+  ),
+  P0522: sensorSignal(
+    'Sensor de pressão do óleo',
+    'sinal baixo',
+    'Pode ser o sensor, mas também pressão de óleo baixa de verdade. Confira o nível do óleo antes de rodar.',
+    ['Óleo baixo'],
+  ),
+  P0523: sensorSignal(
+    'Sensor de pressão do óleo',
+    'sinal alto',
+    'O marcador de óleo pode mostrar um valor errado.',
+  ),
+  P0524: {
+    title: 'Pressão do óleo do motor baixa demais',
+    explanation:
+      'A pressão do óleo caiu abaixo do limite. Rodar assim pode fundir o motor: desligue e confira o nível do óleo.',
+    causes: [
+      'Óleo baixo ou vazando',
+      'Óleo errado ou muito velho',
+      'Bomba de óleo ou pescador entupido',
+      'Sensor com defeito',
+    ],
+  },
+  P0530: sensorSignal(
+    'Sensor de pressão do ar-condicionado',
+    'problema no circuito',
+    'O ar-condicionado pode parar de gelar ou desligar o compressor.',
+  ),
+  P0531: sensorSignal(
+    'Sensor de pressão do ar-condicionado',
+    'sinal fora da faixa',
+    'O ar-condicionado pode parar de gelar.',
+    ['Gás do ar-condicionado baixo'],
+  ),
+  P0551: sensorSignal(
+    'Sensor de pressão da direção hidráulica',
+    'sinal fora da faixa',
+    'A marcha lenta pode cair quando você vira o volante parado.',
+  ),
+  P0561: {
+    title: 'Tensão do sistema elétrico instável',
+    explanation: 'A tensão que chega à central está oscilando além do normal.',
+    causes: [
+      'Bateria fraca',
+      'Alternador ou regulador com defeito',
+      'Cabo da bateria ou aterramento frouxo',
+    ],
+  },
+  P0571: sensorSignal(
+    'Interruptor do pedal de freio',
+    'problema no circuito',
+    'O piloto automático e a luz de freio podem ser afetados.',
+  ),
+  P0600: internalModule('falha na comunicação interna'),
+  P0602: internalModule('erro de programação'),
+  P0604: internalModule('erro na memória RAM interna'),
+  P0605: internalModule('erro na memória ROM interna'),
+  P0606: internalModule('falha no processador'),
+  P0607: internalModule('desempenho fora do esperado'),
+  P0620: actuatorCircuit(
+    'Controle do alternador',
+    'problema no circuito',
+    'A bateria pode não ser carregada direito.',
+  ),
+  P0622: actuatorCircuit(
+    'Campo do alternador',
+    'problema no circuito',
+    'A bateria pode não ser carregada direito.',
+  ),
+  P0630: internalModule('número do chassi não gravado ou não confere'),
+  P0638: throttleSafety('borboleta fora da posição esperada'),
+  P0642: {
+    title: 'Tensão de referência dos sensores (A) baixa',
+    explanation:
+      'A central alimenta vários sensores com 5 V. Essa alimentação caiu, e vários códigos de sensor podem aparecer juntos.',
+    causes: ['Sensor em curto puxando a alimentação', 'Chicote em curto', 'Central com defeito'],
+  },
+  P0643: {
+    title: 'Tensão de referência dos sensores (A) alta',
+    explanation: 'A alimentação de 5 V dos sensores está acima do normal.',
+    causes: ['Chicote em curto com outra alimentação', 'Central com defeito'],
+  },
+  P0645: actuatorCircuit(
+    'Relé da embreagem do ar-condicionado',
+    'problema no circuito',
+    'O ar-condicionado pode não ligar.',
+  ),
+  P0651: {
+    title: 'Tensão de referência dos sensores (B): circuito aberto',
+    explanation:
+      'Uma das alimentações de 5 V que a central manda para os sensores está interrompida. Vários códigos podem aparecer juntos.',
+    causes: ['Fio rompido ou conector solto', 'Sensor em curto', 'Central com defeito'],
+  },
+  P0660: actuatorCircuit(
+    'Válvula de geometria variável da admissão',
+    'circuito aberto',
+    'O motor pode perder um pouco de força em certas rotações.',
+  ),
+  P0685: actuatorCircuit(
+    'Relé de alimentação da central',
+    'circuito aberto',
+    'O carro pode não ligar ou desligar sozinho.',
+  ),
+  P0691: actuatorCircuit(
+    'Ventoinha 1',
+    'sinal baixo no circuito',
+    'O motor pode esquentar no trânsito. Fique de olho no marcador de temperatura.',
+  ),
+  P0692: actuatorCircuit(
+    'Ventoinha 1',
+    'sinal alto no circuito',
+    'A ventoinha pode ficar ligada direto ou não ligar.',
+  ),
+  P0711: sensorSignal(
+    'Sensor de temperatura do óleo do câmbio',
+    'sinal fora da faixa',
+    'As trocas de marcha podem ficar duras.',
+  ),
+  P0712: sensorSignal(
+    'Sensor de temperatura do óleo do câmbio',
+    'sinal baixo',
+    'As trocas de marcha podem ficar duras.',
+  ),
+  P0713: sensorSignal(
+    'Sensor de temperatura do óleo do câmbio',
+    'sinal alto',
+    'As trocas de marcha podem ficar duras.',
+  ),
+  P0716: sensorSignal(
+    'Sensor de rotação de entrada do câmbio',
+    'sinal fora da faixa',
+    'O câmbio pode trocar de forma estranha ou entrar em modo de emergência.',
+  ),
+  P0717: sensorSignal(
+    'Sensor de rotação de entrada do câmbio',
+    'sem sinal',
+    'O câmbio pode entrar em modo de emergência, preso em uma marcha.',
+  ),
+  P0721: sensorSignal(
+    'Sensor de rotação de saída do câmbio',
+    'sinal fora da faixa',
+    'O câmbio pode trocar de forma estranha e o velocímetro pode oscilar.',
+  ),
+  P0722: sensorSignal(
+    'Sensor de rotação de saída do câmbio',
+    'sem sinal',
+    'O câmbio pode entrar em modo de emergência e o velocímetro pode parar.',
+  ),
+  P0725: sensorSignal(
+    'Sinal de rotação do motor para o câmbio',
+    'problema no circuito',
+    'O câmbio pode trocar de forma estranha.',
+  ),
+  P0735: gearRatio('na 5ª marcha'),
+  P0736: gearRatio('na ré'),
+  P0742: {
+    title: 'Câmbio: embreagem do conversor de torque travada acoplada',
+    explanation:
+      'A embreagem do conversor de torque não está soltando. O motor pode morrer ao parar em marcha.',
+    causes: ['Solenoide do conversor travado', 'Óleo do câmbio sujo', 'Desgaste interno'],
+  },
+  P0743: actuatorCircuit(
+    'Solenoide do conversor de torque',
+    'problema elétrico',
+    'O consumo pode aumentar na estrada e o câmbio pode esquentar.',
+  ),
+  P0745: actuatorCircuit(
+    'Solenoide de pressão do câmbio (A)',
+    'mau funcionamento',
+    'As trocas podem ficar duras ou o câmbio pode entrar em modo de emergência.',
+  ),
+  P0748: actuatorCircuit(
+    'Solenoide de pressão do câmbio (A)',
+    'problema elétrico',
+    'As trocas podem ficar duras ou o câmbio pode entrar em modo de emergência.',
+  ),
+  P0753: transSolenoidElectrical('A'),
+  P0758: transSolenoidElectrical('B'),
+  P0760: shiftSolenoid('C'),
+  P0763: transSolenoidElectrical('C'),
+  P0765: shiftSolenoid('D'),
+  P0768: transSolenoidElectrical('D'),
+  P0770: shiftSolenoid('E'),
+  P0868: {
+    title: 'Câmbio: pressão do óleo baixa',
+    explanation:
+      'A pressão do óleo dentro do câmbio está abaixo do esperado. As trocas podem patinar.',
+    causes: [
+      'Óleo do câmbio baixo ou vazando',
+      'Filtro do câmbio entupido',
+      'Bomba do câmbio desgastada',
+    ],
+  },
+  P2100: throttleSafety('motor da borboleta com circuito aberto'),
+  P2101: throttleSafety('motor da borboleta fora da faixa'),
+  P2102: throttleSafety('sinal baixo no motor da borboleta'),
+  P2103: throttleSafety('sinal alto no motor da borboleta'),
+  P2104: throttleSafety('marcha lenta forçada por segurança'),
+  P2105: throttleSafety('motor desligado à força por segurança'),
+  P2106: throttleSafety('potência limitada por segurança'),
+  P2110: throttleSafety('rotação limitada por segurança'),
+  P2111: throttleSafety('borboleta travada aberta'),
+  P2112: throttleSafety('borboleta travada fechada'),
+  P2118: throttleSafety('corrente do motor da borboleta fora da faixa'),
+  P2119: throttleSafety('corpo de borboleta fora da faixa de funcionamento'),
+  P2122: sensorSignal(
+    'Pedal do acelerador (sensor D)',
+    'sinal baixo',
+    'O carro pode entrar em modo de emergência, com pouca força.',
+  ),
+  P2123: sensorSignal(
+    'Pedal do acelerador (sensor D)',
+    'sinal alto',
+    'O carro pode entrar em modo de emergência, com pouca força.',
+  ),
+  P2127: sensorSignal(
+    'Pedal do acelerador (sensor E)',
+    'sinal baixo',
+    'O carro pode entrar em modo de emergência, com pouca força.',
+  ),
+  P2128: sensorSignal(
+    'Pedal do acelerador (sensor E)',
+    'sinal alto',
+    'O carro pode entrar em modo de emergência, com pouca força.',
+  ),
+  P2176: {
+    title: 'Acelerador eletrônico: posição de marcha lenta não aprendida',
+    explanation:
+      'Depois de limpar a borboleta ou desligar a bateria, a central precisa reaprender a posição de marcha lenta. A lenta pode ficar alta ou irregular até isso acontecer.',
+    causes: [
+      'Corpo de borboleta limpo ou trocado sem reaprendizado',
+      'Bateria desligada',
+      'Borboleta muito suja',
+    ],
+  },
+  P2177: {
+    title: 'Mistura pobre fora da marcha lenta (banco 1)',
+    explanation:
+      'Rodando, a central precisa adicionar combustível além do limite. Costuma indicar combustível de menos.',
+    causes: [
+      'Bomba ou filtro de combustível fraco',
+      'Sensor de fluxo de ar sujo',
+      'Bico injetor sujo',
+    ],
+  },
+  P2178: {
+    title: 'Mistura rica fora da marcha lenta (banco 1)',
+    explanation: 'Rodando, a central precisa tirar combustível além do limite.',
+    causes: [
+      'Bico injetor vazando',
+      'Pressão de combustível alta',
+      'Sensor de fluxo de ar com defeito',
+    ],
+  },
+  P2270: o2Sensor(
+    2,
+    'sinal preso em mistura pobre',
+    'A sonda depois do catalisador indica mistura pobre o tempo todo.',
+  ),
+  P2271: o2Sensor(
+    2,
+    'sinal preso em mistura rica',
+    'A sonda depois do catalisador indica mistura rica o tempo todo.',
+  ),
+  P2279: {
+    title: 'Vazamento no sistema de admissão de ar',
+    explanation:
+      'A central percebeu ar entrando no motor sem passar pelo sensor de fluxo de ar. A marcha lenta pode ficar irregular.',
+    causes: [
+      'Mangueira de vácuo solta ou rachada',
+      'Junta do coletor de admissão',
+      'Válvula do respiro do cárter (PCV)',
+    ],
+  },
+  P2610: internalModule('falha no temporizador de motor desligado'),
+  P2A00: o2Sensor(
+    1,
+    'sinal fora da faixa',
+    'A sonda antes do catalisador está mandando um sinal fora do esperado.',
+  ),
 };
 
 /**
