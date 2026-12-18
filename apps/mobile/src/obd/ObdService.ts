@@ -9,6 +9,7 @@ import type {
   LiveExtraRequest,
   LiveSnapshot,
   Trace,
+  VoltageOutcome,
 } from '@carcheck/obd-core';
 
 /**
@@ -81,6 +82,11 @@ export interface ObdService {
    * parado antes; a tela pede as confirmações da pessoa antes de chamar.
    */
   clearTroubleCodes(): void;
+  /**
+   * Uma leitura da tensão no conector (teste de bateria). Null se não estiver pronto ou se
+   * outra leitura estiver em curso.
+   */
+  readVoltage(): Promise<VoltageOutcome | null>;
   /** Volta o estado de apagar para IDLE (ao sair da tela). */
   resetClear(): void;
   cancel(): void;

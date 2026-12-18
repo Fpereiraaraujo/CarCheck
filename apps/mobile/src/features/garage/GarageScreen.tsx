@@ -99,6 +99,13 @@ export function GarageScreen() {
           testID="garage-expenses"
         />
         <NavRow
+          icon="battery-half-outline"
+          title={g.rows.battery.title}
+          subtitle={g.rows.battery.subtitle}
+          onPress={() => router.push('/bateria')}
+          testID="garage-battery"
+        />
+        <NavRow
           icon="pricetag-outline"
           title={g.rows.purchase.title}
           subtitle={g.rows.purchase.subtitle}

@@ -77,6 +77,17 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
+  it('teste de bateria: lê a tensão em sequência, só com ATRV', async () => {
+    const h = build('bateria-partida');
+    await connect(h);
+    const before = h.transport.writtenLines.length;
+    const first = h.service.readVoltage();
+    await h.clock.advance(2000);
+    expect(await first).toMatchObject({ status: 'OK', origin: 'SIMULATED' });
+    expect(h.transport.writtenLines.slice(before)).toEqual(['ATRV']);
+    h.service.dispose();
+  });
+
   it('não começa verificação antes de estar pronto', () => {
     const h = build('sem-falhas');
     h.service.runDiagnostic();

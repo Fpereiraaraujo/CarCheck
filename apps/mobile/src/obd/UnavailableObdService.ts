@@ -53,6 +53,11 @@ export class UnavailableObdService implements ObdService {
 
   resetClear(): void {}
 
+  readVoltage(): Promise<null> {
+    this.startScan();
+    return Promise.resolve(null);
+  }
+
   setLiveExtras(): void {}
 
   droppedLiveExtras(): readonly never[] {

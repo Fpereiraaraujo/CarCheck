@@ -1,0 +1,256 @@
+import type { DataOrigin } from '@carcheck/obd-core';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+
+import {
+  evaluateBattery,
+  saveBatteryTest,
+  useBatteryTests,
+  type BatteryEvaluation,
+  type BatteryMeasure,
+} from '@/battery/batteryTest';
+import { copy } from '@/copy/pt-BR';
+import {
+  AppText,
+  Button,
+  Card,
+  Screen,
+  SectionTitle,
+  StatusBadge,
+} from '@/design-system/components';
+import { formatDateTime, nowMs } from '@/design-system/format';
+import { spacing } from '@/design-system/tokens';
+import { makeStyles, useTheme } from '@/design-system/theme';
+import { useObd } from '@/obd/ObdProvider';
+import { getGarage } from '@/vehicle/vehicle';
+
+import { useGoBack } from '../shared/navigation';
+
+/** Amostras em repouso e duração da medição da partida. */
+export const RESTING_SAMPLES = 5;
+export const RESTING_GAP_MS = 300;
+export const CRANK_WINDOW_MS = 10_000;
+
+type Phase =
+  | { step: 'INTRO' }
+  | { step: 'RESTING' }
+  | { step: 'READY'; resting: number[] }
+  | { step: 'CRANKING'; resting: number[] }
+  | { step: 'DONE'; evaluation: BatteryEvaluation }
+  | { step: 'UNAVAILABLE' };
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function MeasureRow({ label, measure }: { label: string; measure: BatteryMeasure }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const b = copy.battery;
+  const value = measure.volts === null ? b.notMeasured : b.volts(measure.volts);
+  return (
+    <View
+      style={styles.row}
+      accessible
+      accessibilityLabel={`${label}: ${value}. ${b.verdicts[measure.verdict]}`}
+      testID={`battery-${measure.verdict}`}
+    >
+      <View style={styles.rowHead}>
+        <AppText variant="bodyStrong" style={styles.flex}>
+          {label}
+        </AppText>
+        <StatusBadge tone={measure.tone} label={value} />
+      </View>
+      <AppText color={colors.textSecondary}>{b.verdicts[measure.verdict]}</AppText>
+    </View>
+  );
+}
+
+/**
+ * Teste de bateria e partida: tensão em repouso, a menor tensão durante a partida e a carga com o
+ * motor ligado, tudo pelo ATRV (já na allowlist). Valor ausente nunca vira zero.
+ */
+export function BatteryScreen() {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const router = useRouter();
+  const goBack = useGoBack();
+  const { state, service } = useObd();
+  const history = useBatteryTests();
+  const [phase, setPhase] = useState<Phase>({ step: 'INTRO' });
+  const alive = useRef(true);
+  const origin = useRef<DataOrigin>(state.origin);
+  const b = copy.battery;
+  const ready = state.connection.step === 'READY';
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      service.cancel();
+    };
+  }, [service]);
+
+  /** Lê uma vez. 'STOP' = o teste não pode seguir (sem tensão, desconectou). */
+  const readOnce = async (): Promise<number | 'STOP' | null> => {
+    const r = await service.readVoltage();
+    if (!r) return null;
+    if (r.status === 'OK') {
+      origin.current = r.origin;
+      return r.volts;
+    }
+    return 'STOP';
+  };
+
+  const measureResting = async () => {
+    setPhase({ step: 'RESTING' });
+    const samples: number[] = [];
+    for (let i = 0; i < RESTING_SAMPLES && alive.current; i++) {
+      const v = await readOnce();
+      if (v === 'STOP') {
+        if (alive.current) setPhase({ step: 'UNAVAILABLE' });
+        return;
+      }
+      if (v !== null) samples.push(v);
+      await wait(RESTING_GAP_MS);
+    }
+    if (!alive.current) return;
+    setPhase(samples.length ? { step: 'READY', resting: samples } : { step: 'UNAVAILABLE' });
+  };
+
+  const measureCrank = async (resting: number[]) => {
+    setPhase({ step: 'CRANKING', resting });
+    const samples: number[] = [];
+    const end = nowMs() + CRANK_WINDOW_MS;
+    while (alive.current && nowMs() < end) {
+      const v = await readOnce();
+      if (v === 'STOP') break;
+      if (v !== null) samples.push(v);
+      else await wait(100);
+    }
+    if (!alive.current) return;
+    const evaluation = evaluateBattery(resting, samples);
+    saveBatteryTest({
+      ...evaluation,
+      at: nowMs(),
+      origin: origin.current,
+      carId: getGarage().activeId,
+    });
+    setPhase({ step: 'DONE', evaluation });
+  };
+
+  const footer = (() => {
+    if (!ready) return <Button label={b.connect} onPress={() => router.push('/conexao')} />;
+    if (phase.step === 'INTRO')
+      return (
+        <Button
+          label={b.measureResting}
+          onPress={() => void measureResting()}
+          testID="battery-resting"
+        />
+      );
+    if (phase.step === 'READY')
+      return (
+        <Button
+          label={b.startCrank}
+          onPress={() => void measureCrank(phase.resting)}
+          testID="battery-crank"
+        />
+      );
+    if (phase.step === 'DONE' || phase.step === 'UNAVAILABLE')
+      return <Button label={b.again} onPress={() => setPhase({ step: 'INTRO' })} />;
+    return null;
+  })();
+
+  return (
+    <Screen
+      title={b.title}
+      origin={state.origin}
+      onBack={goBack}
+      testID="battery-screen"
+      footer={footer}
+    >
+      <AppText color={colors.textSecondary}>{b.intro}</AppText>
+      {!ready ? (
+        <Card>
+          <AppText>{b.needConnection}</AppText>
+        </Card>
+      ) : null}
+
+      {phase.step === 'INTRO' || phase.step === 'RESTING' ? (
+        <Card>
+          <SectionTitle icon="battery-half-outline">{b.step1Title}</SectionTitle>
+          <AppText>{b.step1Body}</AppText>
+          {phase.step === 'RESTING' ? (
+            <View style={styles.busy}>
+              <ActivityIndicator color={colors.accent} />
+              <AppText>{b.measuring}</AppText>
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {phase.step === 'READY' || phase.step === 'CRANKING' ? (
+        <Card testID="battery-step2">
+          <SectionTitle icon="key-outline">{b.step2Title}</SectionTitle>
+          <AppText>{b.step2Body}</AppText>
+          {phase.step === 'CRANKING' ? (
+            <View style={styles.busy}>
+              <ActivityIndicator color={colors.accent} />
+              <View style={styles.flex}>
+                <AppText variant="subtitle">{b.crankNow}</AppText>
+                <AppText color={colors.textSecondary}>{b.crankHint}</AppText>
+              </View>
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {phase.step === 'UNAVAILABLE' ? (
+        <Card testID="battery-unavailable">
+          <AppText>{b.unavailable}</AppText>
+        </Card>
+      ) : null}
+
+      {phase.step === 'DONE' ? (
+        <Card testID="battery-result">
+          <SectionTitle icon="pulse-outline">{b.resultTitle}</SectionTitle>
+          <MeasureRow label={b.rows.resting} measure={phase.evaluation.resting} />
+          <MeasureRow label={b.rows.crank} measure={phase.evaluation.crank} />
+          <MeasureRow label={b.rows.charging} measure={phase.evaluation.charging} />
+          <AppText variant="caption" color={colors.textSecondary}>
+            {b.note}
+          </AppText>
+        </Card>
+      ) : null}
+
+      {history.length > 0 && phase.step !== 'DONE' ? (
+        <Card>
+          <SectionTitle icon="time-outline">{b.lastTitle}</SectionTitle>
+          {history.slice(0, 5).map((r) => (
+            <View key={r.at} style={styles.historyRow}>
+              <AppText style={styles.flex}>{formatDateTime(r.at)}</AppText>
+              <AppText color={colors.textSecondary}>
+                {[r.resting.volts, r.crank.volts, r.charging.volts]
+                  .map((v) => (v === null ? '—' : b.volts(v)))
+                  .join(' · ')}
+              </AppText>
+            </View>
+          ))}
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+const useStyles = makeStyles(({ colors }) => ({
+  flex: { flex: 1 },
+  busy: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
+  row: {
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  historyRow: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.xs },
+}));

@@ -320,6 +320,7 @@ export const copy = {
       maintenance: { title: 'Manutenções', subtitle: 'Óleo, filtros, pneus e revisões' },
       expenses: { title: 'Gastos', subtitle: 'Combustível, peças e serviços' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
+      battery: { title: 'Bateria e partida', subtitle: 'Mede a bateria, a partida e a carga' },
       vehicle: { title: 'Dados do carro', subtitle: 'Modelo, ano, motor e quilometragem' },
       recordings: { title: 'Sessões gravadas', subtitle: 'Leituras do Ao vivo, com exportação' },
       help: { title: 'Ajuda e ajustes', subtitle: 'Tema, testar o scanner e dúvidas' },
@@ -394,6 +395,57 @@ export const copy = {
     cancel: 'Cancelar',
     detailTitle: (when: string) => `Verificação de ${when}`,
     notFound: 'Esta verificação não está mais no histórico.',
+  },
+
+  battery: {
+    title: 'Bateria e partida',
+    intro:
+      'Com o scanner conectado, o app mede a tensão da bateria em três momentos. O ideal é o carro estar parado há pelo menos uma hora.',
+    needConnection: 'Conecte o scanner para medir.',
+    connect: 'Conectar o scanner',
+    step1Title: '1. Em repouso',
+    step1Body: 'Motor desligado e ignição ligada (painel aceso). Faróis e rádio desligados.',
+    measureResting: 'Medir em repouso',
+    measuring: 'Medindo…',
+    step2Title: '2. Na partida',
+    step2Body:
+      'Toque em "Começar" e dê a partida em até 3 segundos. Deixe o motor funcionando; o app mede por 10 segundos.',
+    startCrank: 'Começar',
+    crankNow: 'Dê a partida agora',
+    crankHint: 'Medindo a queda de tensão e a carga do alternador…',
+    resultTitle: 'Resultado',
+    rows: {
+      resting: 'Em repouso',
+      crank: 'Menor tensão na partida',
+      charging: 'Com o motor ligado',
+    },
+    notMeasured: 'Não medido',
+    verdicts: {
+      RESTING_OK: 'Carga boa para o repouso.',
+      RESTING_LOW: 'Carga baixa. Rode mais ou carregue a bateria e meça de novo.',
+      RESTING_VERY_LOW:
+        'Muito baixa. A bateria pode não dar a partida; carregue ou leve para testar.',
+      RESTING_ENGINE_ON:
+        'Tensão de motor ligado. Desligue o motor, espere alguns minutos e meça de novo.',
+      CRANK_OK: 'A bateria segurou bem a partida.',
+      CRANK_LOW: 'Caiu bastante na partida. Fique de olho, principalmente em dias frios.',
+      CRANK_WEAK:
+        'Caiu demais na partida: sinal de bateria fraca. Vale um teste de carga numa loja de baterias.',
+      CRANK_NOT_SEEN:
+        'O app não percebeu a partida. Tente de novo e dê a partida logo depois de tocar em "Começar".',
+      CHARGING_OK: 'O alternador está carregando na faixa usual.',
+      CHARGING_LOW:
+        'Carga abaixo do usual. Pode ser alternador, correia ou mau contato; peça uma conferência.',
+      CHARGING_HIGH:
+        'Carga acima do usual. Pode ser o regulador do alternador; peça uma conferência.',
+      CHARGING_NOT_SEEN: 'Não deu para medir a carga: o motor não parecia funcionando no fim.',
+    },
+    unavailable:
+      'Seu scanner não informou a tensão. Alguns modelos não têm essa medida. Nada foi lido como zero.',
+    note: 'Medida pelo scanner: pode diferir uns 0,2 V de um multímetro. Não substitui o teste de carga de uma loja de baterias.',
+    again: 'Medir de novo',
+    lastTitle: 'Últimas medições',
+    volts: (v: number) => `${Number(v).toFixed(1).replace('.', ',')} V`,
   },
 
   clearCodes: {
@@ -930,6 +982,7 @@ export const copy = {
       ai: { title: 'Mecânico IA', subtitle: 'Entenda o que o seu carro diz (em breve)' },
       history: { title: 'Histórico', subtitle: 'Veja as verificações anteriores' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
+      battery: { title: 'Bateria e partida', subtitle: 'Mede a bateria, a partida e a carga' },
     },
   },
 
