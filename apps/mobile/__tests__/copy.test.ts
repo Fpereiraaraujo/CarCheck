@@ -27,10 +27,24 @@ describe('textos do app', () => {
     /sem nenhum problema/i,
     /nota de sa[uú]de/i,
     /\b\d{1,3}\s*\/\s*100\b/,
-    /apagar (os )?c[oó]digos/i,
-    /limpar (os )?c[oó]digos/i,
   ])('nenhum texto contém %s', (pattern) => {
     expect(all.filter((s) => pattern.test(s))).toEqual([]);
+  });
+
+  it.each([/apagar (os )?c[oó]digos/i, /limpar (os )?c[oó]digos/i])(
+    'ADR 0011: só a tela de apagar fala em %s',
+    (pattern) => {
+      const { clearCodes, ...rest } = copy;
+      void clearCodes;
+      expect(collectStrings(rest).filter((s) => pattern.test(s))).toEqual([]);
+    },
+  );
+
+  it('ADR 0011: a tela de apagar avisa que não conserta e que a luz pode voltar', () => {
+    const text = collectStrings(copy.clearCodes).join(' ');
+    expect(text).toMatch(/não conserta/);
+    expect(text).toMatch(/acende de novo|luz voltar/);
+    expect(text).toMatch(/Nada foi apagado/);
   });
 
   it('não usa siglas técnicas fora dos detalhes técnicos', () => {

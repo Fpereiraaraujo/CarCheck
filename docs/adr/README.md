@@ -12,5 +12,6 @@
 | [0008](0008-bluetooth-classico.md)            | Módulo próprio de Bluetooth clássico (SPP)            | Proposta                  |
 | [0009](0009-leituras-do-laudo-de-compra.md)   | Três leituras novas do modo 01 para o laudo de compra | Aprovada, aguarda revisão |
 | [0010](0010-sensores-extras-ao-vivo.md)       | Sensores extras do modo 01 para o Ao vivo             | Aprovada, aguarda revisão |
+| [0011](0011-apagar-codigos-do-motor.md)       | Apagar os códigos do motor (modo 04) com proteções    | Aprovada, aguarda revisão |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

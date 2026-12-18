@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { CommandPolicy, CommandQueue, ForbiddenCommandError, type AllowedCommand } from '../src';
+import * as CoreIndex from '../src';
+import { mintServiceCommand } from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
 
 describe('CommandPolicy (ADR 0004)', () => {
@@ -88,6 +90,28 @@ describe('CommandPolicy (ADR 0004)', () => {
     CommandPolicy.ecu('CLEAR_DTCS');
     void forged;
     void forged2;
+    queue.close();
+  });
+
+  it('ADR 0011: o modo 04 fica fora da allowlist de leitura e não tem fábrica pública', () => {
+    expect(CommandPolicy.allowedTexts()).not.toContain('04');
+    expect(CommandPolicy.isAllowedLine('04')).toBe(false);
+    expect('clearDtcs' in CommandPolicy).toBe(false);
+    expect(Object.keys(CoreIndex)).not.toContain('mintServiceCommand');
+  });
+
+  it('ADR 0011: a fila aceita o 04 só do caminho protegido, nunca uma cópia', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => '44\r>');
+    const queue = new CommandQueue(transport, clock);
+    const real = mintServiceCommand('CLEAR_DTCS');
+    const copyOf = { ...real } as AllowedCommand;
+    await expect(queue.send(copyOf, { timeoutMs: 100 })).rejects.toThrow(ForbiddenCommandError);
+    expect(transport.written).toEqual([]);
+    const sent = queue.send(real, { timeoutMs: 100 });
+    await clock.advance(10);
+    await expect(sent).resolves.toMatchObject({ status: 'FRAME' });
+    expect(transport.written).toEqual(['04']);
     queue.close();
   });
 

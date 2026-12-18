@@ -1,5 +1,6 @@
 import type {
   AdapterProfile,
+  ClearOutcome,
   ConnectionErrorCode,
   ConnectionState,
   DataOrigin,
@@ -30,6 +31,10 @@ export type DiagnosticRunState =
   /** Falhou no meio: `result` traz o que chegou a ser lido (execução FAILED), se houver. */
   | { status: 'FAILED'; code: ConnectionErrorCode; result: DiagnosticResult | null };
 
+/** Apagar os códigos do motor (modo 04, ADR 0011). */
+export type ClearRunState =
+  { status: 'IDLE' } | { status: 'RUNNING' } | { status: 'DONE'; outcome: ClearOutcome };
+
 /**
  * DEMO: dados fictícios (só em build de desenvolvimento).
  * UNAVAILABLE: build sem transporte de scanner; nunca produz resultado.
@@ -45,6 +50,7 @@ export interface ObdViewState {
   diagnostic: DiagnosticRunState;
   lastResult: DiagnosticResult | null;
   live: LiveState;
+  clear: ClearRunState;
   /** O que o adaptador informou na última conexão (versão, tensão, cabeçalhos). */
   adapter: AdapterProfile | null;
 }
@@ -70,6 +76,13 @@ export interface ObdService {
   setLiveExtras(requests: readonly LiveExtraRequest[]): void;
   /** Extras que pararam de responder e saíram do rodízio até a próxima conexão. */
   droppedLiveExtras(): readonly LiveExtraRequest[];
+  /**
+   * Apaga os códigos do motor (modo 04, ADR 0011). O núcleo confere motor desligado e carro
+   * parado antes; a tela pede as confirmações da pessoa antes de chamar.
+   */
+  clearTroubleCodes(): void;
+  /** Volta o estado de apagar para IDLE (ao sair da tela). */
+  resetClear(): void;
   cancel(): void;
   disconnect(): void;
   dispose(): void;

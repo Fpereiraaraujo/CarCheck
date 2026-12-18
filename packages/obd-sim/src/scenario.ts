@@ -30,6 +30,12 @@ export interface SimEcu {
   };
   /** PIDs que, mesmo declarados, recebem resposta negativa 7F 01 12. */
   negativePids?: number[];
+  /**
+   * Resposta ao modo 04 (ADR 0011). Padrão 'POSITIVE': responde 44 e apaga códigos guardados e
+   * pendentes, apaga a luz, zera 0x21/0x31/0x4E e deixa os monitores incompletos. Os
+   * permanentes continuam. 'NEGATIVE_22' = 7F 04 22; 'NO_DATA' = não responde.
+   */
+  clearReply?: 'POSITIVE' | 'NEGATIVE_22' | 'NO_DATA';
 }
 
 export type SimFault =
@@ -58,6 +64,11 @@ export interface SimScenario {
     understandsRv: boolean;
     understandsDp: boolean;
     voltage: number;
+    /**
+     * Tensões do ATRV na ordem, uma por pedido (a última se repete). Sem isto, sempre `voltage`.
+     * Serve para simular o teste de bateria: repouso, queda na partida e carga com motor ligado.
+     */
+    voltageSequence?: number[];
   };
   vehicle:
     | { reachable: true; family: ProtocolFamily; description: string; ecus: SimEcu[] }

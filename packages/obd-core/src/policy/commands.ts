@@ -2,8 +2,12 @@ import type { EcuRequestId } from '../model/types';
 
 /**
  * Allowlist de comandos (ADR 0004). Qualquer mudança aqui exige nova ADR, aprovação do
- * Fernando e revisão. Os modos 04, 08 e 09, serviços UDS/KWP e comandos AT de escrita
+ * Fernando e revisão. Os modos 08 e 09, serviços UDS/KWP e comandos AT de escrita
  * (ATSH, ATCRA, ATCF, ATCM, ATMA, ATPP, ATWM) simplesmente não têm identificador.
+ *
+ * O modo 04 (apagar códigos, ADR 0011) é o único comando que muda algo na central. Ele fica
+ * fora desta allowlist de leitura: só `ObdSession.clearTroubleCodes` cria esse comando, depois
+ * de conferir motor desligado e carro parado (ver `policy/serviceCommands.ts`).
  */
 export const ADAPTER_COMMANDS = {
   RESET: 'ATZ',
@@ -49,7 +53,9 @@ export const ECU_REQUESTS = {
 } as const satisfies Record<EcuRequestId, string>;
 
 export type AllowedText =
-  (typeof ADAPTER_COMMANDS)[AdapterCommandId] | (typeof ECU_REQUESTS)[EcuRequestId];
+  | (typeof ADAPTER_COMMANDS)[AdapterCommandId]
+  | (typeof ECU_REQUESTS)[EcuRequestId]
+  | (typeof SERVICE_REQUESTS)[ServiceRequestId];
 
 declare const allowedBrand: unique symbol;
 
@@ -58,6 +64,18 @@ export interface AllowedCommand {
   readonly text: AllowedText;
   readonly [allowedBrand]: true;
 }
+
+/**
+ * Comandos que mudam algo na central (ADR 0011). Não entram em `allowedTexts()` nem em
+ * `isAllowedLine`: a fila só os aceita quando o objeto foi criado por `mintServiceCommand`.
+ */
+export const SERVICE_REQUESTS = {
+  CLEAR_DTCS: '04',
+} as const;
+
+export type ServiceRequestId = keyof typeof SERVICE_REQUESTS;
+
+const minted = new WeakSet<object>();
 
 const ALLOWED_TEXTS: ReadonlySet<string> = new Set<string>([
   ...Object.values(ADAPTER_COMMANDS),
@@ -89,7 +107,27 @@ export const CommandPolicy = {
   assertAllowedLine(text: string): void {
     if (!ALLOWED_TEXTS.has(text)) throw new ForbiddenCommandError(text);
   },
+  /**
+   * Conferência da fila antes de escrever: comando de leitura da allowlist, ou comando de
+   * serviço criado pelo caminho protegido (o mesmo objeto, não uma cópia com o mesmo texto).
+   */
+  assertSendable(command: AllowedCommand): void {
+    if (ALLOWED_TEXTS.has(command.text)) return;
+    const isService = (Object.values(SERVICE_REQUESTS) as string[]).includes(command.text);
+    if (isService && minted.has(command)) return;
+    throw new ForbiddenCommandError(command.text);
+  },
   allowedTexts(): readonly string[] {
     return [...ALLOWED_TEXTS];
   },
 } as const;
+
+/**
+ * Cria um comando de serviço (ADR 0011). Uso interno do núcleo: não é exportado pelo pacote.
+ * Só `ObdSession.clearTroubleCodes` chama, depois das conferências de segurança.
+ */
+export function mintServiceCommand(id: ServiceRequestId): AllowedCommand {
+  const command = make(SERVICE_REQUESTS[id]);
+  minted.add(command);
+  return command;
+}

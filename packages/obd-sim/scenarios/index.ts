@@ -90,6 +90,51 @@ export const SCENARIOS: SimScenario[] = [
     },
   },
   {
+    id: 'apagar-codigos',
+    label: 'Ignição ligada, motor desligado (P0301)',
+    description:
+      'Motor desligado (0 rpm, 0 km/h) com P0301 guardado e P0171 pendente: dá para testar o apagar códigos (ADR 0011).',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({
+          milOn: true,
+          dtcs: { stored: ['P0301'], pending: ['P0171'], permanent: [] },
+          values: { ...ENGINE_VALUES, 0x0c: 0, 0x21: 45, 0x04: 0 },
+        }),
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'bateria-partida',
+    label: 'Teste de bateria e partida',
+    description:
+      'ATRV em sequência: 12,5 V em repouso, cai a 9,8 V na partida e sobe para 14,2 V com o motor ligado.',
+    adapter: {
+      ...ADAPTER,
+      voltage: 12.5,
+      voltageSequence: [
+        12.5, 12.5, 12.5, 12.5, 12.5, 12.5, 12.4, 10.6, 9.8, 10.1, 11.9, 13.6, 14.1, 14.2,
+      ],
+    },
+    vehicle: { ...CAN, ecus: [engine()] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
     id: 'codigos-apagados',
     label: 'Códigos apagados há pouco',
     description:

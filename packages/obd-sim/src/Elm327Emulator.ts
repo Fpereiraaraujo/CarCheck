@@ -29,6 +29,9 @@ export class Elm327Emulator {
   private headers = false;
   private searched = false;
   private readonly faultUses = new Map<number, number>();
+  /** Centrais que já apagaram os códigos (modo 04) nesta conexão simulada. */
+  private readonly cleared = new Set<string>();
+  private voltageReads = 0;
 
   constructor(
     private readonly scenario: SimScenario,
@@ -139,8 +142,14 @@ export class Elm327Emulator {
         const v = this.scenario.vehicle;
         return [v.reachable && this.searched ? `AUTO, ${v.description}` : 'AUTO'];
       }
-      case 'ATRV':
-        return a.understandsRv ? [`${a.voltage.toFixed(1)}V`] : ['?'];
+      case 'ATRV': {
+        if (!a.understandsRv) return ['?'];
+        const seq = a.voltageSequence;
+        const v = seq?.length
+          ? (seq[Math.min(this.voltageReads++, seq.length - 1)] ?? a.voltage)
+          : a.voltage;
+        return [`${v.toFixed(1)}V`];
+      }
       default:
         return ['?'];
     }
@@ -159,7 +168,7 @@ export class Elm327Emulator {
         data = this.mode01(ecu, Number.parseInt(cmd.slice(2), 16));
       else if ((service === 0x03 || service === 0x07 || service === 0x0a) && cmd.length === 2) {
         data = this.dtcs(ecu, service, v.family);
-      }
+      } else if (service === 0x04 && cmd.length === 2) data = this.clear(ecu);
       if (data) responses.push({ ecu, data });
     }
     if (responses.length === 0) return ['NO DATA'];
@@ -185,10 +194,17 @@ export class Elm327Emulator {
     }
     if (ecu.negativePids?.includes(pid)) return [[0x7f, 0x01, 0x12]];
     if (!ecu.supportedPids.includes(pid)) return null;
+    const wasCleared = this.cleared.has(ecu.address);
     if (pid === 0x01) {
-      const stored = ecu.dtcs.stored.length & 0x7f;
+      const stored = wasCleared ? 0 : ecu.dtcs.stored.length & 0x7f;
       const [b, c, d] = ecu.readiness ?? [0x07, 0xe5, 0x00];
-      return [[0x41, 0x01, (ecu.milOn ? 0x80 : 0) | stored, b, c, d]];
+      // Depois do modo 04, todo monitor suportado volta a "não concluído".
+      const after = wasCleared ? [b | ((b & 0x07) << 4), c, c] : [b, c, d];
+      const mil = ecu.milOn && !wasCleared ? 0x80 : 0;
+      return [[0x41, 0x01, mil | stored, ...after]];
+    }
+    if (wasCleared && (pid === 0x21 || pid === 0x31 || pid === 0x4e)) {
+      return [[0x41, pid, 0, 0]];
     }
     const raw = ecu.values[pid];
     if (raw === undefined) return null;
@@ -234,8 +250,17 @@ export class Elm327Emulator {
     service: number,
     family: 'CAN11' | 'CAN29' | 'LEGACY',
   ): number[][] | null {
+    const wasCleared = this.cleared.has(ecu.address);
     const source =
-      service === 0x03 ? ecu.dtcs.stored : service === 0x07 ? ecu.dtcs.pending : ecu.dtcs.permanent;
+      service === 0x03
+        ? wasCleared
+          ? []
+          : ecu.dtcs.stored
+        : service === 0x07
+          ? wasCleared
+            ? []
+            : ecu.dtcs.pending
+          : ecu.dtcs.permanent;
     if (source === 'NO_DATA') return null;
     if (source === 'NEGATIVE') return [[0x7f, service, 0x11]];
     const pairs = source.flatMap(dtcToBytes);
@@ -249,6 +274,15 @@ export class Elm327Emulator {
       messages.push([response, ...chunk]);
     }
     return messages;
+  }
+
+  /** Modo 04 (ADR 0011): apaga só o estado desta conexão simulada; o cenário não muda. */
+  private clear(ecu: SimEcu): number[][] | null {
+    const reply = ecu.clearReply ?? 'POSITIVE';
+    if (reply === 'NO_DATA') return null;
+    if (reply === 'NEGATIVE_22') return [[0x7f, 0x04, 0x22]];
+    this.cleared.add(ecu.address);
+    return [[0x44]];
   }
 
   private format(address: string, data: number[], family: 'CAN11' | 'CAN29' | 'LEGACY'): string[] {

@@ -396,6 +396,79 @@ export const copy = {
     notFound: 'Esta verificação não está mais no histórico.',
   },
 
+  clearCodes: {
+    title: 'Apagar luz da injeção',
+    entry: 'Apagar luz da injeção',
+    entryHint: 'Depois do conserto, apaga os códigos e a luz do motor.',
+    needCheckTitle: 'Verifique o carro antes',
+    needCheckBody:
+      'Para apagar, o app precisa ler os códigos agora, com o scanner conectado. Assim você vê o que vai ser apagado.',
+    needCheckAction: 'Verificar o carro',
+    nothingTitle: 'Nada para apagar',
+    nothingBody:
+      'A última verificação não achou códigos guardados nem pendentes e a luz da injeção está apagada.',
+    codesTitle: 'Vai ser apagado',
+    permanentNote: (codes: string) =>
+      `Permanentes (${codes}) não somem com este comando: a própria central apaga depois de confirmar o conserto, rodando alguns dias.`,
+    beforeTitle: 'Antes de apagar',
+    before: [
+      'Apagar não conserta nada. Se o defeito continua, a luz acende de novo depois de alguns trajetos.',
+      'Os autotestes do carro voltam a zero. Por alguns dias de uso ele aparece como "não pronto", o que é normal.',
+      'Só a luz da injeção (motor) é apagada aqui. Airbag, ABS e outras luzes ficam em outros módulos e vêm numa próxima versão.',
+      'Anote ou compartilhe os códigos antes, se for levar a um mecânico.',
+    ],
+    checkIgnition: 'A ignição está ligada e o motor está desligado',
+    checkUnderstand: 'Entendi que apagar não conserta o defeito',
+    action: 'Apagar códigos',
+    confirmTitle: 'Apagar os códigos do motor?',
+    confirmBody:
+      'A luz da injeção apaga e os autotestes voltam a zero. Isso fica registrado no histórico deste celular.',
+    running: 'Conferindo motor desligado e apagando…',
+    runningHint: 'Leva poucos segundos. Não desligue a ignição agora.',
+    outcomes: {
+      CLEARED: {
+        title: 'Códigos apagados',
+        body: 'A central confirmou. Verifique de novo para ver como ficou. Se a luz voltar nos próximos dias, o defeito continua.',
+      },
+      ENGINE_RUNNING: {
+        title: 'Desligue o motor',
+        body: 'O motor está ligado. Desligue, deixe só a ignição ligada (painel aceso) e tente de novo. Nada foi apagado.',
+      },
+      MOVING: {
+        title: 'Pare o carro',
+        body: 'O carro está andando. Estacione, desligue o motor e deixe só a ignição ligada. Nada foi apagado.',
+      },
+      ENGINE_STATE_UNKNOWN: {
+        title: 'Não deu para confirmar que o motor está desligado',
+        body: 'O carro não informou a rotação. Por segurança o app não apagou nada. Desligue o motor, ligue só a ignição e tente de novo.',
+      },
+      REFUSED: {
+        title: 'O carro recusou',
+        body: 'A central não aceitou apagar agora. Confira se o motor está desligado e a ignição ligada e tente de novo. Nada foi apagado.',
+      },
+      NO_REPLY: {
+        title: 'Sem confirmação do carro',
+        body: 'O pedido foi enviado, mas a central não confirmou. Verifique de novo para saber se os códigos sumiram.',
+      },
+      CANCELLED: {
+        title: 'Cancelado',
+        body: 'Nada foi enviado ao carro.',
+      },
+      CONNECTION_LOST: {
+        title: 'O scanner desconectou',
+        body: 'Não dá para saber se os códigos foram apagados. Conecte de novo e verifique.',
+      },
+    },
+    checkAgain: 'Verificar de novo',
+    tryAgain: 'Tentar de novo',
+    back: 'Voltar',
+    resultNote: (when: string) =>
+      `Você apagou os códigos com este celular às ${when}. Os autotestes zerados são esperados.`,
+    otherLightsTitle: 'Airbag, ABS e outras luzes',
+    otherLightsBody:
+      'Ficam em outros módulos do carro, com comandos de cada montadora. Estamos preparando para o Kia/Hyundai primeiro.',
+  },
+
   purchase: {
     title: 'Vou comprar este carro',
     tile: 'Vou comprar um carro',
@@ -518,6 +591,8 @@ export const copy = {
     findingsTitle: 'O que encontramos',
     tones: { serious: 'Importante', attention: 'Atenção', info: 'Para saber' },
     findings: {
+      clearedByApp: (when: string) =>
+        `Os códigos foram apagados com este celular durante a avaliação (${when}). Esta verificação não mostra o que estava gravado antes: considere o que foi lido antes de apagar.`,
       panelLight: (title: string) =>
         `${title} no painel. O scanner não lê esse sistema: peça para uma oficina conferir antes de fechar negócio.`,
       milOn:

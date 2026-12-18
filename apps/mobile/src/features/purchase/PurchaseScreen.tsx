@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { clearsBetween, useClears } from '@/dtcClear/clearLog';
 import { useLights } from '@/dashboard/dashboardLights';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import {
@@ -102,7 +103,16 @@ export function PurchaseScreen() {
     draft.year.trim() && car.year === null ? copy.vehicle.badYear(MIN_YEAR, nowYear + 1) : null;
   const odometerError = parseOdometer(draft.odometer) === 'INVALID' ? p.badOdometer : null;
 
-  const report = usable ? buildPurchaseReport(usable.result, car, draft.answers, lights) : null;
+  const clears = useClears();
+  const report = usable
+    ? buildPurchaseReport(
+        usable.result,
+        car,
+        draft.answers,
+        lights,
+        clearsBetween(clears, draft.startedAt, usable.result.startedAt),
+      )
+    : null;
 
   const runCheck = () => {
     saveDraft({ ...draft, checkRequestedAt: Date.now() });

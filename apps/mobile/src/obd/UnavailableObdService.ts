@@ -13,6 +13,7 @@ export class UnavailableObdService implements ObdService {
     diagnostic: { status: 'IDLE' },
     lastResult: null,
     live: { status: 'IDLE' },
+    clear: { status: 'IDLE' },
     adapter: null,
   };
   private readonly listeners = new Set<() => void>();
@@ -45,6 +46,12 @@ export class UnavailableObdService implements ObdService {
   }
 
   stopLive(): void {}
+
+  clearTroubleCodes(): void {
+    this.startScan();
+  }
+
+  resetClear(): void {}
 
   setLiveExtras(): void {}
 

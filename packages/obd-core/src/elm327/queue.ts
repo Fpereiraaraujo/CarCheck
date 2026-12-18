@@ -30,7 +30,8 @@ const encoder = (text: string): Uint8Array => {
 /**
  * Fila de comandos: um por vez, com timeout, cancelamento e descarte de resposta atrasada.
  *
- * - Antes de escrever, confere o texto exato contra a allowlist (ADR 0004).
+ * - Antes de escrever, confere o texto exato contra a allowlist (ADR 0004). O modo 04
+ *   (ADR 0011) só passa se o comando veio do caminho protegido da sessão.
  * - Se o prazo acaba sem `>`, devolve TIMEOUT e entra em "dreno": a próxima resposta que
  *   chegar (a atrasada) é descartada, e só então o próximo comando é escrito.
  * - Se a carência do dreno acaba sem `>`, não há como saber se a resposta atrasada ainda vem:
@@ -87,7 +88,7 @@ export class CommandQueue {
     if (options.signal?.cancelled) return { status: 'CANCELLED' };
     if (!this.connected) return { status: 'DISCONNECTED' };
 
-    CommandPolicy.assertAllowedLine(command.text);
+    CommandPolicy.assertSendable(command);
 
     return new Promise<QueueResult>((resolve) => {
       let settled = false;

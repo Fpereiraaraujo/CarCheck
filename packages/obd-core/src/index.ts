@@ -23,6 +23,7 @@ export {
   isConcluded,
   type AssessmentInput,
 } from './diagnostic/assessment';
+export { CLEAR_TIMEOUT_MS, type ClearOutcome } from './diagnostic/clear';
 export {
   DIAGNOSTIC_PLAN,
   RULES_VERSION,
@@ -38,6 +39,8 @@ export {
   CommandPolicy,
   ECU_REQUESTS,
   ForbiddenCommandError,
+  SERVICE_REQUESTS,
+  type ServiceRequestId,
   type AdapterCommandId,
   type AllowedCommand,
   type AllowedText,
@@ -57,7 +60,7 @@ export {
   type LiveRequest,
   type LiveSnapshot,
 } from './diagnostic/live';
-export { ObdSession } from './session/ObdSession';
+export { ObdSession, type VoltageOutcome } from './session/ObdSession';
 export {
   ConversationRecorder,
   MAX_RX_CHARS_PER_STEP,

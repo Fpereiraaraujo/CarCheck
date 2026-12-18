@@ -2,7 +2,7 @@ import type { DataOrigin, DiagnosticResult, TroubleCode } from '@carcheck/obd-co
 
 import { copy } from '@/copy/pt-BR';
 import { SERIOUS_LIGHTS, type LightsAnswer } from '@/dashboard/dashboardLights';
-import { formatReading } from '@/design-system/format';
+import { formatDateTime, formatReading } from '@/design-system/format';
 
 import { readinessView, type ReadinessView } from '../result/readinessView';
 
@@ -113,8 +113,18 @@ export function buildPurchaseReport(
   car: InspectedCar,
   answers: Partial<Record<PurchaseCheckId, CheckAnswer>>,
   lights: LightsAnswer | null = null,
+  /** Vezes em que o app apagou códigos durante esta avaliação (ADR 0011). */
+  clearedByApp: readonly { at: number }[] = [],
 ): PurchaseReport {
   const findings: Finding[] = [];
+  // Quem avalia não pode "maquiar" o laudo: apagar durante a avaliação vira alerta sério.
+  const lastClear = [...clearedByApp].sort((a, b) => b.at - a.at)[0];
+  if (lastClear)
+    findings.push({
+      tone: 'serious',
+      source: 'SCANNER',
+      text: copy.purchase.findings.clearedByApp(formatDateTime(lastClear.at)),
+    });
   // Luzes do painel marcadas pelo comprador: o scanner genérico não lê airbag, ABS etc.
   for (const light of lights?.lights ?? []) {
     findings.push({

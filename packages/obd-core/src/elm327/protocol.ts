@@ -104,6 +104,18 @@ export class Elm327Protocol {
     };
   }
 
+  /** ATRV → tensão no conector OBD (V). null se o adaptador não souber ou a resposta for estranha. */
+  async readVoltage(
+    token: CancelToken,
+  ): Promise<RequestOutcome | { kind: 'VOLTAGE'; volts: number | null }> {
+    const r = await this.request(CommandPolicy.adapter('READ_VOLTAGE'), token);
+    if (r.kind !== 'REPLY') return r;
+    return {
+      kind: 'VOLTAGE',
+      volts: r.reply.kind === 'TEXT' ? parseAdapterVoltage(r.reply.lines) : null,
+    };
+  }
+
   /** ATDP → "ISO 15765-4 (CAN 11/500)" (sem o prefixo "AUTO, "); null se o adaptador não souber. */
   async describeProtocol(
     token: CancelToken,

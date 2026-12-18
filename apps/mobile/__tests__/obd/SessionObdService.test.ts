@@ -45,6 +45,38 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
+  it('ADR 0011: apaga os códigos com o motor desligado e para o Ao vivo antes', async () => {
+    const h = build('apagar-codigos');
+    await connect(h);
+    h.service.startLive();
+    await h.until((s) => s.live.status === 'RUNNING' && s.live.snapshot !== null);
+    h.service.clearTroubleCodes();
+    expect(h.service.getState().clear.status).toBe('RUNNING');
+    expect(h.service.getState().live.status).toBe('IDLE');
+    const s = await h.until((st) => st.clear.status === 'DONE');
+    expect(s.clear).toMatchObject({ status: 'DONE', outcome: { status: 'CLEARED' } });
+    expect(h.transport.writtenLines.filter((l) => l === '04')).toHaveLength(1);
+    // Tudo o mais continua só leitura.
+    expect(
+      h.transport.writtenLines
+        .filter((l) => l !== '04')
+        .every((l) => CommandPolicy.isAllowedLine(l)),
+    ).toBe(true);
+    h.service.resetClear();
+    expect(h.service.getState().clear.status).toBe('IDLE');
+    h.service.dispose();
+  });
+
+  it('ADR 0011: com o motor ligado, recusa sem enviar 04', async () => {
+    const h = build('falha-combustao');
+    await connect(h);
+    h.service.clearTroubleCodes();
+    const s = await h.until((st) => st.clear.status === 'DONE');
+    expect(s.clear).toMatchObject({ outcome: { status: 'ENGINE_RUNNING' } });
+    expect(h.transport.writtenLines).not.toContain('04');
+    h.service.dispose();
+  });
+
   it('não começa verificação antes de estar pronto', () => {
     const h = build('sem-falhas');
     h.service.runDiagnostic();

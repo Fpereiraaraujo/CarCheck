@@ -1,6 +1,6 @@
 # ADR 0004 — Allowlist de comandos e modo somente leitura
 
-**Status:** Aceita (M0, 15/12/2026). Implementação: M2.
+**Status:** Aceita (M0, 15/12/2026). Implementação: M2. Exceção do modo 04 na [ADR 0011](0011-apagar-codigos-do-motor.md) (18/12/2026).
 
 ## Contexto
 

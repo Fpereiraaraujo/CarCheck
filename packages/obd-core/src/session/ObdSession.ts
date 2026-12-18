@@ -2,12 +2,14 @@ import { decodeSupportedPids } from '../decoder/obd';
 import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { CommandQueue } from '../elm327/queue';
+import { clearTroubleCodes, type ClearOutcome } from '../diagnostic/clear';
 import { runDiagnostic, type EngineOutcome } from '../diagnostic/engine';
 import { readLiveSnapshot, type LiveOutcome, type LiveRoundPlan } from '../diagnostic/live';
 import type {
   AdapterProfile,
   ConnectionErrorCode,
   ConnectionState,
+  DataOrigin,
   DeviceCandidate,
   DiagnosticProgress,
   EcuRequestId,
@@ -20,6 +22,13 @@ import {
   type Transport,
   type Unsubscribe,
 } from '../transport/types';
+
+/** Uma leitura de tensão do ATRV. UNAVAILABLE: sem resposta válida (ex.: clone sem ATRV). */
+export type VoltageOutcome =
+  | { status: 'OK'; volts: number; at: number; origin: DataOrigin }
+  | { status: 'UNAVAILABLE'; at: number }
+  | { status: 'CANCELLED' }
+  | { status: 'CONNECTION_LOST' };
 
 interface ReadyContext {
   profile: AdapterProfile;
@@ -203,6 +212,54 @@ export class ObdSession {
       );
       if (outcome.stop === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
       return outcome;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Apaga os códigos de falha do motor (modo 04, ADR 0011). Antes, confere motor desligado e
+   * carro parado com leituras da allowlist; se não der para confirmar, nada é enviado.
+   * Null se não estiver pronto ou se outra leitura estiver em curso.
+   */
+  async clearTroubleCodes(token: CancelToken): Promise<ClearOutcome | null> {
+    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    this.busy = true;
+    try {
+      const outcome = await clearTroubleCodes(
+        {
+          protocol: this.protocol,
+          clock: this.clock,
+          origin: this.transport.origin,
+          ...this.ready,
+        },
+        token,
+      );
+      if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
+      return outcome;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * Uma leitura da tensão no conector (ATRV, já na allowlist), para o teste de bateria e
+   * partida. Null se não estiver pronto ou se outra leitura estiver em curso.
+   */
+  async readBatteryVoltage(token: CancelToken): Promise<VoltageOutcome | null> {
+    if (this.current.step !== 'READY' || !this.protocol || this.busy) return null;
+    this.busy = true;
+    try {
+      const r = await this.protocol.readVoltage(token);
+      const at = this.clock.now();
+      if (r.kind === 'CANCELLED') return { status: 'CANCELLED' };
+      if (r.kind === 'DISCONNECTED') {
+        this.fail('CONNECTION_LOST');
+        return { status: 'CONNECTION_LOST' };
+      }
+      if (r.kind === 'VOLTAGE' && r.volts !== null)
+        return { status: 'OK', volts: r.volts, at, origin: this.transport.origin };
+      return { status: 'UNAVAILABLE', at };
     } finally {
       this.busy = false;
     }

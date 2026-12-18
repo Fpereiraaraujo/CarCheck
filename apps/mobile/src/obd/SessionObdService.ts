@@ -109,6 +109,7 @@ export class SessionObdService implements ObdService {
       diagnostic: { status: 'IDLE' },
       lastResult: null,
       live: { status: 'IDLE' },
+      clear: { status: 'IDLE' },
       adapter: null,
     };
     this.offSession = session.subscribe((connection) => {
@@ -145,6 +146,7 @@ export class SessionObdService implements ObdService {
     if (
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
+      this.state.clear.status === 'RUNNING' ||
       this.state.live.status === 'RUNNING'
     )
       return;
@@ -176,10 +178,36 @@ export class SessionObdService implements ObdService {
       });
   }
 
+  clearTroubleCodes(): void {
+    if (
+      this.state.connection.step !== 'READY' ||
+      this.state.diagnostic.status === 'RUNNING' ||
+      this.state.clear.status === 'RUNNING'
+    )
+      return;
+    // O Ao vivo divide a sessão: para antes, e o apagar espera a rodada em curso terminar.
+    this.stopLive();
+    const token = new CancelToken();
+    this.token = token;
+    this.update({ clear: { status: 'RUNNING' } });
+    void this.liveRun
+      .then(() => this.session.clearTroubleCodes(token))
+      .then((outcome) => {
+        this.update({
+          clear: outcome ? { status: 'DONE', outcome } : { status: 'IDLE' },
+        });
+      });
+  }
+
+  resetClear(): void {
+    if (this.state.clear.status === 'DONE') this.update({ clear: { status: 'IDLE' } });
+  }
+
   startLive(): void {
     if (
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
+      this.state.clear.status === 'RUNNING' ||
       this.state.live.status === 'RUNNING'
     )
       return;
@@ -216,7 +244,11 @@ export class SessionObdService implements ObdService {
     this.token?.cancel();
     this.liveToken?.cancel();
     void this.session.disconnect();
-    this.update({ diagnostic: { status: 'IDLE' }, live: { status: 'IDLE' } });
+    this.update({
+      diagnostic: { status: 'IDLE' },
+      live: { status: 'IDLE' },
+      clear: { status: 'IDLE' },
+    });
   }
 
   exportConversation(): Trace | null {
@@ -351,6 +383,7 @@ export class SessionObdService implements ObdService {
     const settled =
       ['READY', 'ERROR', 'IDLE'].includes(this.state.connection.step) &&
       this.state.diagnostic.status !== 'RUNNING' &&
+      this.state.clear.status !== 'RUNNING' &&
       this.state.live.status !== 'RUNNING';
     if (!settled && total - this.savedSteps < CHECKPOINT_STEPS) return;
     this.savedSteps = total;

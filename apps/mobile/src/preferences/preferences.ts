@@ -3,7 +3,7 @@
  * já foram vistas, qual scanner foi usado por último (nome e id do aparelho Bluetooth) e o
  * modelo do carro (marca, modelo, ano, motor), sem placa, chassi ou VIN, e o rascunho do laudo
  * de compra (carro avaliado e respostas do comprador, também sem placa ou chassi) e as luzes do
- * painel que a pessoa marcou em cada verificação.
+ * painel que a pessoa marcou em cada verificação, e quando o app apagou os códigos do motor.
  */
 export interface Preferences {
   get(key: PreferenceKey): string | null;
@@ -24,7 +24,8 @@ export type PreferenceKey =
   | 'purchase.draft'
   | 'dashboard.lights'
   | 'live.layout'
-  | 'live.recordings';
+  | 'live.recordings'
+  | 'dtc.clears';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

@@ -6,6 +6,7 @@ import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useLights } from '@/dashboard/dashboardLights';
+import { clearBefore, useClears } from '@/dtcClear/clearLog';
 import {
   AppText,
   Button,
@@ -25,6 +26,7 @@ import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
+import { clearableCodes } from '../clearCodes/ClearCodesScreen';
 import { DashboardAlerts, DashboardLightsCard, lightsTone } from '../dashboard/DashboardLights';
 import { attachResult, canAttach, usePurchaseDraft } from '../purchase/purchaseDraft';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
@@ -120,6 +122,9 @@ export function ResultScreen() {
         result={result}
         comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
+        onClearCodes={
+          state.lastResult?.id === result.id ? () => router.push('/apagar-codigos') : undefined
+        }
       />
       {/* Fora do rodapé fixo: a aba Início já existe; o rodapé fica só com a ação principal. */}
       <Button label={copy.common.backHome} variant="ghost" onPress={() => router.replace('/')} />
@@ -168,10 +173,13 @@ export function ResultBody({
   result,
   onOpenFault,
   comparison = null,
+  onClearCodes,
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
   comparison?: Comparison | null;
+  /** Só na aba Diagnóstico (verificação desta conexão); o histórico não oferece apagar. */
+  onClearCodes?: (() => void) | undefined;
 }) {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
@@ -180,6 +188,7 @@ export function ResultBody({
   const severity = copy.severity[assessment.severity];
   const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
   const lights = useLights(result.id);
+  const appClear = clearBefore(useClears(), result.startedAt);
   const [tab, setTab] = useState<ResultTab>('SUMMARY');
   const severityTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   // Autotestes recém-zerados: o topo não fica verde (ADR 0006, adendo). A gravidade não muda.
@@ -241,7 +250,11 @@ export function ResultBody({
               </AppText>
             </View>
           </View>
-          {recentlyCleared ? (
+          {appClear ? (
+            <AppText testID="result-cleared-by-app">
+              {copy.clearCodes.resultNote(formatDateTime(appClear.at))}
+            </AppText>
+          ) : recentlyCleared ? (
             <AppText testID="result-recently-cleared">{copy.readiness.recentlyClearedTop}</AppText>
           ) : null}
           {panelTone ? (
@@ -353,6 +366,17 @@ export function ResultBody({
                 </View>
               ))}
             </Card>
+          ) : null}
+
+          {onClearCodes &&
+          (clearableCodes(result).clearable.length > 0 || clearableCodes(result).milOn) ? (
+            <NavRow
+              icon="flash-off-outline"
+              title={copy.clearCodes.entry}
+              subtitle={copy.clearCodes.entryHint}
+              onPress={onClearCodes}
+              testID="result-clear-codes"
+            />
           ) : null}
 
           <DashboardLightsCard resultId={result.id} />
