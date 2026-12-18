@@ -1,6 +1,6 @@
 import type { Reading } from '@carcheck/obd-core';
 
-import { formatDateTime, formatReading } from '@/design-system/format';
+import { formatDateTime, formatNumber, formatReading } from '@/design-system/format';
 
 const ok = (value: number, unit: 'celsius' | 'rpm' | 'volt'): Reading<number> => ({
   status: 'OK',
@@ -18,6 +18,13 @@ describe('formatação de leituras', () => {
     expect(formatReading(ok(92, 'celsius')).text).toBe('92 °C');
     expect(formatReading(ok(850, 'rpm')).text).toBe('850 rpm');
     expect(formatReading(ok(14.1, 'volt')).text).toBe('14,1 V');
+  });
+
+  it('não mostra "-0" e usa o sinal de menos tipográfico', () => {
+    expect(formatNumber(-0.3, 'percent')).toBe('0');
+    expect(formatNumber(-0.04, 'volt')).toBe('0,0');
+    expect(formatNumber(-5, 'percent')).toBe('\u22125');
+    expect(formatNumber(-2.25, 'degree')).toBe('\u22122,3');
   });
 
   it('mostra zero só quando o carro respondeu zero', () => {

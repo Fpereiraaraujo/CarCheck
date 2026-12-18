@@ -37,7 +37,10 @@ export function RecordingDetailScreen() {
   }
 
   const exportCsv = async () => {
-    const stamp = new Date(rec.startedAt).toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    // Hora local no nome do arquivo (a mesma que a pessoa vê na tela).
+    const d = new Date(rec.startedAt);
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}-${p2(d.getMinutes())}-${p2(d.getSeconds())}`;
     const outcome = await shareConversation(
       recordingCsv(rec),
       `carcheck-sessao-${stamp}.csv`,

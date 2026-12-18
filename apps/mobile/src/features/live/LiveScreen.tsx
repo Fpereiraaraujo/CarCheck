@@ -345,7 +345,6 @@ export function LiveScreen() {
           onChange={setMode}
           testID="live-modes"
         />
-        <RecordingControl origin={state.origin} canStart={connected} />
         {snapshot ? (
           <>
             {mode === 'ESSENTIAL' ? (
@@ -595,6 +594,8 @@ export function LiveScreen() {
         ) : (
           <AppText color={colors.textSecondary}>{copy.live.stoppedBody}</AppText>
         )}
+        {/* Depois dos instrumentos: no Essencial os 4 cartões ficam visíveis sem rolar. */}
+        <RecordingControl origin={state.origin} canStart={connected} />
       </>
     );
   }

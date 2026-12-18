@@ -29,7 +29,12 @@ export function unitLabel(unit: Unit): string {
 /** Número no formato brasileiro (vírgula decimal), sem depender de Intl. */
 export function formatNumber(value: number, unit: Unit): string {
   const decimals = unit === 'volt' || unit === 'g/s' || unit === 'degree' ? 1 : 0;
-  const text = value.toFixed(decimals).replace('.', ',');
+  const fixed = value.toFixed(decimals);
+  // "-0" depois de arredondar vira "0"; o sinal de menos tipográfico (−) não fica separado
+  // do número na fonte com algarismos tabulares, como o hífen ficava.
+  const text = (/^-0(\.0+)?$/.test(fixed) ? fixed.slice(1) : fixed)
+    .replace('-', '\u2212')
+    .replace('.', ',');
   // Contadores (km, minutos) chegam a 65.535: separador de milhar ajuda a ler.
   return unit === 'km' || unit === 'minutes' ? text.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : text;
 }

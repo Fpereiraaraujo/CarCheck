@@ -8,6 +8,7 @@ import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
+import { useObd } from '@/obd/ObdProvider';
 import { useVehicle } from '@/vehicle/vehicle';
 
 import { lastCheckPill, VehicleHero } from './VehicleHero';
@@ -19,11 +20,12 @@ export function GarageScreen() {
   const router = useRouter();
   const vehicle = useVehicle();
   const { entries } = useHistory();
+  const { state } = useObd();
   const lastResult = entries[0]?.result ?? null;
   const g = copy.garageHub;
   const pill = lastCheckPill(lastResult);
   return (
-    <Screen title={g.title} inTabs testID="garage-screen">
+    <Screen title={g.title} origin={state.origin} inTabs testID="garage-screen">
       <AppText color={colors.textSecondary}>{g.subtitle}</AppText>
       <Appear index={0}>
         <VehicleHero
