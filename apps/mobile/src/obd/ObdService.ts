@@ -70,7 +70,7 @@ export interface ObdService {
   subscribe(listener: () => void): () => void;
   startScan(): void;
   connect(deviceId: string): void;
-  runDiagnostic(): void;
+  runDiagnostic(purchaseRequestAt?: number): void;
   /** Começa a ler dados ao vivo em ciclo, até `stopLive` ou o carro andar. */
   startLive(): void;
   stopLive(): void;

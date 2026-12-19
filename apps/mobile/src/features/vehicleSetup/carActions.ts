@@ -1,5 +1,6 @@
 import { forgetCarExpenses } from '@/expenses/expenses';
 import { forgetCarChecks } from '@/history/checkCars';
+import { forgetCarAnalysis } from '@/intelligence/history';
 import { forgetCarLayout } from '@/features/live/liveLayout';
 import { forgetCar } from '@/maintenance/maintenance';
 import { refreshRemindersNow } from '@/maintenance/reminders';
@@ -20,6 +21,7 @@ export function removeCarAndData(carId?: string): void {
     forgetCarAlertRules(id);
     forgetCarRecordings(id);
     forgetCarChecks(id);
+    forgetCarAnalysis(id);
     forgetCarTrips(id);
   }
   refreshRemindersNow();

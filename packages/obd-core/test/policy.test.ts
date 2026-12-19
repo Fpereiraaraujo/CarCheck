@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { CommandPolicy, CommandQueue, ForbiddenCommandError, type AllowedCommand } from '../src';
 import * as CoreIndex from '../src';
-import { mintServiceCommand } from '../src/policy/commands';
+import {
+  FREEZE_FRAME_REQUESTS,
+  MONITOR_TEST_REQUESTS,
+  PROBE_COMMANDS,
+  mintProbeCommand,
+  mintServiceCommand,
+  type FreezeFrameRequestId,
+  type MonitorTestRequestId,
+  type ProbeCommandId,
+} from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
 
 const hex2 = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
@@ -65,6 +74,17 @@ describe('CommandPolicy (ADR 0004)', () => {
   });
 
   it('ADR 0013: modo 02 só no quadro 00 e modo 06 só na lista fechada', () => {
+    for (const id of Object.keys(FREEZE_FRAME_REQUESTS) as FreezeFrameRequestId[]) {
+      const command = CommandPolicy.freezeFrame(id);
+      expect(command.text).toBe(FREEZE_FRAME_REQUESTS[id]);
+      expect(() => CommandPolicy.assertSendable(command)).not.toThrow();
+      expect(() => CommandPolicy.assertAllowedLine(command.text)).not.toThrow();
+    }
+    for (const id of Object.keys(MONITOR_TEST_REQUESTS) as MonitorTestRequestId[]) {
+      const command = CommandPolicy.monitorTest(id);
+      expect(command.text).toBe(MONITOR_TEST_REQUESTS[id]);
+      expect(() => CommandPolicy.assertSendable(command)).not.toThrow();
+    }
     for (const text of ['020200', '020C00', '020000', '0600', '0601', '0621', '06A2', '06E0']) {
       expect(CommandPolicy.isAllowedLine(text)).toBe(true);
     }
@@ -122,6 +142,12 @@ describe('CommandPolicy (ADR 0004)', () => {
   });
 
   it('ADR 0012: comandos da descoberta ficam fora da allowlist de leitura', () => {
+    for (const id of Object.keys(PROBE_COMMANDS) as ProbeCommandId[]) {
+      const command = mintProbeCommand(id);
+      expect(command.text).toBe(PROBE_COMMANDS[id]);
+      expect(() => CommandPolicy.assertSendable(command)).not.toThrow();
+      expect(() => CommandPolicy.assertSendable({ ...command })).toThrow(ForbiddenCommandError);
+    }
     for (const text of ['ATSH7D1', 'ATSH7D2', 'ATCRA7DA', '1902FF', '1800FF00', 'ATSH7DF']) {
       expect(CommandPolicy.isAllowedLine(text)).toBe(false);
     }

@@ -66,6 +66,8 @@ export function entriesForCar(
 ): HistoryEntry[] {
   if (!carId) return [...entries];
   return entries.filter((e) => {
+    if (e.result.context)
+      return e.result.context.purchaseRequestAt === null && e.result.context.vehicleId === carId;
     const c = map[e.id];
     return c === undefined || c === carId;
   });

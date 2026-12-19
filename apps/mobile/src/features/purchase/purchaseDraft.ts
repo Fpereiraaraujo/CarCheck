@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { DiagnosticResult } from '@carcheck/obd-core';
 
 import { preferences } from '@/preferences/preferences';
 
@@ -91,16 +92,13 @@ export function saveDraft(d: PurchaseDraft): void {
 }
 
 /** A verificação pode entrar neste laudo? Só se foi pedida pelo roteiro e terminou depois. */
-export function canAttach(
-  draft: PurchaseDraft | null,
-  finishedAt: number,
-  resultId: string,
-): boolean {
+export function canAttach(draft: PurchaseDraft | null, result: DiagnosticResult): boolean {
   return (
     draft !== null &&
     draft.checkRequestedAt !== null &&
-    finishedAt >= draft.checkRequestedAt &&
-    draft.resultId !== resultId
+    result.context?.purchaseRequestAt === draft.checkRequestedAt &&
+    result.assessment.execution === 'COMPLETED' &&
+    draft.resultId !== result.id
   );
 }
 

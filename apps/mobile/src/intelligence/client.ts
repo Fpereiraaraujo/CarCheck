@@ -1,0 +1,100 @@
+import type { Intent, VehicleContext } from './context';
+
+export interface AiAnswer {
+  summary: string;
+  findings: string[];
+  evidence: string[];
+  possibleCauses: string[];
+  recommendedChecks: string[];
+  missingData: string[];
+  limitations: string[];
+  requestId: string;
+  generatedAt: number;
+  model: string;
+  promptVersion: string;
+}
+
+export function gatewayUrl(): string | null {
+  const value = process.env.EXPO_PUBLIC_CARCHECK_AI_URL?.replace(/\/$/, '');
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol === 'https:' ||
+      (__DEV__ &&
+        url.protocol === 'http:' &&
+        ['localhost', '127.0.0.1', '10.0.2.2'].includes(url.hostname))
+    )
+      return value;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function post(
+  url: string,
+  token: string,
+  path: string,
+  body: object,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(`${url}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) throw new Error(response.status === 429 ? 'LIMIT' : 'UNAVAILABLE');
+  return response.json();
+}
+
+export async function askIntelligence(
+  url: string,
+  token: string,
+  carId: string,
+  intent: Intent,
+  question: string,
+  context: VehicleContext,
+  signal: AbortSignal,
+): Promise<AiAnswer> {
+  const registration = (await post(url, token, '/v1/vehicles', { localId: carId }, signal)) as {
+    id?: unknown;
+  };
+  if (typeof registration.id !== 'string') throw new Error('UNAVAILABLE');
+  const result = (await post(
+    url,
+    token,
+    '/v1/analyze',
+    { vehicleId: registration.id, intent, question, context, consent: true },
+    signal,
+  )) as AiAnswer;
+  const fields = [
+    'findings',
+    'evidence',
+    'possibleCauses',
+    'recommendedChecks',
+    'missingData',
+    'limitations',
+  ] as const;
+  if (
+    !result ||
+    typeof result.summary !== 'string' ||
+    typeof result.requestId !== 'string' ||
+    !Number.isFinite(result.generatedAt) ||
+    typeof result.model !== 'string' ||
+    typeof result.promptVersion !== 'string' ||
+    fields.some((k) => !Array.isArray(result[k]) || result[k].some((v) => typeof v !== 'string'))
+  )
+    throw new Error('UNAVAILABLE');
+  return result;
+}
+
+export async function sendFeedback(
+  url: string,
+  token: string,
+  requestId: string,
+  helpful: boolean,
+): Promise<void> {
+  await post(url, token, '/v1/feedback', { requestId, helpful });
+}

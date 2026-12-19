@@ -105,7 +105,7 @@ export function ConnectionScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
-  const { destino } = useLocalSearchParams<{ destino?: string }>();
+  const { destino, compra } = useLocalSearchParams<{ destino?: string; compra?: string }>();
   const fromTest = destino === 'teste';
   const { connection } = state;
   const [phase, setPhase] = useState<Phase>(connection.step === 'IDLE' ? 'instructions' : 'flow');
@@ -284,7 +284,12 @@ export function ConnectionScreen() {
           label={copy.connection.startCheck}
           {...(fromTest ? { variant: 'secondary' as const } : {})}
           onPress={() => {
-            service.runDiagnostic();
+            const requestedAt = compra ? Number(compra) : undefined;
+            service.runDiagnostic(
+              requestedAt !== undefined && Number.isSafeInteger(requestedAt)
+                ? requestedAt
+                : undefined,
+            );
             router.replace('/diagnostico');
           }}
         />

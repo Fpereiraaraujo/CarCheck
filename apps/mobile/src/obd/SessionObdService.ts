@@ -23,6 +23,7 @@ import {
 import type { ConversationStore } from './conversationStore';
 import type { ObdService, ObdServiceMode, ObdViewState } from './ObdService';
 import { systemClock } from './systemClock';
+import { getGarage } from '@/vehicle/vehicle';
 
 /** Intervalo entre rodadas de dados ao vivo. */
 export const LIVE_INTERVAL_MS = 100;
@@ -147,7 +148,7 @@ export class SessionObdService implements ObdService {
     void this.session.connect(deviceId, this.token);
   }
 
-  runDiagnostic(): void {
+  runDiagnostic(purchaseRequestAt?: number): void {
     if (
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
@@ -155,6 +156,10 @@ export class SessionObdService implements ObdService {
       this.state.live.status === 'RUNNING'
     )
       return;
+    const context = {
+      vehicleId: purchaseRequestAt === undefined ? getGarage().activeId : null,
+      purchaseRequestAt: purchaseRequestAt ?? null,
+    };
     const token = new CancelToken();
     this.token = token;
     this.update({
@@ -172,7 +177,8 @@ export class SessionObdService implements ObdService {
           this.update({ diagnostic: { status: 'IDLE' } });
           return;
         }
-        const { result, error } = outcome;
+        const { error } = outcome;
+        const result = { ...outcome.result, context };
         this.update({
           diagnostic: error
             ? { status: 'FAILED', code: error, result }

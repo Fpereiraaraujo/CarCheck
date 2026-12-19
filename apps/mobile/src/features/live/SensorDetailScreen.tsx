@@ -345,6 +345,13 @@ export function SensorDetailScreen() {
         <AppText variant="caption" color={colors.textSecondary}>
           {copy.sensor.referenceNote}
         </AppText>
+        <Button
+          label={copy.ai.intelligence.explain}
+          icon="sparkles-outline"
+          variant="secondary"
+          disabled={live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED'}
+          onPress={() => router.navigate({ pathname: '/ia', params: { foco: `sensor:${id}` } })}
+        />
       </Card>
 
       <Card testID="sensor-source">

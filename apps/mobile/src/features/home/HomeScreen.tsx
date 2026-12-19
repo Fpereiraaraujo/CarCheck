@@ -6,6 +6,7 @@ import { copy } from '@/copy/pt-BR';
 import {
   AppText,
   Button,
+  Card,
   MetricTile,
   NavRow,
   Screen,
@@ -105,6 +106,21 @@ export function HomeScreen() {
 
       <Appear index={1}>
         <HomeAlertsCard carId={vehicle?.id ?? null} />
+      </Appear>
+
+      <Appear index={2}>
+        <Card glow>
+          <AppText variant="subtitle" color={colors.accent}>
+            {copy.ai.intelligence.homeTitle}
+          </AppText>
+          <AppText>{copy.ai.intelligence.homeHint}</AppText>
+          <Button
+            label={copy.ai.intelligence.analyze}
+            icon="sparkles-outline"
+            onPress={() => router.navigate('/ia')}
+            testID="home-ai-analyze"
+          />
+        </Card>
       </Appear>
 
       <Appear index={2} style={styles.section}>

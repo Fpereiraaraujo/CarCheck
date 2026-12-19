@@ -100,7 +100,7 @@ export function HistoryProvider({
   useEffect(() => {
     if (!result) return;
     // O carro em uso quando a verificação terminou (Diagnóstico e Início mostram por carro).
-    recordCheckCar(result.id, getGarage().activeId);
+    recordCheckCar(result.id, result.context ? result.context.vehicleId : getGarage().activeId);
     void repository.save(result);
   }, [result, repository]);
   return <HistoryContext.Provider value={repository}>{children}</HistoryContext.Provider>;

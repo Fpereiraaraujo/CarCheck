@@ -94,9 +94,7 @@ export function PurchaseScreen() {
   const usable = draft.resultId ? (entries.find((e) => e.id === draft.resultId) ?? null) : null;
   const lights = useLights(usable?.id ?? '');
   // Verificação pedida pelo roteiro que ainda não foi ligada (ex.: voltou pelo Início).
-  const latest = entries[0] ?? null;
-  const pending =
-    !usable && latest && canAttach(draft, latest.result.finishedAt, latest.id) ? latest : null;
+  const pending = entries.find((entry) => canAttach(draft, entry.result)) ?? null;
   const nowYear = new Date().getFullYear();
   const car = toInspectedCar(draft, nowYear);
   const yearError =
@@ -115,12 +113,13 @@ export function PurchaseScreen() {
     : null;
 
   const runCheck = () => {
-    saveDraft({ ...draft, checkRequestedAt: Date.now() });
+    const requestAt = Math.max(Date.now(), (draft.checkRequestedAt ?? 0) + 1);
+    saveDraft({ ...draft, checkRequestedAt: requestAt });
     if (state.connection.step === 'READY') {
-      service.runDiagnostic();
+      service.runDiagnostic(requestAt);
       router.push('/diagnostico');
     } else {
-      router.push('/conexao');
+      router.push({ pathname: '/conexao', params: { compra: String(requestAt) } });
     }
   };
 

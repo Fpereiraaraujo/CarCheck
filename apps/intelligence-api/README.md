@@ -1,0 +1,34 @@
+# CarCheck Intelligence API (piloto)
+
+Gateway HTTP isolado do Bluetooth e do núcleo OBD. Usa Node 24, SQLite e a API Responses via um adaptador de provedor. A interface permite substituir ou simular o provedor nos testes.
+
+## Configuração de desenvolvimento
+
+- Node 24 e as dependências do monorepo instaladas por `npm ci`.
+- `CARCHECK_AI_ACCOUNTS` — JSON de contas, por exemplo `[{"id":"piloto","tokenHash":"HASH_SHA256_DO_CODIGO"}]`. Gere um código longo e aleatório por conta, e configure seu hash no servidor. O código de acesso é informado no app.
+- `OPENAI_API_KEY` — credencial exclusivamente do servidor, provisionada por variável de ambiente ou gestor de segredos. Não inclua em arquivos versionados nem no app.
+- `CARCHECK_AI_DB` — caminho para a base SQLite, em volume privado. Padrão `carcheck-ai.sqlite`.
+- `CARCHECK_AI_MODEL` — padrão `gpt-6-luna`.
+- `PORT` — padrão 4317. O servidor ouve apenas em 127.0.0.1 por padrão.
+- `CARCHECK_AI_MONTHLY_QUERIES` — padrão 100 chamadas não encontradas no cache por conta ao mês, com limite adicional de seis chamadas por minuto.
+- `CARCHECK_AI_BUDGET_MICRO_USD` e `CARCHECK_AI_USER_MICRO_USD` — padrões de US$5 por mês global e US$0,15 por conta. Os valores são inteiros em milionésimos de dólar.
+- `CARCHECK_AI_INPUT_RATE` e `CARCHECK_AI_OUTPUT_RATE` — preços em dólares por milhão de tokens. Padrões de 0,10 e 0,50. Ajuste ao trocar modelo.
+- `CARCHECK_AI_OUTPUT_TOKENS` — limite de geração, padrão 1000.
+
+O comando `npm run start --workspace @carcheck/intelligence-api` inicia o gateway. Para desenvolvimento no emulador Android, a variável pública do Expo `EXPO_PUBLIC_CARCHECK_AI_URL` pode indicar `http://10.0.2.2:4317`. Para distribuição, configure uma URL HTTPS com infraestrutura, TLS e autenticação adequados. O app nunca recebe a chave da OpenAI.
+
+Os testes `npm run test --workspace @carcheck/intelligence-api` usam um provedor em memória e conexões HTTP locais. Não chamam a OpenAI nem geram cobrança.
+
+## Contratos
+
+- `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.
+- `POST /v1/analyze` valida conta, veículo, intenção, contexto, consentimento, tamanho e orçamento. Responde com achados, possíveis causas, verificações sugeridas, limitações, IDs de evidência e metadados da geração.
+- `POST /v1/feedback` registra a avaliação da resposta da própria conta.
+
+O contexto enviado ao provedor tem uma projeção fechada. Identificadores locais, tokens de autenticação e campos extras ficam no gateway. Padrões comuns de placa, VIN, coordenadas, e-mail, CPF e credenciais são bloqueados, e a interface avisa para evitar dados pessoais no texto livre. O filtro não garante detectar qualquer dado pessoal digitado pelo usuário. A API usa `store:false`. As práticas de retenção do provedor devem ser revisadas antes do piloto com usuários: [controles de dados da OpenAI](https://developers.openai.com/api/docs/guides/your-data).
+
+O SQLite guarda vínculos, consumo de tokens, reserva/custo estimado e feedback. O cache de respostas é limitado a 100 entradas e cinco minutos. Em falhas, indisponibilidade ou limite, o app continua com a análise local. O serviço foi desenhado para um processo de desenvolvimento. Autenticação de produção, autorização do vínculo físico com o veículo, concorrência distribuída, política de retenção e exclusão, métricas operacionais e observabilidade são pendências antes da distribuição pública.
+
+## Avaliação
+
+`test/evaluation-cases.json` contém cenários iniciais para validação humana das respostas. Eles são sintéticos, não contêm dados de proprietários e precisam de revisão técnica automotiva. Execute a avaliação real apenas em ambiente autorizado, registrando modelo, versão do prompt, custo, latência, correção, fidelidade, clareza, segurança e reconhecimento de limitações.

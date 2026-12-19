@@ -96,6 +96,14 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="ia"
+        options={{
+          title: copy.tabs.ai,
+          tabBarButtonTestID: `tab-${copy.tabs.ai}`,
+          tabBarIcon: tabIcon('sparkles', 'sparkles-outline'),
+        }}
+      />
+      <Tabs.Screen
         name="resultado"
         options={{
           title: copy.tabs.diagnostic,
@@ -109,14 +117,6 @@ export default function TabsLayout() {
           title: copy.tabs.garage,
           tabBarButtonTestID: `tab-${copy.tabs.garage}`,
           tabBarIcon: tabIcon('car', 'car-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="ia"
-        options={{
-          title: copy.tabs.ai,
-          tabBarButtonTestID: `tab-${copy.tabs.ai}`,
-          tabBarIcon: tabIcon('sparkles', 'sparkles-outline'),
         }}
       />
     </Tabs>

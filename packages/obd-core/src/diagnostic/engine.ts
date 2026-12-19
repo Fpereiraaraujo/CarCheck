@@ -187,6 +187,7 @@ export async function runDiagnostic(
         const decoded = decodeMonitorStatus(messages.messages);
         if (typeof decoded === 'string') status = decoded;
         else {
+          if (decoded.partial) status = 'PARTIAL';
           mil = {
             status: 'OK',
             value: { on: decoded.milOn, dtcCount: decoded.dtcCount },
@@ -209,7 +210,9 @@ export async function runDiagnostic(
           };
         }
       }
-      if (status !== 'ANSWERED') {
+      if (status === 'PARTIAL') {
+        if (mil.status === 'OK' && !mil.value.on) mil = unavailable('PARTIAL', at);
+      } else if (status !== 'ANSWERED') {
         mil = unavailable(status as Exclude<QueryStatus, 'ANSWERED' | 'NOT_RUN'>, at);
         readiness = unavailable(status as Exclude<QueryStatus, 'ANSWERED' | 'NOT_RUN'>, at);
       }

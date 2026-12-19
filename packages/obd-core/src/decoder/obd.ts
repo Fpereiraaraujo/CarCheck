@@ -157,8 +157,13 @@ function negativesOf(
   positive: (m: EcuMessage) => boolean,
 ) {
   // Negativa de uma central que depois respondeu (ex.: 78 "aguarde" seguido da resposta) não conta.
-  const answered = new Set(messages.filter(positive).map((m) => m.ecu));
-  const others = messages.filter((m) => !positive(m) && !answered.has(m.ecu));
+  const answered = new Set(
+    messages
+      .filter(positive)
+      .map((m) => m.ecu)
+      .filter((ecu) => ecu !== null),
+  );
+  const others = messages.filter((m) => !positive(m) && (m.ecu === null || !answered.has(m.ecu)));
   const kinds = others.map((m) => negativeKind(m, service));
   return {
     others,
@@ -216,6 +221,7 @@ export function decodeSupportedPids(messages: EcuMessage[], basePid: number): Se
 }
 
 export interface MonitorStatus {
+  partial?: true;
   milOn: boolean;
   dtcCount: number;
   /** Monitores de prontidão da central escolhida (preferência: motor). */
@@ -239,7 +245,13 @@ export function decodeMonitorStatus(
   const milOn = positives.some((m) => ((m.data[2] ?? 0) & 0x80) !== 0);
   const dtcCount = positives.reduce((n, m) => n + ((m.data[2] ?? 0) & 0x7f), 0);
   const chosen = preferEngine(positives);
+  const partial = negativesOf(
+    messages,
+    0x01,
+    (m) => m.data[0] === 0x41 && m.data[1] === 0x01,
+  ).anyFailure;
   return {
+    ...(partial ? { partial: true as const } : {}),
     milOn,
     dtcCount,
     readiness: decodeReadiness(chosen?.data ?? []),

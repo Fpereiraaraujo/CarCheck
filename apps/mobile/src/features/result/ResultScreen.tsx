@@ -74,17 +74,28 @@ export function ResultScreen() {
   const checkCars = useCheckCars();
   // Só as verificações do carro em uso (e as antigas, de antes da marcação por carro).
   const entries = entriesForCar(allEntries, garage.activeId, checkCars);
-  const sessionCar = state.lastResult ? checkCars[state.lastResult.id] : undefined;
+  const purchase = usePurchaseDraft();
+  const sessionCar = state.lastResult?.context
+    ? state.lastResult.context.vehicleId
+    : state.lastResult
+      ? checkCars[state.lastResult.id]
+      : undefined;
   // Aba Diagnóstico: a verificação desta sessão (se for deste carro) ou a última salva dele.
   const result =
-    (state.lastResult && (sessionCar === undefined || sessionCar === garage.activeId)
+    (state.lastResult &&
+    (state.lastResult.context?.purchaseRequestAt != null
+      ? canAttach(purchase, state.lastResult) || purchase?.resultId === state.lastResult.id
+      : sessionCar === undefined || sessionCar === garage.activeId)
       ? state.lastResult
       : null) ??
     entries[0]?.result ??
     null;
-  const resultCarId = result ? checkCars[result.id] : undefined;
-  const resultCar = garage.cars.find((c) => c.id === (resultCarId ?? garage.activeId)) ?? null;
-  const purchase = usePurchaseDraft();
+  const resultCarId = result?.context
+    ? result.context.vehicleId
+    : result
+      ? (checkCars[result.id] ?? garage.activeId)
+      : garage.activeId;
+  const resultCar = garage.cars.find((c) => c.id === resultCarId) ?? null;
 
   if (!result) {
     return (
@@ -118,7 +129,7 @@ export function ResultScreen() {
       testID="result-screen"
       footer={
         <View style={styles.footer}>
-          {purchase && canAttach(purchase, result.finishedAt, result.id) ? (
+          {purchase && canAttach(purchase, result) ? (
             <Button
               label={copy.purchase.backToReport}
               icon="document-text-outline"
@@ -426,13 +437,15 @@ export function ResultBody({
                 ]}
               />
             </Card>
-            <NavRow
-              icon="sparkles-outline"
-              title={r.aiTitle}
-              subtitle={r.aiSubtitle}
-              onPress={() => router.navigate('/ia')}
-              testID="result-ai"
-            />
+            {result.context?.purchaseRequestAt == null && (
+              <NavRow
+                icon="sparkles-outline"
+                title={r.aiTitle}
+                subtitle={r.aiSubtitle}
+                onPress={() => router.navigate('/ia')}
+                testID="result-ai"
+              />
+            )}
           </View>
         </>
       ) : null}

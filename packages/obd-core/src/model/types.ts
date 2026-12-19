@@ -252,6 +252,8 @@ export type NotQueriedSystem = 'ABS' | 'AIRBAG' | 'TRANSMISSION' | 'BODY';
 
 export interface DiagnosticResult {
   id: string;
+  /** Vínculo capturado pelo app antes da operação. Histórico legado pode não tê-lo. */
+  context?: { vehicleId: string | null; purchaseRequestAt: number | null };
   origin: DataOrigin;
   rulesVersion: string;
   startedAt: number;
