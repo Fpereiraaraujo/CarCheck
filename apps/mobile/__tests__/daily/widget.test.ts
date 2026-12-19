@@ -21,7 +21,8 @@ describe('widget da tela inicial', () => {
 
   it('escolhe o item mais urgente', () => {
     expect(
-      pickService([item({ remainingKm: 3000 }), item({ item: 'TIRE_ROTATION', status: 'OVERDUE' })])?.item,
+      pickService([item({ remainingKm: 3000 }), item({ item: 'TIRE_ROTATION', status: 'OVERDUE' })])
+        ?.item,
     ).toBe('TIRE_ROTATION');
     expect(
       pickService([item({ remainingKm: 3000 }), item({ item: 'AIR_FILTER', remainingKm: 800 })])
