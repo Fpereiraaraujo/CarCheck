@@ -14,14 +14,19 @@ export interface AiAnswer {
   promptVersion: string;
 }
 
-export function gatewayUrl(): string | null {
-  const value = process.env.EXPO_PUBLIC_CARCHECK_AI_URL?.replace(/\/$/, '');
+export function verifiedGatewayUrl(
+  configuredUrl: string | undefined,
+  isDev: boolean,
+  adbPilot: boolean,
+): string | null {
+  const value = configuredUrl?.replace(/\/$/, '');
   if (!value) return null;
   try {
     const url = new URL(value);
     if (
       url.protocol === 'https:' ||
-      (__DEV__ &&
+      (adbPilot && value === 'http://127.0.0.1:4317') ||
+      (isDev &&
         url.protocol === 'http:' &&
         ['localhost', '127.0.0.1', '10.0.2.2'].includes(url.hostname))
     )
@@ -30,6 +35,14 @@ export function gatewayUrl(): string | null {
     return null;
   }
   return null;
+}
+
+export function gatewayUrl(): string | null {
+  return verifiedGatewayUrl(
+    process.env.EXPO_PUBLIC_CARCHECK_AI_URL,
+    __DEV__,
+    process.env.EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT === '1',
+  );
 }
 
 async function post(

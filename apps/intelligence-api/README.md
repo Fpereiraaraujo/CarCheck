@@ -19,6 +19,12 @@ O comando `npm run start --workspace @carcheck/intelligence-api` inicia o gatewa
 
 Os testes `npm run test --workspace @carcheck/intelligence-api` usam um provedor em memória e conexões HTTP locais. Não chamam a OpenAI nem geram cobrança.
 
+### Piloto em um Android físico via ADB
+
+Para uma build interna, defina `EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT=1` e `EXPO_PUBLIC_CARCHECK_AI_URL=http://127.0.0.1:4317` no prebuild e na compilação do APK. O plugin Android permite tráfego HTTP apenas para o endereço de loopback. Sem a opção de piloto, o APK distribuído exige HTTPS.
+
+Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC Windows. O script cria o túnel ADB reverso, solicita a chave da OpenAI de forma mascarada e fornece um código de acesso aleatório a ser informado no aplicativo. Mantenha a janela aberta enquanto testa. As consultas externas ocorrem quando a pessoa envia a pergunta com consentimento. O gateway escuta somente no computador local.
+
 ## Contratos
 
 - `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.

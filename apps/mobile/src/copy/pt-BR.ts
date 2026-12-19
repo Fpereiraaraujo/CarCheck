@@ -614,7 +614,8 @@ export const copy = {
       notConfigured:
         'O serviço de conversa ainda não foi configurado. A análise local funciona normalmente.',
       accessCode: 'Código de acesso à IA',
-      accessHint: 'Use o código de acesso fornecido pelo serviço CarCheck.',
+      accessHint:
+        'Use o código de acesso fornecido pelo servidor CarCheck. A chave da OpenAI fica no servidor.',
       question: 'Sua pergunta',
       send: 'Perguntar',
       processing: 'Consultando a inteligência…',
