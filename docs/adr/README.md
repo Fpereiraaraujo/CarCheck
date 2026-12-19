@@ -18,5 +18,6 @@
 | [0014](0014-nivel-de-combustivel.md)              | Nível de combustível (0x2F) para a central de alertas | Aprovada, aguarda revisão |
 | [0015](0015-catalogo-de-veiculos.md)              | Catálogo de veículos e cadastro em passos             | Aceita                    |
 | [0016](0016-consumo-com-o-carro-andando.md)       | Consumo lido com o carro andando, tela sem números    | Aprovada, aguarda revisão |
+| [0017](0017-uso-diario-viagens-e-desempenho.md)   | Diário de viagens, estilo, desempenho, GPS e widget   | Aprovada, aguarda revisão |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

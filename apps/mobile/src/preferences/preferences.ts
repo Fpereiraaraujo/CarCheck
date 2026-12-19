@@ -37,7 +37,8 @@ export type PreferenceKey =
   | 'autoconnect.settings'
   | 'drives'
   | 'drives.settings'
-  | 'performance.runs';
+  | 'performance.runs'
+  | 'widget.snapshot';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

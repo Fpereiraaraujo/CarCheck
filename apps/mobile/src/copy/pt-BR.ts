@@ -923,7 +923,7 @@ export const copy = {
     empty: 'Nenhuma viagem registrada ainda.',
     hiddenWhileDriving: 'Os números aparecem quando a viagem terminar.',
     item: (km: string, time: string) => `${km} · ${time}`,
-    km: (v: number) => `${v.toFixed(1).replace('.', ',')} km`,
+    km: (v: number) => `${Number(v).toFixed(1).replace('.', ',')} km`,
     duration: (ms: number) => {
       const min = Math.max(1, Math.round(ms / 60_000));
       return min < 60
@@ -940,7 +940,7 @@ export const copy = {
     maxSpeed: 'Velocidade máxima',
     kmh: (v: number) => `${Math.round(v)} km/h`,
     fuelUsed: 'Combustível (estimado)',
-    liters: (v: number) => `${v.toFixed(2).replace('.', ',')} L`,
+    liters: (v: number) => `${Number(v).toFixed(2).replace('.', ',')} L`,
     consumption: 'Consumo (estimado)',
     noFuel: 'Sem estimativa de consumo nesta viagem (o carro não mandou as leituras necessárias).',
     fuelAssumed: 'Carro flex sem abastecimento registrado: a estimativa considerou gasolina.',
@@ -1023,7 +1023,7 @@ export const copy = {
       TIMEOUT: 'A medição passou de 5 minutos e foi encerrada.',
     },
     kinds: { ZERO_100: '0 a 100 km/h', SIXTY_100: 'Retomada 60 a 100' },
-    seconds: (s: number) => `${s.toFixed(1).replace('.', ',')} s`,
+    seconds: (s: number) => `${Number(s).toFixed(1).replace('.', ',')} s`,
     precision: (hz: string) =>
       `Precisão depende do scanner: ${hz} leituras por segundo nesta medição. Com menos de 4 por segundo, o tempo pode errar alguns décimos.`,
     again: 'Medir de novo',
@@ -1034,6 +1034,26 @@ export const copy = {
     remove: 'Apagar',
     removeTitle: 'Apagar esta medição?',
     removeBody: 'Ela sai do histórico de desempenho.',
+  },
+  widget: {
+    label: 'CarCheck',
+    description: 'Próxima manutenção, último diagnóstico e alertas do seu carro',
+    noCar: 'Toque para cadastrar o carro',
+    lastCheck: 'Último diagnóstico',
+    noCheck: 'Nenhuma verificação ainda',
+    checkOk: (when: string) => `${when} · sem códigos de falha`,
+    checkFaults: (when: string, n: number) =>
+      `${when} · ${n === 1 ? '1 código de falha' : `${n} códigos de falha`}`,
+    nextService: 'Próxima manutenção',
+    noService: 'Nada vencendo',
+    serviceOverdue: (item: string) => `${item}: vencida`,
+    serviceKm: (item: string, km: string) => `${item}: em ${km} km`,
+    serviceDays: (item: string, days: number) =>
+      `${item}: em ${days === 1 ? '1 dia' : `${days} dias`}`,
+    serviceSoon: (item: string) => `${item}: chegando`,
+    alerts: (n: number) => (n === 0 ? 'Nenhum alerta' : n === 1 ? '1 alerta' : `${n} alertas`),
+    simulated: 'dados simulados',
+    updated: (when: string) => `Atualizado ${when}`,
   },
   autoConnect: {
     title: 'Conectar sozinho',

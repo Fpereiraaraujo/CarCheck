@@ -102,6 +102,24 @@
           "isAndroidForegroundServiceEnabled": false
         }
       ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "CarCheck",
+              "label": "CarCheck",
+              "description": "Próxima manutenção, último diagnóstico e alertas do seu carro",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
       "./plugins/withWindowsCmake"
     ],
     "experiments": {
