@@ -15,5 +15,6 @@
 | [0011](0011-apagar-codigos-do-motor.md)           | Apagar os códigos do motor (modo 04) com proteções    | Aprovada, aguarda revisão |
 | [0012](0012-descoberta-de-modulos-kia.md)         | Descoberta de airbag, ABS e câmbio, só leitura        | Proposta                  |
 | [0013](0013-foto-da-falha-e-testes-da-central.md) | Foto da falha (02) e testes da central (06)           | Proposta                  |
+| [0014](0014-catalogo-de-veiculos.md)              | Catálogo de veículos e cadastro em passos             | Aceita                    |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

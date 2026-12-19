@@ -23,11 +23,14 @@ import { Appear, PopIn } from '@/design-system/motion';
 import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { compareWithPrevious, type Comparison } from '@/history/compare';
+import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
+import { useGarage } from '@/vehicle/vehicle';
 
 import { clearableCodes } from '../clearCodes/ClearCodesScreen';
 import { DashboardAlerts, DashboardLightsCard, lightsTone } from '../dashboard/DashboardLights';
+import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
 import { attachResult, canAttach, usePurchaseDraft } from '../purchase/purchaseDraft';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
@@ -66,14 +69,27 @@ export function ResultScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
-  const { entries } = useHistory();
-  // Aba Diagnóstico: a verificação desta sessão ou, se não houver, a última salva.
-  const result = state.lastResult ?? entries[0]?.result ?? null;
+  const { entries: allEntries } = useHistory();
+  const garage = useGarage();
+  const checkCars = useCheckCars();
+  // Só as verificações do carro em uso (e as antigas, de antes da marcação por carro).
+  const entries = entriesForCar(allEntries, garage.activeId, checkCars);
+  const sessionCar = state.lastResult ? checkCars[state.lastResult.id] : undefined;
+  // Aba Diagnóstico: a verificação desta sessão (se for deste carro) ou a última salva dele.
+  const result =
+    (state.lastResult && (sessionCar === undefined || sessionCar === garage.activeId)
+      ? state.lastResult
+      : null) ??
+    entries[0]?.result ??
+    null;
+  const resultCarId = result ? checkCars[result.id] : undefined;
+  const resultCar = garage.cars.find((c) => c.id === (resultCarId ?? garage.activeId)) ?? null;
   const purchase = usePurchaseDraft();
 
   if (!result) {
     return (
       <Screen title={copy.result.screenTitle} origin={state.origin} inTabs>
+        <ActiveCarChip car={resultCar} />
         <Card>
           <AppText variant="subtitle" accessibilityRole="header">
             {copy.result.emptyTitle}
@@ -118,6 +134,7 @@ export function ResultScreen() {
         </View>
       }
     >
+      <ActiveCarChip car={resultCar} testID="result-car" />
       <ResultBody
         result={result}
         comparison={compareWithPrevious(result, entries)}

@@ -341,7 +341,7 @@ describe('primeira abertura', () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
     expect(router.getPathname()).toBe('/boas-vindas');
     expect(screen.getByText(copy.onboarding.items[1]!.title)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: copy.onboarding.start }));
+    await fireEvent.press(screen.getByRole('button', { name: copy.vehicleSetup.welcomeSkip }));
     expect(router.getPathname()).toBe('/');
     expect(prefs.get('onboarding.done')).toBe('1');
     expect(screen.getByTestId('home-vehicle')).toBeTruthy();

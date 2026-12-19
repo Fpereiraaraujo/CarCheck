@@ -24,7 +24,7 @@ import { liveAlerts } from '@/obd/liveAlerts';
 import { useObd } from '@/obd/ObdProvider';
 import { isLiveExtra, shownLiveSensors } from '@/obd/liveSupport';
 import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
-import { useVehicle, vehicleName } from '@/vehicle/vehicle';
+import { useVehicle } from '@/vehicle/vehicle';
 
 import { appendLiveSample, EMPTY_LIVE_HISTORY } from './liveHistory';
 import {
@@ -38,6 +38,7 @@ import {
 import { alertBody, alertTitle } from './liveAlertText';
 import { RecordingControl } from './RecordingControl';
 import { Tachometer } from './Tachometer';
+import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
 
 type Mode = 'ESSENTIAL' | 'SPORT' | 'ADVANCED';
 type Category = 'ALL' | 'ENGINE' | 'ELECTRIC' | 'EMISSIONS';
@@ -651,11 +652,7 @@ export function LiveScreen() {
           <AppText variant="title" accessibilityRole="header">
             {copy.live.screenTitle}
           </AppText>
-          {vehicle ? (
-            <AppText variant="caption" color={colors.textSecondary}>
-              {vehicleName(vehicle)}
-            </AppText>
-          ) : null}
+          <ActiveCarChip car={vehicle} testID="live-car" />
         </View>
         <StatusPill tone={headerPill.tone} label={headerPill.label} testID="live-status" />
       </View>

@@ -67,7 +67,7 @@ export const copy = {
       {
         icon: 'lock-closed',
         title: 'O que ele não faz',
-        body: 'Só lê. Não apaga códigos e não muda nada no carro. Não substitui um mecânico e não garante que o carro está sem problemas.',
+        body: 'Lê os dados do carro. Só apaga códigos de falha quando você pede, com conferências de segurança. Não substitui um mecânico e não garante que o carro está sem problemas.',
       },
       {
         icon: 'shield-checkmark',
@@ -344,6 +344,78 @@ export const copy = {
     seeResult: 'Ver o último resultado',
   },
 
+  vehicleSetup: {
+    welcomeTitle: 'Bem-vindo ao CarCheck',
+    welcomeIntro:
+      'Vamos cadastrar seu carro em poucos toques. Fica salvo só neste celular: sem conta, sem placa, sem chassi.',
+    welcomeStart: 'Cadastrar meu carro',
+    welcomeSkip: 'Agora não',
+    addTitle: 'Novo veículo',
+    editTitle: 'Trocar modelo do carro',
+    step: (n: number, total: number) => `Passo ${n} de ${total}`,
+    steps: {
+      make: 'Qual a marca?',
+      model: 'Qual o modelo?',
+      year: 'Qual o ano do modelo?',
+      version: 'Qual a versão?',
+      confirm: 'Confira o seu carro',
+      manual: 'Cadastro manual',
+    },
+    yearHint: 'É o segundo ano do documento (ex.: 2010/2011 → 2011).',
+    searchMake: 'Buscar marca',
+    searchModel: 'Buscar modelo',
+    searchVersion: 'Buscar versão',
+    searchHint: 'Digite parte do nome',
+    noResults: 'Nada encontrado com esse nome.',
+    tooMany: (shown: number, total: number) =>
+      `Mostrando ${shown} de ${total}. Digite para filtrar.`,
+    versionsCount: (n: number) => (n === 1 ? '1 versão' : `${n} versões`),
+    notFound: 'Não encontrei meu carro',
+    notFoundHint: 'Cadastre à mão: marca, modelo e o que mais souber.',
+    emptyCatalog:
+      'O catálogo de veículos ainda não está disponível nesta versão. Cadastre o seu carro à mão.',
+    back: 'Voltar',
+    save: 'Salvar carro',
+    saveAndOpen: 'Salvar e começar',
+    notInformed: 'Não informado pela fonte',
+    specEngine: 'Motor',
+    specTransmission: 'Câmbio',
+    specFuel: 'Combustível',
+    sourceLine: (name: string, date: string) =>
+      date ? `Fonte: ${name} (consultado em ${date}).` : `Fonte: ${name}.`,
+    noObdClaim:
+      'O catálogo não diz se o carro é compatível com o scanner. Isso só a verificação com o scanner mostra.',
+    completeLater: 'O que faltar você completa depois em Meu carro.',
+    full: (max: number) => `A garagem tem no máximo ${max} carros.`,
+    makeLogo: (name: string) => `Marca ${name}`,
+    gearbox: {
+      M: 'Manual',
+      A: 'Automático',
+      CVT: 'CVT',
+      DCT: 'Dupla embreagem',
+      AMT: 'Automatizado',
+      DHT: 'Híbrido (DHT)',
+    },
+    gears: (label: string, n: number) => `${label} de ${n} ${n === 1 ? 'marcha' : 'marchas'}`,
+    yearSource: 'Ano conforme a tabela do Inmetro em que a versão aparece.',
+  },
+
+  carSwitcher: {
+    title: 'Seus veículos',
+    active: 'Em uso',
+    use: (name: string) => `Usar ${name}`,
+    add: 'Adicionar veículo',
+    manage: 'Editar ou excluir',
+  },
+
+  catalogInfo: {
+    title: 'Catálogo de veículos',
+    none: 'Nenhum catálogo instalado. O cadastro é feito à mão.',
+    summary: (makes: number, models: number, versions: number) =>
+      `${makes} marcas, ${models} modelos e ${versions} versões.`,
+    version: (v: number) => `Versão do catálogo: ${v}`,
+  },
+
   vehicle: {
     title: 'Meu carro',
     intro: 'Fica salvo só no seu celular. O app não pede placa, chassi nem nome.',
@@ -373,6 +445,13 @@ export const copy = {
     needName: 'Preencha a marca ou o modelo.',
     badYear: (min: number, max: number) => `Use um ano entre ${min} e ${max}.`,
     engineLabel: (engine: string) => `Motor ${engine}`,
+    versionLabel: 'Versão',
+    versionHint: 'Ex.: EX 1.6 16V (opcional)',
+    editCatalog: 'Trocar marca, modelo ou versão',
+    editManual: 'Editar à mão',
+    fromCatalog: 'Escolhido no catálogo',
+    manualEntry: 'Cadastrado à mão',
+    forCar: (name: string) => `Carro: ${name}`,
   },
 
   history: {

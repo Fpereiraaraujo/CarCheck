@@ -7,3 +7,6 @@ apps/mobile/android/
 apps/mobile/ios/
 apps/mobile/modules/*/android/build/
 apps/mobile/modules/*/android/.cxx/
+
+# Gerado por apps/mobile/scripts/catalog/build_pack.py (ADR 0014)
+apps/mobile/assets/catalog/catalog.json

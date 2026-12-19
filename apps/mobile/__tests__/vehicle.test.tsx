@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { draftToVehicle, VehicleScreen } from '@/features/vehicle/VehicleScreen';
+import { draftToVehicle } from '@/features/vehicle/VehicleScreen';
+import { VehicleForm } from '@/features/vehicleSetup/VehicleForm';
 import { vehicleDetails } from '@/features/vehicle/vehicleText';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 import { parseVehicle, validYear, vehicleName, type Vehicle } from '@/vehicle/vehicle';
@@ -64,25 +65,56 @@ describe('meu carro', () => {
     expect(validYear('2011', 2026)).toBe(2011);
   });
 
-  it('cadastra pelo formulário, sem pedir placa ou chassi, e mostra o cartão', async () => {
-    await render(<VehicleScreen />);
-    await fireEvent.press(screen.getByTestId('vehicle-add'));
-    expect(screen.queryByText(/placa|chassi|vin/i)?.props.children).toBe(copy.vehicle.intro);
+  it('cadastra pelo formulário manual, sem pedir placa ou chassi', async () => {
+    const saved: Vehicle[] = [];
+    await render(
+      <VehicleForm
+        initial={null}
+        onSave={(v) => {
+          saved.push(v);
+          return null;
+        }}
+        onCancel={() => undefined}
+      />,
+    );
+    expect(screen.queryByText(/placa|chassi|vin/i)).toBeNull();
     await fireEvent.changeText(screen.getByTestId('vehicle-make'), 'Kia');
     await fireEvent.changeText(screen.getByTestId('vehicle-model'), 'Cerato');
     await fireEvent.changeText(screen.getByTestId('vehicle-year'), '20a11');
+    await fireEvent.changeText(screen.getByTestId('vehicle-version'), 'EX');
     await fireEvent.press(screen.getByTestId('vehicle-transmission-AUTOMATIC'));
     await fireEvent.press(screen.getByTestId('vehicle-save'));
-    expect(screen.getByTestId('vehicle-card')).toBeTruthy();
-    expect(screen.getByText('Kia Cerato 2011')).toBeTruthy();
-    expect(screen.getByText('Automático')).toBeTruthy();
+    expect(saved).toEqual([
+      {
+        make: 'Kia',
+        model: 'Cerato',
+        year: 2011,
+        version: 'EX',
+        engine: '',
+        transmission: 'AUTOMATIC',
+        fuel: null,
+      },
+    ]);
   });
 
   it('formulário vazio mostra o erro e não salva', async () => {
-    await render(<VehicleScreen />);
-    await fireEvent.press(screen.getByTestId('vehicle-add'));
+    const onSave = jest.fn(() => null);
+    await render(<VehicleForm initial={null} onSave={onSave} onCancel={() => undefined} />);
     await fireEvent.press(screen.getByTestId('vehicle-save'));
     expect(screen.getByTestId('vehicle-error')).toBeTruthy();
-    expect(screen.queryByTestId('vehicle-card')).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('versão e vínculo com o catálogo são lidos com cuidado', () => {
+    const v = parseVehicle(
+      JSON.stringify({
+        ...cerato,
+        version: '  EX 1.6  ',
+        catalog: { packId: 'p', makeId: 'kia', modelId: 'cerato', versionId: 'v1' },
+      }),
+    );
+    expect(v?.version).toBe('EX 1.6');
+    expect(v?.catalog).toEqual({ packId: 'p', makeId: 'kia', modelId: 'cerato', versionId: 'v1' });
+    expect(parseVehicle(JSON.stringify({ ...cerato, catalog: { packId: 'p' } }))).toEqual(cerato);
   });
 });

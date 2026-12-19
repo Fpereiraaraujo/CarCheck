@@ -15,10 +15,11 @@ import { formatReading, formatShortWhen, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
+import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
-import { useVehicle } from '@/vehicle/vehicle';
+import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
 import { VehicleHero } from '../garage/VehicleHero';
 
@@ -32,15 +33,21 @@ export function HomeScreen() {
   const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
-  const { entries } = useHistory();
+  const { entries: allEntries } = useHistory();
   const vehicle = useVehicle();
+  const checkCars = useCheckCars();
+  // Última verificação do carro em uso (ou antiga, sem carro marcado).
+  const entries = entriesForCar(allEntries, vehicle?.id ?? null, checkCars);
   const { connection } = state;
   const last = entries[0] ?? null;
   const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
   const h = copy.home;
 
-  const [onboarded] = useState(() => preferences().get('onboarding.done') === '1');
+  // Boas-vindas e cadastro só no primeiro acesso sem carro; depois, abre no último carro usado.
+  const [needsSetup] = useState(
+    () => preferences().get('onboarding.done') !== '1' && getGarage().cars.length === 0,
+  );
 
   const startCheck = () => {
     if (connected) {
@@ -51,7 +58,7 @@ export function HomeScreen() {
     }
   };
 
-  if (!onboarded) return <Redirect href="/boas-vindas" />;
+  if (needsSetup) return <Redirect href="/boas-vindas" />;
 
   const coolant = lastResult?.readings.COOLANT_TEMP;
   const voltage = lastResult?.readings.CONTROL_MODULE_VOLTAGE;

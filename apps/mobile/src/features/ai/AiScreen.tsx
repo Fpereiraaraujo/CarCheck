@@ -13,6 +13,9 @@ import {
 } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
+import { useVehicle } from '@/vehicle/vehicle';
+
+import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
 
 /**
  * Mecânico IA: ainda sem backend (M5). Mostra o que vai fazer e deixa claro que não está
@@ -22,10 +25,13 @@ export function AiScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
+  const vehicle = useVehicle();
   const a = copy.ai;
   return (
     <Screen title={a.title} inTabs testID="ai-screen">
       <StatusPill tone="info" label={a.badge} testID="ai-soon" />
+      {/* O carro em uso é o contexto que o assistente vai receber (sem placa, chassi ou dono). */}
+      <ActiveCarChip car={vehicle} testID="ai-car" />
       <Card>
         <View style={styles.row}>
           <IconBadge name="sparkles-outline" />

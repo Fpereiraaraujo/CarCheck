@@ -1,3 +1,6 @@
-import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen';
+import { VehicleSetupScreen } from '@/features/vehicleSetup/VehicleSetupScreen';
 
-export default OnboardingScreen;
+/** Primeiro acesso: boas-vindas e cadastro do carro (sem conta). */
+export default function Welcome() {
+  return <VehicleSetupScreen mode="onboarding" />;
+}
