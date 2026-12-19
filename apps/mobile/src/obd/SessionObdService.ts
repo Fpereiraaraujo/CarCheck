@@ -19,6 +19,7 @@ import {
   type MonitorTestsOutcome,
   type TripSampleOutcome,
   type VoltageOutcome,
+  type WatchOutcome,
 } from '@carcheck/obd-core';
 
 import type { ConversationStore } from './conversationStore';
@@ -246,6 +247,27 @@ export class SessionObdService implements ObdService {
 
   readSpeedSample(): Promise<TripSampleOutcome | null> {
     return this.exclusiveRead((token) => this.session.readSpeedSample(token));
+  }
+
+  readWatchRound(slot: number): Promise<WatchOutcome | null> {
+    const s = this.state;
+    if (
+      s.connection.step !== 'READY' ||
+      s.diagnostic.status === 'RUNNING' ||
+      s.clear.status === 'RUNNING' ||
+      s.live.status === 'RUNNING'
+    )
+      return Promise.resolve(null);
+    const token = new CancelToken();
+    const out = this.session.readWatch(token, slot).then((value) => {
+      this.checkpoint();
+      return value;
+    });
+    this.readRun = out.then(
+      () => undefined,
+      () => undefined,
+    );
+    return out;
   }
 
   /** Leitura avulsa: para o Ao vivo, espera a rodada terminar e confere a conexão no fim. */

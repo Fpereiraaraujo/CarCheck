@@ -15,6 +15,7 @@ import type {
   TripSampleOutcome,
   Trace,
   VoltageOutcome,
+  WatchOutcome,
 } from '@carcheck/obd-core';
 
 /**
@@ -107,6 +108,12 @@ export interface ObdService {
   readTripSample(): Promise<TripSampleOutcome | null>;
   /** Só a velocidade, o mais rápido possível (medidor de desempenho, ADR 0017). */
   readSpeedSample(): Promise<TripSampleOutcome | null>;
+  /**
+   * Uma rodada do monitoramento em segundo plano (ADR 0019): velocidade, rotação e uma leitura
+   * lenta em rodízio (`slot`), sem parar com o carro andando. Null se não estiver pronto ou
+   * ocupado. Não para o Ao vivo: quem chama só pede quando ele não está lendo.
+   */
+  readWatchRound(slot: number): Promise<WatchOutcome | null>;
   /** Volta o estado de apagar para IDLE (ao sair da tela). */
   resetClear(): void;
   cancel(): void;

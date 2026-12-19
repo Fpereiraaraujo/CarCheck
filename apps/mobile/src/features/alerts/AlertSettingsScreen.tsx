@@ -1,7 +1,12 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 
-import { enableNativeAlerts, type NativeOutcome } from '@/alerts/nativeNotifications';
+import {
+  enableNativeAlerts,
+  openNotificationSettings,
+  type NativeOutcome,
+} from '@/alerts/nativeNotifications';
 import {
   DAYS_BEFORE_OPTIONS,
   FUEL_THRESHOLDS,
@@ -11,12 +16,13 @@ import {
   type AlertSettings,
 } from '@/alerts/settings';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Card, Screen } from '@/design-system/components';
+import { AppText, Button, Card, Screen } from '@/design-system/components';
 import { formatThousands, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing, touch } from '@/design-system/tokens';
 import { getMaintenance } from '@/maintenance/maintenance';
 import { disableReminders, enableReminders, refreshRemindersNow } from '@/maintenance/reminders';
+import { appPushDeps, pushConfig, syncPush, type PushOutcome } from '@/notifications/push';
 import { getGarage } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
@@ -33,6 +39,19 @@ export function AlertSettingsScreen() {
   const goBack = useGoBack();
   const s = useAlertSettings();
   const [nativeMsg, setNativeMsg] = useState<NativeOutcome | null>(null);
+  const [pushMsg, setPushMsg] = useState<PushOutcome | null>(null);
+  const router = useRouter();
+  const hasServer = pushConfig() !== null;
+
+  const setRemote = async (value: boolean) => {
+    updateAlertSettings({ remote: value });
+    if (value && !s.native) {
+      const outcome = await enableNativeAlerts(s.sound);
+      setNativeMsg(outcome);
+      if (outcome === 'ENABLED') updateAlertSettings({ native: true });
+    }
+    setPushMsg(await syncPush(value, appPushDeps));
+  };
 
   const toggle = (key: BoolKey) => (value: boolean) => updateAlertSettings({ [key]: value });
 
@@ -176,6 +195,47 @@ export function AlertSettingsScreen() {
         />
         <AppText variant="caption" color={colors.textSecondary}>
           {t.soundHint}
+        </AppText>
+        <Button
+          label={t.androidChannels}
+          icon="notifications-outline"
+          variant="secondary"
+          onPress={openNotificationSettings}
+          testID="alert-settings-channels"
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          {t.androidChannelsHint}
+        </AppText>
+      </Section>
+
+      <Section title={t.monitor}>
+        <AppText color={colors.textSecondary}>{t.monitorHint}</AppText>
+        <Button
+          label={copy.monitor.title}
+          icon="pulse-outline"
+          variant="secondary"
+          onPress={() => router.push('/monitoramento')}
+          testID="alert-settings-monitor"
+        />
+      </Section>
+
+      <Section title={t.remote}>
+        <SwitchRow
+          label={t.remote}
+          value={s.remote && hasServer}
+          onChange={(v) => void setRemote(v)}
+          id="remote"
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          {!hasServer
+            ? t.remoteNoServer
+            : pushMsg === 'NO_FIREBASE'
+              ? t.remoteUnavailable
+              : pushMsg === 'ERROR'
+                ? t.remoteError
+                : pushMsg === 'NO_PERMISSION'
+                  ? t.nativeDenied
+                  : t.remoteHint}
         </AppText>
       </Section>
 
