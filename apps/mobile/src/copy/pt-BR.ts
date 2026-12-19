@@ -397,6 +397,25 @@ export const copy = {
     notFound: 'Esta verificação não está mais no histórico.',
   },
 
+  hud: {
+    open: 'Modo HUD (para-brisa)',
+    openHint: 'Números grandes e espelhados para refletir no vidro, à noite',
+    title: 'Modo HUD',
+    speed: 'km/h',
+    rpm: 'rpm',
+    coolant: '°C motor',
+    noSpeed: 'Sem velocidade',
+    enginePaused: 'Andando: só a velocidade é lida',
+    notConnected: 'Conecte o scanner para usar o HUD.',
+    offHint: 'Leitura parada. Toque para ver as opções.',
+    mirror: 'Espelhar',
+    mirrorOn: 'Espelhado (para o vidro)',
+    mirrorOff: 'Normal (para ler no celular)',
+    exit: 'Sair do HUD',
+    tapHint: 'Toque na tela para ver as opções',
+    setup:
+      'Celular deitado no painel, tela para cima, perto do vidro. Funciona melhor à noite. Não mexa no celular dirigindo.',
+  },
   liveAlerts: {
     custom: {
       above: (name: string, value: string, limit: string) =>

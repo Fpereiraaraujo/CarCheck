@@ -20,8 +20,7 @@ import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-sy
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName, type StatusTone } from '@/design-system/tokens';
 import { useAlertRules } from '@/obd/alertRules';
-import { liveAlerts, type LiveAlert } from '@/obd/liveAlerts';
-import { LIVE_UNITS } from '@/obd/sensorLog';
+import { liveAlerts } from '@/obd/liveAlerts';
 import { useObd } from '@/obd/ObdProvider';
 import { isLiveExtra, shownLiveSensors } from '@/obd/liveSupport';
 import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
@@ -36,6 +35,7 @@ import {
   togglePin,
   useLiveLayout,
 } from './liveLayout';
+import { alertBody, alertTitle } from './liveAlertText';
 import { RecordingControl } from './RecordingControl';
 import { Tachometer } from './Tachometer';
 
@@ -177,22 +177,6 @@ function MetricCard({
  * modos. Só com o carro parado; a leitura começa ao abrir a aba e para ao sair dela.
  * Valor ausente nunca vira zero; valor antigo aparece apagado e marcado.
  */
-function alertTitle(a: LiveAlert): string {
-  if (a.kind === 'ABOVE' || a.kind === 'BELOW') {
-    const unit = LIVE_UNITS[a.sensor];
-    const fmt = (v: number) => `${formatNumber(v, unit)} ${unitLabel(unit)}`.trim();
-    const make = a.kind === 'ABOVE' ? copy.liveAlerts.custom.above : copy.liveAlerts.custom.below;
-    return make(copy.live.tiles[a.sensor], fmt(a.value), fmt(a.limit));
-  }
-  return copy.liveAlerts[a.kind].title(a.value);
-}
-
-function alertBody(a: LiveAlert): string {
-  return a.kind === 'ABOVE' || a.kind === 'BELOW'
-    ? copy.liveAlerts.custom.body
-    : copy.liveAlerts[a.kind].body;
-}
-
 export function LiveScreen() {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
@@ -642,6 +626,13 @@ export function LiveScreen() {
         )}
         {/* Depois dos instrumentos: no Essencial os 4 cartões ficam visíveis sem rolar. */}
         <RecordingControl origin={state.origin} canStart={connected} />
+        <NavRow
+          icon="phone-landscape-outline"
+          title={copy.hud.open}
+          subtitle={copy.hud.openHint}
+          onPress={() => router.push('/hud')}
+          testID="live-hud"
+        />
       </>
     );
   }
