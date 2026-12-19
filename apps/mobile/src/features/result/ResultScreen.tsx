@@ -125,6 +125,9 @@ export function ResultScreen() {
         onClearCodes={
           state.lastResult?.id === result.id ? () => router.push('/apagar-codigos') : undefined
         }
+        onCentralTests={
+          state.lastResult?.id === result.id ? () => router.push('/testes-central') : undefined
+        }
       />
       {/* Fora do rodapé fixo: a aba Início já existe; o rodapé fica só com a ação principal. */}
       <Button label={copy.common.backHome} variant="ghost" onPress={() => router.replace('/')} />
@@ -174,12 +177,15 @@ export function ResultBody({
   onOpenFault,
   comparison = null,
   onClearCodes,
+  onCentralTests,
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
   comparison?: Comparison | null;
   /** Só na aba Diagnóstico (verificação desta conexão); o histórico não oferece apagar. */
   onClearCodes?: (() => void) | undefined;
+  /** Foto da falha e testes da central (ADR 0013), também só desta conexão. */
+  onCentralTests?: (() => void) | undefined;
 }) {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
@@ -376,6 +382,16 @@ export function ResultBody({
               subtitle={copy.clearCodes.entryHint}
               onPress={onClearCodes}
               testID="result-clear-codes"
+            />
+          ) : null}
+
+          {onCentralTests ? (
+            <NavRow
+              icon="camera-outline"
+              title={copy.centralTests.entry}
+              subtitle={copy.centralTests.entryHint}
+              onPress={onCentralTests}
+              testID="result-central-tests"
             />
           ) : null}
 

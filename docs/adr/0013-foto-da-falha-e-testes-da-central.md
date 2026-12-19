@@ -1,6 +1,6 @@
 # ADR 0013 — Foto da falha (modo 02) e testes da central (modo 06), só leitura
 
-**Status:** Proposta (19/12/2026). Item 2 do plano "Car Scanner x CarCheck". Aguarda aprovação do Fernando; depois, revisão independente antes do merge (ADR 0004). Nenhum código desta ADR foi escrito ainda.
+**Status:** Aprovada pelo Fernando em 19/12/2026 (card "Liberar os dois"). Implementada na branch `claude/project-thread-grh75c`; falta a revisão independente antes do merge (ADR 0004).
 
 ## Contexto
 
@@ -15,15 +15,15 @@ Os dois são serviços padronizados de **leitura** da SAE J1979, iguais ao modo 
 
 1. Entram na allowlist de leitura (`READ_REQUESTS`), com o mesmo tipo `AllowedCommand` de hoje, sem texto livre:
    - `020200` — qual código gerou a foto (quadro 0).
-   - `02xx00` para a lista fechada dos PIDs que o app já lê no modo 01 e que a central disser suportar (`020000`, `022000`, `024000` para os mapas de suporte do quadro 0). Só quadro `00`.
+   - `02xx00` para a lista fechada dos PIDs que o app já lê no modo 01 e que a central disser suportar (04, 05, 06, 07, 0B, 0C, 0D, 0F, 11), com o mapa de suporte `020000`. Só quadro `00`.
    - `0600` e os mapas de suporte `0620`, `0640`, `0660`, `0680`, `06A0`, `06C0`, `06E0`.
-   - `06xx` só para MIDs da lista fechada: sondas `01`–`10`, catalisador `21`–`24`, EGR e VVT `31`–`38`, EVAP `39`–`3D`, falha de ignição `A1`–`A8` (cilindros 1–8).
+   - `06xx` só para MIDs da lista fechada: sondas `01`–`10`, catalisador `21`–`24`, EGR e VVT `31`–`38`, EVAP `39`–`3D`, falha de ignição `A1` (geral) e `A2`–`A8` (cilindros 1 a 7).
 2. Modo 06 é decodificado só no formato CAN (resposta `46 MID TID UASID valor mín máx`), com a tabela de unidades (Unit and Scaling ID) da J1979. Fora do CAN, ou UASID desconhecido, a tela mostra "não deu para interpretar" e o bruto vai só para a gravação.
 3. Quando rodar:
-   - modo 02: na verificação, **só se** houver código gravado (`03` com resposta) e a central disser suportar; uma rodada só.
-   - modo 06: botão "Ver testes da central" no Diagnóstico, com o carro parado (mesma conferência de velocidade do Ao vivo). Não roda no Ao vivo.
+   - os dois por botão, na tela "Foto da falha e testes da central", aberta pelo Diagnóstico da verificação desta conexão. Modo 02 para no `020200` se não houver foto.
+   - modo 06 só com o carro parado (mesma conferência de velocidade do Ao vivo; sem velocidade, não roda). Não roda no Ao vivo.
 4. Texto: a foto mostra valores e a hora relativa ("quando a luz acendeu"), sem julgar. Nos testes, "Dentro do limite / Fora do limite / Sem resultado" por teste, com o mín/máx da própria central; **nada de nota 0–100 nem "carro saudável"**. Valor ausente continua "—".
-5. Laudo de compra (ADR 0009): a foto da falha entra como dado técnico; teste do modo 06 "fora do limite" entra como achado de atenção. Apagar códigos (ADR 0011) apaga também a foto e os resultados; o laudo já avisa quando o app apagou.
+5. Laudo de compra (ADR 0009): fica para uma etapa seguinte (foto como dado técnico, teste fora do limite como achado de atenção). Apagar códigos (ADR 0011) apaga também a foto e os resultados; o laudo já avisa quando o app apagou.
 
 ## Alternativas
 

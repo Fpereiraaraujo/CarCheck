@@ -100,6 +100,19 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
+  it('ADR 0013: foto da falha e testes da central pelo serviço', async () => {
+    const h = build('apagar-codigos');
+    await connect(h);
+    const f = h.service.readFreezeFrame();
+    await h.clock.advance(20_000);
+    expect(await f).toMatchObject({ status: 'DONE', dtc: 'P0301' });
+    const t = h.service.readMonitorTests();
+    await h.clock.advance(20_000);
+    expect(await t).toMatchObject({ status: 'DONE' });
+    expect(h.service.getState().connection.step).toBe('READY');
+    h.service.dispose();
+  });
+
   it('não começa verificação antes de estar pronto', () => {
     const h = build('sem-falhas');
     h.service.runDiagnostic();

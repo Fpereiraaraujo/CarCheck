@@ -14,6 +14,8 @@ import {
   type ConnectionState,
   type ObdSession,
   type ProbeOutcome,
+  type FreezeFrameOutcome,
+  type MonitorTestsOutcome,
   type VoltageOutcome,
 } from '@carcheck/obd-core';
 
@@ -213,6 +215,33 @@ export class SessionObdService implements ObdService {
     this.token = token;
     return this.liveRun
       .then(() => this.session.probeModules(token))
+      .then((out) => {
+        this.checkpoint();
+        return out;
+      });
+  }
+
+  readFreezeFrame(): Promise<FreezeFrameOutcome | null> {
+    return this.exclusiveRead((token) => this.session.readFreezeFrame(token));
+  }
+
+  readMonitorTests(): Promise<MonitorTestsOutcome | null> {
+    return this.exclusiveRead((token) => this.session.readMonitorTests(token));
+  }
+
+  /** Leitura avulsa: para o Ao vivo, espera a rodada terminar e confere a conexão no fim. */
+  private exclusiveRead<T>(run: (token: CancelToken) => Promise<T | null>): Promise<T | null> {
+    if (
+      this.state.connection.step !== 'READY' ||
+      this.state.diagnostic.status === 'RUNNING' ||
+      this.state.clear.status === 'RUNNING'
+    )
+      return Promise.resolve(null);
+    this.stopLive();
+    const token = new CancelToken();
+    this.token = token;
+    return this.liveRun
+      .then(() => run(token))
       .then((out) => {
         this.checkpoint();
         return out;
