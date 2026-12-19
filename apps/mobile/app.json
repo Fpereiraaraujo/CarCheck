@@ -94,6 +94,14 @@
           "color": "#6D4AFF"
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O CarCheck usa a localização só para desenhar o traçado das suas viagens, quando você liga essa opção. Fica só no celular.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
       "./plugins/withWindowsCmake"
     ],
     "experiments": {

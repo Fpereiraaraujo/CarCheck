@@ -36,6 +36,7 @@ export type PreferenceKey =
   | 'checks.car'
   | 'autoconnect.settings'
   | 'drives'
+  | 'drives.settings'
   | 'performance.runs';
 
 export class MemoryPreferences implements Preferences {

@@ -1,0 +1,258 @@
+import type { TripSample } from '@carcheck/obd-core';
+import { useSyncExternalStore } from 'react';
+
+import type { ObdService } from '@/obd/ObdService';
+import { scannerClaimed } from '@/obd/scannerLoops';
+import type { TripFuel } from '@/trip/fuel';
+
+import { DriveAccumulator } from './analysis';
+import { getDriveSettings, saveDrive, type DriveEnd, type DriveRecord } from './driveStore';
+import { addPoint, type RoutePoint } from './route';
+
+/**
+ * Diário de viagens (ADR 0017). Com o scanner conectado e o app aberto, lê em rodadas (as
+ * mesmas leituras do consumo) e percebe sozinho quando a viagem começa e termina. Enquanto
+ * grava, nenhuma tela mostra números da viagem: o resumo aparece quando ela termina.
+ *
+ * Cede o scanner a qualquer outra leitura (Ao vivo, verificação, apagar, consumo, desempenho):
+ * nesse tempo a viagem fica sem leitura e o trecho fica de fora da conta.
+ */
+
+/** A partir desta velocidade a viagem começa. */
+export const START_KMH = 8;
+/** Motor desligado (rotação 0) por este tempo encerra a viagem. */
+export const ENGINE_OFF_MS = 15_000;
+/** Parado por este tempo encerra a viagem (ex.: estacionou com o motor ligado). */
+export const LONG_STOP_MS = 5 * 60_000;
+/** Viagens mais curtas que isto não são guardadas. */
+export const MIN_SAVE_KM = 0.3;
+/** Pausa entre rodadas: durante a viagem e esperando ela começar. */
+export const RECORD_GAP_MS = 300;
+export const WATCH_GAP_MS = 3_000;
+/** Pausa quando outra tela está usando o scanner ou ele não está pronto. */
+export const BUSY_GAP_MS = 1_500;
+
+export type DriveState =
+  | { status: 'OFF' }
+  | { status: 'WATCHING' }
+  | { status: 'RECORDING'; startedAt: number; manual: boolean }
+  | { status: 'SAVED'; record: DriveRecord };
+
+export interface DriveContext {
+  carId: string | null;
+  displacementL: number | null;
+  fuel: TripFuel | null;
+  fuelAssumed: boolean;
+}
+
+export interface RecorderDeps {
+  now: () => number;
+  wait: (ms: number) => Promise<void>;
+  context: () => DriveContext;
+  /** GPS: começa a acompanhar e devolve a função que para (null sem GPS). */
+  watchGps?: (onFix: (lat: number, lng: number, accuracy: number | null) => void) => Promise<(() => void) | null>;
+  newId?: (now: number) => string;
+}
+
+let state: DriveState = { status: 'OFF' };
+const listeners = new Set<() => void>();
+
+function set(next: DriveState) {
+  state = next;
+  for (const l of listeners) l();
+}
+
+export function getDriveState(): DriveState {
+  return state;
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+export function useDriveState(): DriveState {
+  return useSyncExternalStore(subscribe, getDriveState, getDriveState);
+}
+
+interface Active {
+  acc: DriveAccumulator;
+  startedAt: number;
+  manual: boolean;
+  ctx: DriveContext;
+  route: RoutePoint[];
+  stopGps: (() => void) | null;
+  stoppedSince: number | null;
+  engineOffSince: number | null;
+}
+
+/** Um laço por serviço; o provedor cria e para. */
+export class DriveRecorder {
+  private running = false;
+  private active: Active | null = null;
+  private wantStart = false;
+  private wantStop = false;
+
+  constructor(
+    private readonly service: ObdService,
+    private readonly deps: RecorderDeps,
+  ) {}
+
+  /** Começa a vigiar. Devolve a promessa do laço (útil nos testes). */
+  start(): Promise<void> {
+    if (this.running) return Promise.resolve();
+    this.running = true;
+    set({ status: 'WATCHING' });
+    return this.loop();
+  }
+
+  /** Para de vigiar; uma viagem em andamento é encerrada e guardada. */
+  stop(): void {
+    this.running = false;
+    if (this.active) this.finish('STOPPED');
+    set({ status: 'OFF' });
+  }
+
+  /** "Começar agora": a viagem começa na próxima leitura, mesmo parado. */
+  startNow(): void {
+    this.wantStart = true;
+  }
+
+  /** "Encerrar viagem". */
+  endNow(): void {
+    this.wantStop = true;
+  }
+
+  private busy(): boolean {
+    const s = this.service.getState();
+    return (
+      (s.live.status !== 'IDLE' && s.live.status !== 'FAILED') ||
+      s.diagnostic.status === 'RUNNING' ||
+      s.clear.status === 'RUNNING' ||
+      scannerClaimed('drive')
+    );
+  }
+
+  private async loop(): Promise<void> {
+    while (this.running) {
+      if (this.wantStop && this.active) {
+        this.wantStop = false;
+        this.finish('STOPPED');
+      }
+      const ready = this.service.getState().connection.step === 'READY';
+      if (!ready) {
+        if (this.active) this.finish('DISCONNECTED');
+        await this.deps.wait(BUSY_GAP_MS);
+        continue;
+      }
+      const auto = getDriveSettings().auto;
+      if (!auto && !this.active && !this.wantStart) {
+        await this.deps.wait(WATCH_GAP_MS);
+        continue;
+      }
+      if (this.busy()) {
+        await this.deps.wait(BUSY_GAP_MS);
+        continue;
+      }
+      const out = await this.service.readTripSample();
+      if (!this.running) break;
+      if (out?.status === 'CONNECTION_LOST') {
+        if (this.active) this.finish('DISCONNECTED');
+      } else if (out?.status === 'OK') {
+        this.onSample(out.sample);
+      }
+      await this.deps.wait(this.active ? RECORD_GAP_MS : WATCH_GAP_MS);
+    }
+  }
+
+  private onSample(s: TripSample): void {
+    const v = s.values.VEHICLE_SPEED;
+    const rpm = s.values.ENGINE_RPM;
+    if (!this.active) {
+      if (this.wantStart || (v !== undefined && v >= START_KMH)) this.begin(s);
+      return;
+    }
+    const a = this.active;
+    a.acc.push(s);
+    a.stoppedSince = v === 0 ? (a.stoppedSince ?? s.at) : v === undefined ? a.stoppedSince : null;
+    a.engineOffSince = rpm === 0 ? (a.engineOffSince ?? s.at) : rpm === undefined ? a.engineOffSince : null;
+    if (a.engineOffSince !== null && s.at - a.engineOffSince >= ENGINE_OFF_MS)
+      this.finish('ENGINE_OFF');
+    else if (!a.manual && a.stoppedSince !== null && s.at - a.stoppedSince >= LONG_STOP_MS)
+      this.finish('LONG_STOP');
+  }
+
+  private begin(s: TripSample): void {
+    const manual = this.wantStart;
+    this.wantStart = false;
+    const ctx = this.deps.context();
+    const acc = new DriveAccumulator(ctx.displacementL, ctx.fuel);
+    acc.push(s);
+    const active: Active = {
+      acc,
+      startedAt: s.at,
+      manual,
+      ctx,
+      route: [],
+      stopGps: null,
+      stoppedSince: null,
+      engineOffSince: null,
+    };
+    this.active = active;
+    set({ status: 'RECORDING', startedAt: s.at, manual });
+    if (getDriveSettings().gps && this.deps.watchGps) {
+      void this.deps
+        .watchGps((lat, lng, accuracy) => {
+          active.route = addPoint(active.route, lat, lng, accuracy);
+        })
+        .then((stop) => {
+          if (this.active === active) active.stopGps = stop;
+          else stop?.();
+        });
+    }
+  }
+
+  private finish(end: DriveEnd): void {
+    const a = this.active;
+    if (!a) return;
+    this.active = null;
+    a.stopGps?.();
+    const t = a.acc.totals();
+    const now = this.deps.now();
+    const record: DriveRecord = {
+      id: this.deps.newId?.(now) ?? `drive-${now}`,
+      carId: a.ctx.carId ?? 'default',
+      startedAt: a.startedAt,
+      endedAt: now,
+      km: t.km,
+      movingMs: t.movingMs,
+      idleMs: t.idleMs,
+      maxSpeed: t.maxSpeed,
+      liters: t.liters,
+      idleLiters: t.idleLiters,
+      kmPerL: t.kmPerL,
+      fuel: a.ctx.fuel,
+      fuelAssumed: a.ctx.fuelAssumed,
+      style: t.style,
+      route: a.route.length >= 2 ? a.route : null,
+      origin: t.origin,
+      end,
+    };
+    if (record.km >= MIN_SAVE_KM && a.ctx.carId) {
+      saveDrive(record);
+      set({ status: 'SAVED', record });
+    } else set({ status: this.running ? 'WATCHING' : 'OFF' });
+  }
+
+  /** Depois de mostrar a viagem guardada, volta a "vigiando". */
+  acknowledge(): void {
+    if (state.status === 'SAVED') set({ status: this.running ? 'WATCHING' : 'OFF' });
+  }
+}
+
+/** Só para testes. */
+export function resetDriveStateForTests(): void {
+  state = { status: 'OFF' };
+}

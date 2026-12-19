@@ -2,6 +2,7 @@ import type { DataOrigin, TripSample } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 import type { ObdService } from '@/obd/ObdService';
+import { claimScanner, releaseScanner } from '@/obd/scannerLoops';
 import { preferences } from '@/preferences/preferences';
 
 import { addSegment, EMPTY_TOTALS, kmPerLiter, type TripFuel, type TripTotals } from './fuel';
@@ -69,6 +70,7 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
   const startedAt = options.now();
   const wait = options.wait ?? defaultWait;
   set({ status: 'RUNNING', startedAt, samples: 0 });
+  claimScanner('trip');
 
   let totals: TripTotals = EMPTY_TOTALS;
   let last: TripSample | null = null;
@@ -78,6 +80,7 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
 
   const finish = (end: TripEnd) => {
     if (run === token) run = null;
+    releaseScanner('trip');
     const record: TripRecord = {
       at: options.now(),
       carId: options.carId,
