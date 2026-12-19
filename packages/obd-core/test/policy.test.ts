@@ -5,6 +5,16 @@ import * as CoreIndex from '../src';
 import { mintServiceCommand } from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
 
+const hex2 = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
+const ADR_0013 = [
+  ...['02', '00', '04', '05', '06', '07', '0B', '0C', '0D', '0F', '11'].map((p) => `02${p}00`),
+  ...[0x00, 0x20, 0x40, 0x60, 0x80, 0xa0, 0xc0, 0xe0].map((m) => `06${hex2(m)}`),
+  ...Array.from({ length: 16 }, (_, i) => `06${hex2(1 + i)}`),
+  ...[0x21, 0x22, 0x23, 0x24].map((m) => `06${hex2(m)}`),
+  ...Array.from({ length: 13 }, (_, i) => `06${hex2(0x31 + i)}`),
+  ...Array.from({ length: 8 }, (_, i) => `06${hex2(0xa1 + i)}`),
+];
+
 describe('CommandPolicy (ADR 0004)', () => {
   it('só cria comandos da allowlist', () => {
     expect(CommandPolicy.adapter('RESET').text).toBe('ATZ');
@@ -12,7 +22,7 @@ describe('CommandPolicy (ADR 0004)', () => {
     expect(CommandPolicy.ecu('CONTROL_MODULE_VOLTAGE').text).toBe('0142');
   });
 
-  it('a allowlist é exatamente a da ADR 0004 mais as leituras das ADRs 0009 e 0010', () => {
+  it('a allowlist é exatamente a da ADR 0004 mais as leituras das ADRs 0009, 0010 e 0013', () => {
     expect([...CommandPolicy.allowedTexts()].sort()).toEqual(
       [
         'ATZ',
@@ -48,8 +58,18 @@ describe('CommandPolicy (ADR 0004)', () => {
         '03',
         '07',
         '0A',
+        ...ADR_0013,
       ].sort(),
     );
+  });
+
+  it('ADR 0013: modo 02 só no quadro 00 e modo 06 só na lista fechada', () => {
+    for (const text of ['020200', '020C00', '020000', '0600', '0601', '0621', '06A2', '06E0']) {
+      expect(CommandPolicy.isAllowedLine(text)).toBe(true);
+    }
+    for (const text of ['020C01', '0202', '02', '0242', '06', '0611', '0640A', '06A9', '0650']) {
+      expect(CommandPolicy.isAllowedLine(text)).toBe(false);
+    }
   });
 
   it.each([

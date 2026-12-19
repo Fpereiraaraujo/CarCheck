@@ -2,7 +2,8 @@ import type { EcuRequestId } from '../model/types';
 
 /**
  * Allowlist de comandos (ADR 0004). Qualquer mudança aqui exige nova ADR, aprovação do
- * Fernando e revisão. Os modos 08 e 09, serviços UDS/KWP e comandos AT de escrita
+ * Fernando e revisão. Modos 02 (só quadro 00) e 06 (lista fechada) entram pela ADR 0013.
+ * Os modos 08 e 09, serviços UDS/KWP e comandos AT de escrita
  * (ATSH, ATCRA, ATCF, ATCM, ATMA, ATPP, ATWM) simplesmente não têm identificador.
  *
  * O modo 04 (apagar códigos, ADR 0011) é o único comando que muda algo na central. Ele fica
@@ -52,9 +53,90 @@ export const ECU_REQUESTS = {
   PERMANENT_DTCS: '0A',
 } as const satisfies Record<EcuRequestId, string>;
 
+/**
+ * ADR 0013 (aprovada pelo Fernando em 19/12/2026): só leitura.
+ * Modo 02, quadro 00 ("foto da falha"): qual código gerou a foto, o mapa de suporte e os PIDs
+ * que o app já entende no modo 01. Nenhum outro quadro.
+ */
+export const FREEZE_FRAME_REQUESTS = {
+  DTC: '020200',
+  SUPPORT: '020000',
+  ENGINE_LOAD: '020400',
+  COOLANT_TEMP: '020500',
+  SHORT_FUEL_TRIM_1: '020600',
+  LONG_FUEL_TRIM_1: '020700',
+  INTAKE_PRESSURE: '020B00',
+  ENGINE_RPM: '020C00',
+  VEHICLE_SPEED: '020D00',
+  INTAKE_AIR_TEMP: '020F00',
+  THROTTLE_POS: '021100',
+} as const;
+
+export type FreezeFrameRequestId = keyof typeof FREEZE_FRAME_REQUESTS;
+
+/**
+ * ADR 0013: modo 06 (resultados dos autotestes da central). Mapas de suporte e lista fechada
+ * de MIDs: sondas 01–10, catalisador 21–24, EGR/VVT 31–38, EVAP 39–3D, falha de ignição A1–A8.
+ */
+export const MONITOR_TEST_REQUESTS = {
+  MID_00: '0600',
+  MID_20: '0620',
+  MID_40: '0640',
+  MID_60: '0660',
+  MID_80: '0680',
+  MID_A0: '06A0',
+  MID_C0: '06C0',
+  MID_E0: '06E0',
+  MID_01: '0601',
+  MID_02: '0602',
+  MID_03: '0603',
+  MID_04: '0604',
+  MID_05: '0605',
+  MID_06: '0606',
+  MID_07: '0607',
+  MID_08: '0608',
+  MID_09: '0609',
+  MID_0A: '060A',
+  MID_0B: '060B',
+  MID_0C: '060C',
+  MID_0D: '060D',
+  MID_0E: '060E',
+  MID_0F: '060F',
+  MID_10: '0610',
+  MID_21: '0621',
+  MID_22: '0622',
+  MID_23: '0623',
+  MID_24: '0624',
+  MID_31: '0631',
+  MID_32: '0632',
+  MID_33: '0633',
+  MID_34: '0634',
+  MID_35: '0635',
+  MID_36: '0636',
+  MID_37: '0637',
+  MID_38: '0638',
+  MID_39: '0639',
+  MID_3A: '063A',
+  MID_3B: '063B',
+  MID_3C: '063C',
+  MID_3D: '063D',
+  MID_A1: '06A1',
+  MID_A2: '06A2',
+  MID_A3: '06A3',
+  MID_A4: '06A4',
+  MID_A5: '06A5',
+  MID_A6: '06A6',
+  MID_A7: '06A7',
+  MID_A8: '06A8',
+} as const;
+
+export type MonitorTestRequestId = keyof typeof MONITOR_TEST_REQUESTS;
+
 export type AllowedText =
   | (typeof ADAPTER_COMMANDS)[AdapterCommandId]
   | (typeof ECU_REQUESTS)[EcuRequestId]
+  | (typeof FREEZE_FRAME_REQUESTS)[FreezeFrameRequestId]
+  | (typeof MONITOR_TEST_REQUESTS)[MonitorTestRequestId]
   | (typeof SERVICE_REQUESTS)[ServiceRequestId]
   | (typeof PROBE_COMMANDS)[ProbeCommandId];
 
@@ -102,6 +184,8 @@ const minted = new WeakSet<object>();
 const ALLOWED_TEXTS: ReadonlySet<string> = new Set<string>([
   ...Object.values(ADAPTER_COMMANDS),
   ...Object.values(ECU_REQUESTS),
+  ...Object.values(FREEZE_FRAME_REQUESTS),
+  ...Object.values(MONITOR_TEST_REQUESTS),
 ]);
 
 export class ForbiddenCommandError extends Error {
@@ -121,6 +205,14 @@ export const CommandPolicy = {
   },
   ecu(id: EcuRequestId): AllowedCommand {
     return make(ECU_REQUESTS[id]);
+  },
+  /** Modo 02, quadro 00 (ADR 0013). */
+  freezeFrame(id: FreezeFrameRequestId): AllowedCommand {
+    return make(FREEZE_FRAME_REQUESTS[id]);
+  },
+  /** Modo 06 (ADR 0013). */
+  monitorTest(id: MonitorTestRequestId): AllowedCommand {
+    return make(MONITOR_TEST_REQUESTS[id]);
   },
   /** Confere o texto exato. Usado pela fila antes de cada escrita (defesa em profundidade). */
   isAllowedLine(text: string): boolean {

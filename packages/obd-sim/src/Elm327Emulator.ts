@@ -180,6 +180,10 @@ export class Elm327Emulator {
       else if ((service === 0x03 || service === 0x07 || service === 0x0a) && cmd.length === 2) {
         data = this.dtcs(ecu, service, v.family);
       } else if (service === 0x04 && cmd.length === 2) data = this.clear(ecu);
+      else if (service === 0x02 && cmd.length === 6 && cmd.endsWith('00'))
+        data = this.mode02(ecu, Number.parseInt(cmd.slice(2, 4), 16));
+      else if (service === 0x06 && cmd.length === 4)
+        data = this.mode06(ecu, Number.parseInt(cmd.slice(2), 16));
       if (data) responses.push({ ecu, data });
     }
     if (responses.length === 0) return ['NO DATA'];
@@ -220,40 +224,8 @@ export class Elm327Emulator {
     const raw = ecu.values[pid];
     if (raw === undefined) return null;
     const value = typeof raw === 'function' ? raw(this.elapsed()) : raw;
-    const two = (n: number) => [(n >> 8) & 0xff, n & 0xff];
-    switch (pid) {
-      case 0x04:
-      case 0x11:
-        return [[0x41, pid, Math.round((value * 255) / 100) & 0xff]];
-      case 0x05:
-        return [[0x41, pid, (Math.round(value) + 40) & 0xff]];
-      case 0x0c:
-        return [[0x41, pid, ...two(Math.round(value * 4))]];
-      case 0x0d:
-        return [[0x41, pid, Math.round(value) & 0xff]];
-      case 0x42:
-        return [[0x41, pid, ...two(Math.round(value * 1000))]];
-      // ADR 0010: sensores extras do Ao vivo.
-      case 0x06:
-      case 0x07:
-        return [[0x41, pid, Math.min(Math.max(Math.round((value * 128) / 100 + 128), 0), 255)]];
-      case 0x0b:
-      case 0x33:
-        return [[0x41, pid, Math.round(value) & 0xff]];
-      case 0x0e:
-        return [[0x41, pid, Math.min(Math.max(Math.round((value + 64) * 2), 0), 255)]];
-      case 0x0f:
-        return [[0x41, pid, (Math.round(value) + 40) & 0xff]];
-      case 0x10:
-        return [[0x41, pid, ...two(Math.round(value * 100))]];
-      case 0x21:
-      case 0x31:
-      case 0x4e:
-        // ADR 0009: contadores de 16 bits que param no máximo.
-        return [[0x41, pid, ...two(Math.min(Math.max(Math.round(value), 0), 0xffff))]];
-      default:
-        return null;
-    }
+    const bytes = encodePid(pid, value);
+    return bytes ? [[0x41, pid, ...bytes]] : null;
   }
 
   private dtcs(
@@ -307,6 +279,60 @@ export class Elm327Emulator {
     return ['NO DATA'];
   }
 
+  /** Modo 02, quadro 00 (ADR 0013): foto da falha; some depois do modo 04. */
+  private mode02(ecu: SimEcu, pid: number): number[][] | null {
+    if (ecu.freezeFrame === undefined) return null;
+    const ff = this.cleared.has(ecu.address) ? null : ecu.freezeFrame;
+    if (pid === 0x02) return [[0x42, 0x02, 0x00, ...(ff ? dtcToBytes(ff.dtc) : [0, 0])]];
+    if (pid === 0x00) {
+      const bytes = [0, 0, 0, 0];
+      for (const p of [0x02, ...Object.keys(ff?.values ?? {}).map(Number)]) {
+        const o = p - 1;
+        if (o >= 0 && o < 32) bytes[o >> 3] = (bytes[o >> 3] ?? 0) | (0x80 >> (o & 7));
+      }
+      return [[0x42, 0x00, 0x00, ...bytes]];
+    }
+    const value = ff?.values[pid];
+    if (value === undefined) return null;
+    const bytes = encodePid(pid, value);
+    return bytes ? [[0x42, pid, 0x00, ...bytes]] : null;
+  }
+
+  /** Modo 06 em formato CAN (ADR 0013): mapas de suporte e registros de 9 bytes por teste. */
+  private mode06(ecu: SimEcu, mid: number): number[][] | null {
+    const tests = ecu.monitorTests;
+    if (!tests) return null;
+    const mids = [...new Set(tests.map((t) => t.mid))];
+    if (mid % 0x20 === 0) {
+      const all = [...mids];
+      for (let b = 0x20; b <= 0xe0; b += 0x20) if (mids.some((m) => m > b)) all.push(b);
+      const bytes = [0, 0, 0, 0];
+      for (const m of all) {
+        const o = m - mid - 1;
+        if (o < 0 || o >= 32) continue;
+        bytes[o >> 3] = (bytes[o >> 3] ?? 0) | (0x80 >> (o & 7));
+      }
+      if (mid !== 0 && bytes.every((b) => b === 0)) return null;
+      return [[0x46, mid, ...bytes]];
+    }
+    const mine = tests.filter((t) => t.mid === mid);
+    if (mine.length === 0) return null;
+    const two = (n: number) => [(n >> 8) & 0xff, n & 0xff];
+    return [
+      [
+        0x46,
+        ...mine.flatMap((t) => [
+          t.mid,
+          t.tid,
+          t.uasid,
+          ...two(t.value),
+          ...two(t.min),
+          ...two(t.max),
+        ]),
+      ],
+    ];
+  }
+
   /** Modo 04 (ADR 0011): apaga só o estado desta conexão simulada; o cenário não muda. */
   private clear(ecu: SimEcu): number[][] | null {
     const reply = ecu.clearReply ?? 'POSITIVE';
@@ -350,5 +376,43 @@ export class Elm327Emulator {
       lines.push(join([address, ...pad([0x20 | (seq % 16), ...data.slice(i, i + 7)]).map(hex2)]));
     }
     return lines;
+  }
+}
+
+/** Bytes de dados de um PID do modo 01 (também usados pela foto da falha do modo 02). */
+function encodePid(pid: number, value: number): number[] | null {
+  const two = (n: number) => [(n >> 8) & 0xff, n & 0xff];
+  switch (pid) {
+    case 0x04:
+    case 0x11:
+      return [Math.round((value * 255) / 100) & 0xff];
+    case 0x05:
+      return [(Math.round(value) + 40) & 0xff];
+    case 0x0c:
+      return [...two(Math.round(value * 4))];
+    case 0x0d:
+      return [Math.round(value) & 0xff];
+    case 0x42:
+      return [...two(Math.round(value * 1000))];
+    // ADR 0010: sensores extras do Ao vivo.
+    case 0x06:
+    case 0x07:
+      return [Math.min(Math.max(Math.round((value * 128) / 100 + 128), 0), 255)];
+    case 0x0b:
+    case 0x33:
+      return [Math.round(value) & 0xff];
+    case 0x0e:
+      return [Math.min(Math.max(Math.round((value + 64) * 2), 0), 255)];
+    case 0x0f:
+      return [(Math.round(value) + 40) & 0xff];
+    case 0x10:
+      return [...two(Math.round(value * 100))];
+    case 0x21:
+    case 0x31:
+    case 0x4e:
+      // ADR 0009: contadores de 16 bits que param no máximo.
+      return [...two(Math.min(Math.max(Math.round(value), 0), 0xffff))];
+    default:
+      return null;
   }
 }

@@ -36,6 +36,20 @@ export interface SimEcu {
    * permanentes continuam. 'NEGATIVE_22' = 7F 04 22; 'NO_DATA' = não responde.
    */
   clearReply?: 'POSITIVE' | 'NEGATIVE_22' | 'NO_DATA';
+  /**
+   * Foto da falha (modo 02, quadro 00, ADR 0013). Sem isto, a central não responde ao 02;
+   * `null` = responde "sem foto" (0000). `values` por PID em unidade de engenharia. Some com o 04.
+   */
+  freezeFrame?: { dtc: string; values: Partial<Record<number, number>> } | null;
+  /** Autotestes (modo 06, formato CAN, ADR 0013), em valores brutos. Sem isto, não responde. */
+  monitorTests?: {
+    mid: number;
+    tid: number;
+    uasid: number;
+    value: number;
+    min: number;
+    max: number;
+  }[];
 }
 
 export type SimFault =

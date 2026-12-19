@@ -4,7 +4,9 @@ import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm3
 import { CommandQueue } from '../elm327/queue';
 import { clearTroubleCodes, type ClearOutcome } from '../diagnostic/clear';
 import { probeModules, type ProbeOutcome } from '../diagnostic/probe';
-import { runDiagnostic, type EngineOutcome } from '../diagnostic/engine';
+import { runDiagnostic, type EngineContext, type EngineOutcome } from '../diagnostic/engine';
+import { readFreezeFrame, type FreezeFrameOutcome } from '../diagnostic/freezeFrame';
+import { readMonitorTests, type MonitorTestsOutcome } from '../diagnostic/monitorTests';
 import { readLiveSnapshot, type LiveOutcome, type LiveRoundPlan } from '../diagnostic/live';
 import type {
   AdapterProfile,
@@ -263,6 +265,35 @@ export class ObdSession {
       );
       if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
       else if (!outcome.restored) this.fail('ADAPTER_NOT_RESPONDING');
+      return outcome;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Foto da falha (modo 02, ADR 0013). Null se não estiver pronto ou ocupado. */
+  async readFreezeFrame(token: CancelToken): Promise<FreezeFrameOutcome | null> {
+    return this.exclusive((ctx) => readFreezeFrame(ctx, token));
+  }
+
+  /** Autotestes da central (modo 06, ADR 0013), só com o carro parado. */
+  async readMonitorTests(token: CancelToken): Promise<MonitorTestsOutcome | null> {
+    return this.exclusive((ctx) => readMonitorTests(ctx, token));
+  }
+
+  private async exclusive<T extends { status: string }>(
+    run: (ctx: EngineContext) => Promise<T>,
+  ): Promise<T | null> {
+    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    this.busy = true;
+    try {
+      const outcome = await run({
+        protocol: this.protocol,
+        clock: this.clock,
+        origin: this.transport.origin,
+        ...this.ready,
+      });
+      if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
       return outcome;
     } finally {
       this.busy = false;

@@ -51,6 +51,14 @@ function engine(overrides: Partial<SimEcu> = {}): SimEcu {
 
 const TIMING = { latencyMs: 60, chunkDelayMs: 2, searchingMs: 800 };
 
+/** Autotestes do modo 06 (ADR 0013): catalisador ok, sonda ok, falha de ignição no cilindro 1. */
+const MISFIRE_TESTS = [
+  { mid: 0x01, tid: 0x01, uasid: 0x0a, value: 3600, min: 0, max: 7377 },
+  { mid: 0x21, tid: 0x80, uasid: 0x01, value: 40, min: 0, max: 100 },
+  { mid: 0xa2, tid: 0x0b, uasid: 0x24, value: 42, min: 0, max: 30 },
+  { mid: 0xa3, tid: 0x0b, uasid: 0x24, value: 0, min: 0, max: 30 },
+];
+
 export const SCENARIOS: SimScenario[] = [
   {
     id: 'sem-falhas',
@@ -102,6 +110,22 @@ export const SCENARIOS: SimScenario[] = [
           milOn: true,
           dtcs: { stored: ['P0301'], pending: ['P0171'], permanent: [] },
           values: { ...ENGINE_VALUES, 0x0c: 0, 0x21: 45, 0x04: 0 },
+          // ADR 0013: foto do momento da falha e autotestes (falha de ignição no cilindro 1).
+          freezeFrame: {
+            dtc: 'P0301',
+            values: {
+              0x04: 62,
+              0x05: 88,
+              0x06: 3.1,
+              0x07: 6.3,
+              0x0b: 55,
+              0x0c: 2350,
+              0x0d: 64,
+              0x0f: 31,
+              0x11: 30,
+            },
+          },
+          monitorTests: MISFIRE_TESTS,
         }),
       ],
     },
@@ -109,6 +133,34 @@ export const SCENARIOS: SimScenario[] = [
     expected: {
       connection: 'READY',
       severity: 'ATTENTION',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'catalisador-limite',
+    label: 'Catalisador fora do limite, sem código',
+    description:
+      'Nenhum código guardado, mas o autoteste do catalisador (modo 06) passou do limite da central: aparece antes de acender a luz (ADR 0013).',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({
+          values: { ...ENGINE_VALUES, 0x0c: 0, 0x0d: 0 },
+          freezeFrame: null,
+          monitorTests: [
+            { mid: 0x01, tid: 0x01, uasid: 0x0a, value: 3600, min: 0, max: 7377 },
+            { mid: 0x21, tid: 0x80, uasid: 0x01, value: 112, min: 0, max: 100 },
+            { mid: 0x22, tid: 0x80, uasid: 0x01, value: 40, min: 0, max: 100 },
+          ],
+        }),
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
       completeness: 'COMPLETE',
       execution: 'COMPLETED',
     },

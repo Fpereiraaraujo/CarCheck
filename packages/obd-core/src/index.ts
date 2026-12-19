@@ -24,6 +24,15 @@ export {
   type AssessmentInput,
 } from './diagnostic/assessment';
 export { CLEAR_TIMEOUT_MS, type ClearOutcome } from './diagnostic/clear';
+export { type FreezeFrameOutcome } from './diagnostic/freezeFrame';
+export { MONITOR_TEST_MIDS, type MonitorTestsOutcome } from './diagnostic/monitorTests';
+export {
+  decodeMonitorTests,
+  FREEZE_FRAME_PIDS,
+  type FreezeFramePid,
+  type MonitorTestResult,
+  type TestUnit,
+} from './decoder/mode0206';
 export {
   PROBE_MODULES,
   type ProbeModuleId,
