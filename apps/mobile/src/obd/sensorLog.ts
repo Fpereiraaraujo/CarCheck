@@ -31,6 +31,7 @@ export const LIVE_UNITS: Record<LiveRequest, Unit> = {
   SHORT_FUEL_TRIM_1: 'percent',
   LONG_FUEL_TRIM_1: 'percent',
   BARO_PRESSURE: 'kpa',
+  FUEL_LEVEL: 'percent',
 };
 
 export type SensorWindow = '30S' | '5MIN' | 'SESSION';

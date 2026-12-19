@@ -33,6 +33,8 @@ const ENGINE_VALUES: SimEcu['values'] = {
   0x0e: 10,
   0x0f: 30,
   0x33: 94,
+  // ADR 0014: nível de combustível.
+  0x2f: 62,
 };
 
 /** Central do motor de referência: 850 rpm, 92 °C, parado, 14,1 V. */
@@ -40,8 +42,8 @@ function engine(overrides: Partial<SimEcu> = {}): SimEcu {
   return {
     address: '7E8',
     supportedPids: [
-      0x01, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x11, 0x21, 0x31, 0x33, 0x42,
-      0x4e,
+      0x01, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x11, 0x21, 0x2f, 0x31, 0x33,
+      0x42, 0x4e,
     ],
     values: ENGINE_VALUES,
     dtcs: { stored: [], pending: [], permanent: [] },
@@ -309,6 +311,37 @@ export const SCENARIOS: SimScenario[] = [
     },
   },
   {
+    id: 'combustivel-baixo',
+    label: 'Combustível baixo (12%)',
+    description: 'Tanque com 12% (ADR 0014), para o alerta da central.',
+    adapter: ADAPTER,
+    vehicle: { ...CAN, ecus: [engine({ values: { ...ENGINE_VALUES, 0x2f: 12 } })] },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'superaquecimento',
+    label: 'Temperatura subindo (até 116 °C)',
+    description: 'Líquido de arrefecimento sobe de 95 °C a 116 °C, para o alerta de temperatura.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ values: { ...ENGINE_VALUES, 0x05: (t) => Math.min(116, 95 + t / 1000) } })],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
     id: 'sensores-variaveis',
     label: 'Sensores variando',
     description: 'Temperatura, rotação e tensão mudam com o tempo.',
@@ -330,6 +363,7 @@ export const SCENARIOS: SimScenario[] = [
             0x0e: (t) => 10 + 2 * Math.sin(t / 800),
             0x0f: (t) => Math.min(45, 28 + t / 2000),
             0x33: 94,
+            0x2f: 62,
           },
         }),
       ],

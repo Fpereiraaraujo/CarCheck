@@ -2,7 +2,7 @@ import type { EcuRequestId } from '../model/types';
 
 /**
  * Allowlist de comandos (ADR 0004). Qualquer mudança aqui exige nova ADR, aprovação do
- * Fernando e revisão. Modos 02 (só quadro 00) e 06 (lista fechada) entram pela ADR 0013.
+ * Fernando e revisão. Modos 02 (só quadro 00) e 06 (lista fechada) entram pela ADR 0013; 012F pela 0014.
  * Os modos 08 e 09, serviços UDS/KWP e comandos AT de escrita
  * (ATSH, ATCRA, ATCF, ATCM, ATMA, ATPP, ATWM) simplesmente não têm identificador.
  *
@@ -48,6 +48,8 @@ export const ECU_REQUESTS = {
   SHORT_FUEL_TRIM_1: '0106',
   LONG_FUEL_TRIM_1: '0107',
   BARO_PRESSURE: '0133',
+  // ADR 0014 (aprovada pelo Fernando em 19/12/2026): só leitura, nível de combustível.
+  FUEL_LEVEL: '012F',
   STORED_DTCS: '03',
   PENDING_DTCS: '07',
   PERMANENT_DTCS: '0A',

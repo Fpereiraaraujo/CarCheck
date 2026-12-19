@@ -27,6 +27,7 @@ export type EcuRequestId =
   | 'SHORT_FUEL_TRIM_1'
   | 'LONG_FUEL_TRIM_1'
   | 'BARO_PRESSURE'
+  | 'FUEL_LEVEL'
   | 'STORED_DTCS'
   | 'PENDING_DTCS'
   | 'PERMANENT_DTCS';

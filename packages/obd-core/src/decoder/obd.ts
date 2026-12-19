@@ -111,6 +111,14 @@ export const PID_SPECS = {
   },
   /** 0x33 Pressão barométrica: A (kPa). */
   BARO_PRESSURE: { pid: 0x33, length: 1, unit: 'kpa', kind: 'MEASURED', decode: a },
+  /** 0x2F Nível do tanque (ADR 0014): A × 100 / 255 (%). Como o carro informa, sem calibrar. */
+  FUEL_LEVEL: {
+    pid: 0x2f,
+    length: 1,
+    unit: 'percent',
+    kind: 'MEASURED',
+    decode: (b) => (a(b) * 100) / 255,
+  },
 } as const satisfies Record<string, PidSpec>;
 
 export type PidReading =

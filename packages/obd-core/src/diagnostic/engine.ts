@@ -36,6 +36,8 @@ export const DIAGNOSTIC_PLAN = [
   'ENGINE_LOAD',
   'THROTTLE_POS',
   'CONTROL_MODULE_VOLTAGE',
+  // ADR 0014: nível de combustível (alertas da central).
+  'FUEL_LEVEL',
   'DISTANCE_WITH_MIL',
   'DISTANCE_SINCE_CLEAR',
   'TIME_SINCE_CLEAR',
@@ -68,6 +70,7 @@ export const PID_OF: Record<PidRequest | 'MONITOR_STATUS', number> = {
   SHORT_FUEL_TRIM_1: PID_SPECS.SHORT_FUEL_TRIM_1.pid,
   LONG_FUEL_TRIM_1: PID_SPECS.LONG_FUEL_TRIM_1.pid,
   BARO_PRESSURE: PID_SPECS.BARO_PRESSURE.pid,
+  FUEL_LEVEL: PID_SPECS.FUEL_LEVEL.pid,
 };
 
 export interface EngineContext {

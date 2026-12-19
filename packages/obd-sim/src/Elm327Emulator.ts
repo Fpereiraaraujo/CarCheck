@@ -385,6 +385,7 @@ function encodePid(pid: number, value: number): number[] | null {
   switch (pid) {
     case 0x04:
     case 0x11:
+    case 0x2f:
       return [Math.round((value * 255) / 100) & 0xff];
     case 0x05:
       return [(Math.round(value) + 40) & 0xff];

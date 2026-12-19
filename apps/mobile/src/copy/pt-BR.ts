@@ -149,6 +149,7 @@ export const copy = {
       SHORT_FUEL_TRIM_1: 'Correção curta',
       LONG_FUEL_TRIM_1: 'Correção longa',
       BARO_PRESSURE: 'Pressão atmosférica',
+      FUEL_LEVEL: 'Combustível',
     },
     intro:
       'Use só com o carro parado. A rotação e a velocidade atualizam a cada segundo; as outras leituras, a cada poucos segundos.',
@@ -281,6 +282,8 @@ export const copy = {
         'Ajuste da mistura que a central aprendeu com o tempo. Valores longe de zero por muito tempo podem indicar algo a conferir com um mecânico; o limite varia por carro.',
       BARO_PRESSURE:
         'Pressão do ar em volta do carro, que depende da altitude. Serve de referência para outras leituras da central.',
+      FUEL_LEVEL:
+        'Nível do tanque como a central informa, em porcentagem. A boia oscila em curvas, subidas e logo após abastecer; o valor não é calibrado pelo app.',
     },
   },
 
@@ -988,6 +991,7 @@ export const copy = {
       SHORT_FUEL_TRIM_1: 'Correção de combustível de curto prazo',
       LONG_FUEL_TRIM_1: 'Correção de combustível de longo prazo',
       BARO_PRESSURE: 'Pressão atmosférica',
+      FUEL_LEVEL: 'Nível de combustível',
     },
     conversationTitle: 'Gravação da conversa',
     conversationBody:
@@ -1143,6 +1147,7 @@ export const copy = {
     SHORT_FUEL_TRIM_1: 'Lendo a correção de combustível',
     LONG_FUEL_TRIM_1: 'Lendo a correção de combustível',
     BARO_PRESSURE: 'Lendo a pressão atmosférica',
+    FUEL_LEVEL: 'Lendo o nível de combustível',
   } satisfies Record<EcuRequestId, string>,
 
   /** Gravidade: o que foi encontrado. Nunca diz nada sobre o que deixou de ser lido. */
@@ -1284,6 +1289,7 @@ export const copy = {
       SHORT_FUEL_TRIM_1: 'Correção de combustível de curto prazo',
       LONG_FUEL_TRIM_1: 'Correção de combustível de longo prazo',
       BARO_PRESSURE: 'Pressão atmosférica',
+      FUEL_LEVEL: 'Nível de combustível',
     } as Partial<Record<EcuRequestId, string>>,
     batteryVoltage: 'Tensão da bateria (medida pelo scanner)',
     incompleteTitle: 'O que não foi concluído',

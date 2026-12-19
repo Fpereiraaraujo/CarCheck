@@ -13,6 +13,8 @@ export const LIVE_READINGS = [
   'ENGINE_LOAD',
   'THROTTLE_POS',
   'CONTROL_MODULE_VOLTAGE',
+  // ADR 0014: nível de combustível, para os alertas da central.
+  'FUEL_LEVEL',
 ] as const satisfies readonly PidRequest[];
 
 /**
@@ -48,6 +50,7 @@ export const LIVE_SLOW_READINGS = [
   'THROTTLE_POS',
   'ENGINE_LOAD',
   'CONTROL_MODULE_VOLTAGE',
+  'FUEL_LEVEL',
 ] as const satisfies readonly LiveRequest[];
 
 /**

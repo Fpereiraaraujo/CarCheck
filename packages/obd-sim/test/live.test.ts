@@ -39,7 +39,7 @@ describe('dados ao vivo', () => {
   it('rodada curta: velocidade, rotação e uma leitura lenta em rodízio', async () => {
     const { clock, transport, session } = await ready('sem-falhas');
     const seen: string[][] = [];
-    for (let slow = 0; slow < 5; slow++) {
+    for (let slow = 0; slow < 6; slow++) {
       const before = transport.writtenLines.length;
       const out = await clock.drive(session.readLive(new CancelToken(), { slow }));
       expect(out?.stop).toBeNull();
@@ -49,7 +49,7 @@ describe('dados ao vivo', () => {
       seen.push(sent);
     }
     // Volta ao começo depois da última leitura lenta suportada.
-    expect(seen[4]).toEqual(seen[0]);
+    expect(seen[5]).toEqual(seen[0]);
     expect(new Set(seen.map((s) => s[2])).size).toBeGreaterThan(1);
     assertAllWritesAllowed(transport.writtenLines);
   });
