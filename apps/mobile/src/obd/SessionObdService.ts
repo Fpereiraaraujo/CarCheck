@@ -16,6 +16,7 @@ import {
   type ProbeOutcome,
   type FreezeFrameOutcome,
   type MonitorTestsOutcome,
+  type TripSampleOutcome,
   type VoltageOutcome,
 } from '@carcheck/obd-core';
 
@@ -227,6 +228,10 @@ export class SessionObdService implements ObdService {
 
   readMonitorTests(): Promise<MonitorTestsOutcome | null> {
     return this.exclusiveRead((token) => this.session.readMonitorTests(token));
+  }
+
+  readTripSample(): Promise<TripSampleOutcome | null> {
+    return this.exclusiveRead((token) => this.session.readTripSample(token));
   }
 
   /** Leitura avulsa: para o Ao vivo, espera a rodada terminar e confere a conexão no fim. */

@@ -321,6 +321,7 @@ export const copy = {
       expenses: { title: 'Gastos', subtitle: 'Combustível, peças e serviços' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
       battery: { title: 'Bateria e partida', subtitle: 'Mede a bateria, a partida e a carga' },
+      fuel: { title: 'Medir consumo', subtitle: 'Quantos km por litro numa viagem (estimado)' },
       vehicle: { title: 'Dados do carro', subtitle: 'Modelo, ano, motor e quilometragem' },
       recordings: { title: 'Sessões gravadas', subtitle: 'Leituras do Ao vivo, com exportação' },
       help: { title: 'Ajuda e ajustes', subtitle: 'Tema, testar o scanner e dúvidas' },
@@ -481,6 +482,47 @@ export const copy = {
       if (m >= 0xa2 && m <= 0xa8) return `Falha de ignição, cilindro ${m - 0xa1}`;
       return `Teste ${Number.isFinite(m) ? m.toString(16).toUpperCase() : String(mid)}`;
     },
+  },
+  trip: {
+    title: 'Medir consumo',
+    intro:
+      'O app lê a central durante a viagem e calcula quantos km o carro fez por litro. Enquanto mede, a tela não mostra números: o resultado aparece quando você encerrar.',
+    estimate:
+      'É uma estimativa (pode errar uns 15%). Para conferir, compare com uma medição de tanque cheio.',
+    setup: 'Prenda o celular no suporte antes de sair. Não mexa no celular dirigindo.',
+    fuelLabel: 'O que está no tanque',
+    fuels: { GASOLINE: 'Gasolina', ETHANOL: 'Etanol' },
+    diesel: 'Carro a diesel: o app ainda não estima consumo de diesel.',
+    noDisplacement:
+      'Este carro não informa o fluxo de ar. Para estimar, cadastre a motorização (ex.: 1.6) em Dados do carro.',
+    noCar: 'Cadastre o carro na Garagem para guardar as medições.',
+    start: 'Começar a medir',
+    notConnected: 'Conecte o scanner para medir.',
+    measuring: 'Medindo',
+    measuringBody: 'Dirija normalmente. O resultado aparece quando você encerrar a viagem.',
+    waiting: 'Esperando a primeira leitura…',
+    stop: 'Encerrar viagem',
+    resultTitle: 'Resultado da viagem',
+    kmPerL: 'km/l',
+    distance: 'Distância',
+    fuelUsed: 'Combustível',
+    duration: 'Tempo medido',
+    km: (v: number) => `${Number(v).toFixed(1).replace('.', ',')} km`,
+    liters: (v: number) => `${Number(v).toFixed(2).replace('.', ',')} L`,
+    minutes: (v: number) => `${Math.max(1, Math.round(Number(v)))} min`,
+    tooShort: 'Viagem curta demais para calcular km/l. Meça pelo menos 1 km.',
+    noData: 'Não deu para medir: a central não mandou as leituras necessárias.',
+    methodMaf: 'Calculado pelo fluxo de ar (MAF) da central.',
+    methodMap: 'Estimado pela pressão e temperatura de admissão e pela cilindrada.',
+    ends: {
+      STOPPED: null,
+      DISCONNECTED: 'A conexão com o scanner caiu: o resultado vai até esse ponto.',
+      UNAVAILABLE: 'O scanner parou de responder: o resultado vai até esse ponto.',
+    },
+    again: 'Medir outra viagem',
+    historyTitle: 'Viagens medidas',
+    historyItem: (date: string, km: string, kmPerL: string) => `${date} · ${km} · ${kmPerL}`,
+    simulated: 'simulado',
   },
   hud: {
     open: 'Modo HUD (para-brisa)',
@@ -1145,6 +1187,7 @@ export const copy = {
       history: { title: 'Histórico', subtitle: 'Veja as verificações anteriores' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
       battery: { title: 'Bateria e partida', subtitle: 'Mede a bateria, a partida e a carga' },
+      fuel: { title: 'Medir consumo', subtitle: 'Quantos km por litro numa viagem (estimado)' },
     },
   },
 

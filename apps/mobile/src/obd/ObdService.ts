@@ -11,6 +11,7 @@ import type {
   ProbeOutcome,
   FreezeFrameOutcome,
   MonitorTestsOutcome,
+  TripSampleOutcome,
   Trace,
   VoltageOutcome,
 } from '@carcheck/obd-core';
@@ -99,6 +100,8 @@ export interface ObdService {
   readFreezeFrame(): Promise<FreezeFrameOutcome | null>;
   /** Testes da central (modo 06, ADR 0013), só com o carro parado. */
   readMonitorTests(): Promise<MonitorTestsOutcome | null>;
+  /** Uma rodada de leituras do consumo, com o carro andando (ADR 0014). */
+  readTripSample(): Promise<TripSampleOutcome | null>;
   /** Volta o estado de apagar para IDLE (ao sair da tela). */
   resetClear(): void;
   cancel(): void;

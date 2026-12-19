@@ -25,6 +25,7 @@ import {
 } from '@/expenses/expenses';
 import { forgetCarLayout } from '@/features/live/liveLayout';
 import { forgetCarAlertRules } from '@/obd/alertRules';
+import { forgetCarTrips } from '@/trip/tripRecorder';
 import { carStatus, forgetCar, useMaintenance } from '@/maintenance/maintenance';
 import { forgetCarRecordings } from '@/obd/liveRecording';
 import { refreshRemindersNow } from '@/maintenance/reminders';
@@ -98,6 +99,7 @@ function removeActiveCar() {
     forgetCarExpenses(id);
     forgetCarLayout(id);
     forgetCarAlertRules(id);
+    forgetCarTrips(id);
     forgetCarRecordings(id);
   }
   refreshRemindersNow();
