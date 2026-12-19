@@ -19,7 +19,7 @@ const snap = (readings: LiveSnapshot['readings']): LiveSnapshot => ({ at: 1, rea
 describe('alertas do Ao vivo', () => {
   it('superaquecimento é grave; quente é atenção', () => {
     expect(liveAlerts(snap({ COOLANT_TEMP: okR(115) }))).toEqual([
-      { id: 'OVERHEAT', tone: 'serious', value: 115 },
+      { kind: 'OVERHEAT', id: 'OVERHEAT', tone: 'serious', value: 115 },
     ]);
     expect(liveAlerts(snap({ COOLANT_TEMP: okR(107) }))[0]?.id).toBe('HOT');
     expect(liveAlerts(snap({ COOLANT_TEMP: okR(92) }))).toEqual([]);

@@ -17,6 +17,7 @@ import {
 import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing, type StatusTone } from '@/design-system/tokens';
+import { AlertRuleCard } from '@/features/live/AlertRuleCard';
 import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
 import { shownLiveSensors } from '@/obd/liveSupport';
@@ -335,6 +336,8 @@ export function SensorDetailScreen() {
           {copy.sensor.compareNote}
         </AppText>
       ) : null}
+
+      <AlertRuleCard key={id} sensor={id} />
 
       <Card testID="sensor-meaning">
         <AppText variant="bodyStrong">{copy.sensor.meaningTitle}</AppText>

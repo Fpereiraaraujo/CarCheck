@@ -398,6 +398,31 @@ export const copy = {
   },
 
   liveAlerts: {
+    custom: {
+      above: (name: string, value: string, limit: string) =>
+        `${name} acima do seu limite: ${value} (limite ${limit})`,
+      below: (name: string, value: string, limit: string) =>
+        `${name} abaixo do seu limite: ${value} (limite ${limit})`,
+      body: 'Aviso que você configurou para este carro. Pare em local seguro antes de olhar o celular.',
+    },
+    rules: {
+      title: 'Avisar quando',
+      intro:
+        'Escolha um limite e o Ao vivo avisa (com vibração) quando a leitura passar dele. Vale só para este carro.',
+      above: 'Acima de',
+      below: 'Abaixo de',
+      hint: (unit: string) => `Em ${unit}. Deixe vazio para não avisar.`,
+      save: 'Salvar aviso',
+      remove: 'Tirar aviso',
+      saved: 'Aviso salvo.',
+      removed: 'Aviso removido.',
+      invalid: 'Digite só números, como 100 ou 13,5.',
+      inverted: '"Acima de" precisa ser maior que "Abaixo de".',
+      empty: 'Preencha pelo menos um dos limites.',
+      active: (text: string) => `Ativo: ${text}`,
+      activeAbove: (v: string) => `acima de ${v}`,
+      activeBelow: (v: string) => `abaixo de ${v}`,
+    },
     OVERHEAT: {
       title: (v: number) => `Motor superaquecendo: ${Math.round(Number(v))} °C`,
       body: 'Pare em local seguro e desligue o motor. Não abra o reservatório de água quente: espere esfriar.',

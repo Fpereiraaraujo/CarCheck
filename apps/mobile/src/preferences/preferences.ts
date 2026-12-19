@@ -24,6 +24,7 @@ export type PreferenceKey =
   | 'purchase.draft'
   | 'dashboard.lights'
   | 'live.layout'
+  | 'live.alerts'
   | 'live.recordings'
   | 'dtc.clears'
   | 'battery.tests';

@@ -19,7 +19,9 @@ import {
 import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName, type StatusTone } from '@/design-system/tokens';
-import { liveAlerts } from '@/obd/liveAlerts';
+import { useAlertRules } from '@/obd/alertRules';
+import { liveAlerts, type LiveAlert } from '@/obd/liveAlerts';
+import { LIVE_UNITS } from '@/obd/sensorLog';
 import { useObd } from '@/obd/ObdProvider';
 import { isLiveExtra, shownLiveSensors } from '@/obd/liveSupport';
 import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
@@ -175,6 +177,22 @@ function MetricCard({
  * modos. Só com o carro parado; a leitura começa ao abrir a aba e para ao sair dela.
  * Valor ausente nunca vira zero; valor antigo aparece apagado e marcado.
  */
+function alertTitle(a: LiveAlert): string {
+  if (a.kind === 'ABOVE' || a.kind === 'BELOW') {
+    const unit = LIVE_UNITS[a.sensor];
+    const fmt = (v: number) => `${formatNumber(v, unit)} ${unitLabel(unit)}`.trim();
+    const make = a.kind === 'ABOVE' ? copy.liveAlerts.custom.above : copy.liveAlerts.custom.below;
+    return make(copy.live.tiles[a.sensor], fmt(a.value), fmt(a.limit));
+  }
+  return copy.liveAlerts[a.kind].title(a.value);
+}
+
+function alertBody(a: LiveAlert): string {
+  return a.kind === 'ABOVE' || a.kind === 'BELOW'
+    ? copy.liveAlerts.custom.body
+    : copy.liveAlerts[a.kind].body;
+}
+
 export function LiveScreen() {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
@@ -212,7 +230,8 @@ export function LiveScreen() {
   }
 
   // Alertas só com leitura atual (não com a tela congelada depois de parar).
-  const alerts = liveAlerts(current);
+  const alertRules = useAlertRules(layoutKey);
+  const alerts = liveAlerts(current, alertRules);
   const alertKey = alerts.map((a) => a.id).join(',');
   useEffect(() => {
     // Vibra quando um alerta novo aparece (sem som: ninguém precisa pegar o celular).
@@ -339,9 +358,9 @@ export function LiveScreen() {
             ]}
           >
             <AppText variant="subtitle" accessibilityRole="alert">
-              {copy.liveAlerts[a.id].title(a.value)}
+              {alertTitle(a)}
             </AppText>
-            <AppText>{copy.liveAlerts[a.id].body}</AppText>
+            <AppText>{alertBody(a)}</AppText>
           </Card>
         ))}
         {live.status === 'PAUSED_NO_SPEED' ? (
