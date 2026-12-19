@@ -9,12 +9,22 @@ import { formatDateTime } from '@/design-system/format';
 import { radius, spacing, touch } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import type { HistoryEntry } from '@/history/HistoryStore';
+import { useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
+import { useGarage, vehicleName } from '@/vehicle/vehicle';
 
 import { assessmentBadges } from '../result/assessmentView';
 import { useGoBack } from '../shared/navigation';
 
-function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => void }) {
+function HistoryItem({
+  entry,
+  carName,
+  onPress,
+}: {
+  entry: HistoryEntry;
+  carName: string | null;
+  onPress: () => void;
+}) {
   const { colors } = useTheme();
   const styles = useStyles();
   const { result } = entry;
@@ -29,6 +39,11 @@ function HistoryItem({ entry, onPress }: { entry: HistoryEntry; onPress: () => v
     >
       <View style={styles.itemBody}>
         <AppText variant="bodyStrong">{when}</AppText>
+        {carName ? (
+          <AppText variant="caption" color={colors.accent} testID="history-car">
+            {carName}
+          </AppText>
+        ) : null}
         <View style={styles.badges}>
           {result.origin !== 'REAL' ? (
             <StatusBadge tone="simulated" label={copy.history.simulated} />
@@ -59,6 +74,13 @@ export function HistoryScreen() {
   const goBack = useGoBack();
   const router = useRouter();
   const { entries, loaded, clear } = useHistory();
+  const checkCars = useCheckCars();
+  const garage = useGarage();
+  // Todas as verificações, de todos os carros, com o nome do carro quando ele é conhecido.
+  const carName = (id: string) => {
+    const car = garage.cars.find((c) => c.id === checkCars[id]);
+    return car ? vehicleName(car) : null;
+  };
   return (
     <Screen title={copy.history.title} onBack={goBack} testID="history-screen">
       <AppText color={colors.textSecondary}>{copy.history.intro}</AppText>
@@ -74,6 +96,7 @@ export function HistoryScreen() {
             <HistoryItem
               key={entry.id}
               entry={entry}
+              carName={garage.cars.length > 1 ? carName(entry.id) : null}
               onPress={() => router.push({ pathname: '/historico/[id]', params: { id: entry.id } })}
             />
           ))}

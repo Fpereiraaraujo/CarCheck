@@ -9,6 +9,9 @@ import {
 } from 'react';
 
 import { useObd } from '@/obd/ObdProvider';
+import { getGarage } from '@/vehicle/vehicle';
+
+import { recordCheckCar } from './checkCars';
 
 import { MemoryHistoryStore, type HistoryEntry, type HistoryStore } from './HistoryStore';
 import { createSqliteHistoryStore } from './sqliteHistoryStore';
@@ -95,7 +98,10 @@ export function HistoryProvider({
   const { state } = useObd();
   const result = state.lastResult;
   useEffect(() => {
-    if (result) void repository.save(result);
+    if (!result) return;
+    // O carro em uso quando a verificação terminou (Diagnóstico e Início mostram por carro).
+    recordCheckCar(result.id, getGarage().activeId);
+    void repository.save(result);
   }, [result, repository]);
   return <HistoryContext.Provider value={repository}>{children}</HistoryContext.Provider>;
 }

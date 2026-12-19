@@ -16,5 +16,6 @@
 | [0012](0012-descoberta-de-modulos-kia.md)         | Descoberta de airbag, ABS e câmbio, só leitura        | Proposta                  |
 | [0013](0013-foto-da-falha-e-testes-da-central.md) | Foto da falha (02) e testes da central (06)           | Proposta                  |
 | [0014](0014-nivel-de-combustivel.md)              | Nível de combustível (0x2F) para a central de alertas | Aprovada, aguarda revisão |
+| [0015](0015-catalogo-de-veiculos.md)              | Catálogo de veículos e cadastro em passos             | Aceita                    |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

@@ -10,6 +10,7 @@ import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import type { Car } from '@/vehicle/vehicle';
 
 import { vehicleDetails } from '../vehicle/vehicleText';
+import { BrandMark } from '../vehicleSetup/BrandMark';
 
 /**
  * Estado da última verificação em uma etiqueta curta. Leitura incompleta vem antes de "sem
@@ -47,7 +48,9 @@ export function VehicleHero({
   const h = copy.vehicleHero;
   const name = car ? [car.make, car.model].filter(Boolean).join(' ') : null;
   const details = car
-    ? [car.year ? String(car.year) : '', vehicleDetails(car)].filter(Boolean).join(' · ')
+    ? [car.year ? String(car.year) : '', car.version ?? '', vehicleDetails(car)]
+        .filter(Boolean)
+        .join(' · ')
     : h.emptyHint;
   const pill = lastCheckPill(lastResult);
   return (
@@ -59,6 +62,7 @@ export function VehicleHero({
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.head}>
+        {car ? <BrandMark name={car.make || car.model} size={40} /> : null}
         <View style={styles.flex}>
           <AppText variant="label" color={colors.textSecondary} style={styles.upper}>
             {h.label}

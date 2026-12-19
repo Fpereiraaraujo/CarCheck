@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { catalogStats } from '@/catalog/catalog';
+import { useCatalog } from '@/catalog/store';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
 import { APPEARANCES, setAppearance, useAppearance } from '@/preferences/appearance';
@@ -93,6 +95,7 @@ export function HelpScreen() {
           onPress={() => router.push('/dev-cenarios')}
         />
       ) : null}
+      <CatalogCard />
     </Screen>
   );
 }
@@ -102,3 +105,34 @@ const useStyles = makeStyles(() => ({
   flex: { flex: 1 },
   term: { gap: spacing.xs, paddingTop: spacing.sm },
 }));
+
+/** Qual catálogo de veículos está no celular, de onde veio e de quando. */
+function CatalogCard() {
+  const { colors } = useTheme();
+  const pack = useCatalog();
+  const c = copy.catalogInfo;
+  const stats = catalogStats(pack);
+  const source = pack.sources[0];
+  return (
+    <Card testID="help-catalog">
+      <AppText variant="subtitle" accessibilityRole="header">
+        {c.title}
+      </AppText>
+      {stats.makes === 0 ? (
+        <AppText color={colors.textSecondary}>{c.none}</AppText>
+      ) : (
+        <>
+          <AppText>{c.summary(stats.makes, stats.models, stats.versions)}</AppText>
+          {source ? (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {copy.vehicleSetup.sourceLine(source.name, source.retrievedAt)}
+            </AppText>
+          ) : null}
+          <AppText variant="caption" color={colors.textSecondary}>
+            {c.version(pack.version)}
+          </AppText>
+        </>
+      )}
+    </Card>
+  );
+}

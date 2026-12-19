@@ -16,6 +16,18 @@ export interface Vehicle {
   engine: string;
   transmission: Transmission | null;
   fuel: Fuel | null;
+  /** Versão como o catálogo (ou a pessoa) escreve. Ausente quando não informada. */
+  version?: string;
+  /** De onde veio a escolha, quando veio do catálogo (ADR 0015). Ausente no cadastro manual. */
+  catalog?: CatalogRef;
+}
+
+/** Aponta para o item do catálogo escolhido, para reabrir a escolha ao editar. */
+export interface CatalogRef {
+  packId: string;
+  makeId: string;
+  modelId: string;
+  versionId: string;
 }
 
 export const TRANSMISSIONS: readonly Transmission[] = ['MANUAL', 'AUTOMATIC', 'CVT'];
@@ -23,7 +35,19 @@ export const FUELS: readonly Fuel[] = ['FLEX', 'GASOLINE', 'ETHANOL', 'DIESEL'];
 export const MIN_YEAR = 1996;
 const MAX_TEXT = 40;
 
-const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_TEXT) : '');
+const clean = (v: unknown, max = MAX_TEXT) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+function parseCatalogRef(v: unknown): CatalogRef | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const r = v as Record<string, unknown>;
+  const ref = {
+    packId: clean(r.packId, 80),
+    makeId: clean(r.makeId, 80),
+    modelId: clean(r.modelId, 80),
+    versionId: clean(r.versionId, 80),
+  };
+  return ref.packId && ref.makeId && ref.modelId && ref.versionId ? ref : null;
+}
 
 /** Lê o que veio do armazenamento sem confiar nele: campo estranho vira vazio. */
 export function parseVehicle(
@@ -43,6 +67,10 @@ export function parseVehicle(
         : null,
       fuel: FUELS.includes(raw.fuel as Fuel) ? (raw.fuel as Fuel) : null,
     };
+    const version = clean(raw.version, 60);
+    if (version) vehicle.version = version;
+    const catalog = parseCatalogRef(raw.catalog);
+    if (catalog) vehicle.catalog = catalog;
     return vehicle.make || vehicle.model ? vehicle : null;
   } catch {
     return null;
@@ -56,7 +84,7 @@ export function validYear(value: unknown, nowYear = new Date().getFullYear()): n
     : null;
 }
 
-/** "Kia Cerato 2011". */
+/** "Kia Cerato 2011" (a versão aparece nos detalhes, não no nome). */
 export function vehicleName(v: Vehicle): string {
   return [v.make, v.model, v.year ?? ''].filter(Boolean).join(' ');
 }
@@ -166,7 +194,23 @@ export function saveVehicle(v: Vehicle): void {
     addCar(v);
     return;
   }
-  writeGarage({ ...g, cars: g.cars.map((c) => (c.id === active.id ? { ...c, ...v } : c)) });
+  writeGarage({ ...g, cars: g.cars.map((c) => (c.id === active.id ? replaceData(c, v) : c)) });
+}
+
+/**
+ * Troca os dados do carro mantendo id e quilometragem. Versão e vínculo com o catálogo saem
+ * se o novo cadastro não os tiver (editar à mão um carro do catálogo não deixa vínculo velho).
+ */
+function replaceData(car: Car, v: Vehicle): Car {
+  const { id, odometerKm, odometerAt } = car;
+  return { ...v, id, odometerKm, odometerAt };
+}
+
+/** Atualiza os dados de um carro específico da garagem (não muda qual está ativo). */
+export function updateCar(id: string, v: Vehicle): void {
+  const g = currentGarage();
+  if (!g.cars.some((c) => c.id === id)) return;
+  writeGarage({ ...g, cars: g.cars.map((c) => (c.id === id ? replaceData(c, v) : c)) });
 }
 
 /** Cadastra outro carro e o torna ativo. Devolve null se a garagem estiver cheia. */
@@ -187,15 +231,16 @@ export function setActiveCar(id: string): void {
 }
 
 /**
- * Remove o carro ativo; o próximo da lista passa a ser o ativo. Devolve o id removido para
+ * Remove um carro (o ativo, se não disser qual); se era o ativo, o próximo passa a ser. Devolve o id removido para
  * quem chamou apagar a manutenção e os gastos dele.
  */
-export function removeVehicle(): string | null {
+export function removeVehicle(carId?: string): string | null {
   const g = currentGarage();
-  const removed = g.activeId;
-  if (!removed) return null;
+  const removed = carId ?? g.activeId;
+  if (!removed || !g.cars.some((c) => c.id === removed)) return null;
   const cars = g.cars.filter((c) => c.id !== removed);
-  writeGarage({ cars, activeId: cars[0]?.id ?? null });
+  const activeId = removed === g.activeId ? (cars[0]?.id ?? null) : g.activeId;
+  writeGarage({ cars, activeId });
   return removed;
 }
 

@@ -1,5 +1,6 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
+import { setBundledCatalogForTests } from '@/catalog/store';
 import { copy } from '@/copy/pt-BR';
 import { formatDate } from '@/design-system/format';
 import { getExpensesForTests } from '@/expenses/expenses';
@@ -23,11 +24,13 @@ async function pressBack() {
 }
 
 describe('garagem, manutenção e gastos (fluxo)', () => {
-  beforeEach(() =>
+  beforeEach(() => {
+    // Sem catálogo: o cadastro de outro carro vai direto ao manual.
+    setBundledCatalogForTests({ schema: 1, id: 'empty', version: 0, sources: [], makes: [] });
     setPreferencesForTests(
       new MemoryPreferences({ 'onboarding.done': '1', vehicle: JSON.stringify(cerato) }),
-    ),
-  );
+    );
+  });
 
   it('km do painel → registra troca de óleo com valor → aparece em manutenção e em gastos', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/meu-carro' });
@@ -140,12 +143,15 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
   });
 
   it('dois carros: cada um com seus dados; remover leva manutenção e gastos dele', async () => {
-    await renderRouter(APP_DIR, { initialUrl: '/meu-carro' });
-    await fireEvent.press(screen.getByTestId('garage-add'));
-    expect(screen.getByText(g.addTitle)).toBeTruthy();
+    const router = await renderRouter(APP_DIR, { initialUrl: '/meu-carro' });
+    await fireEvent.press(screen.getByTestId('car-switch-add'));
+    expect(router.getPathname()).toBe('/veiculo/novo');
+    // Sem catálogo instalado: vai direto ao cadastro manual.
+    expect(screen.getByTestId('setup-empty-catalog')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('vehicle-make'), 'Fiat');
     await fireEvent.changeText(screen.getByTestId('vehicle-model'), 'Argo');
     await fireEvent.press(screen.getByTestId('vehicle-save'));
+    expect(router.getPathname()).toBe('/meu-carro');
     expect(screen.getByRole('header', { name: 'Fiat Argo' })).toBeTruthy();
     expect(getGarage().cars).toHaveLength(2);
 
@@ -161,18 +167,18 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     expect(getMaintenance().cars[argoId]?.last.BATTERY).toBeTruthy();
 
     // Troca para o Cerato: os dados do Argo não aparecem nele.
-    await fireEvent.press(screen.getByTestId(`garage-car-${getGarage().cars[0]!.id}`));
+    await fireEvent.press(screen.getByTestId(`car-switch-${getGarage().cars[0]!.id}`));
     expect(screen.getByRole('header', { name: 'Kia Cerato 2011' })).toBeTruthy();
     expect(screen.getByTestId('garage-expenses-month')).toHaveTextContent(
       g.expensesMonth('R$ 0,00'),
     );
 
-    await fireEvent.press(screen.getByTestId(`garage-car-${argoId}`));
+    await fireEvent.press(screen.getByTestId(`car-switch-${argoId}`));
     await fireEvent.press(screen.getByTestId('vehicle-remove'));
     await fireEvent.press(screen.getByTestId('confirm-yes'));
     expect(getGarage().cars.map((c) => c.model)).toEqual(['Cerato']);
     expect(getMaintenance().cars[argoId]).toBeUndefined();
     expect(getExpensesForTests().some((x) => x.carId === argoId)).toBe(false);
-    expect(screen.queryByTestId('garage-car')).toBeNull();
+    expect(screen.queryByTestId(`car-switch-${argoId}`)).toBeNull();
   });
 });

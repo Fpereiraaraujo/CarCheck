@@ -110,6 +110,10 @@ O `typecheck` do app primeiro regenera os tipos de rota do Expo Router (`expo cu
 | `eslint`, `eslint-config-expo`                                                     | ~9.39 / ~58.0.4         | raiz (dev)   | Lint padrão do Expo. ESLint fixado no 9 porque os plugins do `eslint-config-expo` ainda declaram suporte ao 9                                                                                                                                                               |
 | `prettier`                                                                         | ~3.10.3                 | raiz (dev)   | Formatação                                                                                                                                                                                                                                                                  |
 
+### Ferramenta fora do app: catálogo de veículos
+
+`apps/mobile/scripts/catalog/pbe_extract.py` usa **pdfplumber** (Python, MIT) para ler as tabelas do Inmetro e gerar o catálogo embutido (ADR 0015). Roda só no computador de quem atualiza o catálogo; não entra no app nem no `npm install`.
+
 ## Regras do projeto
 
 Leia [`CLAUDE.md`](CLAUDE.md). Em resumo: somente leitura na ECU, nada de segredos no repositório, nenhum marco avança sem autorização.

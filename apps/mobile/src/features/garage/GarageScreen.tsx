@@ -7,11 +7,13 @@ import { formatShortWhen, formatThousands, nowMs } from '@/design-system/format'
 import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
+import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useVehicle } from '@/vehicle/vehicle';
 
 import { lastCheckPill, VehicleHero } from './VehicleHero';
+import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
 
 /** Garagem (guia visual de 17/12): o carro, a visão rápida e tudo o que se faz com ele. */
 export function GarageScreen() {
@@ -19,7 +21,9 @@ export function GarageScreen() {
   const styles = useStyles();
   const router = useRouter();
   const vehicle = useVehicle();
-  const { entries } = useHistory();
+  const { entries: allEntries } = useHistory();
+  const checkCars = useCheckCars();
+  const entries = entriesForCar(allEntries, vehicle?.id ?? null, checkCars);
   const { state } = useObd();
   const lastResult = entries[0]?.result ?? null;
   const g = copy.garageHub;
@@ -36,7 +40,11 @@ export function GarageScreen() {
         />
       </Appear>
 
-      <Appear index={1} style={styles.section}>
+      <Appear index={1}>
+        <CarSwitcher />
+      </Appear>
+
+      <Appear index={2} style={styles.section}>
         <AppText variant="subtitle" accessibilityRole="header">
           {g.overview}
         </AppText>
@@ -66,7 +74,7 @@ export function GarageScreen() {
         ) : null}
       </Appear>
 
-      <Appear index={2} style={styles.section}>
+      <Appear index={3} style={styles.section}>
         <AppText variant="subtitle" accessibilityRole="header">
           {g.manage}
         </AppText>
@@ -127,12 +135,14 @@ export function GarageScreen() {
           testID="garage-help"
         />
       </Appear>
-      <Button
-        label={copy.garage.addAnother}
-        variant="secondary"
-        icon="add"
-        onPress={() => router.push('/meu-carro')}
-      />
+      {!vehicle ? (
+        <Button
+          label={copy.vehicle.add}
+          icon="add"
+          onPress={() => router.push('/veiculo/novo')}
+          testID="garage-add-first"
+        />
+      ) : null}
     </Screen>
   );
 }
