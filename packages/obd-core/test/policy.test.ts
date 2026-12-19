@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { CommandPolicy, CommandQueue, ForbiddenCommandError, type AllowedCommand } from '../src';
 import * as CoreIndex from '../src';
-import { mintServiceCommand } from '../src/policy/commands';
+import {
+  mintModuleServiceCommand,
+  mintProbeCommand,
+  mintServiceCommand,
+} from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
 
 const hex2 = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
@@ -126,6 +130,26 @@ describe('CommandPolicy (ADR 0004)', () => {
       expect(CommandPolicy.isAllowedLine(text)).toBe(false);
     }
     expect(Object.keys(CoreIndex)).not.toContain('mintProbeCommand');
+  });
+
+  it('ADR 0013: fábricas dos modos 02 e 06 dão comandos da allowlist', () => {
+    expect(CommandPolicy.freezeFrame('ENGINE_RPM').text).toBe('020C00');
+    expect(CommandPolicy.monitorTest('MID_A2').text).toBe('06A2');
+    expect(() => CommandPolicy.assertSendable(CommandPolicy.monitorTest('MID_21'))).not.toThrow();
+  });
+
+  it('ADR 0012/0018: comandos de módulo só passam como o objeto criado, nunca uma cópia', () => {
+    for (const real of [
+      mintProbeCommand('HEADER_SRS_K'),
+      mintProbeCommand('PROTOCOL_KWP_FAST'),
+      mintModuleServiceCommand('CLEAR_DTC_KWP'),
+      mintModuleServiceCommand('CLEAR_DTC_UDS'),
+    ]) {
+      expect(() => CommandPolicy.assertSendable(real)).not.toThrow();
+      expect(() => CommandPolicy.assertSendable({ ...real } as AllowedCommand)).toThrow(
+        ForbiddenCommandError,
+      );
+    }
   });
 
   it('ADR 0018: apagar de módulos fica fora da allowlist e sem fábrica pública', () => {

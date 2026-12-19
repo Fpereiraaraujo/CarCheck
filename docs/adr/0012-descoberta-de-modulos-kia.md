@@ -1,6 +1,6 @@
 # ADR 0012 — Descoberta de airbag, ABS e câmbio (Kia/Hyundai), só leitura
 
-**Status:** Proposta (18/12/2026). Pedido do Fernando: "libera apagar qualquer luz". Implementada só a descoberta, na tela "Testar o scanner", para o teste no Cerato. Precisa da revisão independente antes do merge (ADR 0004). Ler e apagar esses módulos de forma completa vem numa ADR seguinte, com base no que o Cerato responder.
+**Status:** Aprovada (pedido do Fernando em 18/12/2026, "libera apagar qualquer luz"; teste no carro autorizado em 19/12/2026). Antes: proposta (18/12/2026). Pedido do Fernando: "libera apagar qualquer luz". Implementada só a descoberta, na tela "Testar o scanner", para o teste no Cerato. Precisa da revisão independente antes do merge (ADR 0004). Ler e apagar esses módulos de forma completa vem numa ADR seguinte, com base no que o Cerato responder.
 
 ## Contexto
 
@@ -26,3 +26,7 @@ Com a gravação do Cerato: confirmar endereços e protocolo, decodificar os có
 
 - Testes: política (comandos fora da allowlist de leitura), simulador (cenário `modulos-kia`: airbag em KWP com B0001, ABS em UDS, câmbio mudo) e serviço do app.
 - Os demais testes continuam exigindo que toda outra escrita seja da allowlist de leitura.
+
+## Adendo (19/12/2026): linha K
+
+No Cerato 2011 o câmbio respondeu no CAN, mas airbag e ABS não. Segunda etapa, também só leitura e só pela tela "Testar o scanner": `ATSP5` (ISO 14230, inicialização rápida), cabeçalho `ATSH8158F1` (airbag) e `ATSH8128F1` (ABS), `ATFI`, e leitura KWP `18 00 FF 00` e `18 02 FF 00`. No fim, sempre `ATSP0`, filtro e cabeçalho padrão, e `0100` para confirmar que a central do motor responde de novo; se não responder, a sessão pede reconexão.

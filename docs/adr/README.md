@@ -13,11 +13,12 @@
 | [0009](0009-leituras-do-laudo-de-compra.md)       | Três leituras novas do modo 01 para o laudo de compra | Aprovada, aguarda revisão |
 | [0010](0010-sensores-extras-ao-vivo.md)           | Sensores extras do modo 01 para o Ao vivo             | Aprovada, aguarda revisão |
 | [0011](0011-apagar-codigos-do-motor.md)           | Apagar os códigos do motor (modo 04) com proteções    | Aprovada, aguarda revisão |
-| [0012](0012-descoberta-de-modulos-kia.md)         | Descoberta de airbag, ABS e câmbio, só leitura        | Proposta                  |
+| [0012](0012-descoberta-de-modulos-kia.md)         | Descoberta de airbag, ABS e câmbio, só leitura        | Aprovada, aguarda revisão |
 | [0013](0013-foto-da-falha-e-testes-da-central.md) | Foto da falha (02) e testes da central (06)           | Aprovada, aguarda revisão |
 | [0014](0014-nivel-de-combustivel.md)              | Nível de combustível (0x2F) para a central de alertas | Aprovada, aguarda revisão |
 | [0015](0015-catalogo-de-veiculos.md)              | Catálogo de veículos e cadastro em passos             | Aceita                    |
 | [0016](0016-consumo-com-o-carro-andando.md)       | Consumo lido com o carro andando, tela sem números    | Aprovada, aguarda revisão |
 | [0017](0017-uso-diario-viagens-e-desempenho.md)   | Diário de viagens, estilo, desempenho, GPS e widget   | Aprovada, aguarda revisão |
+| [0018](0018-apagar-airbag-abs-cambio.md)          | Ler e apagar airbag, ABS e câmbio                     | Aprovada, aguarda revisão |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.
