@@ -140,7 +140,8 @@ export type AllowedText =
   | (typeof FREEZE_FRAME_REQUESTS)[FreezeFrameRequestId]
   | (typeof MONITOR_TEST_REQUESTS)[MonitorTestRequestId]
   | (typeof SERVICE_REQUESTS)[ServiceRequestId]
-  | (typeof PROBE_COMMANDS)[ProbeCommandId];
+  | (typeof PROBE_COMMANDS)[ProbeCommandId]
+  | (typeof MODULE_SERVICE_REQUESTS)[ModuleServiceRequestId];
 
 declare const allowedBrand: unique symbol;
 
@@ -180,6 +181,18 @@ export const PROBE_COMMANDS = {
 } as const;
 
 export type ProbeCommandId = keyof typeof PROBE_COMMANDS;
+
+/**
+ * Apagar códigos de airbag, ABS e câmbio (ADR 0018, pedido do Fernando: "libera apagar qualquer
+ * luz"). Só `ObdSession.clearModuleCodes` cria estes comandos, com o cabeçalho do módulo já
+ * trocado e depois de conferir motor desligado e carro parado. Sem sessão, segurança ou escrita.
+ */
+export const MODULE_SERVICE_REQUESTS = {
+  CLEAR_DTC_UDS: '14FFFFFF',
+  CLEAR_DTC_KWP: '14FF00',
+} as const;
+
+export type ModuleServiceRequestId = keyof typeof MODULE_SERVICE_REQUESTS;
 
 const minted = new WeakSet<object>();
 
@@ -230,7 +243,11 @@ export const CommandPolicy = {
   assertSendable(command: AllowedCommand): void {
     if (ALLOWED_TEXTS.has(command.text)) return;
     const isService = (
-      [...Object.values(SERVICE_REQUESTS), ...Object.values(PROBE_COMMANDS)] as string[]
+      [
+        ...Object.values(SERVICE_REQUESTS),
+        ...Object.values(PROBE_COMMANDS),
+        ...Object.values(MODULE_SERVICE_REQUESTS),
+      ] as string[]
     ).includes(command.text);
     if (isService && minted.has(command)) return;
     throw new ForbiddenCommandError(command.text);
@@ -253,6 +270,13 @@ export function mintServiceCommand(id: ServiceRequestId): AllowedCommand {
 /** Comando da descoberta de módulos (ADR 0012). Uso interno: só `ObdSession.probeModules`. */
 export function mintProbeCommand(id: ProbeCommandId): AllowedCommand {
   const command = make(PROBE_COMMANDS[id]);
+  minted.add(command);
+  return command;
+}
+
+/** Apagar códigos de um módulo (ADR 0018). Uso interno: só `ObdSession.clearModuleCodes`. */
+export function mintModuleServiceCommand(id: ModuleServiceRequestId): AllowedCommand {
+  const command = make(MODULE_SERVICE_REQUESTS[id]);
   minted.add(command);
   return command;
 }

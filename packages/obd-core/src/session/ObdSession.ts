@@ -3,7 +3,14 @@ import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { CommandQueue } from '../elm327/queue';
 import { clearTroubleCodes, type ClearOutcome } from '../diagnostic/clear';
-import { probeModules, type ProbeOutcome } from '../diagnostic/probe';
+import { probeModules, type ProbeModuleId, type ProbeOutcome } from '../diagnostic/probe';
+import {
+  clearModuleCodes,
+  readModuleCodes,
+  type ModuleClearOutcome,
+  type ModuleProtocol,
+  type ModuleReadOutcome,
+} from '../diagnostic/moduleCodes';
 import { runDiagnostic, type EngineContext, type EngineOutcome } from '../diagnostic/engine';
 import { readFreezeFrame, type FreezeFrameOutcome } from '../diagnostic/freezeFrame';
 import { readMonitorTests, type MonitorTestsOutcome } from '../diagnostic/monitorTests';
@@ -280,6 +287,27 @@ export class ObdSession {
   /** Autotestes da central (modo 06, ADR 0013), só com o carro parado. */
   async readMonitorTests(token: CancelToken): Promise<MonitorTestsOutcome | null> {
     return this.exclusive((ctx) => readMonitorTests(ctx, token));
+  }
+
+  /** Códigos de airbag, ABS ou câmbio (ADR 0018). Sem voltar ao padrão, pede reconexão. */
+  async readModuleCodes(
+    token: CancelToken,
+    module: ProbeModuleId,
+  ): Promise<ModuleReadOutcome | null> {
+    const out = await this.exclusive((ctx) => readModuleCodes(ctx, token, module));
+    if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
+    return out;
+  }
+
+  /** Apaga os códigos de um módulo (ADR 0018), com as conferências de segurança. */
+  async clearModuleCodes(
+    token: CancelToken,
+    module: ProbeModuleId,
+    protocol: ModuleProtocol,
+  ): Promise<ModuleClearOutcome | null> {
+    const out = await this.exclusive((ctx) => clearModuleCodes(ctx, token, module, protocol));
+    if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
+    return out;
   }
 
   /** Uma rodada de leituras para o consumo, com o carro andando (ADR 0016). */

@@ -30,6 +30,7 @@ export class Elm327Emulator {
   private searched = false;
   private readonly faultUses = new Map<number, number>();
   /** Centrais que já apagaram os códigos (modo 04) nesta conexão simulada. */
+  private readonly clearedModules = new Set<string>();
   private readonly cleared = new Set<string>();
   private voltageReads = 0;
   /** Cabeçalho atual (ATSH). null = padrão (pedido funcional 7DF). */
@@ -265,7 +266,16 @@ export class Elm327Emulator {
     if (!v.reachable) return [v.reply];
     const m = v.modules?.find((x) => x.request === this.header);
     if (!m) return ['NO DATA'];
-    const code = m.dtcs[0];
+    const code = this.clearedModules.has(m.request) && !m.faultPresent ? undefined : m.dtcs[0];
+    // ADR 0018: apagar os códigos do módulo, no protocolo dele.
+    if (cmd === '14FFFFFF' || cmd === '14FF00') {
+      const mine = (cmd === '14FFFFFF') === (m.protocol === 'UDS');
+      if (!mine) return this.format(m.response, [0x7f, 0x14, 0x11], family);
+      if (m.clearReply === 'NEGATIVE_22')
+        return this.format(m.response, [0x7f, 0x14, 0x22], family);
+      this.clearedModules.add(m.request);
+      return this.format(m.response, [0x54, ...(m.protocol === 'KWP' ? [0xff, 0x00] : [])], family);
+    }
     if (cmd === '1902FF') {
       if (m.protocol !== 'UDS') return this.format(m.response, [0x7f, 0x19, 0x11], family);
       const dtc = code ? [...dtcToBytes(code), 0x00, 0x09] : [];

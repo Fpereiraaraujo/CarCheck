@@ -26,6 +26,14 @@ export {
 export { CLEAR_TIMEOUT_MS, type ClearOutcome } from './diagnostic/clear';
 export { type FreezeFrameOutcome } from './diagnostic/freezeFrame';
 export {
+  decodeKwpCodes,
+  decodeUdsCodes,
+  type ModuleClearOutcome,
+  type ModuleCode,
+  type ModuleProtocol,
+  type ModuleReadOutcome,
+} from './diagnostic/moduleCodes';
+export {
   TRIP_READINGS,
   type TripReading,
   type TripSample,

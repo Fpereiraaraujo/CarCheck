@@ -35,19 +35,22 @@ type Check = { kind: 'VALUE'; value: number } | { kind: 'UNSUPPORTED' } | { kind
 const hex = (bytes: number[]) =>
   bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 
+export type SafetyRefusal = Extract<
+  ClearOutcome,
+  { status: 'ENGINE_RUNNING' | 'MOVING' | 'ENGINE_STATE_UNKNOWN' | 'CANCELLED' | 'CONNECTION_LOST' }
+>;
+
 /**
- * Apaga os códigos de falha do motor (modo 04), só depois de confirmar com leituras da
- * allowlist que o motor está desligado (rotação 0) e o carro parado (velocidade 0, quando o
- * carro informa). Rotação sem resposta conta como "não sei", nunca como zero.
+ * Confere motor desligado (rotação 0) e carro parado (velocidade 0, quando o carro informa),
+ * com leituras da allowlist. Null = pode seguir. Usado pelo modo 04 e pelo apagar de módulos.
  */
-export async function clearTroubleCodes(
+export async function checkEngineOffAndStopped(
   ctx: EngineContext,
   token: CancelToken,
-): Promise<ClearOutcome> {
+): Promise<SafetyRefusal | null> {
   const family = familyFromDescription(ctx.protocolDescription);
   const parse = (lines: string[]) =>
     parseFrames(lines, { headers: ctx.profile.headersEnabled, family });
-
   const read = async (
     request: 'ENGINE_RPM' | 'VEHICLE_SPEED',
   ): Promise<Check | 'CANCELLED' | 'CONNECTION_LOST'> => {
@@ -73,6 +76,25 @@ export async function clearTroubleCodes(
   if (speed === 'CANCELLED' || speed === 'CONNECTION_LOST') return { status: speed };
   if (speed.kind === 'UNREADABLE') return { status: 'ENGINE_STATE_UNKNOWN' };
   if (speed.kind === 'VALUE' && speed.value > 0) return { status: 'MOVING', speedKmh: speed.value };
+
+  return null;
+}
+
+/**
+ * Apaga os códigos de falha do motor (modo 04), só depois de confirmar com leituras da
+ * allowlist que o motor está desligado (rotação 0) e o carro parado (velocidade 0, quando o
+ * carro informa). Rotação sem resposta conta como "não sei", nunca como zero.
+ */
+export async function clearTroubleCodes(
+  ctx: EngineContext,
+  token: CancelToken,
+): Promise<ClearOutcome> {
+  const family = familyFromDescription(ctx.protocolDescription);
+  const parse = (lines: string[]) =>
+    parseFrames(lines, { headers: ctx.profile.headersEnabled, family });
+
+  const safety = await checkEngineOffAndStopped(ctx, token);
+  if (safety) return safety;
 
   if (token.cancelled) return { status: 'CANCELLED' };
   const outcome = await ctx.protocol.request(

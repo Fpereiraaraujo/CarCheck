@@ -128,6 +128,12 @@ describe('CommandPolicy (ADR 0004)', () => {
     expect(Object.keys(CoreIndex)).not.toContain('mintProbeCommand');
   });
 
+  it('ADR 0018: apagar de módulos fica fora da allowlist e sem fábrica pública', () => {
+    for (const text of ['14FFFFFF', '14FF00'])
+      expect(CommandPolicy.isAllowedLine(text)).toBe(false);
+    expect(Object.keys(CoreIndex)).not.toContain('mintModuleServiceCommand');
+  });
+
   it('ADR 0011: a fila aceita o 04 só do caminho protegido, nunca uma cópia', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => '44\r>');

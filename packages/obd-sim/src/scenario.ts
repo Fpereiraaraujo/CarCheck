@@ -94,7 +94,15 @@ export interface SimScenario {
          * Módulos de montadora (ADR 0012): respondem só com o cabeçalho trocado (ATSH) e só à
          * leitura de códigos, em UDS (19 02 FF) ou KWP (18 00 FF 00). Até 1 código por módulo.
          */
-        modules?: { request: string; response: string; protocol: 'UDS' | 'KWP'; dtcs: string[] }[];
+        modules?: {
+          request: string;
+          response: string;
+          protocol: 'UDS' | 'KWP';
+          dtcs: string[];
+          /** ADR 0018: defeito presente; o código volta logo depois de apagar. */
+          faultPresent?: boolean;
+          clearReply?: 'POSITIVE' | 'NEGATIVE_22';
+        }[];
       }
     | { reachable: false; reply: 'UNABLE TO CONNECT' | 'NO DATA' };
   /** Falhas por comando exato (ex.: '07'). `times` limita quantas vezes acontece. */
