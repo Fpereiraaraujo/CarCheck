@@ -102,6 +102,8 @@ export interface ObdService {
   readMonitorTests(): Promise<MonitorTestsOutcome | null>;
   /** Uma rodada de leituras do consumo, com o carro andando (ADR 0016). */
   readTripSample(): Promise<TripSampleOutcome | null>;
+  /** Só a velocidade, o mais rápido possível (medidor de desempenho, ADR 0017). */
+  readSpeedSample(): Promise<TripSampleOutcome | null>;
   /** Volta o estado de apagar para IDLE (ao sair da tela). */
   resetClear(): void;
   cancel(): void;

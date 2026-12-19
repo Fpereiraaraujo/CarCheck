@@ -50,7 +50,9 @@ export interface RecorderDeps {
   wait: (ms: number) => Promise<void>;
   context: () => DriveContext;
   /** GPS: começa a acompanhar e devolve a função que para (null sem GPS). */
-  watchGps?: (onFix: (lat: number, lng: number, accuracy: number | null) => void) => Promise<(() => void) | null>;
+  watchGps?: (
+    onFix: (lat: number, lng: number, accuracy: number | null) => void,
+  ) => Promise<(() => void) | null>;
   newId?: (now: number) => string;
 }
 
@@ -177,7 +179,8 @@ export class DriveRecorder {
     const a = this.active;
     a.acc.push(s);
     a.stoppedSince = v === 0 ? (a.stoppedSince ?? s.at) : v === undefined ? a.stoppedSince : null;
-    a.engineOffSince = rpm === 0 ? (a.engineOffSince ?? s.at) : rpm === undefined ? a.engineOffSince : null;
+    a.engineOffSince =
+      rpm === 0 ? (a.engineOffSince ?? s.at) : rpm === undefined ? a.engineOffSince : null;
     if (a.engineOffSince !== null && s.at - a.engineOffSince >= ENGINE_OFF_MS)
       this.finish('ENGINE_OFF');
     else if (!a.manual && a.stoppedSince !== null && s.at - a.stoppedSince >= LONG_STOP_MS)

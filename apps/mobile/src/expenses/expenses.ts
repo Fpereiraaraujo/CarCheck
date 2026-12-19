@@ -243,6 +243,11 @@ export function useExpenses(): Expense[] {
   return useSyncExternalStore(subscribe, current, current);
 }
 
+/** Leitura fora do React. */
+export function getExpenses(): Expense[] {
+  return current();
+}
+
 /** Leitura fora do React (testes). */
 export function getExpensesForTests(): Expense[] {
   return current();

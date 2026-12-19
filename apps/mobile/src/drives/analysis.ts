@@ -179,7 +179,10 @@ export const MIN_NORMALIZE_KM = 5;
  * Classificação em palavras (sem nota numérica): pontos por 10 km. Frenagem e arrancada
  * fortes valem 2; cada minuto em rotação alta e cada marcha lenta longa valem 1.
  */
-export function rateStyle(style: DriveStyle, km: number): {
+export function rateStyle(
+  style: DriveStyle,
+  km: number,
+): {
   rating: StyleRating;
   points: number;
   tips: StyleTip[];

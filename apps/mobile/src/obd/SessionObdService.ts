@@ -92,6 +92,8 @@ export class SessionObdService implements ObdService {
   private liveToken: CancelToken | null = null;
   /** Laço de leitura ao vivo em curso (ou o último), para o próximo esperar. */
   private liveRun: Promise<void> = Promise.resolve();
+  /** Leitura avulsa em curso (consumo, diário, desempenho): a verificação espera ela acabar. */
+  private readRun: Promise<void> = Promise.resolve();
   /** Sensores extras que a tela mostra agora (ADR 0010). */
   private liveExtras: LiveExtraRequest[] = [];
   private readonly extraFailures = new Map<LiveExtraRequest, number>();
@@ -163,10 +165,12 @@ export class SessionObdService implements ObdService {
         progress: { done: 0, total: DIAGNOSTIC_PLAN.length, current: null },
       },
     });
-    void this.session
-      .runDiagnostic(token, (progress) => {
-        if (this.token === token) this.update({ diagnostic: { status: 'RUNNING', progress } });
-      })
+    void this.readRun
+      .then(() =>
+        this.session.runDiagnostic(token, (progress) => {
+          if (this.token === token) this.update({ diagnostic: { status: 'RUNNING', progress } });
+        }),
+      )
       .then((outcome) => {
         if (!outcome) {
           this.update({ diagnostic: { status: 'IDLE' } });
@@ -196,6 +200,7 @@ export class SessionObdService implements ObdService {
     this.token = token;
     this.update({ clear: { status: 'RUNNING' } });
     void this.liveRun
+      .then(() => this.readRun)
       .then(() => this.session.clearTroubleCodes(token))
       .then((outcome) => {
         this.update({
@@ -234,6 +239,10 @@ export class SessionObdService implements ObdService {
     return this.exclusiveRead((token) => this.session.readTripSample(token));
   }
 
+  readSpeedSample(): Promise<TripSampleOutcome | null> {
+    return this.exclusiveRead((token) => this.session.readSpeedSample(token));
+  }
+
   /** Leitura avulsa: para o Ao vivo, espera a rodada terminar e confere a conexão no fim. */
   private exclusiveRead<T>(run: (token: CancelToken) => Promise<T | null>): Promise<T | null> {
     if (
@@ -245,12 +254,17 @@ export class SessionObdService implements ObdService {
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
-    return this.liveRun
+    const out = this.liveRun
       .then(() => run(token))
-      .then((out) => {
+      .then((value) => {
         this.checkpoint();
-        return out;
+        return value;
       });
+    this.readRun = out.then(
+      () => undefined,
+      () => undefined,
+    );
+    return out;
   }
 
   readVoltage(): Promise<VoltageOutcome | null> {

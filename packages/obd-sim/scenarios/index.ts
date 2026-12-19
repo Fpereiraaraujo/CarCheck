@@ -61,6 +61,28 @@ const MISFIRE_TESTS = [
   { mid: 0xa3, tid: 0x0b, uasid: 0x24, value: 0, min: 0, max: 30 },
 ];
 
+/**
+ * Velocidade de uma volta de 150 s para o diário e o desempenho (ADR 0017): parado, 0 a 105
+ * em 11 s, cruzeiro, frenagem forte, retomada de 60 a 100 em 6 s, cruzeiro, parada suave e
+ * marcha lenta longa. Fictício, só para a demonstração.
+ */
+export function demoDriveSpeed(tMs: number): number {
+  const t = (tMs / 1000) % 150;
+  if (t < 8) return 0;
+  if (t < 19) return ((t - 8) / 11) * 105;
+  if (t < 40) return 105;
+  if (t < 44) return 105 - ((t - 40) / 4) * 45; // 11,25 km/h por segundo
+  if (t < 50) return 60 + ((t - 44) / 6) * 40;
+  if (t < 90) return 100;
+  if (t < 100) return 100 - (t - 90) * 10;
+  return 0;
+}
+
+const demoDriveRpm = (tMs: number) => {
+  const v = demoDriveSpeed(tMs);
+  return v === 0 ? 800 : Math.min(4300, 1300 + v * 28);
+};
+
 export const SCENARIOS: SimScenario[] = [
   {
     id: 'sem-falhas',
@@ -364,6 +386,38 @@ export const SCENARIOS: SimScenario[] = [
             0x0f: (t) => Math.min(45, 28 + t / 2000),
             0x33: 94,
             0x2f: 62,
+          },
+        }),
+      ],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
+    id: 'viagem',
+    label: 'Viagem (diário e desempenho)',
+    description:
+      'O carro anda em voltas de 150 s: arrancada, frenagem forte, retomada e marcha lenta.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [
+        engine({
+          supportedPids: [
+            0x01, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x2f, 0x33,
+            0x42,
+          ],
+          values: {
+            ...ENGINE_VALUES,
+            0x05: 88,
+            0x0c: demoDriveRpm,
+            0x0d: demoDriveSpeed,
+            0x10: (t) => 2.4 + demoDriveSpeed(t) * 0.12,
           },
         }),
       ],

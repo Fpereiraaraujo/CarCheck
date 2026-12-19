@@ -53,3 +53,24 @@ export async function readTripSample(
   }
   return { status: 'OK', sample: { at: ctx.clock.now(), origin: ctx.origin, values } };
 }
+
+/**
+ * Só a velocidade, o mais rápido que o scanner deixar (medidor de desempenho, ADR 0017).
+ * Mesma leitura da allowlist; a tela não mostra números enquanto o carro anda.
+ */
+export async function readSpeedSample(
+  ctx: EngineContext,
+  token: CancelToken,
+): Promise<TripSampleOutcome> {
+  const values: TripSample['values'] = {};
+  const spec = PID_SPECS.VEHICLE_SPEED;
+  if (ctx.supportedPids.has(spec.pid)) {
+    const r = await readOnce(ctx, CommandPolicy.ecu('VEHICLE_SPEED'), token, 0x01);
+    if (r.kind === 'CANCELLED' || r.kind === 'CONNECTION_LOST') return { status: r.kind };
+    if (r.kind === 'MESSAGES') {
+      const decoded = decodePid(r.messages, spec);
+      if (decoded.status === 'OK') values.VEHICLE_SPEED = decoded.value;
+    }
+  }
+  return { status: 'OK', sample: { at: ctx.clock.now(), origin: ctx.origin, values } };
+}

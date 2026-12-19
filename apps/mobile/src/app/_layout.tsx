@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { AlertsProvider } from '@/alerts/AlertsProvider';
 import { AutoConnectProvider } from '@/autoConnect/AutoConnectProvider';
+import { DriveProvider } from '@/drives/DriveProvider';
 import { ConfirmProvider } from '@/design-system/confirm';
 import { ThemeProvider, useTheme } from '@/design-system/theme';
 import { AlertBanner } from '@/features/alerts/AlertBanner';
@@ -37,9 +38,11 @@ export default function RootLayout() {
         <HistoryProvider>
           <AlertsProvider>
             <AutoConnectProvider>
-              <ConfirmProvider>
-                <ThemedStack />
-              </ConfirmProvider>
+              <DriveProvider>
+                <ConfirmProvider>
+                  <ThemedStack />
+                </ConfirmProvider>
+              </DriveProvider>
             </AutoConnectProvider>
           </AlertsProvider>
         </HistoryProvider>

@@ -67,6 +67,10 @@ export class UnavailableObdService implements ObdService {
     return Promise.resolve(null);
   }
 
+  readSpeedSample(): Promise<null> {
+    return Promise.resolve(null);
+  }
+
   readMonitorTests(): Promise<null> {
     this.startScan();
     return Promise.resolve(null);

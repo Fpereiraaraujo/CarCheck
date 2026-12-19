@@ -7,7 +7,7 @@ import { probeModules, type ProbeOutcome } from '../diagnostic/probe';
 import { runDiagnostic, type EngineContext, type EngineOutcome } from '../diagnostic/engine';
 import { readFreezeFrame, type FreezeFrameOutcome } from '../diagnostic/freezeFrame';
 import { readMonitorTests, type MonitorTestsOutcome } from '../diagnostic/monitorTests';
-import { readTripSample, type TripSampleOutcome } from '../diagnostic/trip';
+import { readSpeedSample, readTripSample, type TripSampleOutcome } from '../diagnostic/trip';
 import { readLiveSnapshot, type LiveOutcome, type LiveRoundPlan } from '../diagnostic/live';
 import type {
   AdapterProfile,
@@ -285,6 +285,11 @@ export class ObdSession {
   /** Uma rodada de leituras para o consumo, com o carro andando (ADR 0016). */
   async readTripSample(token: CancelToken): Promise<TripSampleOutcome | null> {
     return this.exclusive((ctx) => readTripSample(ctx, token));
+  }
+
+  /** Só a velocidade, para o medidor de desempenho (ADR 0017). */
+  async readSpeedSample(token: CancelToken): Promise<TripSampleOutcome | null> {
+    return this.exclusive((ctx) => readSpeedSample(ctx, token));
   }
 
   private async exclusive<T extends { status: string }>(

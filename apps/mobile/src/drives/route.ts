@@ -37,7 +37,9 @@ export function addPoint(
   const last = route[route.length - 1];
   if (last && distanceM(last, p) < MIN_STEP_M) return [...route];
   const next = [...route, p];
-  return next.length > MAX_POINTS ? next.filter((_, i) => i % 2 === 0 || i === next.length - 1) : next;
+  return next.length > MAX_POINTS
+    ? next.filter((_, i) => i % 2 === 0 || i === next.length - 1)
+    : next;
 }
 
 /** Pontos projetados numa caixa largura × altura (equirretangular, bom para trechos de cidade). */
@@ -49,7 +51,6 @@ export function projectRoute(
 ): { x: number; y: number }[] {
   if (route.length === 0) return [];
   const lats = route.map((p) => p[0]);
-  const lngs = route.map((p) => p[1]);
   const midLat = rad((Math.min(...lats) + Math.max(...lats)) / 2);
   const xs = route.map((p) => p[1] * Math.cos(midLat));
   const ys = route.map((p) => p[0]);
