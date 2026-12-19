@@ -61,13 +61,19 @@ export function AlertRow({
         </AppText>
         {closed || carName || alert.origin !== 'REAL' ? (
           <AppText variant="label" color={closed ? colors.textSecondary : palette.foreground}>
-            {[closed ? a.status[alert.status] : null, carName, alert.origin !== 'REAL' ? a.simulated : null]
+            {[
+              closed ? a.status[alert.status] : null,
+              carName,
+              alert.origin !== 'REAL' ? a.simulated : null,
+            ]
               .filter(Boolean)
               .join(' · ')}
           </AppText>
         ) : null}
       </View>
-      {unread ? <View style={[styles.dot, { backgroundColor: colors.primary }]} testID="alert-unread-dot" /> : null}
+      {unread ? (
+        <View style={[styles.dot, { backgroundColor: colors.primary }]} testID="alert-unread-dot" />
+      ) : null}
     </Pressable>
   );
 }

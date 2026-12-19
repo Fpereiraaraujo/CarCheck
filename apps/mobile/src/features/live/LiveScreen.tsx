@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ALL_LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';

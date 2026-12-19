@@ -23,7 +23,9 @@ import { useGoBack } from '../shared/navigation';
 import { FilterChips } from './FilterChips';
 
 const t = copy.alerts.settingsScreen;
-type BoolKey = { [K in keyof AlertSettings]: AlertSettings[K] extends boolean ? K : never }[keyof AlertSettings];
+type BoolKey = {
+  [K in keyof AlertSettings]: AlertSettings[K] extends boolean ? K : never;
+}[keyof AlertSettings];
 
 /** Preferências da central. Não passa por cima da permissão do Android. */
 export function AlertSettingsScreen() {
@@ -54,7 +56,12 @@ export function AlertSettingsScreen() {
       <AppText color={colors.textSecondary}>{t.intro}</AppText>
 
       <Section title={t.sections.car}>
-        <SwitchRow label={t.diagnostic} value={s.diagnostic} onChange={toggle('diagnostic')} id="diagnostic" />
+        <SwitchRow
+          label={t.diagnostic}
+          value={s.diagnostic}
+          onChange={toggle('diagnostic')}
+          id="diagnostic"
+        />
         <SwitchRow label={t.fuel} value={s.fuel} onChange={toggle('fuel')} id="fuel" />
         {s.fuel ? (
           <View style={{ gap: spacing.xs }}>
@@ -71,17 +78,47 @@ export function AlertSettingsScreen() {
             <AppText variant="caption" color={colors.textSecondary}>
               {t.fuelHint}
             </AppText>
-            <SwitchRow label={t.fuelEarly} value={s.fuelEarly} onChange={toggle('fuelEarly')} id="fuelEarly" />
+            <SwitchRow
+              label={t.fuelEarly}
+              value={s.fuelEarly}
+              onChange={toggle('fuelEarly')}
+              id="fuelEarly"
+            />
           </View>
         ) : null}
-        <SwitchRow label={t.temperature} value={s.temperature} onChange={toggle('temperature')} id="temperature" />
-        <SwitchRow label={t.electrical} value={s.electrical} onChange={toggle('electrical')} id="electrical" />
-        <SwitchRow label={t.sensorLimits} value={s.sensorLimits} onChange={toggle('sensorLimits')} id="sensorLimits" />
-        <SwitchRow label={t.connection} value={s.connection} onChange={toggle('connection')} id="connection" />
+        <SwitchRow
+          label={t.temperature}
+          value={s.temperature}
+          onChange={toggle('temperature')}
+          id="temperature"
+        />
+        <SwitchRow
+          label={t.electrical}
+          value={s.electrical}
+          onChange={toggle('electrical')}
+          id="electrical"
+        />
+        <SwitchRow
+          label={t.sensorLimits}
+          value={s.sensorLimits}
+          onChange={toggle('sensorLimits')}
+          id="sensorLimits"
+        />
+        <SwitchRow
+          label={t.connection}
+          value={s.connection}
+          onChange={toggle('connection')}
+          id="connection"
+        />
       </Section>
 
       <Section title={t.sections.maintenance}>
-        <SwitchRow label={t.maintenanceSoon} value={s.maintenanceSoon} onChange={toggle('maintenanceSoon')} id="maintenanceSoon" />
+        <SwitchRow
+          label={t.maintenanceSoon}
+          value={s.maintenanceSoon}
+          onChange={toggle('maintenanceSoon')}
+          id="maintenanceSoon"
+        />
         <SwitchRow
           label={t.maintenanceOverdue}
           value={s.maintenanceOverdue}
@@ -95,7 +132,10 @@ export function AlertSettingsScreen() {
           label={t.kmBefore}
           value={String(s.maintenanceKmBefore)}
           onChange={(v) => updateAlertSettings({ maintenanceKmBefore: Number(v) })}
-          options={KM_BEFORE_OPTIONS.map((n) => ({ value: String(n), label: t.kmOption(formatThousands(n)) }))}
+          options={KM_BEFORE_OPTIONS.map((n) => ({
+            value: String(n),
+            label: t.kmOption(formatThousands(n)),
+          }))}
           testID="alert-settings-km"
         />
         <AppText variant="caption" color={colors.textSecondary}>
@@ -114,12 +154,26 @@ export function AlertSettingsScreen() {
       </Section>
 
       <Section title={t.sections.delivery}>
-        <SwitchRow label={t.native} value={s.native} onChange={(v) => void setNative(v)} id="native" />
+        <SwitchRow
+          label={t.native}
+          value={s.native}
+          onChange={(v) => void setNative(v)}
+          id="native"
+        />
         <AppText variant="caption" color={colors.textSecondary}>
-          {nativeMsg === 'DENIED' ? t.nativeDenied : nativeMsg === 'UNAVAILABLE' ? t.nativeUnavailable : t.nativeHint}
+          {nativeMsg === 'DENIED'
+            ? t.nativeDenied
+            : nativeMsg === 'UNAVAILABLE'
+              ? t.nativeUnavailable
+              : t.nativeHint}
         </AppText>
         <SwitchRow label={t.sound} value={s.sound} onChange={toggle('sound')} id="sound" />
-        <SwitchRow label={t.vibration} value={s.vibration} onChange={toggle('vibration')} id="vibration" />
+        <SwitchRow
+          label={t.vibration}
+          value={s.vibration}
+          onChange={toggle('vibration')}
+          id="vibration"
+        />
         <AppText variant="caption" color={colors.textSecondary}>
           {t.soundHint}
         </AppText>

@@ -360,7 +360,8 @@ export const copy = {
       unarchive: 'Tirar do arquivo',
       markUnread: 'Marcar como não lida',
       notFound: 'Este alerta não existe mais.',
-      readNotResolved: 'Ler a notificação não resolve o problema: a situação acima vem das leituras.',
+      readNotResolved:
+        'Ler a notificação não resolve o problema: a situação acima vem das leituras.',
     },
     home: {
       title: 'Atenção ao seu veículo',
@@ -428,7 +429,8 @@ export const copy = {
     diagnosticDone: {
       title: 'Verificação concluída',
       none: 'Nenhum código de falha nos sistemas consultados.',
-      codes: (n: number) => `${n} ${n === 1 ? 'código de falha encontrado' : 'códigos de falha encontrados'}.`,
+      codes: (n: number) =>
+        `${n} ${n === 1 ? 'código de falha encontrado' : 'códigos de falha encontrados'}.`,
       incomplete: 'Parte da leitura não foi concluída. Veja o resultado.',
     },
     maintenance: {
@@ -437,7 +439,9 @@ export const copy = {
       remainingKm: (dueKm: string, left: string) => `Próxima em ${dueKm}. Restam ${left}.`,
       passedKm: (dueKm: string, over: string) => `Previsto para ${dueKm}. Passou ${over}.`,
       remainingDays: (date: string, days: number) =>
-        days === 0 ? `Vence hoje (${date}).` : `Vence em ${days} ${days === 1 ? 'dia' : 'dias'} (${date}).`,
+        days === 0
+          ? `Vence hoje (${date}).`
+          : `Vence em ${days} ${days === 1 ? 'dia' : 'dias'} (${date}).`,
       passedDate: (date: string) => `Prazo programado ultrapassado (${date}).`,
       staleKm: (date: string) =>
         `A quilometragem foi informada em ${date}; o que falta em km pode estar desatualizado.`,

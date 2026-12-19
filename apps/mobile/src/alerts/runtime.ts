@@ -118,7 +118,8 @@ export function onConnectionChange(
       now,
     );
   }
-  if (step === 'READY' && prev !== 'READY') return applyObservations(state, [{ ...base, level: 0 }], now);
+  if (step === 'READY' && prev !== 'READY')
+    return applyObservations(state, [{ ...base, level: 0 }], now);
   return { state, fresh: [] };
 }
 

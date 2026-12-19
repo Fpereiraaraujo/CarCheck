@@ -7,13 +7,7 @@ import type { DataOrigin, Unit } from '@carcheck/obd-core';
 export type AlertSeverity = 'info' | 'success' | 'warning' | 'critical';
 
 export type AlertCategory =
-  | 'fuel'
-  | 'temperature'
-  | 'electrical'
-  | 'sensor'
-  | 'maintenance'
-  | 'diagnostic'
-  | 'connection';
+  'fuel' | 'temperature' | 'electrical' | 'sensor' | 'maintenance' | 'diagnostic' | 'connection';
 
 export const ALERT_CATEGORIES: readonly AlertCategory[] = [
   'diagnostic',

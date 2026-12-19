@@ -2,12 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import { preferences } from '@/preferences/preferences';
 
-import {
-  forgetCar as forgetCarIn,
-  markRead,
-  parseState,
-  setArchived,
-} from './engine';
+import { forgetCar as forgetCarIn, markRead, parseState, setArchived } from './engine';
 import type { Alert, AlertsState } from './types';
 
 /**

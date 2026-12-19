@@ -29,7 +29,10 @@ function deliver(fresh: readonly Alert[]): void {
   const settings = getAlertSettings();
   if (AppState.currentState === 'active') {
     enqueueBanners(fresh);
-    if (settings.vibration && fresh.some((a) => a.severity === 'warning' || a.severity === 'critical'))
+    if (
+      settings.vibration &&
+      fresh.some((a) => a.severity === 'warning' || a.severity === 'critical')
+    )
       Vibration.vibrate(400);
     return;
   }
@@ -37,7 +40,11 @@ function deliver(fresh: readonly Alert[]): void {
   const cars = getGarage().cars;
   for (const a of fresh) {
     const car = cars.find((c) => c.id === a.carId);
-    void showNativeAlert(a, a.carId === DEMO_CAR ? '' : car ? vehicleName(car) : '', settings.sound);
+    void showNativeAlert(
+      a,
+      a.carId === DEMO_CAR ? '' : car ? vehicleName(car) : '',
+      settings.sound,
+    );
   }
 }
 
@@ -67,18 +74,32 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       const now = nowMs();
       const step = st.connection.step;
       if (step !== prevStep) {
-        apply(onConnectionChange(getAlertsState(), prevStep, st, getGarage(), getAlertSettings(), now));
+        apply(
+          onConnectionChange(getAlertsState(), prevStep, st, getGarage(), getAlertSettings(), now),
+        );
         prevStep = step;
       }
       const live = st.live;
       if (live.status === 'RUNNING' && live.snapshot && live.snapshot.at !== lastSnapshotAt) {
         lastSnapshotAt = live.snapshot.at;
-        apply(onLiveSnapshot(getAlertsState(), live.snapshot, st.origin, getGarage(), getAlertSettings(), now));
+        apply(
+          onLiveSnapshot(
+            getAlertsState(),
+            live.snapshot,
+            st.origin,
+            getGarage(),
+            getAlertSettings(),
+            now,
+          ),
+        );
       }
       const result = st.lastResult;
       if (result && result.id !== lastResultId) {
         lastResultId = result.id;
-        apply(onDiagnosticResult(getAlertsState(), result, getGarage(), getAlertSettings(), now), true);
+        apply(
+          onDiagnosticResult(getAlertsState(), result, getGarage(), getAlertSettings(), now),
+          true,
+        );
       }
     };
     onChange();
@@ -91,7 +112,9 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   }, [garage, maintenance, settings]);
   useEffect(() => {
     const check = () =>
-      apply(onMaintenance(getAlertsState(), getGarage(), getMaintenance(), getAlertSettings(), nowMs()));
+      apply(
+        onMaintenance(getAlertsState(), getGarage(), getMaintenance(), getAlertSettings(), nowMs()),
+      );
     const timer = setInterval(check, MAINTENANCE_RECHECK_MS);
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') check();
@@ -109,7 +132,9 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const N = loadNotifications();
     if (!N) return;
-    const open = (response: { notification: { request: { identifier: string; content: { data?: unknown } } } }) => {
+    const open = (response: {
+      notification: { request: { identifier: string; content: { data?: unknown } } };
+    }) => {
       const id = response.notification.request.identifier;
       if (handled.current === id) return;
       handled.current = id;

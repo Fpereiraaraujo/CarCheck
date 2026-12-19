@@ -1,8 +1,10 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { AlertsProvider } from '@/alerts/AlertsProvider';
 import { ConfirmProvider } from '@/design-system/confirm';
 import { ThemeProvider, useTheme } from '@/design-system/theme';
+import { AlertBanner } from '@/features/alerts/AlertBanner';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { useAppearance } from '@/preferences/appearance';
@@ -21,6 +23,7 @@ function ThemedStack() {
           <Stack.Screen name="dev-erro" />
         </Stack.Protected>
       </Stack>
+      <AlertBanner />
     </>
   );
 }
@@ -31,9 +34,11 @@ export default function RootLayout() {
     <ThemeProvider {...(appearance === 'system' ? {} : { scheme: appearance })}>
       <ObdProvider>
         <HistoryProvider>
-          <ConfirmProvider>
-            <ThemedStack />
-          </ConfirmProvider>
+          <AlertsProvider>
+            <ConfirmProvider>
+              <ThemedStack />
+            </ConfirmProvider>
+          </AlertsProvider>
         </HistoryProvider>
       </ObdProvider>
     </ThemeProvider>

@@ -82,7 +82,10 @@ export function applyObservations(
 
   for (const obs of observations) {
     if (obs.event) {
-      if (input.alerts.some((a) => a.key === obs.key) || [...alerts.values()].some((a) => a.key === obs.key))
+      if (
+        input.alerts.some((a) => a.key === obs.key) ||
+        [...alerts.values()].some((a) => a.key === obs.key)
+      )
         continue;
       if (!obs.present) continue;
       const alert = create(obs);
@@ -224,12 +227,19 @@ export function forgetCar(state: AlertsState, carId: string): AlertsState {
   const episodes: AlertsState['episodes'] = {};
   const marker = `:${carId}:`;
   for (const [k, e] of Object.entries(state.episodes)) if (!k.includes(marker)) episodes[k] = e;
-  if (alerts.length === state.alerts.length && Object.keys(episodes).length === Object.keys(state.episodes).length)
+  if (
+    alerts.length === state.alerts.length &&
+    Object.keys(episodes).length === Object.keys(state.episodes).length
+  )
     return state;
   return { ...state, alerts, episodes };
 }
 
-export function markRead(state: AlertsState, ids: readonly string[] | 'ALL', now: number): AlertsState {
+export function markRead(
+  state: AlertsState,
+  ids: readonly string[] | 'ALL',
+  now: number,
+): AlertsState {
   let changed = false;
   const alerts = state.alerts.map((a) => {
     if (a.readAt !== undefined || (ids !== 'ALL' && !ids.includes(a.id))) return a;
@@ -239,7 +249,12 @@ export function markRead(state: AlertsState, ids: readonly string[] | 'ALL', now
   return changed ? { ...state, alerts } : state;
 }
 
-export function setArchived(state: AlertsState, id: string, archived: boolean, now: number): AlertsState {
+export function setArchived(
+  state: AlertsState,
+  id: string,
+  archived: boolean,
+  now: number,
+): AlertsState {
   const alerts = state.alerts.map((a) => {
     if (a.id !== id) return a;
     if (archived) return { ...a, archivedAt: now, readAt: a.readAt ?? now };
@@ -254,7 +269,12 @@ export function parseState(json: string | null): AlertsState {
   if (!json) return EMPTY_STATE;
   try {
     const raw = JSON.parse(json) as Partial<AlertsState>;
-    if (raw.v !== 1 || !Array.isArray(raw.alerts) || typeof raw.episodes !== 'object' || !raw.episodes)
+    if (
+      raw.v !== 1 ||
+      !Array.isArray(raw.alerts) ||
+      typeof raw.episodes !== 'object' ||
+      !raw.episodes
+    )
       return EMPTY_STATE;
     const alerts = raw.alerts.filter(
       (a): a is Alert =>

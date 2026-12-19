@@ -1,0 +1,136 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { dismissBanner, useBannerQueue } from '@/alerts/bannerQueue';
+import { copy } from '@/copy/pt-BR';
+import { AppText } from '@/design-system/components';
+import { makeStyles, useTheme } from '@/design-system/theme';
+import { radius, spacing, touch } from '@/design-system/tokens';
+import { useObd } from '@/obd/ObdProvider';
+
+import { CATEGORY_ICON, SEVERITY_TONE } from './alertVisual';
+
+const b = copy.alerts.banner;
+/** Informativo some sozinho; atenção e crítico ficam até dispensar ou abrir. */
+export const INFO_BANNER_MS = 4_000;
+/** Com o carro andando, só o crítico aparece, curto e sem exigir toque. */
+export const MOVING_BANNER_MS = 8_000;
+
+/**
+ * Aviso dentro do app, no topo, um por vez (fila com prioridade, nunca empilha modais).
+ * Não bloqueia a tela: dá para seguir usando o app sem tocar nele.
+ */
+export function AlertBanner() {
+  const queue = useBannerQueue();
+  const { state } = useObd();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { statusPalette, colors } = useTheme();
+  const styles = useStyles();
+  const moving = state.live.status === 'PAUSED_MOVING';
+  const current = moving ? queue.find((a) => a.severity === 'critical') : queue[0];
+
+  const id = current?.id;
+  const autoHide = current
+    ? moving
+      ? MOVING_BANNER_MS
+      : current.severity === 'info' || current.severity === 'success'
+        ? INFO_BANNER_MS
+        : null
+    : null;
+  useEffect(() => {
+    if (!id || autoHide === null) return;
+    const t = setTimeout(() => dismissBanner(id), autoHide);
+    return () => clearTimeout(t);
+  }, [id, autoHide]);
+
+  if (!current) return null;
+  const palette = statusPalette[SEVERITY_TONE[current.severity]];
+  const rest = queue.length - 1;
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.wrap, { top: insets.top + spacing.sm }]}
+      accessibilityLiveRegion={current.severity === 'critical' ? 'assertive' : 'polite'}
+    >
+      <View
+        style={[styles.banner, { borderColor: palette.foreground }]}
+        testID="alert-banner"
+        accessibilityRole="alert"
+      >
+        <View style={[styles.icon, { backgroundColor: palette.background }]}>
+          <Ionicons name={CATEGORY_ICON[current.category]} size={22} color={palette.foreground} />
+        </View>
+        <View style={styles.text}>
+          <AppText variant="bodyStrong" numberOfLines={2}>
+            {current.title}
+          </AppText>
+          {moving ? null : (
+            <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
+              {current.body}
+            </AppText>
+          )}
+          {!moving && rest > 0 ? (
+            <AppText variant="label" color={colors.textSecondary}>
+              {b.more(rest)}
+            </AppText>
+          ) : null}
+        </View>
+        {moving ? null : (
+          <View style={styles.actions}>
+            <Pressable
+              onPress={() => {
+                dismissBanner(current.id);
+                router.push({ pathname: '/alertas/[id]', params: { id: current.id } });
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${b.see}: ${current.title}`}
+              style={styles.action}
+              testID="alert-banner-see"
+            >
+              <AppText variant="bodyStrong" color={colors.accent}>
+                {b.see}
+              </AppText>
+            </Pressable>
+            <Pressable
+              onPress={() => dismissBanner(current.id)}
+              accessibilityRole="button"
+              accessibilityLabel={b.dismissLabel}
+              style={styles.action}
+              testID="alert-banner-dismiss"
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={22} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const useStyles = makeStyles(({ colors, shadows }) => ({
+  wrap: { position: 'absolute', left: spacing.md, right: spacing.md, zIndex: 100 },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    backgroundColor: colors.surfaceMuted,
+    ...shadows.card,
+  },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, gap: 2 },
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  action: {
+    minWidth: touch.minSize,
+    minHeight: touch.minSize,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+}));

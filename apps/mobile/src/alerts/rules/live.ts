@@ -93,7 +93,11 @@ export function fuelObservation(ctx: LiveRuleContext): Observation | null {
   };
   const v = ok(reading);
   if (v === null) return { ...base, level: null };
-  const bounds = [ctx.settings.fuelEarly ? FUEL_EARLY : null, ctx.settings.fuelThreshold, FUEL_VERY_LOW];
+  const bounds = [
+    ctx.settings.fuelEarly ? FUEL_EARLY : null,
+    ctx.settings.fuelThreshold,
+    FUEL_VERY_LOW,
+  ];
   const level = levelWithHysteresis(v, bounds, ctx.levelOf(key), FUEL_HYSTERESIS, true);
   const text = withUnit(v, 'percent');
   const variant = level === 3 ? a.fuel.veryLow : level === 2 ? a.fuel.low : a.fuel.early;
@@ -190,7 +194,13 @@ export function chargingObservation(ctx: LiveRuleContext): Observation | null {
     at: ctx.at,
   };
   if (volts === null || rpm === null || rpm < ENGINE_RUNNING_RPM) return { ...base, level: null };
-  const level = levelWithHysteresis(volts, [CHARGING_LOW_V], ctx.levelOf(key), CHARGING_HYSTERESIS_V, true);
+  const level = levelWithHysteresis(
+    volts,
+    [CHARGING_LOW_V],
+    ctx.levelOf(key),
+    CHARGING_HYSTERESIS_V,
+    true,
+  );
   return {
     ...base,
     level,
@@ -217,7 +227,10 @@ export function chargingObservation(ctx: LiveRuleContext): Observation | null {
 export function sensorLimitObservations(ctx: LiveRuleContext): Observation[] {
   if (!ctx.settings.sensorLimits || ctx.confirmed) return [];
   const out: Observation[] = [];
-  for (const [sensor, rule] of Object.entries(ctx.userRules) as [LiveRequest, AlertRules[LiveRequest]][]) {
+  for (const [sensor, rule] of Object.entries(ctx.userRules) as [
+    LiveRequest,
+    AlertRules[LiveRequest],
+  ][]) {
     if (!rule || sensor === 'COOLANT_TEMP') continue;
     const reading = ctx.readings[sensor];
     if (!reading) continue;

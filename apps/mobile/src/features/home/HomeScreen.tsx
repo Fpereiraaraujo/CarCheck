@@ -20,6 +20,8 @@ import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
 import { useVehicle } from '@/vehicle/vehicle';
 
+import { BellButton } from '../alerts/BellButton';
+import { HomeAlertsCard } from '../alerts/HomeAlertsCard';
 import { VehicleHero } from '../garage/VehicleHero';
 
 /**
@@ -69,17 +71,20 @@ export function HomeScreen() {
             Check
           </AppText>
         </AppText>
-        <StatusPill
-          tone={connected ? (state.mode === 'DEMO' ? 'simulated' : 'ok') : 'neutral'}
-          label={
-            connected
-              ? state.mode === 'DEMO'
-                ? `${h.demo}: ${connection.device.name}`
-                : h.scannerConnected(connection.device.name)
-              : h.disconnected
-          }
-          testID="home-connection"
-        />
+        <View style={styles.topRight}>
+          <StatusPill
+            tone={connected ? (state.mode === 'DEMO' ? 'simulated' : 'ok') : 'neutral'}
+            label={
+              connected
+                ? state.mode === 'DEMO'
+                  ? `${h.demo}: ${connection.device.name}`
+                  : h.scannerConnected(connection.device.name)
+                : h.disconnected
+            }
+            testID="home-connection"
+          />
+          <BellButton />
+        </View>
       </Appear>
 
       <Appear index={1}>
@@ -89,6 +94,10 @@ export function HomeScreen() {
           onPress={() => router.push('/meu-carro')}
           testID="home-vehicle"
         />
+      </Appear>
+
+      <Appear index={1}>
+        <HomeAlertsCard carId={vehicle?.id ?? null} />
       </Appear>
 
       <Appear index={2} style={styles.section}>
@@ -186,6 +195,7 @@ const useStyles = makeStyles(() => ({
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   section: { gap: spacing.sm },
   sectionHead: {
     flexDirection: 'row',

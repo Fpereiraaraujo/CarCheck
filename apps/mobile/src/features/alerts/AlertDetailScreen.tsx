@@ -6,14 +6,7 @@ import { DEMO_CAR } from '@/alerts/runtime';
 import { archiveAlert, markAlertUnread, markAlertsRead, useAlert } from '@/alerts/store';
 import { explainDtc } from '@/copy/dtcCatalog';
 import { copy } from '@/copy/pt-BR';
-import {
-  AppText,
-  BulletList,
-  Button,
-  Card,
-  Screen,
-  StatusPill,
-} from '@/design-system/components';
+import { AppText, BulletList, Button, Card, Screen, StatusPill } from '@/design-system/components';
 import { formatDateTime, nowMs, unitLabel, formatNumber } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -76,7 +69,10 @@ export function AlertDetailScreen() {
       </AppText>
       {alert.code ? <AppText variant="subtitle">{alert.title}</AppText> : null}
       {alert.value !== undefined && alert.unit && alert.unit !== 'km' ? (
-        <View accessible accessibilityLabel={`${formatNumber(alert.value, alert.unit)} ${unitLabel(alert.unit)}`}>
+        <View
+          accessible
+          accessibilityLabel={`${formatNumber(alert.value, alert.unit)} ${unitLabel(alert.unit)}`}
+        >
           <AppText variant="hero" testID="alert-value">
             {formatNumber(alert.value, alert.unit)}
             <AppText variant="subtitle" color={colors.textSecondary}>
@@ -90,7 +86,10 @@ export function AlertDetailScreen() {
       <Card>
         <Row label={d.car} value={car} />
         <Row label={d.status} value={a.status[alert.status]} />
-        <Row label={d.source} value={alert.origin === 'REAL' ? a.source[alert.source] : a.simulated} />
+        <Row
+          label={d.source}
+          value={alert.origin === 'REAL' ? a.source[alert.source] : a.simulated}
+        />
         <AppText variant="caption" color={colors.textSecondary}>
           {d.observedAt(formatDateTime(alert.observedAt))}
         </AppText>
@@ -140,7 +139,13 @@ export function AlertDetailScreen() {
       ) : null}
       {alert.category !== 'maintenance' && alert.category !== 'connection' ? (
         <Card>
-          <Button label={d.ai} variant="secondary" icon="sparkles-outline" disabled onPress={() => {}} />
+          <Button
+            label={d.ai}
+            variant="secondary"
+            icon="sparkles-outline"
+            disabled
+            onPress={() => {}}
+          />
           <AppText variant="caption" color={colors.textSecondary}>
             {d.aiSoon}
           </AppText>

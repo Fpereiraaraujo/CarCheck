@@ -43,7 +43,11 @@ export async function enableNativeAlerts(sound: boolean): Promise<NativeOutcome>
 }
 
 /** Uma notificação por alerta (o id evita duplicar o mesmo alerta). */
-export async function showNativeAlert(alert: Alert, carName: string, sound: boolean): Promise<void> {
+export async function showNativeAlert(
+  alert: Alert,
+  carName: string,
+  sound: boolean,
+): Promise<void> {
   const N = loadNotifications();
   if (!N) return;
   try {

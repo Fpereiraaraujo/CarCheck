@@ -36,7 +36,8 @@ export function NotificationCenterScreen() {
   const carName = (id: string): string | null =>
     id === DEMO_CAR
       ? a.demoCar
-      : (garage.cars.find((c) => c.id === id) && vehicleName(garage.cars.find((c) => c.id === id)!)) ||
+      : (garage.cars.find((c) => c.id === id) &&
+          vehicleName(garage.cars.find((c) => c.id === id)!)) ||
         null;
   const carsWithAlerts = [...new Set(state.alerts.map((x) => x.carId))];
   const showCarFilter = carsWithAlerts.length > 1;
@@ -44,7 +45,9 @@ export function NotificationCenterScreen() {
 
   const list = useMemo(() => {
     return state.alerts
-      .filter((x) => (view === 'archived' ? x.archivedAt !== undefined : x.archivedAt === undefined))
+      .filter((x) =>
+        view === 'archived' ? x.archivedAt !== undefined : x.archivedAt === undefined,
+      )
       .filter((x) => view !== 'unread' || x.readAt === undefined)
       .filter((x) => view !== 'warning' || x.severity === 'warning')
       .filter((x) => view !== 'critical' || x.severity === 'critical')

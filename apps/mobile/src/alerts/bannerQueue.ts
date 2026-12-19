@@ -18,7 +18,9 @@ export function enqueueBanners(alerts: readonly Alert[]): void {
   if (!alerts.length) return;
   const keys = new Set(alerts.map((a) => a.key));
   queue = [...queue.filter((a) => !keys.has(a.key)), ...alerts]
-    .sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || b.updatedAt - a.updatedAt)
+    .sort(
+      (a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || b.updatedAt - a.updatedAt,
+    )
     .slice(0, MAX_QUEUE);
   emit();
 }

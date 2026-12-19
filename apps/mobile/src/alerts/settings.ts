@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS: AlertSettings = {
   maintenanceSoon: true,
   maintenanceOverdue: true,
   maintenanceKmBefore: 1000,
-  maintenanceDaysBefore: 30,
+  maintenanceDaysBefore: 7,
   connection: true,
   native: false,
   sound: true,

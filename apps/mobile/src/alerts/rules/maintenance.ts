@@ -54,7 +54,10 @@ export function maintenanceObservations(
       if (s.dueKm !== null && s.remainingKm !== null)
         parts.push(
           s.remainingKm > 0
-            ? a.remainingKm(`${formatThousands(s.dueKm)} km`, `${formatThousands(s.remainingKm)} km`)
+            ? a.remainingKm(
+                `${formatThousands(s.dueKm)} km`,
+                `${formatThousands(s.remainingKm)} km`,
+              )
             : a.passedKm(`${formatThousands(s.dueKm)} km`, `${formatThousands(-s.remainingKm)} km`),
         );
       if (s.dueAt !== null && s.remainingDays !== null)
@@ -91,7 +94,10 @@ export function serviceObservations(
   carNames: Record<string, string>,
 ): { observations: Observation[]; processed: string[] } {
   if (!state.processed.includes(MAINTENANCE_INIT))
-    return { observations: [], processed: [MAINTENANCE_INIT, ...data.logs.map((l) => `log:${l.id}`)] };
+    return {
+      observations: [],
+      processed: [MAINTENANCE_INIT, ...data.logs.map((l) => `log:${l.id}`)],
+    };
   const observations: Observation[] = [];
   const processed: string[] = [];
   for (const log of data.logs) {
