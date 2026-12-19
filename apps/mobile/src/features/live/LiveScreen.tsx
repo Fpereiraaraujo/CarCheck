@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ALL_LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, useWindowDimensions, Vibration, View } from 'react-native';
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -217,11 +217,8 @@ export function LiveScreen() {
   // Alertas só com leitura atual (não com a tela congelada depois de parar).
   const alertRules = useAlertRules(layoutKey);
   const alerts = liveAlerts(current, alertRules);
-  const alertKey = alerts.map((a) => a.id).join(',');
-  useEffect(() => {
-    // Vibra quando um alerta novo aparece (sem som: ninguém precisa pegar o celular).
-    if (alertKey) Vibration.vibrate(400);
-  }, [alertKey]);
+  // A vibração vem da central de alertas, só depois de leituras seguidas (sem alarme por uma
+  // leitura isolada).
 
   const running = live.status === 'RUNNING';
   const paused = live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED';

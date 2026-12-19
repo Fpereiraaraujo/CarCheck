@@ -287,6 +287,215 @@ export const copy = {
     },
   },
 
+  /** Central de alertas (19/12/2026). */
+  alerts: {
+    title: 'Notificações',
+    bellLabel: (n: number) =>
+      n === 0 ? 'Notificações, nenhuma nova' : `Notificações, ${n} ${n === 1 ? 'nova' : 'novas'}`,
+    filters: {
+      all: 'Todas',
+      unread: 'Não lidas',
+      warning: 'Atenção',
+      critical: 'Críticas',
+      archived: 'Arquivadas',
+    },
+    categoryFilter: 'Tipo',
+    carFilter: 'Carro',
+    allCars: 'Todos',
+    markAllRead: 'Marcar todas como lidas',
+    settings: 'Configurar alertas',
+    empty: 'Nenhuma notificação por aqui.',
+    emptyHint:
+      'O CarCheck avisa quando uma verificação ou o Ao vivo encontram algo, e quando uma manutenção se aproxima. Sem alertas não quer dizer que o carro está sem problemas.',
+    emptyFiltered: 'Nenhuma notificação com esses filtros.',
+    today: 'Hoje',
+    yesterday: 'Ontem',
+    unreadDot: 'Não lida',
+    categories: {
+      diagnostic: 'Falhas',
+      fuel: 'Combustível',
+      temperature: 'Temperatura',
+      electrical: 'Elétrica',
+      sensor: 'Seus limites',
+      maintenance: 'Manutenção',
+      connection: 'Conexão',
+    },
+    severity: {
+      info: 'Informativo',
+      success: 'Concluído',
+      warning: 'Atenção',
+      critical: 'Crítico',
+    },
+    status: {
+      active: 'Ativo',
+      resolved: 'Encerrado',
+      unconfirmed: 'Não apareceu mais',
+    },
+    source: {
+      ecu: 'Leitura da central do veículo',
+      scanner: 'Medido pelo scanner',
+      manual: 'Informado por você',
+      calculated: 'Calculado pelo app',
+      scheduled: 'Lembrete programado',
+    },
+    simulated: 'Dados simulados',
+    demoCar: 'Demonstração',
+    noCar: 'Sem carro cadastrado',
+    detail: {
+      title: 'Detalhes do alerta',
+      observedAt: (when: string) => `Leitura de ${when}`,
+      createdAt: (when: string) => `Alerta criado em ${when}`,
+      resolvedAt: (when: string) => `Encerrado em ${when}`,
+      occurrences: (n: number) => `Aconteceu ${n} vezes`,
+      car: 'Veículo',
+      status: 'Situação',
+      source: 'Origem do dado',
+      causes: 'Possíveis causas',
+      limitations: 'Limitações',
+      open: 'Ver detalhes',
+      ai: 'Analisar com Mecânico IA',
+      aiSoon:
+        'O Mecânico IA ainda não está disponível. O alerta já guarda o que ele vai precisar: leitura, horário, carro e limitações.',
+      archive: 'Arquivar',
+      unarchive: 'Tirar do arquivo',
+      markUnread: 'Marcar como não lida',
+      notFound: 'Este alerta não existe mais.',
+      readNotResolved: 'Ler a notificação não resolve o problema: a situação acima vem das leituras.',
+    },
+    home: {
+      title: 'Atenção ao seu veículo',
+      count: (n: number) => `${n} ${n === 1 ? 'alerta' : 'alertas'}`,
+      seeAll: 'Ver todos os alertas',
+      none: 'Nenhum alerta ativo agora. Isso não garante que o carro está sem problemas.',
+    },
+    banner: {
+      see: 'Ver',
+      dismiss: 'Dispensar',
+      dismissLabel: 'Dispensar aviso',
+      more: (n: number) => `+${n} ${n === 1 ? 'aviso' : 'avisos'}`,
+    },
+    fuel: {
+      early: {
+        title: 'Combustível abaixo de 20%',
+        body: (v: string) => `Nível de combustível: ${v}.`,
+      },
+      low: {
+        title: 'Combustível baixo',
+        body: (v: string) => `Seu combustível está acabando: ${v}.`,
+      },
+      veryLow: {
+        title: 'Combustível muito baixo',
+        body: (v: string) => `Restam ${v} no tanque. Abasteça assim que for seguro.`,
+      },
+      note: 'Última leitura válida da central do veículo. A boia oscila em curvas, subidas e logo após abastecer; o app não calibra esse valor nem calcula autonomia.',
+      unsupported: 'Este carro não informou o nível de combustível.',
+    },
+    temperature: {
+      critical: {
+        title: 'Temperatura do motor muito alta',
+        body: (v: string) =>
+          `O líquido de arrefecimento está em ${v} há mais de 20 segundos. Quando for seguro, pare e desligue o motor.`,
+      },
+      user: {
+        title: 'Temperatura acima do seu limite',
+        body: (v: string, limit: string) =>
+          `Líquido de arrefecimento em ${v} (seu limite: ${limit}).`,
+      },
+      note: '112 °C é uma referência genérica, não do fabricante do seu carro. Confira o marcador de temperatura do painel, que continua sendo o aviso oficial.',
+    },
+    electrical: {
+      charging: {
+        title: 'Tensão baixa com o motor ligado',
+        body: (v: string) =>
+          `A central informou ${v} com o motor funcionando por mais de 30 segundos. Pode indicar que a bateria não está sendo carregada.`,
+      },
+      note: 'Uma leitura de tensão não basta para condenar bateria ou alternador. 12,8 V é uma referência genérica para sistemas de 12 V. Use o teste de bateria e confirme com um eletricista.',
+    },
+    sensor: {
+      above: (name: string) => `${name} acima do seu limite`,
+      below: (name: string) => `${name} abaixo do seu limite`,
+      body: (v: string, limit: string) => `Leitura: ${v} (seu limite: ${limit}).`,
+      note: 'Limite escolhido por você no detalhe do sensor. Não é uma faixa do fabricante.',
+    },
+    dtc: {
+      title: (code: string) => `Nova falha detectada: ${code}`,
+      pendingTitle: (code: string) => `Falha pendente: ${code}`,
+      body: (meaning: string, state: string) => `${meaning}. Situação: ${state}.`,
+      unknownMeaning: 'Código sem explicação no catálogo do app',
+      note: 'O código não confirma sozinho qual componente está defeituoso. A central de alertas nunca apaga códigos.',
+      gone: 'Não apareceu na última leitura válida. Isso não confirma que o problema foi reparado.',
+    },
+    diagnosticDone: {
+      title: 'Verificação concluída',
+      none: 'Nenhum código de falha nos sistemas consultados.',
+      codes: (n: number) => `${n} ${n === 1 ? 'código de falha encontrado' : 'códigos de falha encontrados'}.`,
+      incomplete: 'Parte da leitura não foi concluída. Veja o resultado.',
+    },
+    maintenance: {
+      soon: (item: string) => `${item}: manutenção próxima`,
+      overdue: (item: string) => `${item}: manutenção atrasada`,
+      remainingKm: (dueKm: string, left: string) => `Próxima em ${dueKm}. Restam ${left}.`,
+      passedKm: (dueKm: string, over: string) => `Previsto para ${dueKm}. Passou ${over}.`,
+      remainingDays: (date: string, days: number) =>
+        days === 0 ? `Vence hoje (${date}).` : `Vence em ${days} ${days === 1 ? 'dia' : 'dias'} (${date}).`,
+      passedDate: (date: string) => `Prazo programado ultrapassado (${date}).`,
+      staleKm: (date: string) =>
+        `A quilometragem foi informada em ${date}; o que falta em km pode estar desatualizado.`,
+      generic: 'Intervalo genérico de partida, não do manual do seu carro. Ajuste em Manutenção.',
+      done: {
+        title: 'Manutenção registrada',
+        body: (items: string) => `${items}.`,
+      },
+      closed: 'Registrada uma nova troca ou ajustado o intervalo.',
+    },
+    connection: {
+      lost: {
+        title: 'Conexão com o scanner perdida',
+        body: 'A leitura parou. Alertas abertos continuam valendo até uma nova leitura válida.',
+      },
+    },
+    native: {
+      channel: 'Alertas do carro',
+      body: (car: string, body: string) => (car ? `${car}: ${body}` : body),
+    },
+    settingsScreen: {
+      title: 'Configurar alertas',
+      intro:
+        'Escolha o que o CarCheck acompanha. Leituras do carro só acontecem com o app aberto e o scanner conectado; com o app fechado chegam só os lembretes de manutenção.',
+      sections: {
+        car: 'Leituras do carro',
+        maintenance: 'Manutenção',
+        delivery: 'Como avisar',
+      },
+      fuel: 'Combustível baixo',
+      fuelThreshold: 'Avisar abaixo de',
+      fuelEarly: 'Aviso informativo abaixo de 20%',
+      fuelHint: 'Sugestão inicial do app, não um limite do fabricante.',
+      diagnostic: 'Novos códigos de falha',
+      temperature: 'Temperatura do motor',
+      electrical: 'Sistema elétrico',
+      sensorLimits: 'Limites que você definiu nos sensores',
+      maintenanceSoon: 'Manutenções próximas',
+      maintenanceOverdue: 'Manutenções atrasadas',
+      kmBefore: 'Avisar a partir de',
+      daysBefore: 'Avisar com antecedência de',
+      kmOption: (km: string) => `${km} km antes`,
+      daysOption: (d: number) => (d === 0 ? 'Na data' : `${d} dias antes`),
+      connection: 'Conexão do scanner',
+      native: 'Notificações do celular',
+      nativeHint:
+        'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',
+      nativeDenied:
+        'O Android não deu permissão. Libere as notificações do CarCheck nas configurações do celular.',
+      nativeUnavailable: 'Este build do app não tem notificações. Instale a versão mais nova.',
+      sound: 'Som',
+      vibration: 'Vibração',
+      soundHint: 'O volume e o modo silencioso do celular continuam valendo.',
+      pending:
+        'Ainda não disponível: resumo semanal, vencimento de documentos e anexos nas manutenções.',
+    },
+  },
+
   tabs: {
     home: 'Início',
     live: 'Ao vivo',
@@ -446,17 +655,13 @@ export const copy = {
       activeBelow: (v: string) => `abaixo de ${v}`,
     },
     OVERHEAT: {
-      title: (v: number) => `Motor superaquecendo: ${Math.round(Number(v))} °C`,
-      body: 'Pare em local seguro e desligue o motor. Não abra o reservatório de água quente: espere esfriar.',
-    },
-    HOT: {
-      title: (v: number) => `Motor quente: ${Math.round(Number(v))} °C`,
-      body: 'Acima do usual. Fique de olho no marcador; se continuar subindo, pare e desligue o motor.',
+      title: (v: number) => `Temperatura muito alta: ${Math.round(Number(v))} °C`,
+      body: 'Acima de 112 °C, uma referência genérica (não do fabricante). Confira o marcador do painel. Quando for seguro, pare e desligue o motor; não abra o reservatório quente.',
     },
     NOT_CHARGING: {
       title: (v: number) =>
-        `Bateria sem carga do alternador: ${Number(v).toFixed(1).replace('.', ',')} V`,
-      body: 'Com o motor ligado, a tensão deveria passar de 13 V. Pode ser alternador, correia ou mau contato.',
+        `Tensão baixa com o motor ligado: ${Number(v).toFixed(1).replace('.', ',')} V`,
+      body: 'Abaixo de 12,8 V com o motor funcionando. Pode indicar que a bateria não está sendo carregada; uma leitura só não confirma defeito de bateria ou alternador.',
     },
   },
 

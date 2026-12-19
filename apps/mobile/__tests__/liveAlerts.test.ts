@@ -17,11 +17,11 @@ const okR = (value: number): Reading<number> => ({
 const snap = (readings: LiveSnapshot['readings']): LiveSnapshot => ({ at: 1, readings });
 
 describe('alertas do Ao vivo', () => {
-  it('superaquecimento é grave; quente é atenção', () => {
+  it('acima de 112 °C é grave; 105 °C só com limite do usuário (decisão de 19/12)', () => {
     expect(liveAlerts(snap({ COOLANT_TEMP: okR(115) }))).toEqual([
       { kind: 'OVERHEAT', id: 'OVERHEAT', tone: 'serious', value: 115 },
     ]);
-    expect(liveAlerts(snap({ COOLANT_TEMP: okR(107) }))[0]?.id).toBe('HOT');
+    expect(liveAlerts(snap({ COOLANT_TEMP: okR(107) }))).toEqual([]);
     expect(liveAlerts(snap({ COOLANT_TEMP: okR(92) }))).toEqual([]);
   });
 

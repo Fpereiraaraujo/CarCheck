@@ -129,6 +129,7 @@ export function itemStatus(
   item: MaintenanceItemId,
   odometerKm: number | null,
   now: number,
+  soon: { km: number; days: number } = { km: SOON_KM, days: SOON_DAYS },
 ): ItemStatus {
   const interval = intervalOf(data, item);
   const last = data?.last[item] ?? null;
@@ -156,8 +157,8 @@ export function itemStatus(
   if ((remainingKm !== null && remainingKm <= 0) || (dueAt !== null && dueAt <= now))
     status = 'OVERDUE';
   else if (
-    (remainingKm !== null && remainingKm <= SOON_KM) ||
-    (remainingDays !== null && remainingDays <= SOON_DAYS)
+    (remainingKm !== null && remainingKm <= soon.km) ||
+    (remainingDays !== null && remainingDays <= soon.days)
   )
     status = 'SOON';
   else if (remainingKm === null && remainingDays === null) status = 'UNKNOWN';
@@ -176,9 +177,10 @@ export function carStatus(
   data: CarMaintenance | undefined,
   odometerKm: number | null,
   now: number,
+  soon?: { km: number; days: number },
 ): ItemStatus[] {
   return MAINTENANCE_ITEMS.filter((item) => !isHidden(data, item))
-    .map((item) => itemStatus(data, item, odometerKm, now))
+    .map((item) => itemStatus(data, item, odometerKm, now, soon))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
 }
 

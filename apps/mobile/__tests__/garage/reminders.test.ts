@@ -61,6 +61,7 @@ describe('avisos de manutenção', () => {
     expect(plan).toEqual([
       {
         id: 'carcheck-maint-a-BATTERY',
+        url: '/manutencao/BATTERY',
         at: at(2027, 3, 3, 9),
         title: copy.maintenance.reminderTitle(copy.maintenance.items.BATTERY.name, 7),
         body: copy.maintenance.reminderBody('Kia Cerato 2011'),

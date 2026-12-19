@@ -27,7 +27,9 @@ export type PreferenceKey =
   | 'live.alerts'
   | 'live.recordings'
   | 'dtc.clears'
-  | 'battery.tests';
+  | 'battery.tests'
+  | 'alerts'
+  | 'alerts.settings';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

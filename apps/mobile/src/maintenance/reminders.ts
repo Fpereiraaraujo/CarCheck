@@ -1,3 +1,4 @@
+import { getAlertSettings } from '@/alerts/settings';
 import { copy } from '@/copy/pt-BR';
 import { hasNativeModule } from '@/native/optionalModules';
 import { preferences } from '@/preferences/preferences';
@@ -14,6 +15,8 @@ const CHANNEL = 'manutencao';
 
 export interface PlannedReminder {
   id: string;
+  /** Tela que o toque na notificação abre. */
+  url: string;
   at: number;
   title: string;
   body: string;
@@ -28,12 +31,13 @@ export function planReminders(
   garage: Garage,
   data: MaintenanceData,
   now: number,
+  daysBefore: number = REMIND_DAYS_BEFORE,
 ): PlannedReminder[] {
   const out: PlannedReminder[] = [];
   for (const car of garage.cars) {
     for (const s of carStatus(data.cars[car.id], car.odometerKm, now)) {
       if (s.dueAt === null || s.dueAt <= now) continue;
-      const d = new Date(s.dueAt - REMIND_DAYS_BEFORE * DAY_MS);
+      const d = new Date(s.dueAt - daysBefore * DAY_MS);
       d.setHours(REMIND_HOUR, 0, 0, 0);
       // Vence em menos de uma semana: próximo 9h (hoje ou amanhã). Horário fixo: reagendar
       // depois de outra mudança substitui o mesmo aviso em vez de disparar de novo na hora.
@@ -47,6 +51,7 @@ export function planReminders(
       if (at >= s.dueAt) continue;
       out.push({
         id: `${ID_PREFIX}${car.id}-${s.item}`,
+        url: `/manutencao/${s.item}`,
         at,
         title: copy.maintenance.reminderTitle(
           copy.maintenance.items[s.item].name,
@@ -97,10 +102,11 @@ export async function syncReminders(garage: Garage, data: MaintenanceData, now: 
           shouldSetBadge: false,
         }),
     });
-    for (const r of planReminders(garage, data, now)) {
+    const lead = getAlertSettings().maintenanceDaysBefore;
+    for (const r of planReminders(garage, data, now, lead)) {
       await N.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: r.title, body: r.body },
+        content: { title: r.title, body: r.body, data: { url: r.url } },
         trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
       });
     }
