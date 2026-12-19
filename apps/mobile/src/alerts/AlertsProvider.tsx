@@ -73,6 +73,13 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       const st = service.getState();
       const now = nowMs();
       const step = st.connection.step;
+      if (st.purchaseInspection) {
+        prevStep = step;
+        lastSnapshotAt = null;
+        // A inspeção de terceiros não gera alertas associados ao carro da garagem.
+        if (st.lastResult) lastResultId = st.lastResult.id;
+        return;
+      }
       if (step !== prevStep) {
         apply(
           onConnectionChange(getAlertsState(), prevStep, st, getGarage(), getAlertSettings(), now),

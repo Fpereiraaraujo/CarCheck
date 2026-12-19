@@ -30,6 +30,12 @@ Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC 
 - `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.
 - `POST /v1/analyze` valida conta, veículo, intenção, contexto, consentimento, tamanho e orçamento. Responde com achados, possíveis causas, verificações sugeridas, limitações, IDs de evidência e metadados da geração.
 - `POST /v1/feedback` registra a avaliação da resposta da própria conta.
+- `POST /v1/vehicle-history/capabilities` informa as categorias disponíveis. O contrato local mantém todas como não consultadas. `POST /v1/vehicle-history/quotes` permanece indisponível até contratação.
+- `POST /v1/market-prices` permite seleção por referência, marca, modelo e ano/combustível através do adaptador FIPE de terceiros. O catálogo depende de habilitação explícita.
+
+### FIPEAPI v2 — modo de desenvolvimento
+
+A integração inicia desabilitada. Após confirmar a autorização de uso com o provedor, a configuração é `CARCHECK_FIPE_ENABLED=1`, `CARCHECK_FIPE_DAILY_QUERIES` (padrão 400 por 24 horas, limitado a 450 sem token ou 900 com token) e opcionalmente `CARCHECK_FIPE_TOKEN` no servidor. O cache temporário de cotação requer `CARCHECK_FIPE_CACHE_AUTHORIZED=1`. O app só disponibiliza a seleção se compilado com `EXPO_PUBLIC_CARCHECK_FIPE_ENABLED=1`. Persistência local e exportação usam `EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED` e `EXPO_PUBLIC_CARCHECK_FIPE_EXPORT_AUTHORIZED` quando os direitos correspondentes estiverem confirmados. Os testes usam respostas sintéticas. O serviço não consulta placas.
 
 O contexto enviado ao provedor tem uma projeção fechada. Identificadores locais, tokens de autenticação e campos extras ficam no gateway. Padrões comuns de placa, VIN, coordenadas, e-mail, CPF e credenciais são bloqueados, e a interface avisa para evitar dados pessoais no texto livre. O filtro não garante detectar qualquer dado pessoal digitado pelo usuário. A API usa `store:false`. As práticas de retenção do provedor devem ser revisadas antes do piloto com usuários: [controles de dados da OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 

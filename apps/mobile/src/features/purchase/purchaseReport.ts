@@ -1,8 +1,15 @@
-import type { DataOrigin, DiagnosticResult, TroubleCode } from '@carcheck/obd-core';
+import {
+  FREEZE_FRAME_PIDS,
+  type DataOrigin,
+  type DiagnosticResult,
+  type TroubleCode,
+} from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
 import { SERIOUS_LIGHTS, type LightsAnswer } from '@/dashboard/dashboardLights';
-import { formatDateTime, formatReading } from '@/design-system/format';
+import { formatDateTime, formatReading, withUnit } from '@/design-system/format';
+import { LIVE_UNITS } from '@/obd/sensorLog';
+import type { FipeReference } from './marketPrice';
 
 import { readinessView, type ReadinessView } from '../result/readinessView';
 
@@ -16,11 +23,16 @@ export const PURCHASE_CHECKS = [
   'LEAKS',
   'CAUTELAR',
   'RECALL',
+  'DOCUMENTS',
+  'BODY',
+  'TIRES',
+  'MAINTENANCE',
+  'RESET_CONTEXT',
 ] as const;
 export type PurchaseCheckId = (typeof PURCHASE_CHECKS)[number];
 
 /** GOOD = resposta tranquila; BAD = merece atenção. Sem resposta = não conferido. */
-export type CheckAnswer = 'GOOD' | 'BAD';
+export type CheckAnswer = 'GOOD' | 'BAD' | 'NA';
 
 export type FindingTone = 'serious' | 'attention' | 'info';
 
@@ -38,20 +50,37 @@ export interface InspectedCar {
   year: number | null;
   /** Como aparece no painel, informado pelo comprador. */
   odometerKm: number | null;
+  version?: string;
+  fuel?: string;
+  transmission?: string;
+  askingPriceMinor?: number | null;
+  fipeReference?: FipeReference;
 }
 
 export interface PurchaseReport {
   car: InspectedCar;
-  origin: DataOrigin;
-  checkedAt: number;
-  resultId: string;
+  origin: DataOrigin | 'DECLARED';
+  checkedAt: number | null;
+  resultId: string | null;
+  electronic: 'NOT_PERFORMED' | 'PARTIAL' | 'COMPLETED';
+  ruleVersion: 'purchase-2';
+  codeQueries: { label: string; status: string }[];
+  freezeFrame: string | null;
+  notes: string;
   findings: Finding[];
   serious: number;
   attention: number;
   codes: TroubleCode[];
   readiness: ReadinessView | null;
   /** Leituras no momento da verificação, já formatadas (ausente nunca vira zero). */
-  readings: { label: string; text: string }[];
+  readings: {
+    label: string;
+    text: string;
+    at: number | null;
+    status: string;
+    ecu: string | null;
+    source: 'ECU' | 'SCANNER';
+  }[];
   answers: Partial<Record<PurchaseCheckId, CheckAnswer>>;
 }
 
@@ -65,14 +94,13 @@ const BAD_TONE: Record<PurchaseCheckId, FindingTone> = {
   LEAKS: 'attention',
   CAUTELAR: 'attention',
   RECALL: 'info',
+  DOCUMENTS: 'attention',
+  BODY: 'attention',
+  TIRES: 'attention',
+  MAINTENANCE: 'attention',
+  RESET_CONTEXT: 'info',
 };
 
-/**
- * Abaixo disto, a memória de falhas foi zerada "há pouco" (ADR 0009). Proposta sem validação
- * com dados reais: revisar depois do teste no Cerato.
- */
-export const RECENT_CLEAR_MAX_KM = 200;
-export const RECENT_CLEAR_MAX_MINUTES = 300;
 /** Contadores de 16 bits param aqui (SAE J1979). */
 const COUNTER_MAX = 0xffff;
 
@@ -86,7 +114,7 @@ function codeFinding(dtc: TroubleCode): Finding {
   const title = codeTitle(dtc.code);
   if (dtc.states.includes('PERMANENT'))
     return {
-      tone: 'serious',
+      tone: 'attention',
       source: 'SCANNER',
       text: copy.purchase.findings.permanent(dtc.code, title),
     };
@@ -109,14 +137,38 @@ function codeFinding(dtc: TroubleCode): Finding {
  * conferir. Nunca conclui que o carro está bom (CLAUDE.md).
  */
 export function buildPurchaseReport(
-  result: DiagnosticResult,
+  result: DiagnosticResult | null,
   car: InspectedCar,
   answers: Partial<Record<PurchaseCheckId, CheckAnswer>>,
   lights: LightsAnswer | null = null,
   /** Vezes em que o app apagou códigos durante esta avaliação (ADR 0011). */
   clearedByApp: readonly { at: number }[] = [],
+  notes = '',
 ): PurchaseReport {
   const findings: Finding[] = [];
+  if (!result) {
+    findings.push({ tone: 'info', source: 'BUYER', text: copy.purchase.electronicNotDone });
+    addChecklistFindings(findings, answers, false);
+    findings.sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]);
+    return {
+      car,
+      origin: 'DECLARED',
+      checkedAt: null,
+      resultId: null,
+      electronic: 'NOT_PERFORMED',
+      ruleVersion: 'purchase-2',
+      findings,
+      serious: findings.filter((f) => f.tone === 'serious').length,
+      attention: findings.filter((f) => f.tone === 'attention').length,
+      codes: [],
+      codeQueries: [],
+      readiness: null,
+      readings: [],
+      answers,
+      freezeFrame: null,
+      notes,
+    };
+  }
   // Quem avalia não pode "maquiar" o laudo: apagar durante a avaliação vira alerta sério.
   const lastClear = [...clearedByApp].sort((a, b) => b.at - a.at)[0];
   if (lastClear)
@@ -155,13 +207,11 @@ export function buildPurchaseReport(
       source: 'SCANNER',
       text: copy.purchase.findings.readinessUnknown,
     });
-  } else if (readiness.recentlyClearedHint && !countersSayRecent(result)) {
-    // Se os contadores (ADR 0009) já dizem que a memória foi zerada há pouco, o aviso dos
-    // autotestes repetiria o mesmo ponto.
+  } else if (readiness.incomplete > 0) {
     findings.push({
       tone: 'attention',
       source: 'SCANNER',
-      text: copy.purchase.findings.recentlyCleared(readiness.incomplete),
+      text: copy.purchase.findings.readinessPending(readiness.incomplete),
     });
   }
 
@@ -185,15 +235,7 @@ export function buildPurchaseReport(
     });
   }
 
-  for (const id of PURCHASE_CHECKS) {
-    if (answers[id] !== 'BAD') continue;
-    const item = copy.purchase.checks[id];
-    // Luz que não acende no teste da chave e central dizendo "apagada": o caso clássico de
-    // lâmpada retirada para esconder falha.
-    const text =
-      id === 'BULB_CHECK' && milOff ? copy.purchase.checks.BULB_CHECK.findingMilOff : item.finding;
-    findings.push({ tone: BAD_TONE[id], source: 'BUYER', text });
-  }
+  addChecklistFindings(findings, answers, milOff);
 
   findings.sort((a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone]);
   return {
@@ -201,14 +243,62 @@ export function buildPurchaseReport(
     origin: result.origin,
     checkedAt: result.finishedAt,
     resultId: result.id,
+    electronic:
+      result.assessment.execution === 'COMPLETED' &&
+      result.assessment.completeness === 'COMPLETE' &&
+      result.purchaseFreezeFrame?.status !== 'CONNECTION_LOST' &&
+      result.purchaseFreezeFrame?.status !== 'CANCELLED'
+        ? 'COMPLETED'
+        : 'PARTIAL',
+    ruleVersion: 'purchase-2',
     findings,
     serious: findings.filter((f) => f.tone === 'serious').length,
     attention: findings.filter((f) => f.tone === 'attention').length,
     codes: result.dtcs,
+    codeQueries: ['STORED_DTCS', 'PENDING_DTCS', 'PERMANENT_DTCS'].map((request) => {
+      const id = request as 'STORED_DTCS' | 'PENDING_DTCS' | 'PERMANENT_DTCS';
+      return {
+        label: copy.faultQueries[id] ?? id,
+        status: copy.queryStatus[result.queries.find((q) => q.request === id)?.status ?? 'NOT_RUN'],
+      };
+    }),
     readiness,
     readings: reportReadings(result),
     answers,
+    freezeFrame: freezeFrameSummary(result.purchaseFreezeFrame),
+    notes,
   };
+}
+
+function freezeFrameSummary(frame: DiagnosticResult['purchaseFreezeFrame']): string | null {
+  if (!frame) return null;
+  if (frame.status !== 'DONE') return copy.purchase.freezeFrameUnavailable;
+  const values = FREEZE_FRAME_PIDS.flatMap((pid) => {
+    const value = frame.values[pid];
+    return value === undefined
+      ? []
+      : [`${copy.live.tiles[pid]}: ${withUnit(value, LIVE_UNITS[pid])}`];
+  });
+  return [
+    copy.purchase.freezeFrameFound(frame.dtc),
+    formatDateTime(frame.at),
+    ...values,
+    copy.centralTests.freeze.missing,
+  ].join(' · ');
+}
+
+function addChecklistFindings(
+  findings: Finding[],
+  answers: PurchaseReport['answers'],
+  milOff: boolean,
+) {
+  for (const id of PURCHASE_CHECKS) {
+    if (answers[id] !== 'BAD') continue;
+    const item = copy.purchase.checks[id];
+    const text =
+      id === 'BULB_CHECK' && milOff ? copy.purchase.checks.BULB_CHECK.findingMilOff : item.finding;
+    findings.push({ tone: BAD_TONE[id], source: 'BUYER', text });
+  }
 }
 
 function okValue(
@@ -228,15 +318,6 @@ export function engineTimeText(minutes: number): string {
 }
 
 /** ADR 0009: distância e tempo desde que a memória de falhas foi zerada, e km com a luz acesa. */
-function countersSayRecent(result: DiagnosticResult): boolean {
-  const km = okValue(result, 'DISTANCE_SINCE_CLEAR');
-  const minutes = okValue(result, 'TIME_SINCE_CLEAR');
-  return (
-    (km !== null && km < RECENT_CLEAR_MAX_KM) ||
-    (minutes !== null && minutes < RECENT_CLEAR_MAX_MINUTES)
-  );
-}
-
 function counterFindings(result: DiagnosticResult): Finding[] {
   const out: Finding[] = [];
   const km = okValue(result, 'DISTANCE_SINCE_CLEAR');
@@ -245,15 +326,11 @@ function counterFindings(result: DiagnosticResult): Finding[] {
     .filter((t): t is string => t !== null)
     .join(' e ');
   if (since) {
-    out.push(
-      countersSayRecent(result)
-        ? {
-            tone: 'attention',
-            source: 'SCANNER',
-            text: copy.purchase.findings.recentlyClearedCounters(since),
-          }
-        : { tone: 'info', source: 'SCANNER', text: copy.purchase.findings.clearedLongAgo(since) },
-    );
+    out.push({
+      tone: 'info',
+      source: 'SCANNER',
+      text: copy.purchase.findings.counterObserved(since),
+    });
   }
   const milKm = okValue(result, 'DISTANCE_WITH_MIL');
   if (milKm !== null && milKm > 0)
@@ -268,27 +345,69 @@ function counterFindings(result: DiagnosticResult): Finding[] {
 const READINGS = [
   'COOLANT_TEMP',
   'ENGINE_RPM',
+  'VEHICLE_SPEED',
   'ENGINE_LOAD',
   'THROTTLE_POS',
+  'CONTROL_MODULE_VOLTAGE',
+  'FUEL_LEVEL',
   'DISTANCE_SINCE_CLEAR',
   'TIME_SINCE_CLEAR',
   'DISTANCE_WITH_MIL',
 ] as const;
 
-function reportReadings(result: DiagnosticResult): { label: string; text: string }[] {
+function reportReadings(result: DiagnosticResult): PurchaseReport['readings'] {
   const rows = READINGS.flatMap((r) => {
     const reading = result.readings[r];
     const label = copy.result.readings[r];
     if (!reading || !label) return [];
+    const details = {
+      at: reading.status === 'STALE' ? reading.lastAt : reading.at,
+      status: reading.status,
+      ecu: reading.status === 'OK' ? reading.ecu : null,
+      source: 'ECU' as const,
+    };
     // Contadores no mesmo formato do resumo ("350 h 0 min", "65.535 km ou mais").
     if (reading.status === 'OK' && r === 'TIME_SINCE_CLEAR')
-      return [{ label, text: engineTimeText(reading.value) }];
+      return [{ label, text: engineTimeText(reading.value), ...details }];
     if (reading.status === 'OK' && (r === 'DISTANCE_SINCE_CLEAR' || r === 'DISTANCE_WITH_MIL'))
-      return [{ label, text: kmText(reading.value) }];
-    return [{ label, text: formatReading(reading).text }];
+      return [{ label, text: kmText(reading.value), ...details }];
+    return [{ label, text: formatReading(reading).text, ...details }];
   });
-  rows.push({ label: copy.result.batteryVoltage, text: formatReading(result.batteryVoltage).text });
-  return rows;
+  const voltage = result.batteryVoltage;
+  return [
+    ...rows,
+    {
+      label: copy.result.batteryVoltage,
+      text: formatReading(voltage).text,
+      at: voltage.status === 'STALE' ? voltage.lastAt : voltage.at,
+      status: voltage.status,
+      ecu: null,
+      source: 'SCANNER',
+    },
+  ];
+}
+
+export function purchaseSummary(report: PurchaseReport): string {
+  if (report.electronic === 'NOT_PERFORMED' && report.serious + report.attention === 0)
+    return copy.purchase.declaredSummary;
+  return copy.purchase.summary(report.serious, report.attention);
+}
+
+export function purchaseReadingDetails(row: PurchaseReport['readings'][number]): string {
+  const labels: Record<string, string> = {
+    OK: copy.ai.intelligence.readingAvailable,
+    STALE: copy.common.stale,
+    NOT_REQUESTED: copy.common.notRequested,
+    ...copy.queryStatus,
+  };
+  return [
+    copy.ai.intelligence.sourceLabels[row.source],
+    labels[row.status] ?? copy.common.unavailable,
+    row.ecu,
+    row.at === null ? null : formatDateTime(row.at),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export function carName(car: InspectedCar): string | null {

@@ -23,6 +23,7 @@ export type PreferenceKey =
   | 'conversation.last'
   | 'appearance'
   | 'purchase.draft'
+  | 'purchase.workspace'
   | 'dashboard.lights'
   | 'live.layout'
   | 'live.alerts'

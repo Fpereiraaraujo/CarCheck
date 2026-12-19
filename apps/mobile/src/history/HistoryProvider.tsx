@@ -10,6 +10,7 @@ import {
 
 import { useObd } from '@/obd/ObdProvider';
 import { getGarage } from '@/vehicle/vehicle';
+import { rememberPurchaseResult } from '@/features/purchase/purchaseDraft';
 
 import { recordCheckCar } from './checkCars';
 
@@ -99,6 +100,7 @@ export function HistoryProvider({
   const result = state.lastResult;
   useEffect(() => {
     if (!result) return;
+    if (result.context?.purchaseRequestAt != null) rememberPurchaseResult(result);
     // O carro em uso quando a verificação terminou (Diagnóstico e Início mostram por carro).
     recordCheckCar(result.id, result.context ? result.context.vehicleId : getGarage().activeId);
     void repository.save(result);

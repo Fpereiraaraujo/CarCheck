@@ -85,6 +85,13 @@ export function AiScreen() {
   return (
     <Screen title={copy.ai.title} inTabs testID="ai-screen">
       <ActiveCarChip car={vehicle} testID="ai-car" />
+      <Button
+        label={copy.vehicleSetup.welcomePurchase}
+        icon="pricetag-outline"
+        variant="secondary"
+        onPress={() => router.push('/comprar')}
+        testID="ai-purchase"
+      />
       <Card>
         <View style={styles.row}>
           <IconBadge name="sparkles-outline" />

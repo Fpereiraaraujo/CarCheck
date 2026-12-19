@@ -36,8 +36,12 @@ export function DiagnosticScreen() {
         <ErrorState
           situation={diagnostic.code}
           onAction={() => {
-            connectionErrorAction(diagnostic.code, service, goHome)();
-            router.replace('/conexao');
+            if (state.purchaseInspection) {
+              router.replace('/comprar');
+            } else {
+              connectionErrorAction(diagnostic.code, service, goHome)();
+              router.replace('/conexao');
+            }
           }}
           secondary={
             diagnostic.result
@@ -63,7 +67,13 @@ export function DiagnosticScreen() {
           <AppText color={colors.textSecondary}>{copy.diagnostic.notConnectedBody}</AppText>
           <Button
             label={ready ? copy.connection.startCheck : copy.diagnostic.goConnect}
-            onPress={() => (ready ? service.runDiagnostic() : router.replace('/conexao'))}
+            onPress={() =>
+              state.purchaseInspection
+                ? router.replace('/comprar')
+                : ready
+                  ? service.runDiagnostic()
+                  : router.replace('/conexao')
+            }
           />
         </Card>
       </Screen>
@@ -88,11 +98,17 @@ export function DiagnosticScreen() {
             </View>
           </Radar>
         </View>
-        <ProgressBar
-          done={progress.done}
-          total={progress.total}
-          label={copy.diagnostic.progress(progress.done, progress.total)}
-        />
+        {state.purchaseReadingFreezeFrame ? (
+          <AppText variant="bodyStrong" accessibilityLiveRegion="polite">
+            {copy.purchase.freezeFrameLoading}
+          </AppText>
+        ) : (
+          <ProgressBar
+            done={progress.done}
+            total={progress.total}
+            label={copy.diagnostic.progress(progress.done, progress.total)}
+          />
+        )}
         {progress.current ? (
           <AppText variant="bodyStrong" accessibilityLiveRegion="polite" style={styles.current}>
             {copy.requests[progress.current]}

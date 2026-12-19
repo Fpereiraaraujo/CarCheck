@@ -253,7 +253,13 @@ export type NotQueriedSystem = 'ABS' | 'AIRBAG' | 'TRANSMISSION' | 'BODY';
 export interface DiagnosticResult {
   id: string;
   /** Vínculo capturado pelo app antes da operação. Histórico legado pode não tê-lo. */
-  context?: { vehicleId: string | null; purchaseRequestAt: number | null };
+  context?: {
+    vehicleId: string | null;
+    purchaseRequestAt: number | null;
+    purchaseCandidateId?: string;
+  };
+  /** Foto da falha consultada apenas na inspeção pré-compra, quando aplicável. */
+  purchaseFreezeFrame?: import('../diagnostic/freezeFrame').FreezeFrameOutcome;
   origin: DataOrigin;
   rulesVersion: string;
   startedAt: number;

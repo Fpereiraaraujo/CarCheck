@@ -105,7 +105,11 @@ export function ConnectionScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
-  const { destino, compra } = useLocalSearchParams<{ destino?: string; compra?: string }>();
+  const { destino, compra, candidato } = useLocalSearchParams<{
+    destino?: string;
+    compra?: string;
+    candidato?: string;
+  }>();
   const fromTest = destino === 'teste';
   const { connection } = state;
   const [phase, setPhase] = useState<Phase>(connection.step === 'IDLE' ? 'instructions' : 'flow');
@@ -285,19 +289,39 @@ export function ConnectionScreen() {
           {...(fromTest ? { variant: 'secondary' as const } : {})}
           onPress={() => {
             const requestedAt = compra ? Number(compra) : undefined;
-            service.runDiagnostic(
-              requestedAt !== undefined && Number.isSafeInteger(requestedAt)
-                ? requestedAt
-                : undefined,
-            );
+            const inspection = state.purchaseInspection;
+            if (inspection) {
+              if (requestedAt !== inspection.requestAt || candidato !== inspection.candidateId) {
+                router.replace('/comprar');
+                return;
+              }
+              service.runDiagnostic(inspection.requestAt, inspection.candidateId);
+            } else {
+              if (compra) {
+                router.replace('/comprar');
+                return;
+              }
+              service.runDiagnostic();
+            }
             router.replace('/diagnostico');
           }}
         />
-        <Button
-          label={copy.live.open}
-          variant="secondary"
-          onPress={() => router.push('/ao-vivo')}
-        />
+        {state.purchaseInspection ? (
+          <Button
+            label={copy.purchase.endInspection}
+            variant="secondary"
+            onPress={() => {
+              service.disconnect();
+              router.replace('/comprar');
+            }}
+          />
+        ) : (
+          <Button
+            label={copy.live.open}
+            variant="secondary"
+            onPress={() => router.push('/ao-vivo')}
+          />
+        )}
       </View>
     ) : (
       <Button label={copy.connection.cancelConnection} variant="secondary" onPress={cancel} />

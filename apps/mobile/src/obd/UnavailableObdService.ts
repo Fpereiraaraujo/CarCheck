@@ -41,6 +41,12 @@ export class UnavailableObdService implements ObdService {
     this.startScan();
   }
 
+  beginPurchaseInspection(requestAt: number, candidateId: string): boolean {
+    this.state = { ...this.state, purchaseInspection: { requestAt, candidateId } };
+    for (const listener of this.listeners) listener();
+    return true;
+  }
+
   startLive(): void {
     this.startScan();
   }
@@ -86,7 +92,7 @@ export class UnavailableObdService implements ObdService {
   cancel(): void {}
 
   disconnect(): void {
-    this.state = { ...this.state, connection: { step: 'IDLE' } };
+    this.state = { ...this.state, connection: { step: 'IDLE' }, purchaseInspection: null };
     for (const listener of this.listeners) listener();
   }
 

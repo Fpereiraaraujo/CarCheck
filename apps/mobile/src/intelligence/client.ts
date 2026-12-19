@@ -111,3 +111,21 @@ export async function sendFeedback(
 ): Promise<void> {
   await post(url, token, '/v1/feedback', { requestId, helpful });
 }
+
+export type MarketPriceRequest =
+  | { action: 'references' }
+  | { action: 'brands'; reference: string }
+  | { action: 'models'; reference: string; brandId: string }
+  | { action: 'years'; reference: string; brandId: string; modelId: string }
+  | { action: 'selection'; reference: string; brandId: string; modelId: string; yearId: string };
+
+/** Porta interna do servidor CarCheck. Nunca usa credencial ou endereço do provedor no app. */
+export function queryMarketPrices(
+  token: string,
+  request: MarketPriceRequest,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const url = gatewayUrl();
+  if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
+  return post(url, token, '/v1/market-prices', request, signal);
+}

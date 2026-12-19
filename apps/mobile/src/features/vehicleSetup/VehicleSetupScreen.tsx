@@ -184,6 +184,15 @@ export function VehicleSetupScreen({
             testID="setup-start"
           />
           <Button label={s.welcomeSkip} variant="ghost" onPress={skip} testID="setup-skip" />
+          <Button
+            label={s.welcomePurchase}
+            variant="secondary"
+            onPress={() => {
+              preferences().set('onboarding.done', '1');
+              router.replace('/comprar');
+            }}
+            testID="setup-purchase"
+          />
         </>
       );
       break;

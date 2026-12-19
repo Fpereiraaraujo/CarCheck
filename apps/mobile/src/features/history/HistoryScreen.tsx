@@ -73,7 +73,8 @@ export function HistoryScreen() {
   const { colors } = useTheme();
   const goBack = useGoBack();
   const router = useRouter();
-  const { entries, loaded, clear } = useHistory();
+  const { entries: allEntries, loaded, remove } = useHistory();
+  const entries = allEntries.filter((entry) => entry.result.context?.purchaseRequestAt == null);
   const checkCars = useCheckCars();
   const garage = useGarage();
   // Todas as verificações, de todos os carros, com o nome do carro quando ele é conhecido.
@@ -105,7 +106,9 @@ export function HistoryScreen() {
             variant="ghost"
             onPress={() =>
               confirmDestructive(copy.history.clearTitle, copy.history.clearBody, () => {
-                void clear();
+                void (async () => {
+                  for (const entry of entries) await remove(entry.id);
+                })();
               })
             }
           />

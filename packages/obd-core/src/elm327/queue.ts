@@ -47,6 +47,7 @@ export class CommandQueue {
   private draining: { until: number; release: (() => void) | null } | null = null;
   private tail: Promise<unknown> = Promise.resolve();
   private connected = true;
+  private readOnly = false;
   /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
   private closedReason: 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null = null;
   private readonly unsubscribe: Unsubscribe[];
@@ -70,6 +71,11 @@ export class CommandQueue {
     return run;
   }
 
+  /** Irreversível nesta fila: uma sessão de compra só aceita a allowlist de leitura. */
+  restrictToReadOnly(): void {
+    this.readOnly = true;
+  }
+
   close(): void {
     for (const off of this.unsubscribe) off();
     this.closedReason ??= 'CLOSED';
@@ -88,6 +94,7 @@ export class CommandQueue {
     if (options.signal?.cancelled) return { status: 'CANCELLED' };
     if (!this.connected) return { status: 'DISCONNECTED' };
 
+    if (this.readOnly) CommandPolicy.assertAllowedLine(command.text);
     CommandPolicy.assertSendable(command);
 
     return new Promise<QueueResult>((resolve) => {

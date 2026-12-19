@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { createOpenAIProvider, PROMPT_VERSION, validAnswer } from './provider.mjs';
+import { createFipeProvider, MarketPriceError, requestMarketPrice } from './fipe.mjs';
+import { disabledHistoryProvider } from './vehicleHistory.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const str = (value, max = 120) => typeof value === 'string' && value.length <= max;
@@ -90,7 +92,13 @@ function minimalContext(c) {
   };
 }
 
-export function createGateway({ dbPath = ':memory:', accounts = [], provider, config = {} }) {
+export function createGateway({
+  dbPath = ':memory:',
+  accounts = [],
+  provider,
+  marketProvider,
+  config = {},
+}) {
   const limits = {
     monthly: 100,
     perMinute: 6,
@@ -108,7 +116,25 @@ export function createGateway({ dbPath = ':memory:', accounts = [], provider, co
   const db = new DatabaseSync(dbPath);
   db.exec(`CREATE TABLE IF NOT EXISTS vehicles (id TEXT PRIMARY KEY, owner TEXT NOT NULL, local_id TEXT NOT NULL, UNIQUE(owner, local_id));
     CREATE TABLE IF NOT EXISTS usage (id TEXT PRIMARY KEY, owner TEXT NOT NULL, month TEXT NOT NULL, at INTEGER NOT NULL, cost INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS feedback (owner TEXT NOT NULL, request_id TEXT NOT NULL, helpful INTEGER NOT NULL, PRIMARY KEY (owner, request_id));`);
+    CREATE TABLE IF NOT EXISTS feedback (owner TEXT NOT NULL, request_id TEXT NOT NULL, helpful INTEGER NOT NULL, PRIMARY KEY (owner, request_id));
+    CREATE TABLE IF NOT EXISTS fipe_calls (at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS market_attempts (owner TEXT NOT NULL, at INTEGER NOT NULL);`);
+  const marketDaily = Math.min(int(config.fipeDaily, 400), config.fipeToken ? 900 : 450);
+  const market =
+    marketProvider ??
+    (config.fipeEnabled
+      ? createFipeProvider({
+          token: config.fipeToken,
+          cacheEnabled: config.fipeCacheEnabled === true,
+          reserveCall: (at) => {
+            db.prepare('DELETE FROM fipe_calls WHERE at<=?').run(at - 86400000);
+            if (db.prepare('SELECT COUNT(*) AS count FROM fipe_calls').get().count >= marketDaily)
+              return false;
+            db.prepare('INSERT INTO fipe_calls VALUES (?)').run(at);
+            return true;
+          },
+        })
+      : null);
   const cache = new Map();
   const inflight = new Map();
   let failures = 0;
@@ -176,6 +202,33 @@ export function createGateway({ dbPath = ':memory:', accounts = [], provider, co
     try {
       if (req.method !== 'POST') return send(res, 405, { error: 'METHOD' });
       const body = await readBody(req);
+      if (req.url === '/v1/vehicle-history/capabilities')
+        return send(res, 200, disabledHistoryProvider.capabilities());
+      if (req.url === '/v1/vehicle-history/quotes')
+        return send(res, 503, { error: 'HISTORY_DISABLED' });
+      if (req.url === '/v1/market-prices') {
+        if (!market) return send(res, 503, { error: 'DISABLED' });
+        const now = Date.now();
+        db.prepare('DELETE FROM market_attempts WHERE at<=?').run(now - 86400000);
+        const daily = db
+          .prepare('SELECT COUNT(*) AS count FROM market_attempts WHERE owner=?')
+          .get(owner).count;
+        const minute = db
+          .prepare('SELECT COUNT(*) AS count FROM market_attempts WHERE owner=? AND at>?')
+          .get(owner, now - 60000).count;
+        if (daily >= 100 || minute >= 15) return send(res, 429, { error: 'LIMIT' });
+        db.prepare('INSERT INTO market_attempts VALUES (?,?)').run(owner, now);
+        try {
+          return send(res, 200, await requestMarketPrice(market, body));
+        } catch (error) {
+          const code = error instanceof MarketPriceError ? error.code : 'UNAVAILABLE';
+          return send(
+            res,
+            code === 'INVALID' ? 400 : code === 'NOT_FOUND' ? 404 : code === 'LIMIT' ? 429 : 503,
+            { error: code },
+          );
+        }
+      }
       if (req.url === '/v1/vehicles') {
         if (!str(body?.localId, 80) || !body.localId) return send(res, 400, { error: 'INVALID' });
         const existing = db
@@ -310,6 +363,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       userMicroUsd: int(process.env.CARCHECK_AI_USER_MICRO_USD, 150_000),
       inputPrice: Number(process.env.CARCHECK_AI_INPUT_RATE ?? 0.1),
       outputPrice: Number(process.env.CARCHECK_AI_OUTPUT_RATE ?? 0.5),
+      fipeEnabled: process.env.CARCHECK_FIPE_ENABLED === '1',
+      fipeCacheEnabled: process.env.CARCHECK_FIPE_CACHE_AUTHORIZED === '1',
+      fipeToken: process.env.CARCHECK_FIPE_TOKEN,
+      fipeDaily: int(process.env.CARCHECK_FIPE_DAILY_QUERIES, 400),
     },
   });
   server.listen(int(process.env.PORT, 4317), process.env.CARCHECK_AI_HOST ?? '127.0.0.1');

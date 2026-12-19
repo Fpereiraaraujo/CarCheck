@@ -113,6 +113,10 @@ export function ResultScreen() {
   }
 
   const checkAgain = () => {
+    if (state.purchaseInspection || result.context?.purchaseRequestAt != null) {
+      router.replace('/comprar');
+      return;
+    }
     if (state.connection.step === 'READY') {
       service.runDiagnostic();
       router.replace('/diagnostico');
@@ -134,14 +138,23 @@ export function ResultScreen() {
               label={copy.purchase.backToReport}
               icon="document-text-outline"
               onPress={() => {
-                attachResult(purchase, result.id);
+                attachResult(purchase, result.id, result);
                 // O roteiro já está na pilha: volta até ele em vez de abrir outro por cima.
                 router.dismissTo('/comprar');
               }}
               testID="result-back-to-purchase"
             />
           ) : null}
-          <Button label={copy.result.checkAgain} onPress={checkAgain} />
+          {!canAttach(purchase, result) ? (
+            <Button
+              label={
+                result.context?.purchaseRequestAt != null
+                  ? copy.purchase.backToReport
+                  : copy.result.checkAgain
+              }
+              onPress={checkAgain}
+            />
+          ) : null}
         </View>
       }
     >
@@ -151,10 +164,18 @@ export function ResultScreen() {
         comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
         onClearCodes={
-          state.lastResult?.id === result.id ? () => router.push('/apagar-codigos') : undefined
+          state.lastResult?.id === result.id &&
+          !state.purchaseInspection &&
+          result.context?.purchaseRequestAt == null
+            ? () => router.push('/apagar-codigos')
+            : undefined
         }
         onCentralTests={
-          state.lastResult?.id === result.id ? () => router.push('/testes-central') : undefined
+          state.lastResult?.id === result.id &&
+          !state.purchaseInspection &&
+          result.context?.purchaseRequestAt == null
+            ? () => router.push('/testes-central')
+            : undefined
         }
       />
       {/* Fora do rodapé fixo: a aba Início já existe; o rodapé fica só com a ação principal. */}

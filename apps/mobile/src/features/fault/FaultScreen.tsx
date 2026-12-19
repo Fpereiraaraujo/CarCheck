@@ -136,7 +136,11 @@ export function FaultScreen() {
           label={copy.ai.intelligence.explain}
           icon="sparkles-outline"
           variant="secondary"
-          onPress={() => router.navigate({ pathname: '/ia', params: { foco: `dtc:${dtc.code}` } })}
+          onPress={() =>
+            result.context?.purchaseRequestAt != null
+              ? router.push('/comprar')
+              : router.navigate({ pathname: '/ia', params: { foco: `dtc:${dtc.code}` } })
+          }
         />
       </Card>
 

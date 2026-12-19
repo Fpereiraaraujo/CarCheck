@@ -92,6 +92,17 @@ export function TripScreen() {
     void startTrip(service, { carId, fuel, displacementL, now: nowMs });
   };
 
+  if (state.purchaseInspection && !running) {
+    return (
+      <Screen title={t.title} origin={state.origin} onBack={goBack} testID="trip-screen">
+        <Card>
+          <AppText>{copy.purchase.inspectionAlert}</AppText>
+          <Button label={copy.purchase.backToReport} onPress={() => router.push('/comprar')} />
+        </Card>
+      </Screen>
+    );
+  }
+
   // Medindo: só texto e o botão. Nenhum número na tela (ADR 0016).
   if (running) {
     return (

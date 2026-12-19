@@ -113,6 +113,17 @@ export function ClearCodesScreen() {
   // Ao sair da tela, o próximo acesso começa do zero.
   useEffect(() => () => service.resetClear(), [service]);
 
+  if (state.purchaseInspection || state.lastResult?.context?.purchaseRequestAt != null) {
+    return (
+      <Screen title={c.title} onBack={goBack} origin={state.origin} testID="clear-screen">
+        <Card>
+          <AppText>{copy.purchase.inspectionAlert}</AppText>
+          <Button label={copy.purchase.backToReport} onPress={() => router.replace('/comprar')} />
+        </Card>
+      </Screen>
+    );
+  }
+
   const checkAgain = () => {
     service.resetClear();
     if (ready) {

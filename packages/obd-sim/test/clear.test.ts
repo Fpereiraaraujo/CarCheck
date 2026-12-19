@@ -25,6 +25,27 @@ function withoutClear(lines: readonly string[]): string[] {
 }
 
 describe('apagar códigos (ADR 0011)', () => {
+  it('pré-compra bloqueia 04 e descoberta OEM até a desconexão explícita', async () => {
+    const { clock, transport, session } = await ready(findScenario('apagar-codigos'));
+    const inProgress = session.runDiagnostic(new CancelToken(), () => undefined);
+    expect(session.restrictToPurchaseReadOnly()).toBe(false);
+    await clock.drive(inProgress);
+    expect(session.restrictToPurchaseReadOnly()).toBe(true);
+    const before = transport.writtenLines.length;
+    expect(await session.clearTroubleCodes(new CancelToken())).toBeNull();
+    expect(await session.probeModules(new CancelToken())).toBeNull();
+    expect(transport.writtenLines).toHaveLength(before);
+    expect(
+      await clock.drive(session.runDiagnostic(new CancelToken(), () => undefined)),
+    ).not.toBeNull();
+    assertAllWritesAllowed(transport.writtenLines);
+    await clock.drive(session.disconnect());
+    await clock.drive(session.scan());
+    await clock.drive(session.connect('sim-obdii', new CancelToken()));
+    expect(await clock.drive(session.clearTroubleCodes(new CancelToken()))).toMatchObject({
+      status: 'CLEARED',
+    });
+  });
   it('motor desligado e parado: confere rotação e velocidade, envia 04 uma vez e a central apaga', async () => {
     const { clock, transport, session } = await ready(findScenario('apagar-codigos'));
     const before = transport.writtenLines.length;

@@ -7,7 +7,21 @@ import {
   buildPurchaseText,
   escapeHtml,
 } from '@/features/purchase/purchaseDocument';
-import { emptyDraft, parseDraft, parseOdometer } from '@/features/purchase/purchaseDraft';
+import {
+  attachResult,
+  canAttach,
+  clearDraft,
+  createPurchaseCandidate,
+  emptyDraft,
+  nextPurchaseRequestAt,
+  parseDraft,
+  parseOdometer,
+  rememberPurchaseResult,
+  selectPurchaseCandidate,
+  updatePurchaseDraft,
+  validPlate,
+} from '@/features/purchase/purchaseDraft';
+import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 import {
   buildPurchaseReport,
   formatKm,
@@ -50,7 +64,7 @@ describe('laudo de compra', () => {
     expect(report.findings.every((f) => f.source === 'SCANNER')).toBe(true);
   });
 
-  it('autotestes incompletos sem os contadores: avisa que a memória pode ter sido zerada há pouco', async () => {
+  it('autotestes incompletos sem contadores: registra prontidão pendente sem concluir reinício', async () => {
     const full = await resultOf('codigos-apagados');
     const { DISTANCE_SINCE_CLEAR, TIME_SINCE_CLEAR, ...rest } = full.readings;
     void DISTANCE_SINCE_CLEAR;
@@ -58,28 +72,33 @@ describe('laudo de compra', () => {
     const report = buildPurchaseReport({ ...full, readings: rest }, CAR, {});
     expect(
       report.findings.some(
-        (f) => f.text === p.findings.recentlyCleared(report.readiness?.incomplete ?? -1),
+        (f) => f.text === p.findings.readinessPending(report.readiness?.incomplete ?? -1),
       ),
     ).toBe(true);
   });
 
-  it('com os contadores dizendo o mesmo, o aviso dos autotestes não se repete', async () => {
+  it('combina prontidão pendente e contadores como observações distintas', async () => {
     const report = buildPurchaseReport(await resultOf('codigos-apagados'), CAR, {});
     const texts = report.findings.map((f) => f.text);
-    expect(texts.filter((t) => t.includes('zerada') || t.includes('autotestes'))).toHaveLength(1);
+    expect(texts).toContain(p.findings.counterObserved('18 km e 34 min de motor ligado'));
+    expect(texts).toContain(p.findings.readinessPending(report.readiness?.incomplete ?? -1));
     expect(report.attention).toBe(1);
   });
 
   it('tabela de leituras usa o mesmo formato do resumo para os contadores', async () => {
     const report = buildPurchaseReport(await resultOf('sem-falhas'), CAR, {});
-    expect(report.readings).toContainEqual({
-      label: copy.result.readings.TIME_SINCE_CLEAR,
-      text: '350 h 0 min de motor ligado',
-    });
-    expect(report.readings).toContainEqual({
-      label: copy.result.readings.DISTANCE_SINCE_CLEAR,
-      text: '12.400 km',
-    });
+    expect(report.readings).toContainEqual(
+      expect.objectContaining({
+        label: copy.result.readings.TIME_SINCE_CLEAR,
+        text: '350 h 0 min de motor ligado',
+      }),
+    );
+    expect(report.readings).toContainEqual(
+      expect.objectContaining({
+        label: copy.result.readings.DISTANCE_SINCE_CLEAR,
+        text: '12.400 km',
+      }),
+    );
   });
 
   it('luz que não acende no teste da chave com a central dizendo "apagada": suspeita de lâmpada retirada', async () => {
@@ -138,17 +157,27 @@ describe('laudo de compra', () => {
 
   it('leitura ausente nunca vira zero no laudo', async () => {
     const report = buildPurchaseReport(await resultOf('sensores-indisponiveis'), CAR, {});
-    for (const r of report.readings) expect(r.text).not.toMatch(/^0(,0)? /);
+    const unavailable = report.readings.filter((row) => row.status !== 'OK');
+    expect(unavailable.length).toBeGreaterThan(0);
+    for (const row of unavailable) expect(row.text).not.toMatch(/^0(,0)? /);
+    // Velocidade zero foi de fato medida com sucesso e deve continuar sendo apresentada.
+    expect(report.readings).toContainEqual(
+      expect.objectContaining({
+        label: copy.result.readings.VEHICLE_SPEED,
+        status: 'OK',
+        text: '0 km/h',
+      }),
+    );
   });
 });
 
 describe('laudo de compra: leituras da ADR 0009', () => {
-  it('memória de falhas zerada há 18 km: ponto de atenção com km e tempo', async () => {
+  it('18 km e tempo são apresentados com origem, sem limiar universal', async () => {
     const report = buildPurchaseReport(await resultOf('codigos-apagados'), CAR, {});
     expect(report.findings).toContainEqual({
-      tone: 'attention',
+      tone: 'info',
       source: 'SCANNER',
-      text: p.findings.recentlyClearedCounters('18 km e 34 min de motor ligado'),
+      text: p.findings.counterObserved('18 km e 34 min de motor ligado'),
     });
   });
 
@@ -158,7 +187,7 @@ describe('laudo de compra: leituras da ADR 0009', () => {
       {
         tone: 'info',
         source: 'SCANNER',
-        text: p.findings.clearedLongAgo('12.400 km e 350 h 0 min de motor ligado'),
+        text: p.findings.counterObserved('12.400 km e 350 h 0 min de motor ligado'),
       },
     ]);
     expect(report.serious + report.attention).toBe(0);
@@ -171,9 +200,7 @@ describe('laudo de compra: leituras da ADR 0009', () => {
 
   it('carro que não informa os contadores: nenhum achado inventado', async () => {
     const report = buildPurchaseReport(await resultOf('sem-velocidade'), CAR, {});
-    expect(report.findings.some((f) => f.text.includes('memória de falhas foi zerada'))).toBe(
-      false,
-    );
+    expect(report.findings.some((f) => f.text.includes('Contadores desde a limpeza'))).toBe(false);
   });
 
   it('contador no máximo (65.535) aparece como "ou mais"', async () => {
@@ -189,7 +216,66 @@ describe('laudo de compra: leituras da ADR 0009', () => {
   });
 });
 
+it('relatório sem scanner preserva observações declaradas e marca eletrônica não realizada', () => {
+  const report = buildPurchaseReport(
+    null,
+    { ...CAR, askingPriceMinor: 3800000 },
+    { TIRES: 'BAD', NOISE: 'NA' },
+  );
+  expect(report.electronic).toBe('NOT_PERFORMED');
+  expect(report.origin).toBe('DECLARED');
+  const text = buildPurchaseText(report, 0);
+  expect(text).toContain(p.noReadCodes);
+  expect(text).toContain(p.historyNotRequested);
+  expect(text).toContain(p.notApplicable);
+  expect(text).toContain('R$ 38.000,00');
+  expect(text).not.toContain(p.simulated);
+});
+
 describe('rascunho do laudo', () => {
+  it('migra rascunho legado, mantém candidatos separados e guarda o resultado parcial fora do histórico', async () => {
+    const storage = new MemoryPreferences({
+      'purchase.draft': JSON.stringify({ startedAt: 5, make: 'Legado' }),
+    });
+    setPreferencesForTests(storage);
+    const candidate = createPurchaseCandidate(5)!;
+    expect(candidate.id).not.toBe('purchase-5');
+    const requestAt = nextPurchaseRequestAt(6);
+    updatePurchaseDraft(candidate.id, {
+      checkRequestedAt: requestAt,
+      lastRequestAt: requestAt,
+      plate: 'ABC1D23',
+    });
+    const result = await resultOf('codigo-e-parcial');
+    const purchase = {
+      ...result,
+      context: { vehicleId: null, purchaseRequestAt: requestAt, purchaseCandidateId: candidate.id },
+    };
+    rememberPurchaseResult(purchase);
+    const data = () =>
+      JSON.parse(storage.get('purchase.workspace') ?? '{}') as {
+        candidates: (typeof candidate)[];
+        activeId: string;
+      };
+    const saved = data().candidates.find((item) => item.id === candidate.id)!;
+    expect(saved.pendingSnapshot?.id).toBe(result.id);
+    expect(
+      canAttach(saved, {
+        ...purchase,
+        context: { ...purchase.context, purchaseCandidateId: 'purchase-5' },
+      }),
+    ).toBe(false);
+    attachResult(saved, result.id, purchase);
+    expect(data().candidates.find((item) => item.id === candidate.id)?.resultSnapshot?.id).toBe(
+      result.id,
+    );
+    selectPurchaseCandidate(candidate.id);
+    clearDraft();
+    expect(data().candidates.map((item) => item.id)).toEqual(['purchase-5']);
+    expect(validPlate('ABC-1234')).toBe(true);
+    expect(validPlate('ABC1D23')).toBe(true);
+    expect(validPlate('ABC123')).toBe(false);
+  });
   it('lê o rascunho sem confiar nele', () => {
     expect(parseDraft(null)).toBeNull();
     expect(parseDraft('{')).toBeNull();

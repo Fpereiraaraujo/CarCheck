@@ -159,6 +159,17 @@ export function CentralTestsScreen() {
   const connected = state.connection.step === 'READY';
   const busy = freeze.step === 'RUNNING' || tests.step === 'RUNNING';
 
+  if (state.purchaseInspection) {
+    return (
+      <Screen origin={state.origin} onBack={goBack} testID="central-tests-screen">
+        <Card>
+          <AppText>{copy.purchase.inspectionAlert}</AppText>
+          <Button label={copy.purchase.backToReport} onPress={() => router.push('/comprar')} />
+        </Card>
+      </Screen>
+    );
+  }
+
   const readFreeze = async () => {
     setFreeze({ step: 'RUNNING' });
     setFreeze({ step: 'DONE', outcome: await service.readFreezeFrame() });
