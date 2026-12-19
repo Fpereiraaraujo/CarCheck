@@ -23,6 +23,7 @@ import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
 import { BellButton } from '../alerts/BellButton';
 import { HomeAlertsCard } from '../alerts/HomeAlertsCard';
+import { AutoConnectCard } from '../autoConnect/AutoConnectCard';
 import { VehicleHero } from '../garage/VehicleHero';
 
 /**
@@ -101,6 +102,10 @@ export function HomeScreen() {
           onPress={() => router.push('/meu-carro')}
           testID="home-vehicle"
         />
+      </Appear>
+
+      <Appear index={1}>
+        <AutoConnectCard />
       </Appear>
 
       <Appear index={1}>

@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { AlertsProvider } from '@/alerts/AlertsProvider';
+import { AutoConnectProvider } from '@/autoConnect/AutoConnectProvider';
 import { ConfirmProvider } from '@/design-system/confirm';
 import { ThemeProvider, useTheme } from '@/design-system/theme';
 import { AlertBanner } from '@/features/alerts/AlertBanner';
@@ -35,9 +36,11 @@ export default function RootLayout() {
       <ObdProvider>
         <HistoryProvider>
           <AlertsProvider>
-            <ConfirmProvider>
-              <ThemedStack />
-            </ConfirmProvider>
+            <AutoConnectProvider>
+              <ConfirmProvider>
+                <ThemedStack />
+              </ConfirmProvider>
+            </AutoConnectProvider>
           </AlertsProvider>
         </HistoryProvider>
       </ObdProvider>

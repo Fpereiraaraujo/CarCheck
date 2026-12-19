@@ -33,7 +33,10 @@ export type PreferenceKey =
   | 'alerts'
   | 'alerts.settings'
   | 'catalog.pack'
-  | 'checks.car';
+  | 'checks.car'
+  | 'autoconnect.settings'
+  | 'drives'
+  | 'performance.runs';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

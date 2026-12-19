@@ -121,6 +121,34 @@ export function GarageScreen() {
           testID="garage-fuel"
         />
         <NavRow
+          icon="water-outline"
+          title={g.rows.fuelups.title}
+          subtitle={g.rows.fuelups.subtitle}
+          onPress={() => router.push('/abastecimentos')}
+          testID="garage-fuelups"
+        />
+        <NavRow
+          icon="map-outline"
+          title={g.rows.drives.title}
+          subtitle={g.rows.drives.subtitle}
+          onPress={() => router.push('/viagens')}
+          testID="garage-drives"
+        />
+        <NavRow
+          icon="stopwatch-outline"
+          title={g.rows.performance.title}
+          subtitle={g.rows.performance.subtitle}
+          onPress={() => router.push('/desempenho')}
+          testID="garage-performance"
+        />
+        <NavRow
+          icon="bluetooth"
+          title={g.rows.autoConnect.title}
+          subtitle={g.rows.autoConnect.subtitle}
+          onPress={() => router.push('/conectar-sozinho')}
+          testID="garage-auto-connect"
+        />
+        <NavRow
           icon="pricetag-outline"
           title={g.rows.purchase.title}
           subtitle={g.rows.purchase.subtitle}

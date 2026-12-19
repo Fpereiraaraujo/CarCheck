@@ -11,6 +11,7 @@ export { HeroCard } from './HeroCard';
 export { IconBadge } from './IconBadge';
 export { MetricTile } from './MetricTile';
 export { NavRow } from './NavRow';
+export { SwitchRow } from './SwitchRow';
 export { ProgressBar } from './ProgressBar';
 export { ReadingRow } from './ReadingRow';
 export { Screen } from './Screen';
