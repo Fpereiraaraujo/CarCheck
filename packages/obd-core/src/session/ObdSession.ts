@@ -3,7 +3,13 @@ import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { CommandQueue } from '../elm327/queue';
 import { clearTroubleCodes, type ClearOutcome } from '../diagnostic/clear';
-import { probeModules, type ProbeModuleId, type ProbeOutcome } from '../diagnostic/probe';
+import {
+  probeKLine,
+  probeModules,
+  type KLineProbeOutcome,
+  type ProbeModuleId,
+  type ProbeOutcome,
+} from '../diagnostic/probe';
 import {
   clearModuleCodes,
   readModuleCodes,
@@ -287,6 +293,13 @@ export class ObdSession {
   /** Autotestes da central (modo 06, ADR 0013), só com o carro parado. */
   async readMonitorTests(token: CancelToken): Promise<MonitorTestsOutcome | null> {
     return this.exclusive((ctx) => readMonitorTests(ctx, token));
+  }
+
+  /** Procura airbag e ABS na linha K (ADR 0012). Sem voltar ao padrão, pede reconexão. */
+  async probeKLine(token: CancelToken): Promise<KLineProbeOutcome | null> {
+    const out = await this.exclusive((ctx) => probeKLine(ctx, token));
+    if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
+    return out;
   }
 
   /** Códigos de airbag, ABS ou câmbio (ADR 0018). Sem voltar ao padrão, pede reconexão. */

@@ -14,6 +14,7 @@ import {
   type ConnectionState,
   type ObdSession,
   type ProbeOutcome,
+  type KLineProbeOutcome,
   type FreezeFrameOutcome,
   type MonitorTestsOutcome,
   type TripSampleOutcome,
@@ -225,6 +226,10 @@ export class SessionObdService implements ObdService {
         this.checkpoint();
         return out;
       });
+  }
+
+  probeKLine(): Promise<KLineProbeOutcome | null> {
+    return this.exclusiveRead((token) => this.session.probeKLine(token));
   }
 
   readFreezeFrame(): Promise<FreezeFrameOutcome | null> {

@@ -178,6 +178,12 @@ export const PROBE_COMMANDS = {
   READ_DTC_KWP: '1800FF00',
   HEADER_DEFAULT: 'ATSH7DF',
   FILTER_DEFAULT: 'ATCRA',
+  // Linha K (ISO 14230, KWP2000): airbag e ABS dos Kia/Hyundai mais antigos ficam fora do CAN.
+  PROTOCOL_KWP_FAST: 'ATSP5',
+  FAST_INIT: 'ATFI',
+  HEADER_SRS_K: 'ATSH8158F1',
+  HEADER_ABS_K: 'ATSH8128F1',
+  READ_DTC_KWP_STORED: '1802FF00',
 } as const;
 
 export type ProbeCommandId = keyof typeof PROBE_COMMANDS;

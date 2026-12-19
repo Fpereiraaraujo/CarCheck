@@ -233,6 +233,26 @@ export const SCENARIOS: SimScenario[] = [
     },
   },
   {
+    id: 'modulos-kia-linha-k',
+    label: 'Kia com airbag na linha K (B1620)',
+    description:
+      'Câmbio no CAN; airbag e ABS só na linha K (ISO 14230), como em Kia/Hyundai mais antigos. Airbag com B1620.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ values: { ...ENGINE_VALUES, 0x0c: 0 } })],
+      modules: [{ request: '7E1', response: '7E9', protocol: 'UDS', dtcs: [] }],
+      kline: [{ address: '58', dtcs: ['B1620'] }],
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
     id: 'codigos-apagados',
     label: 'Códigos apagados há pouco',
     description:

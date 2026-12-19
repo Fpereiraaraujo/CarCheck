@@ -49,6 +49,9 @@ export {
 } from './decoder/mode0206';
 export {
   PROBE_MODULES,
+  type KLineModuleResult,
+  type KLineProbeOutcome,
+  KLINE_MODULES,
   type ProbeModuleId,
   type ProbeModuleResult,
   type ProbeOutcome,

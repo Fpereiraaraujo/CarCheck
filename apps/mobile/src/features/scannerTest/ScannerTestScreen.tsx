@@ -1,4 +1,10 @@
-import { summarizeTrace, type ProbeOutcome, type ProbeReply } from '@carcheck/obd-core';
+import {
+  summarizeTrace,
+  type KLineModuleResult,
+  type KLineProbeOutcome,
+  type ProbeOutcome,
+  type ProbeReply,
+} from '@carcheck/obd-core';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -23,6 +29,14 @@ function bestReply(a: ProbeReply, b: ProbeReply): ProbeReply {
   return rank[a.kind] <= rank[b.kind] ? a : b;
 }
 
+function klineStatus(m: KLineModuleResult): 'FOUND' | 'REFUSED' | 'INIT_ERROR' | 'NO_REPLY' {
+  if (m.init === 'ERROR') return 'INIT_ERROR';
+  if (m.init === 'NO_REPLY') return 'NO_REPLY';
+  if (m.reads.some((r) => r.kind === 'DATA')) return 'FOUND';
+  if (m.reads.some((r) => r.kind === 'NEGATIVE')) return 'REFUSED';
+  return 'INIT_ERROR';
+}
+
 /** Nome do arquivo com a data e a hora de agora (fora do componente: não é cálculo de tela). */
 function fileName(): string {
   const d = new Date(nowMs());
@@ -41,6 +55,15 @@ export function ScannerTestScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [probing, setProbing] = useState(false);
   const [probe, setProbe] = useState<ProbeOutcome | null>(null);
+
+  const [kline, setKline] = useState<KLineProbeOutcome | null>(null);
+  const [klineRunning, setKlineRunning] = useState(false);
+  const runKLine = async () => {
+    setKlineRunning(true);
+    setKline(null);
+    setKline(await service.probeKLine());
+    setKlineRunning(false);
+  };
 
   const runProbe = async () => {
     setProbing(true);
@@ -119,6 +142,36 @@ export function ScannerTestScreen() {
             disabled={probing}
             onPress={() => void runProbe()}
             testID="probe-run"
+          />
+          <AppText variant="bodyStrong">{copy.probe.kline.title}</AppText>
+          <AppText color={colors.textSecondary}>{copy.probe.kline.intro}</AppText>
+          {kline?.status === 'DONE'
+            ? kline.modules.map((m) => {
+                const st = klineStatus(m);
+                return (
+                  <View key={m.module} style={styles.probeRow} testID={`kline-${m.module}`}>
+                    <AppText variant="bodyStrong" style={styles.flex}>
+                      {copy.probe.modules[m.module]}
+                    </AppText>
+                    <StatusBadge
+                      tone={st === 'FOUND' ? 'ok' : st === 'REFUSED' ? 'info' : 'neutral'}
+                      label={copy.probe.kline.status[st]}
+                    />
+                  </View>
+                );
+              })
+            : null}
+          {kline &&
+          kline.status !== 'CANCELLED' &&
+          (kline.status === 'CONNECTION_LOST' || !kline.restored) ? (
+            <AppText>{copy.probe.restoreFailed}</AppText>
+          ) : null}
+          <Button
+            label={klineRunning ? copy.probe.kline.running : copy.probe.kline.action}
+            variant="secondary"
+            disabled={klineRunning || probing}
+            onPress={() => void runKLine()}
+            testID="kline-run"
           />
         </Card>
       ) : null}

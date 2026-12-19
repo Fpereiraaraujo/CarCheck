@@ -31,6 +31,9 @@ export class Elm327Emulator {
   private readonly faultUses = new Map<number, number>();
   /** Centrais que já apagaram os códigos (modo 04) nesta conexão simulada. */
   private readonly clearedModules = new Set<string>();
+  private kMode = false;
+  private kReady = false;
+  private kTarget: string | null = null;
   private readonly cleared = new Set<string>();
   private voltageReads = 0;
   /** Cabeçalho atual (ATSH). null = padrão (pedido funcional 7DF). */
@@ -113,6 +116,11 @@ export class Elm327Emulator {
     const a = this.scenario.adapter;
     if (cmd.startsWith('ATSH')) {
       const h = cmd.slice(4);
+      // Linha K: cabeçalho de 3 bytes (formato, destino, origem).
+      if (/^[0-9A-F]{6}$/.test(h)) {
+        this.kTarget = h.slice(2, 4);
+        return ['OK'];
+      }
       if (!/^[0-9A-F]{3}$/.test(h)) return ['?'];
       this.header = h === '7DF' ? null : h;
       return ['OK'];
@@ -120,6 +128,8 @@ export class Elm327Emulator {
     if (cmd.startsWith('ATCRA')) return /^([0-9A-F]{3})?$/.test(cmd.slice(5)) ? ['OK'] : ['?'];
     switch (cmd) {
       case 'ATZ':
+        this.kMode = false;
+        this.kReady = false;
         this.header = null;
         this.echo = true;
         this.linefeeds = true;
@@ -147,7 +157,20 @@ export class Elm327Emulator {
         this.headers = cmd === 'ATH1';
         return ['OK'];
       case 'ATSP0':
+        this.kMode = false;
+        this.kReady = false;
         return ['OK'];
+      case 'ATSP5':
+        this.kMode = true;
+        this.kReady = false;
+        return ['OK'];
+      case 'ATFI': {
+        if (!this.kMode) return ['?'];
+        const v = this.scenario.vehicle;
+        const found = v.reachable && v.kline?.some((m) => m.address === this.kTarget);
+        this.kReady = Boolean(found);
+        return [found ? 'BUS INIT: ...OK' : 'BUS INIT: ...ERROR'];
+      }
       case 'ATDP': {
         if (!a.understandsDp) return ['?'];
         const v = this.scenario.vehicle;
@@ -171,6 +194,7 @@ export class Elm327Emulator {
     const v = this.scenario.vehicle;
     if (!v.reachable) return [v.reply];
     const service = Number.parseInt(cmd.slice(0, 2), 16);
+    if (this.kMode) return this.kLineRequest(cmd);
     if (this.header !== null) return this.moduleRequest(cmd, v.family);
     const responses: { ecu: SimEcu; data: number[][] }[] = [];
 
@@ -287,6 +311,25 @@ export class Elm327Emulator {
       return this.format(m.response, [0x58, code ? 1 : 0, ...dtc], family);
     }
     return ['NO DATA'];
+  }
+
+  /** Linha K (ISO 14230): só módulos do cenário, depois do ATFI, leitura e apagar (KWP). */
+  private kLineRequest(cmd: string): string[] {
+    const v = this.scenario.vehicle;
+    if (!v.reachable || !this.kReady) return ['NO DATA'];
+    const m = v.kline?.find((x) => x.address === this.kTarget);
+    if (!m) return ['NO DATA'];
+    const key = `K${m.address}`;
+    const line = (bytes: number[]) => [bytes.map(hex2).join(this.spaces ? ' ' : '')];
+    if (cmd === '1800FF00' || cmd === '1802FF00') {
+      const codes = this.clearedModules.has(key) && !m.faultPresent ? [] : m.dtcs;
+      return line([0x58, codes.length, ...codes.flatMap((c) => [...dtcToBytes(c), 0x60])]);
+    }
+    if (cmd === '14FF00') {
+      this.clearedModules.add(key);
+      return line([0x54, 0xff, 0x00]);
+    }
+    return line([0x7f, Number.parseInt(cmd.slice(0, 2), 16), 0x11]);
   }
 
   /** Modo 02, quadro 00 (ADR 0013): foto da falha; some depois do modo 04. */

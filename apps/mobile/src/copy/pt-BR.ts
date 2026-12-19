@@ -1626,6 +1626,19 @@ export const copy = {
     },
     restoreFailed: 'O scanner ficou num estado incerto. Conecte de novo antes de continuar.',
     cancelled: 'Cancelado.',
+    kline: {
+      title: 'Procurar na linha K',
+      intro:
+        'Em vários Kia/Hyundai até uns 2012, o airbag e o ABS ficam num fio separado (linha K). Este teste também só lê. Leva uns 20 segundos e depois volta o scanner ao normal.',
+      action: 'Procurar airbag e ABS na linha K',
+      running: 'Procurando na linha K…',
+      status: {
+        FOUND: 'Respondeu',
+        REFUSED: 'Respondeu, mas recusou a leitura',
+        INIT_ERROR: 'Não respondeu',
+        NO_REPLY: 'Sem resposta do scanner',
+      },
+    },
   },
 
   scannerTest: {

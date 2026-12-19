@@ -103,6 +103,8 @@ export interface SimScenario {
           faultPresent?: boolean;
           clearReply?: 'POSITIVE' | 'NEGATIVE_22';
         }[];
+        /** Módulos na linha K (ISO 14230), por endereço físico KWP ('58' airbag, '28' ABS). */
+        kline?: { address: string; dtcs: string[]; faultPresent?: boolean }[];
       }
     | { reachable: false; reply: 'UNABLE TO CONNECT' | 'NO DATA' };
   /** Falhas por comando exato (ex.: '07'). `times` limita quantas vezes acontece. */

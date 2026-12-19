@@ -113,3 +113,36 @@ describe('airbag, ABS e câmbio (ADR 0018)', () => {
     expect(out).toMatchObject({ status: 'DONE', protocol: 'UDS', codes: [] });
   });
 });
+
+describe('linha K (ADR 0012, segunda etapa)', () => {
+  it('acha o airbag na linha K, lê o código e volta ao CAN com a central respondendo', async () => {
+    const { clock, transport, session } = await ready(findScenario('modulos-kia-linha-k'));
+    const before = transport.writtenLines.length;
+    const out = await clock.drive(session.probeKLine(new CancelToken()));
+    expect(out).toMatchObject({
+      status: 'DONE',
+      restored: true,
+      modules: [
+        { module: 'SRS', init: 'OK', reads: [{ kind: 'DATA' }, { kind: 'DATA' }] },
+        { module: 'ABS', init: 'ERROR', reads: [] },
+      ],
+    });
+    expect(transport.writtenLines.slice(before)).toEqual([
+      'ATSP5',
+      'ATSH8158F1',
+      'ATFI',
+      '1800FF00',
+      '1802FF00',
+      'ATSH8128F1',
+      'ATFI',
+      'ATSP0',
+      'ATCRA',
+      'ATSH7DF',
+      '0100',
+    ]);
+    expect(session.state().step).toBe('READY');
+    // Depois de voltar, a verificação normal funciona.
+    const diag = await clock.drive(session.runDiagnostic(new CancelToken(), () => undefined));
+    expect(diag?.result.assessment.completeness).toBe('COMPLETE');
+  });
+});

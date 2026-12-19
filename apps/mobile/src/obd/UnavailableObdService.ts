@@ -58,6 +58,11 @@ export class UnavailableObdService implements ObdService {
     return Promise.resolve(null);
   }
 
+  probeKLine(): Promise<null> {
+    this.startScan();
+    return Promise.resolve(null);
+  }
+
   readFreezeFrame(): Promise<null> {
     this.startScan();
     return Promise.resolve(null);

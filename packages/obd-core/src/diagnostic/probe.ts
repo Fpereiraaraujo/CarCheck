@@ -1,7 +1,7 @@
 import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { NEGATIVE_RESPONSE } from '../decoder/obd';
 import type { AdapterReply } from '../elm327/response';
-import { mintProbeCommand, type ProbeCommandId } from '../policy/commands';
+import { CommandPolicy, mintProbeCommand, type ProbeCommandId } from '../policy/commands';
 import { CancelToken } from '../transport/types';
 import type { EngineContext } from './engine';
 
@@ -87,6 +87,83 @@ export async function probeModules(ctx: EngineContext, token: CancelToken): Prom
         results.push(r.kind === 'TIMEOUT' ? { kind: 'NO_DATA' } : toProbeReply(r.reply, ctx));
       }
       modules.push({ module: m.id, uds: results[0]!, kwp: results[1]! });
+    }
+    return { status: 'DONE', modules, restored: await restore() };
+  } catch (error) {
+    await restore();
+    throw error;
+  }
+}
+
+/** Módulos procurados na linha K (endereço físico KWP2000 de airbag e ABS dos Hyundai/Kia). */
+export const KLINE_MODULES = [
+  { id: 'SRS', header: 'HEADER_SRS_K' },
+  { id: 'ABS', header: 'HEADER_ABS_K' },
+] as const satisfies readonly { id: ProbeModuleId; header: ProbeCommandId }[];
+
+export interface KLineModuleResult {
+  module: ProbeModuleId;
+  /** Resultado do ATFI (inicialização rápida da linha K com o endereço do módulo). */
+  init: 'OK' | 'ERROR' | 'NO_REPLY';
+  /** 18 00 FF 00 e 18 02 FF 00 (KWP, ler falhas). Só pedidos se a inicialização deu certo. */
+  reads: ProbeReply[];
+}
+
+export type KLineProbeOutcome =
+  | { status: 'DONE'; modules: KLineModuleResult[]; restored: boolean }
+  | { status: 'CANCELLED'; restored: boolean }
+  | { status: 'CONNECTION_LOST' };
+
+/**
+ * Procura airbag e ABS na linha K (ADR 0012, segunda etapa): muda o scanner para ISO 14230,
+ * inicializa com o endereço de cada módulo e pede só a leitura das falhas. No fim, sempre volta
+ * ao protocolo automático e confirma que a central do motor responde de novo (0100).
+ */
+export async function probeKLine(
+  ctx: EngineContext,
+  token: CancelToken,
+): Promise<KLineProbeOutcome> {
+  const send = (id: ProbeCommandId, timeoutMs?: number) =>
+    ctx.protocol.request(mintProbeCommand(id), token, timeoutMs);
+
+  const restore = async (): Promise<boolean> => {
+    const always = new CancelToken();
+    await ctx.protocol.request(CommandPolicy.adapter('PROTOCOL_AUTO'), always);
+    await ctx.protocol.request(mintProbeCommand('FILTER_DEFAULT'), always);
+    await ctx.protocol.request(mintProbeCommand('HEADER_DEFAULT'), always);
+    const check = await ctx.protocol.request(CommandPolicy.ecu('PIDS_01_20'), always, 15_000);
+    return check.kind === 'REPLY' && check.reply.kind === 'DATA';
+  };
+
+  const modules: KLineModuleResult[] = [];
+  try {
+    const sp = await send('PROTOCOL_KWP_FAST');
+    if (sp.kind === 'CANCELLED') return { status: 'CANCELLED', restored: await restore() };
+    if (sp.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
+    for (const m of KLINE_MODULES) {
+      const h = await send(m.header);
+      if (h.kind === 'CANCELLED') return { status: 'CANCELLED', restored: await restore() };
+      if (h.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
+      const fi = await send('FAST_INIT', 5000);
+      if (fi.kind === 'CANCELLED') return { status: 'CANCELLED', restored: await restore() };
+      if (fi.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
+      // O framer tira "BUS INIT: ...OK"; erro de inicialização vem como BUS INIT: ...ERROR.
+      const init: KLineModuleResult['init'] =
+        fi.kind !== 'REPLY' || fi.reply.kind === 'UNKNOWN_COMMAND'
+          ? 'NO_REPLY'
+          : fi.reply.kind === 'BUS_ERROR' || fi.reply.kind === 'UNABLE_TO_CONNECT'
+            ? 'ERROR'
+            : 'OK';
+      const reads: ProbeReply[] = [];
+      if (init === 'OK') {
+        for (const id of ['READ_DTC_KWP', 'READ_DTC_KWP_STORED'] as const) {
+          const r = await send(id, 3000);
+          if (r.kind === 'CANCELLED') return { status: 'CANCELLED', restored: await restore() };
+          if (r.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
+          reads.push(r.kind === 'TIMEOUT' ? { kind: 'NO_DATA' } : toProbeReply(r.reply, ctx));
+        }
+      }
+      modules.push({ module: m.id, init, reads });
     }
     return { status: 'DONE', modules, restored: await restore() };
   } catch (error) {

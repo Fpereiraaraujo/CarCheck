@@ -9,6 +9,7 @@ import type {
   LiveExtraRequest,
   LiveSnapshot,
   ProbeOutcome,
+  KLineProbeOutcome,
   FreezeFrameOutcome,
   MonitorTestsOutcome,
   TripSampleOutcome,
@@ -96,6 +97,8 @@ export interface ObdService {
    * gravação do teste no carro. Null se não estiver pronto ou ocupado.
    */
   probeModules(): Promise<ProbeOutcome | null>;
+  /** Procura airbag e ABS na linha K (ISO 14230), só leitura. */
+  probeKLine(): Promise<KLineProbeOutcome | null>;
   /** Foto da falha (modo 02, ADR 0013). Null se não estiver pronto ou ocupado. */
   readFreezeFrame(): Promise<FreezeFrameOutcome | null>;
   /** Testes da central (modo 06, ADR 0013), só com o carro parado. */
