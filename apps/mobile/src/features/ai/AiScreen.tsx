@@ -264,7 +264,7 @@ export function AiScreen() {
   );
 }
 
-function Conversation({
+export function Conversation({
   vehicleId,
   context,
   focus,
@@ -279,21 +279,23 @@ function Conversation({
   const url = gatewayUrl();
   const [token, setToken] = useState('');
   const [question, setQuestion] = useState(
-    focus === 'analysis'
-      ? a.askAnalysis
-      : focus === 'codes'
-        ? a.askCodes
-        : focus === 'maintenance'
-          ? a.askMaintenance
-          : focus === 'trip'
-            ? a.askTrip
-            : focus === 'sensor:COOLANT_TEMP'
-              ? a.askTemperature
-              : focus === 'sensor:CONTROL_MODULE_VOLTAGE'
-                ? a.askElectrical
-                : focus
-                  ? a.explain
-                  : '',
+    focus === 'purchase'
+      ? copy.purchase.aiQuestion
+      : focus === 'analysis'
+        ? a.askAnalysis
+        : focus === 'codes'
+          ? a.askCodes
+          : focus === 'maintenance'
+            ? a.askMaintenance
+            : focus === 'trip'
+              ? a.askTrip
+              : focus === 'sensor:COOLANT_TEMP'
+                ? a.askTemperature
+                : focus === 'sensor:CONTROL_MODULE_VOLTAGE'
+                  ? a.askElectrical
+                  : focus
+                    ? a.explain
+                    : '',
   );
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -311,17 +313,19 @@ function Conversation({
     setNotice('');
     const submitted = question.trim();
     const intent: Intent =
-      focus === 'analysis'
-        ? 'analysis'
-        : focus?.startsWith('dtc:') || focus === 'codes'
-          ? 'dtc'
-          : focus?.startsWith('sensor:')
-            ? 'sensor'
-            : focus === 'trip'
-              ? 'trip'
-              : focus?.startsWith('alert:')
-                ? 'alert'
-                : 'question';
+      focus === 'purchase'
+        ? 'purchase'
+        : focus === 'analysis'
+          ? 'analysis'
+          : focus?.startsWith('dtc:') || focus === 'codes'
+            ? 'dtc'
+            : focus?.startsWith('sensor:')
+              ? 'sensor'
+              : focus === 'trip'
+                ? 'trip'
+                : focus?.startsWith('alert:')
+                  ? 'alert'
+                  : 'question';
     try {
       const answer = await askIntelligence(
         url,

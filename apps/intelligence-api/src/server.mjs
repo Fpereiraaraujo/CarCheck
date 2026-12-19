@@ -10,7 +10,16 @@ const hash = (value) => createHash('sha256').update(value).digest('hex');
 const str = (value, max = 120) => typeof value === 'string' && value.length <= max;
 const int = (value, fallback) =>
   Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : fallback;
-const INTENTS = new Set(['analysis', 'question', 'dtc', 'sensor', 'report', 'alert', 'trip']);
+const INTENTS = new Set([
+  'analysis',
+  'question',
+  'dtc',
+  'sensor',
+  'report',
+  'alert',
+  'trip',
+  'purchase',
+]);
 const SOURCES = new Set(['ECU', 'SCANNER', 'USER', 'CATALOG', 'RULE', 'TRIP']);
 const privateText =
   /\b[A-HJ-NPR-Z0-9]{17}\b|\b[A-Z]{3}[- ]?\d[A-Z0-9]\d{2}\b|[-+]?\d{1,3}\.\d{4,}\s*[,;]\s*[-+]?\d{1,3}\.\d{4,}|\b[\w.+-]+@[\w.-]+\.[A-Z]{2,}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b(?:sk|rk|pk)-[\w-]{12,}\b|\b(?:api[_ -]?key|senha|password|token|credencial)\s*[:=]\s*\S+/i;

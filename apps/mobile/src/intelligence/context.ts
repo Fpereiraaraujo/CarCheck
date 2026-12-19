@@ -10,7 +10,8 @@ import type { ItemStatus } from '@/maintenance/maintenance';
 import type { TripRecord } from '@/trip/tripRecorder';
 
 export const CONTEXT_VERSION = 1;
-export type Intent = 'analysis' | 'question' | 'dtc' | 'sensor' | 'report' | 'alert' | 'trip';
+export type Intent =
+  'analysis' | 'question' | 'dtc' | 'sensor' | 'report' | 'alert' | 'trip' | 'purchase';
 
 export interface Evidence {
   id: string;

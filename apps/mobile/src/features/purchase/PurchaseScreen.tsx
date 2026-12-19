@@ -53,6 +53,9 @@ import { shareReportPdf } from './sharePdf';
 import { parseBrlMinor } from './marketPrice';
 import { PurchaseCatalogPicker } from './PurchaseCatalogPicker';
 import { PurchaseFipeCard } from './PurchaseFipeCard';
+import { Conversation } from '@/features/ai/AiScreen';
+import { buildPurchaseContext } from '@/intelligence/purchaseContext';
+import { forgetCarAnalysis, useAnalysisHistory } from '@/intelligence/history';
 
 const p = copy.purchase;
 
@@ -107,6 +110,7 @@ export function PurchaseScreen() {
   }, [stored]);
 
   const draft = stored ?? emptyDraft(0);
+  const aiHistory = useAnalysisHistory(draft.id);
   const update = (patch: Partial<PurchaseDraft>) => {
     const changedIdentity = (
       ['make', 'model', 'year', 'version', 'fuel', 'transmission'] as const
@@ -553,6 +557,24 @@ export function PurchaseScreen() {
           </AppText>
         </Card>
       ) : null}
+      {report &&
+      trip.status !== 'RUNNING' &&
+      state.diagnostic.status !== 'RUNNING' &&
+      state.live.status !== 'PAUSED_MOVING' &&
+      state.live.status !== 'PAUSED_NO_SPEED' ? (
+        <Card>
+          <AppText variant="subtitle">{p.aiPurchaseTitle}</AppText>
+          <Conversation
+            key={draft.id}
+            vehicleId={draft.id}
+            context={buildPurchaseContext(report)}
+            focus="purchase"
+          />
+          {aiHistory.map((entry) => (
+            <AppText key={entry.id}>{entry.report}</AppText>
+          ))}
+        </Card>
+      ) : null}
 
       {notice ? (
         <Card>
@@ -572,6 +594,7 @@ export function PurchaseScreen() {
                 (entry.id === draft.resultId && entry.result.context?.purchaseRequestAt != null),
             );
             clearDraft();
+            forgetCarAnalysis(draft.id);
             void (async () => {
               for (const record of records) await remove(record.id);
             })();
