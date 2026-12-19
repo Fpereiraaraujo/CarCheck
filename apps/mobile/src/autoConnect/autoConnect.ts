@@ -239,8 +239,7 @@ export class AutoConnectController {
     this.clearTimer();
     this.timer = this.deps.setTimer(() => {
       this.timer = null;
-      if (this.service.getState().connection.step !== 'READY')
-        return this.set({ status: 'IDLE' });
+      if (this.service.getState().connection.step !== 'READY') return this.set({ status: 'IDLE' });
       this.phase = 'checking';
       this.service.runDiagnostic();
       // Ocupado com outra leitura (Ao vivo, consumo): a verificação não começa. Sem checagem.

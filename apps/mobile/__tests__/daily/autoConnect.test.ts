@@ -8,7 +8,6 @@ import { createSimulatedObdService } from '@/obd/createObdService';
 import type { ObdService } from '@/obd/ObdService';
 import { MemoryPreferences, preferences, setPreferencesForTests } from '@/preferences/preferences';
 
-
 async function advanceUntil(c: AutoConnectController, done: (s: AutoStatus) => boolean) {
   for (let t = 0; t < 400_000; t += 100) {
     if (done(c.getStatus())) return;

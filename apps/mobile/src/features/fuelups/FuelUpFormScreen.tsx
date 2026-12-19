@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { Keyboard } from 'react-native';
+
+import { copy } from '@/copy/pt-BR';
+import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
+import { formatDate, nowMs } from '@/design-system/format';
+import { useTheme } from '@/design-system/theme';
+import { addExpense, FUEL_KINDS, type FuelKind } from '@/expenses/expenses';
+import { validateFuelUp, type FuelUpDraft } from '@/fuelups/fuelupForm';
+import { bumpOdometer, useVehicle, vehicleName, type Fuel } from '@/vehicle/vehicle';
+
+import { newRecordId } from '../maintenance/maintenanceText';
+import { useGoBack } from '../shared/navigation';
+
+const f = copy.fuelups;
+
+/** Combustível sugerido pelo cadastro (flex fica sem sugestão). */
+export function defaultFuelKind(fuel: Fuel | null | undefined): FuelKind | null {
+  return fuel === 'GASOLINE' || fuel === 'ETHANOL' || fuel === 'DIESEL' ? fuel : null;
+}
+
+export function FuelUpFormScreen() {
+  const { statusPalette, colors } = useTheme();
+  const goBack = useGoBack();
+  const car = useVehicle();
+  const [draft, setDraft] = useState<FuelUpDraft>(() => ({
+    date: formatDate(nowMs()),
+    km: car?.odometerKm != null ? String(car.odometerKm) : '',
+    liters: '',
+    price: '',
+    total: '',
+    fullTank: true,
+    fuel: defaultFuelKind(car?.fuel),
+  }));
+  const [error, setError] = useState<string | null>(null);
+  const update = (patch: Partial<FuelUpDraft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  if (!car)
+    return (
+      <Screen title={f.formTitle} onBack={goBack} testID="fuelup-form">
+        <Card>
+          <AppText>{f.needCar}</AppText>
+        </Card>
+      </Screen>
+    );
+
+  const save = () => {
+    const now = nowMs();
+    const out = validateFuelUp(draft, now);
+    if ('error' in out) {
+      setError(out.error);
+      return;
+    }
+    Keyboard.dismiss();
+    addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
+    bumpOdometer(car.id, out.expense.km, now);
+    goBack();
+  };
+
+  return (
+    <Screen
+      title={f.formTitle}
+      onBack={goBack}
+      testID="fuelup-form"
+      footer={<Button label={f.save} onPress={save} testID="fuelup-save" />}
+    >
+      <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
+      <Card>
+        <TextField
+          label={f.km}
+          hint={f.kmHint}
+          value={draft.km}
+          onChangeText={(km) => update({ km })}
+          keyboardType="number-pad"
+          maxLength={9}
+          testID="fuelup-km"
+        />
+        <TextField
+          label={f.liters}
+          value={draft.liters}
+          onChangeText={(liters) => update({ liters })}
+          keyboardType="decimal-pad"
+          maxLength={7}
+          testID="fuelup-liters"
+        />
+        <TextField
+          label={f.price}
+          hint={f.priceHint}
+          value={draft.price}
+          onChangeText={(price) => update({ price })}
+          keyboardType="decimal-pad"
+          maxLength={6}
+          testID="fuelup-price"
+        />
+        <TextField
+          label={f.total}
+          hint={f.totalHint}
+          value={draft.total}
+          onChangeText={(total) => update({ total })}
+          keyboardType="decimal-pad"
+          maxLength={12}
+          testID="fuelup-total"
+        />
+        <ChoiceChips
+          label={f.fullTank}
+          options={[
+            { value: 'YES', label: f.fullTankYes },
+            { value: 'NO', label: f.fullTankNo },
+          ]}
+          value={draft.fullTank ? 'YES' : 'NO'}
+          onChange={(v) => update({ fullTank: v !== 'NO' })}
+          testID="fuelup-full"
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          {f.fullTankHint}
+        </AppText>
+        <ChoiceChips
+          label={f.fuel}
+          options={FUEL_KINDS.map((k) => ({ value: k, label: f.fuels[k] }))}
+          value={draft.fuel}
+          onChange={(fuel) => update({ fuel })}
+          testID="fuelup-fuel"
+        />
+        <TextField
+          label={f.date}
+          hint={copy.maintenance.recordDateHint}
+          value={draft.date}
+          onChangeText={(date) => update({ date })}
+          keyboardType="numbers-and-punctuation"
+          maxLength={10}
+          testID="fuelup-date"
+        />
+        {error ? (
+          <AppText
+            accessibilityRole="alert"
+            color={statusPalette.serious.foreground}
+            testID="fuelup-error"
+          >
+            {error}
+          </AppText>
+        ) : null}
+      </Card>
+    </Screen>
+  );
+}

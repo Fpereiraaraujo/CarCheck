@@ -27,7 +27,12 @@ export interface Expense {
   liters: number | null;
   fullTank: boolean;
   note: string;
+  /** Só abastecimento: o que foi colocado (para o km/l por combustível). Opcional. */
+  fuelType?: FuelKind;
 }
+
+export const FUEL_KINDS = ['GASOLINE', 'ETHANOL', 'DIESEL'] as const;
+export type FuelKind = (typeof FUEL_KINDS)[number];
 
 export const MAX_EXPENSES = 3000;
 export const MAX_AMOUNT_CENTS = 100_000_000; // R$ 1 milhão
@@ -192,6 +197,9 @@ export function parseExpenses(json: string | null): Expense[] {
         liters,
         fullTank: e.category === 'FUEL' && e.fullTank === true,
         note: typeof e.note === 'string' ? e.note.slice(0, 200) : '',
+        ...(e.category === 'FUEL' && FUEL_KINDS.includes(e.fuelType as FuelKind)
+          ? { fuelType: e.fuelType as FuelKind }
+          : {}),
       });
     }
     return out.sort((a, b) => b.at - a.at);
