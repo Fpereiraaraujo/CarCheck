@@ -25,6 +25,12 @@ export {
 } from './diagnostic/assessment';
 export { CLEAR_TIMEOUT_MS, type ClearOutcome } from './diagnostic/clear';
 export { type FreezeFrameOutcome } from './diagnostic/freezeFrame';
+export {
+  TRIP_READINGS,
+  type TripReading,
+  type TripSample,
+  type TripSampleOutcome,
+} from './diagnostic/trip';
 export { MONITOR_TEST_MIDS, type MonitorTestsOutcome } from './diagnostic/monitorTests';
 export {
   decodeMonitorTests,

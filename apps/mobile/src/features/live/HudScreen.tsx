@@ -9,7 +9,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { DEFAULT_LAYOUT_KEY } from '@/features/live/liveLayout';
 import { useGoBack } from '@/features/shared/navigation';
-import { hasNativeModule } from '@/native/optionalModules';
+import { useKeepAwake } from '@/native/keepAwake';
 import { useAlertRules } from '@/obd/alertRules';
 import { liveAlerts } from '@/obd/liveAlerts';
 import { useObd } from '@/obd/ObdProvider';
@@ -17,21 +17,6 @@ import { useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import { useVehicle } from '@/vehicle/vehicle';
 
 import { alertTitle } from './liveAlertText';
-
-const KEEP_AWAKE_TAG = 'carcheck-hud';
-
-/** Tela acesa enquanto o HUD está aberto (módulo opcional: build antigo segue sem). */
-function useKeepAwake(): void {
-  useEffect(() => {
-    if (!hasNativeModule('ExpoKeepAwake')) return undefined;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const keepAwake = require('expo-keep-awake') as typeof import('expo-keep-awake');
-    keepAwake.activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
-    return () => {
-      keepAwake.deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
-    };
-  }, []);
-}
 
 /**
  * Modo HUD: fundo preto e números grandes espelhados, para o reflexo no para-brisa ler direito.
@@ -51,7 +36,7 @@ export function HudScreen() {
   const connected = state.connection.step === 'READY';
 
   useLiveWhileFocused(service, connected);
-  useKeepAwake();
+  useKeepAwake('carcheck-hud');
 
   // Opções somem sozinhas depois de alguns segundos: no vidro só ficam os números.
   useEffect(() => {

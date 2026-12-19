@@ -537,6 +537,7 @@ export const copy = {
       expenses: { title: 'Gastos', subtitle: 'Combustível, peças e serviços' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
       battery: { title: 'Bateria e partida', subtitle: 'Mede a bateria, a partida e a carga' },
+      fuel: { title: 'Medir consumo', subtitle: 'Quantos km por litro numa viagem (estimado)' },
       vehicle: { title: 'Dados do carro', subtitle: 'Modelo, ano, motor e quilometragem' },
       recordings: { title: 'Sessões gravadas', subtitle: 'Leituras do Ao vivo, com exportação' },
       help: { title: 'Ajuda e ajustes', subtitle: 'Tema, testar o scanner e dúvidas' },
@@ -692,6 +693,132 @@ export const copy = {
     notFound: 'Esta verificação não está mais no histórico.',
   },
 
+  centralTests: {
+    entry: 'Foto da falha e testes da central',
+    entryHint: 'Como estava o motor quando a luz acendeu e o resultado dos autotestes',
+    title: 'Foto da falha e testes',
+    intro:
+      'Leituras padrão da central do motor, só leitura. Nada é alterado no carro. Use com o carro parado.',
+    notConnected: 'Conecte o scanner para ler.',
+    reading: 'Lendo a central…',
+    busy: 'O scanner está ocupado. Tente de novo em alguns segundos.',
+    connectionLost: 'A conexão com o scanner caiu. Conecte de novo.',
+    cancelled: 'Leitura cancelada.',
+    freeze: {
+      title: 'Foto da falha',
+      body: 'A central guarda os valores dos sensores no instante em que acendeu a luz. Ajuda o mecânico a ver se falhou frio, quente, parado ou andando.',
+      read: 'Ler a foto da falha',
+      dtc: (code: string) => `Foto tirada quando apareceu o código ${code}`,
+      none: 'A central não tem foto guardada agora (sem código, ou os códigos foram apagados).',
+      unsupported: 'A central não respondeu ao pedido da foto da falha.',
+      empty: 'A central guardou o código, mas não mandou os valores.',
+      missing: 'Sensores que a central não guardou ficam de fora.',
+    },
+    tests: {
+      title: 'Testes da central',
+      body: 'A central testa sozinha catalisador, sondas, EVAP e falha de ignição, e guarda o resultado com os limites dela. Um teste fora do limite pode virar código depois.',
+      read: 'Ler os testes da central',
+      moving: (kmh: number) =>
+        `O carro está andando (${Math.round(Number(kmh))} km/h). Pare para ler os testes.`,
+      speedUnknown: 'Não deu para confirmar que o carro está parado, então nada foi lido.',
+      notCan: 'Este carro usa um protocolo antigo, cujo formato o app ainda não interpreta.',
+      unsupported: 'A central não respondeu aos testes (modo 06).',
+      none: 'A central não mandou resultados de teste.',
+      passed: 'Dentro do limite',
+      failed: 'Fora do limite',
+      summary: (failed: number, total: number) =>
+        failed === 0
+          ? `${total} ${total === 1 ? 'teste' : 'testes'} dentro do limite da central`
+          : `${failed} de ${total} ${total === 1 ? 'teste' : 'testes'} fora do limite da central`,
+      value: (value: string, min: string, max: string) => `${value} (limite ${min} a ${max})`,
+      noNumber: 'Unidade não reconhecida: o resultado vem só do limite da central.',
+      test: (n: number) => `Teste ${Number(n)}`,
+      unreadable: (n: number) =>
+        `${Number(n)} ${Number(n) === 1 ? 'resposta veio' : 'respostas vieram'} fora do formato e não foram interpretadas.`,
+      note: 'Fora do limite não é diagnóstico: mostre ao mecânico. Os testes zeram quando os códigos são apagados.',
+      units: {
+        none: '',
+        rpm: 'rpm',
+        'km/h': 'km/h',
+        mV: 'mV',
+        V: 'V',
+        ms: 'ms',
+        s: 's',
+        ohm: 'Ω',
+        celsius: '°C',
+        degree: '°',
+        count: 'vezes',
+        km: 'km',
+        'g/s': 'g/s',
+        percent: '%',
+      },
+    },
+    mid: (mid: number) => {
+      const m = Number(mid);
+      const bankSensor = (n: number) => {
+        const bank = Math.floor((n - 1) / 4) + 1;
+        const sensor = ((n - 1) % 4) + 1;
+        const where =
+          sensor === 1
+            ? 'antes do catalisador'
+            : sensor === 2
+              ? 'depois do catalisador'
+              : `sensor ${sensor}`;
+        return `Sonda lambda ${where} (banco ${bank})`;
+      };
+      if (m >= 0x01 && m <= 0x10) return bankSensor(m);
+      if (m >= 0x21 && m <= 0x24) return `Catalisador (banco ${m - 0x20})`;
+      if (m >= 0x31 && m <= 0x34) return `EGR (banco ${m - 0x30})`;
+      if (m >= 0x35 && m <= 0x38) return `Comando variável VVT (banco ${m - 0x34})`;
+      if (m === 0x39) return 'EVAP: tampa do tanque';
+      if (m >= 0x3a && m <= 0x3c) return 'EVAP: vazamento';
+      if (m === 0x3d) return 'EVAP: purga';
+      if (m === 0xa1) return 'Falha de ignição (geral)';
+      if (m >= 0xa2 && m <= 0xa8) return `Falha de ignição, cilindro ${m - 0xa1}`;
+      return `Teste ${Number.isFinite(m) ? m.toString(16).toUpperCase() : String(mid)}`;
+    },
+  },
+  trip: {
+    title: 'Medir consumo',
+    intro:
+      'O app lê a central durante a viagem e calcula quantos km o carro fez por litro. Enquanto mede, a tela não mostra números: o resultado aparece quando você encerrar.',
+    estimate:
+      'É uma estimativa (pode errar uns 15%). Para conferir, compare com uma medição de tanque cheio.',
+    setup: 'Prenda o celular no suporte antes de sair. Não mexa no celular dirigindo.',
+    fuelLabel: 'O que está no tanque',
+    fuels: { GASOLINE: 'Gasolina', ETHANOL: 'Etanol' },
+    diesel: 'Carro a diesel: o app ainda não estima consumo de diesel.',
+    noDisplacement:
+      'Este carro não informa o fluxo de ar. Para estimar, cadastre a motorização (ex.: 1.6) em Dados do carro.',
+    noCar: 'Cadastre o carro na Garagem para guardar as medições.',
+    start: 'Começar a medir',
+    notConnected: 'Conecte o scanner para medir.',
+    measuring: 'Medindo',
+    measuringBody: 'Dirija normalmente. O resultado aparece quando você encerrar a viagem.',
+    waiting: 'Esperando a primeira leitura…',
+    stop: 'Encerrar viagem',
+    resultTitle: 'Resultado da viagem',
+    kmPerL: 'km/l',
+    distance: 'Distância',
+    fuelUsed: 'Combustível',
+    duration: 'Tempo medido',
+    km: (v: number) => `${Number(v).toFixed(1).replace('.', ',')} km`,
+    liters: (v: number) => `${Number(v).toFixed(2).replace('.', ',')} L`,
+    minutes: (v: number) => `${Math.max(1, Math.round(Number(v)))} min`,
+    tooShort: 'Viagem curta demais para calcular km/l. Meça pelo menos 1 km.',
+    noData: 'Não deu para medir: a central não mandou as leituras necessárias.',
+    methodMaf: 'Calculado pelo fluxo de ar (MAF) da central.',
+    methodMap: 'Estimado pela pressão e temperatura de admissão e pela cilindrada.',
+    ends: {
+      STOPPED: null,
+      DISCONNECTED: 'A conexão com o scanner caiu: o resultado vai até esse ponto.',
+      UNAVAILABLE: 'O scanner parou de responder: o resultado vai até esse ponto.',
+    },
+    again: 'Medir outra viagem',
+    historyTitle: 'Viagens medidas',
+    historyItem: (date: string, km: string, kmPerL: string) => `${date} · ${km} · ${kmPerL}`,
+    simulated: 'simulado',
+  },
   hud: {
     open: 'Modo HUD (para-brisa)',
     openHint: 'Números grandes e espelhados para refletir no vidro, à noite',
@@ -1352,6 +1479,7 @@ export const copy = {
       history: { title: 'Histórico', subtitle: 'Veja as verificações anteriores' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
       battery: { title: 'Bateria e partida', subtitle: 'Mede a bateria, a partida e a carga' },
+      fuel: { title: 'Medir consumo', subtitle: 'Quantos km por litro numa viagem (estimado)' },
     },
   },
 

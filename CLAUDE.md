@@ -13,7 +13,7 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 
 ## Segurança automotiva (crítico)
 
-- O app executa **somente leitura** na central do veículo. Única exceção: apagar os códigos do motor (modo 04), só por `ObdSession.clearTroubleCodes`, com as conferências da ADR 0011. A descoberta de módulos (ADR 0012) só lê e sempre volta o cabeçalho ao padrão.
+- O app executa **somente leitura** na central do veículo. Única exceção: apagar os códigos do motor (modo 04), só por `ObdSession.clearTroubleCodes`, com as conferências da ADR 0011. A descoberta de módulos (ADR 0012) só lê e sempre volta o cabeçalho ao padrão. Modos 02 (só quadro 00) e 06 (lista fechada de MIDs, carro parado) são leitura, pela ADR 0013. Com o carro andando, só a medição de consumo lê sensores (ADR 0016), e a tela não mostra números enquanto mede.
 - Todo comando enviado ao scanner vem de uma allowlist explícita (ADR 0004). Não existe API que aceite texto livre.
 - Proibido: modo 04 fora do caminho da ADR 0011, modo 08, modo 09/VIN sem avaliação, serviços UDS/KWP e `ATSH` fora da descoberta da ADR 0012, `ATMA`, `ATPP`, comandos vindos da IA ou do usuário, terminal genérico.
 - Mudar a allowlist exige ADR, aprovação do Fernando e revisão.

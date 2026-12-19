@@ -5,6 +5,7 @@ import { forgetCar } from '@/maintenance/maintenance';
 import { refreshRemindersNow } from '@/maintenance/reminders';
 import { forgetCarAlertRules } from '@/obd/alertRules';
 import { forgetCarRecordings } from '@/obd/liveRecording';
+import { forgetCarTrips } from '@/trip/tripRecorder';
 import { preferences } from '@/preferences/preferences';
 import { addCar, MAX_CARS, removeVehicle, updateCar, type Vehicle } from '@/vehicle/vehicle';
 import { copy } from '@/copy/pt-BR';
@@ -19,6 +20,7 @@ export function removeCarAndData(carId?: string): void {
     forgetCarAlertRules(id);
     forgetCarRecordings(id);
     forgetCarChecks(id);
+    forgetCarTrips(id);
   }
   refreshRemindersNow();
 }
