@@ -13,6 +13,7 @@ import { useObd } from '@/obd/ObdProvider';
 import { useVehicle } from '@/vehicle/vehicle';
 
 import { lastCheckPill, VehicleHero } from './VehicleHero';
+import { SettingsButton } from '../settings/SettingsButton';
 import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
 
 /** Garagem (guia visual de 17/12): o carro, a visão rápida e tudo o que se faz com ele. */
@@ -29,8 +30,16 @@ export function GarageScreen() {
   const g = copy.garageHub;
   const pill = lastCheckPill(lastResult);
   return (
-    <Screen title={g.title} origin={state.origin} inTabs testID="garage-screen">
-      <AppText color={colors.textSecondary}>{g.subtitle}</AppText>
+    <Screen origin={state.origin} inTabs testID="garage-screen">
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <AppText variant="title" accessibilityRole="header">
+            {g.title}
+          </AppText>
+          <AppText color={colors.textSecondary}>{g.subtitle}</AppText>
+        </View>
+        <SettingsButton testID="garage-settings" />
+      </View>
       <Appear index={0}>
         <VehicleHero
           car={vehicle}
@@ -76,21 +85,14 @@ export function GarageScreen() {
 
       <Appear index={3} style={styles.section}>
         <AppText variant="subtitle" accessibilityRole="header">
-          {g.manage}
+          {g.sections.care}
         </AppText>
         <NavRow
-          icon="time-outline"
-          title={g.rows.history.title}
-          subtitle={g.rows.history.subtitle}
-          onPress={() => router.push('/historico')}
-          testID="garage-history"
-        />
-        <NavRow
-          icon="recording-outline"
-          title={g.rows.recordings.title}
-          subtitle={g.rows.recordings.subtitle}
-          onPress={() => router.push('/sessoes')}
-          testID="garage-recordings"
+          icon="create-outline"
+          title={g.rows.vehicle.title}
+          subtitle={g.rows.vehicle.subtitle}
+          onPress={() => router.push('/meu-carro')}
+          testID="garage-edit"
         />
         <NavRow
           icon="construct-outline"
@@ -114,12 +116,18 @@ export function GarageScreen() {
           testID="garage-battery"
         />
         <NavRow
-          icon="speedometer-outline"
-          title={g.rows.fuel.title}
-          subtitle={g.rows.fuel.subtitle}
-          onPress={() => router.push('/consumo')}
-          testID="garage-fuel"
+          icon="time-outline"
+          title={g.rows.history.title}
+          subtitle={g.rows.history.subtitle}
+          onPress={() => router.push('/historico')}
+          testID="garage-history"
         />
+      </Appear>
+
+      <Appear index={4} style={styles.section}>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {g.sections.fuel}
+        </AppText>
         <NavRow
           icon="water-outline"
           title={g.rows.fuelups.title}
@@ -128,46 +136,31 @@ export function GarageScreen() {
           testID="garage-fuelups"
         />
         <NavRow
+          icon="speedometer-outline"
+          title={g.rows.fuel.title}
+          subtitle={g.rows.fuel.subtitle}
+          onPress={() => router.push('/consumo')}
+          testID="garage-fuel"
+        />
+        <NavRow
           icon="map-outline"
           title={g.rows.drives.title}
           subtitle={g.rows.drives.subtitle}
           onPress={() => router.push('/viagens')}
           testID="garage-drives"
         />
-        <NavRow
-          icon="stopwatch-outline"
-          title={g.rows.performance.title}
-          subtitle={g.rows.performance.subtitle}
-          onPress={() => router.push('/desempenho')}
-          testID="garage-performance"
-        />
-        <NavRow
-          icon="bluetooth"
-          title={g.rows.autoConnect.title}
-          subtitle={g.rows.autoConnect.subtitle}
-          onPress={() => router.push('/conectar-sozinho')}
-          testID="garage-auto-connect"
-        />
+      </Appear>
+
+      <Appear index={5} style={styles.section}>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {g.sections.buy}
+        </AppText>
         <NavRow
           icon="pricetag-outline"
           title={g.rows.purchase.title}
           subtitle={g.rows.purchase.subtitle}
           onPress={() => router.push('/comprar')}
           testID="garage-purchase"
-        />
-        <NavRow
-          icon="create-outline"
-          title={g.rows.vehicle.title}
-          subtitle={g.rows.vehicle.subtitle}
-          onPress={() => router.push('/meu-carro')}
-          testID="garage-edit"
-        />
-        <NavRow
-          icon="help-buoy-outline"
-          title={g.rows.help.title}
-          subtitle={g.rows.help.subtitle}
-          onPress={() => router.push('/ajuda')}
-          testID="garage-help"
         />
       </Appear>
       {!vehicle ? (
@@ -183,6 +176,8 @@ export function GarageScreen() {
 }
 
 const useStyles = makeStyles(() => ({
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+  flex: { flex: 1 },
   section: { gap: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 }));

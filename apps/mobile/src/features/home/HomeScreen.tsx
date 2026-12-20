@@ -4,11 +4,11 @@ import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
+  ActionTile,
   AppText,
   Button,
   Card,
   MetricTile,
-  NavRow,
   Screen,
   StatusPill,
 } from '@/design-system/components';
@@ -26,6 +26,7 @@ import { BellButton } from '../alerts/BellButton';
 import { HomeAlertsCard } from '../alerts/HomeAlertsCard';
 import { AutoConnectCard } from '../autoConnect/AutoConnectCard';
 import { VehicleHero } from '../garage/VehicleHero';
+import { SettingsButton } from '../settings/SettingsButton';
 
 /**
  * Início (guia visual de 17/12): o carro é o protagonista. Cabeçalho com o estado da conexão,
@@ -97,6 +98,7 @@ export function HomeScreen() {
             testID="home-connection"
           />
           <BellButton />
+          <SettingsButton testID="home-settings" />
         </View>
       </Appear>
 
@@ -107,14 +109,6 @@ export function HomeScreen() {
           onPress={() => router.push('/meu-carro')}
           testID="home-vehicle"
         />
-      </Appear>
-
-      <Appear index={1}>
-        <AutoConnectCard />
-      </Appear>
-
-      <Appear index={1}>
-        <HomeAlertsCard carId={vehicle?.id ?? null} />
       </Appear>
 
       {state.purchaseInspection ? (
@@ -129,19 +123,21 @@ export function HomeScreen() {
         </Card>
       ) : null}
 
-      <Appear index={2}>
-        <Card glow>
-          <AppText variant="subtitle" color={colors.accent}>
-            {copy.ai.intelligence.homeTitle}
-          </AppText>
-          <AppText>{copy.ai.intelligence.homeHint}</AppText>
-          <Button
-            label={copy.ai.intelligence.analyze}
-            icon="sparkles-outline"
-            onPress={() => router.navigate('/ia')}
-            testID="home-ai-analyze"
-          />
-        </Card>
+      <Appear index={1}>
+        <Button
+          label={h.checkCar}
+          onPress={startCheck}
+          testID="home-check"
+          icon={connected ? 'speedometer-outline' : 'bluetooth'}
+        />
+      </Appear>
+
+      <Appear index={1}>
+        <AutoConnectCard />
+      </Appear>
+
+      <Appear index={1}>
+        <HomeAlertsCard carId={vehicle?.id ?? null} />
       </Appear>
 
       <Appear index={2} style={styles.section}>
@@ -183,48 +179,51 @@ export function HomeScreen() {
         ) : null}
       </Appear>
 
-      <Appear index={3}>
-        <Button
-          label={h.checkCar}
-          onPress={startCheck}
-          testID="home-check"
-          icon={connected ? 'speedometer-outline' : 'bluetooth'}
-        />
+      <Appear index={3} style={styles.section}>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {h.shortcuts}
+        </AppText>
+        <View style={styles.grid}>
+          <ActionTile
+            icon="pricetag-outline"
+            label={h.shortcutTiles.purchase}
+            onPress={() => router.push('/comprar')}
+            testID="home-purchase"
+          />
+          <ActionTile
+            icon="water-outline"
+            label={h.shortcutTiles.fuelup}
+            onPress={() => router.push('/abastecimentos/novo')}
+            testID="home-fuelup"
+          />
+          <ActionTile
+            icon="map-outline"
+            label={h.shortcutTiles.drives}
+            onPress={() => router.push('/viagens')}
+            testID="home-drives"
+          />
+          <ActionTile
+            icon="time-outline"
+            label={h.shortcutTiles.history}
+            onPress={() => router.push('/historico')}
+            testID="home-history"
+          />
+        </View>
       </Appear>
 
-      <Appear index={4} style={styles.section}>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {h.explore}
-        </AppText>
-        <NavRow
-          icon="pulse"
-          tint={colors.telemetry}
-          title={h.exploreRows.live.title}
-          subtitle={h.exploreRows.live.subtitle}
-          onPress={() => router.navigate('/ao-vivo')}
-          testID="home-live"
-        />
-        <NavRow
-          icon="sparkles-outline"
-          title={h.exploreRows.ai.title}
-          subtitle={h.exploreRows.ai.subtitle}
-          onPress={() => router.navigate('/ia')}
-          testID="home-ai"
-        />
-        <NavRow
-          icon="time-outline"
-          title={h.exploreRows.history.title}
-          subtitle={h.exploreRows.history.subtitle}
-          onPress={() => router.push('/historico')}
-          testID="home-history"
-        />
-        <NavRow
-          icon="pricetag-outline"
-          title={h.exploreRows.purchase.title}
-          subtitle={h.exploreRows.purchase.subtitle}
-          onPress={() => router.push('/comprar')}
-          testID="home-purchase"
-        />
+      <Appear index={4}>
+        <Card glow>
+          <AppText variant="subtitle" color={colors.accent}>
+            {copy.ai.intelligence.homeTitle}
+          </AppText>
+          <AppText>{copy.ai.intelligence.homeHint}</AppText>
+          <Button
+            label={copy.ai.intelligence.analyze}
+            icon="sparkles-outline"
+            onPress={() => router.navigate('/ia')}
+            testID="home-ai-analyze"
+          />
+        </Card>
       </Appear>
     </Screen>
   );

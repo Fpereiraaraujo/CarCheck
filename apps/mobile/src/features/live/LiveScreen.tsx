@@ -669,12 +669,32 @@ export function LiveScreen() {
         {copy.live.intro}
       </AppText>
       {body}
+      <View style={styles.more}>
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.liveMore.title}
+        </AppText>
+        <NavRow
+          icon="recording-outline"
+          title={copy.liveMore.recordings.title}
+          subtitle={copy.liveMore.recordings.subtitle}
+          onPress={() => router.push('/sessoes')}
+          testID="live-recordings"
+        />
+        <NavRow
+          icon="stopwatch-outline"
+          title={copy.liveMore.performance.title}
+          subtitle={copy.liveMore.performance.subtitle}
+          onPress={() => router.push('/desempenho')}
+          testID="live-performance"
+        />
+      </View>
     </Screen>
   );
 }
 
 const useStyles = makeStyles(({ colors, statusPalette }) => ({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  more: { gap: spacing.sm, marginTop: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: {
     flexGrow: 1,

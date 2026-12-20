@@ -121,7 +121,7 @@ describe('fluxo principal (demonstração)', () => {
   it('código encontrado com leitura parcial mostra os dois, e o detalhe tem seção técnica', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
     await openTab(copy.tabs.garage);
-    await fireEvent.press(screen.getByTestId('garage-help'));
+    await fireEvent.press(screen.getByTestId('garage-settings'));
     await fireEvent.press(screen.getByRole('button', { name: copy.help.devScenarios }));
     await fireEvent.press(
       screen.getByLabelText(copy.devScenarios.choose('Código encontrado + leitura parcial')),
@@ -259,8 +259,8 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByText(copy.recording.ends.USER)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('recording-remove'));
     await fireEvent.press(screen.getByRole('button', { name: copy.history.confirm }));
-    await openTab(copy.tabs.garage);
-    await fireEvent.press(screen.getByTestId('garage-recordings'));
+    await openTab(copy.tabs.live);
+    await fireEvent.press(screen.getByTestId('live-recordings'));
     expect(screen.getByText(copy.recording.empty)).toBeTruthy();
   });
 
@@ -334,10 +334,10 @@ describe('build sem demonstração (produção antes do M3)', () => {
     expect(screen.queryByText(copy.devScenarios.title)).toBeNull();
   });
 
-  it('ajuda não oferece os cenários', async () => {
+  it('ajustes não oferecem os cenários', async () => {
     await renderRouter(
       { appDir: APP_DIR, overrides: { _layout: ProductionLayout } },
-      { initialUrl: '/ajuda' },
+      { initialUrl: '/ajustes' },
     );
     expect(screen.queryByRole('button', { name: copy.help.devScenarios })).toBeNull();
   });
