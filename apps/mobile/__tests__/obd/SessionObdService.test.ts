@@ -67,6 +67,15 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
+  it('descartado, deixa de constar como conectado (o monitoramento encerra)', async () => {
+    const h = build('sem-falhas');
+    await connect(h);
+    expect(h.service.getState().connection.step).toBe('READY');
+    h.service.dispose();
+    expect(h.service.getState().connection.step).toBe('IDLE');
+    expect(await h.service.readWatchRound(0)).toBeNull();
+  });
+
   it('ADR 0011: com o motor ligado, recusa sem enviar 04', async () => {
     const h = build('falha-combustao');
     await connect(h);

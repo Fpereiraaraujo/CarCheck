@@ -11,6 +11,8 @@ interface MonitorNativeModule {
   start(title: string, text: string, stopLabel: string, channelName: string): Promise<boolean>;
   update(text: string): Promise<boolean>;
   stop(): Promise<boolean>;
+  /** Espera contada pelo Android, sem depender da tela. Ausente em builds antigos. */
+  delay?(ms: number): Promise<boolean>;
   isRunning(): boolean;
   lastError(): string | null;
   ignoresBatteryOptimizations(): boolean;
