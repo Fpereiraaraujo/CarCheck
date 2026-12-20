@@ -5,6 +5,7 @@ import type { ObdService } from '@/obd/ObdService';
 import { claimScanner, releaseScanner, scannerClaimed } from '@/obd/scannerLoops';
 
 import type { MonitorNativeModule, NativeStopReason } from './nativeMonitor';
+import { setBackgroundTimers } from './timers';
 
 /**
  * Monitoramento em segundo plano (ADR 0019). Só começa por um toque da pessoa, com o scanner
@@ -124,6 +125,7 @@ export async function startMonitoring(
     finishSession = resolve;
   });
   if (native) {
+    setBackgroundTimers(true);
     try {
       await native.start(
         origin === 'REAL' ? deps.texts.title : deps.texts.titleDemo,
@@ -133,6 +135,7 @@ export async function startMonitoring(
       );
       background = true;
     } catch {
+      setBackgroundTimers(false);
       set({ status: 'OFF', lastEnd: 'START_FAILED' });
       finishSession();
       session = null;
@@ -222,6 +225,7 @@ export async function startMonitoring(
     })
     .finally(() => {
       sub?.remove();
+      setBackgroundTimers(false);
       if (end !== 'NOTIFICATION' && end !== 'APP_CLOSED' && end !== 'START_FAILED')
         void native?.stop().catch(() => undefined);
       set({ status: 'OFF', lastEnd: end });
@@ -256,5 +260,6 @@ export function resetMonitorForTests(): void {
   run?.stop('USER');
   run = null;
   session = null;
+  setBackgroundTimers(false);
   state = { status: 'OFF', lastEnd: null };
 }

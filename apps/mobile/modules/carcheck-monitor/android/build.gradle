@@ -15,6 +15,8 @@ android {
 }
 
 dependencies {
+  // Tarefa headless e contexto do React Native (versão resolvida pelo plugin do React Native).
+  implementation 'com.facebook.react:react-android'
   // NotificationCompat e ServiceCompat. O app já traz uma versão mais nova pelo React Native;
   // o Gradle usa a maior.
   implementation 'androidx.core:core:1.13.1'

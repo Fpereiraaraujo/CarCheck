@@ -3,6 +3,8 @@ package expo.modules.carcheckmonitor
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.Arguments
@@ -10,6 +12,7 @@ import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.jstasks.HeadlessJsTaskConfig
 import com.facebook.react.jstasks.HeadlessJsTaskContext
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -81,6 +84,16 @@ class CarcheckMonitorModule : Module() {
       MonitorService.running = false
       finishTask()
       true
+    }
+
+    /**
+     * Espera que não depende dos quadros da tela: a Samsung para o Choreographer (e com ele os
+     * temporizadores do JavaScript) segundos depois de o app sair da tela.
+     */
+    AsyncFunction("delay") { ms: Int, promise: Promise ->
+      val posted = Handler(Looper.getMainLooper())
+        .postDelayed({ promise.resolve(true) }, ms.toLong().coerceAtLeast(0))
+      if (!posted) promise.resolve(false)
     }
 
     Function("isRunning") { MonitorService.running }

@@ -236,7 +236,8 @@ describe('fluxo principal (demonstração)', () => {
     await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
     await fireEvent.press(screen.getByTestId('recording-start'));
     expect(screen.getByTestId('recording-active')).toBeTruthy();
-    await advanceUntil(() => screen.queryByText(copy.recording.readings(6)) !== null);
+    // Cada rodada soma várias leituras de uma vez: espera a primeira, sem fixar quantas.
+    await advanceUntil(() => screen.queryByText(/^[1-9]\d* leituras$/) !== null);
     await act(async () => {
       jest.advanceTimersByTime(3000);
     });

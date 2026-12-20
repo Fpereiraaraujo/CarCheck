@@ -378,6 +378,8 @@ export class SessionObdService implements ObdService {
     this.liveToken?.cancel();
     this.offSession();
     this.listeners.clear();
+    // Quem ainda segura este serviço (monitoramento) precisa ver que não há mais conexão.
+    this.state = { ...this.state, connection: { step: 'IDLE' } };
     void this.session.close().finally(() => this.options.onDispose?.());
   }
 

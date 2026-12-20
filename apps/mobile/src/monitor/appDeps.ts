@@ -10,6 +10,7 @@ import { getGarage, vehicleName } from '@/vehicle/vehicle';
 
 import type { MonitorDeps, MonitorEnd } from './monitor';
 import { monitorNative } from './nativeMonitor';
+import { scheduleTimer } from './timers';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -49,7 +50,7 @@ function notifyEnded(end: MonitorEnd, origin: DataOrigin): void {
 
 export const appMonitorDeps: MonitorDeps = {
   now: nowMs,
-  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  wait: (ms) => new Promise((r) => void scheduleTimer(ms, r)),
   native: monitorNative,
   ingest: ingestWatch,
   notifyEnded,
