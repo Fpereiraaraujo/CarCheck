@@ -74,17 +74,28 @@ export function ResultScreen() {
   const checkCars = useCheckCars();
   // Só as verificações do carro em uso (e as antigas, de antes da marcação por carro).
   const entries = entriesForCar(allEntries, garage.activeId, checkCars);
-  const sessionCar = state.lastResult ? checkCars[state.lastResult.id] : undefined;
+  const purchase = usePurchaseDraft();
+  const sessionCar = state.lastResult?.context
+    ? state.lastResult.context.vehicleId
+    : state.lastResult
+      ? checkCars[state.lastResult.id]
+      : undefined;
   // Aba Diagnóstico: a verificação desta sessão (se for deste carro) ou a última salva dele.
   const result =
-    (state.lastResult && (sessionCar === undefined || sessionCar === garage.activeId)
+    (state.lastResult &&
+    (state.lastResult.context?.purchaseRequestAt != null
+      ? canAttach(purchase, state.lastResult) || purchase?.resultId === state.lastResult.id
+      : sessionCar === undefined || sessionCar === garage.activeId)
       ? state.lastResult
       : null) ??
     entries[0]?.result ??
     null;
-  const resultCarId = result ? checkCars[result.id] : undefined;
-  const resultCar = garage.cars.find((c) => c.id === (resultCarId ?? garage.activeId)) ?? null;
-  const purchase = usePurchaseDraft();
+  const resultCarId = result?.context
+    ? result.context.vehicleId
+    : result
+      ? (checkCars[result.id] ?? garage.activeId)
+      : garage.activeId;
+  const resultCar = garage.cars.find((c) => c.id === resultCarId) ?? null;
 
   if (!result) {
     return (
@@ -102,6 +113,10 @@ export function ResultScreen() {
   }
 
   const checkAgain = () => {
+    if (state.purchaseInspection || result.context?.purchaseRequestAt != null) {
+      router.replace('/comprar');
+      return;
+    }
     if (state.connection.step === 'READY') {
       service.runDiagnostic();
       router.replace('/diagnostico');
@@ -118,19 +133,28 @@ export function ResultScreen() {
       testID="result-screen"
       footer={
         <View style={styles.footer}>
-          {purchase && canAttach(purchase, result.finishedAt, result.id) ? (
+          {purchase && canAttach(purchase, result) ? (
             <Button
               label={copy.purchase.backToReport}
               icon="document-text-outline"
               onPress={() => {
-                attachResult(purchase, result.id);
+                attachResult(purchase, result.id, result);
                 // O roteiro já está na pilha: volta até ele em vez de abrir outro por cima.
                 router.dismissTo('/comprar');
               }}
               testID="result-back-to-purchase"
             />
           ) : null}
-          <Button label={copy.result.checkAgain} onPress={checkAgain} />
+          {!canAttach(purchase, result) ? (
+            <Button
+              label={
+                result.context?.purchaseRequestAt != null
+                  ? copy.purchase.backToReport
+                  : copy.result.checkAgain
+              }
+              onPress={checkAgain}
+            />
+          ) : null}
         </View>
       }
     >
@@ -140,10 +164,18 @@ export function ResultScreen() {
         comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
         onClearCodes={
-          state.lastResult?.id === result.id ? () => router.push('/apagar-codigos') : undefined
+          state.lastResult?.id === result.id &&
+          !state.purchaseInspection &&
+          result.context?.purchaseRequestAt == null
+            ? () => router.push('/apagar-codigos')
+            : undefined
         }
         onCentralTests={
-          state.lastResult?.id === result.id ? () => router.push('/testes-central') : undefined
+          state.lastResult?.id === result.id &&
+          !state.purchaseInspection &&
+          result.context?.purchaseRequestAt == null
+            ? () => router.push('/testes-central')
+            : undefined
         }
       />
       {/* Fora do rodapé fixo: a aba Início já existe; o rodapé fica só com a ação principal. */}
@@ -426,13 +458,15 @@ export function ResultBody({
                 ]}
               />
             </Card>
-            <NavRow
-              icon="sparkles-outline"
-              title={r.aiTitle}
-              subtitle={r.aiSubtitle}
-              onPress={() => router.navigate('/ia')}
-              testID="result-ai"
-            />
+            {result.context?.purchaseRequestAt == null && (
+              <NavRow
+                icon="sparkles-outline"
+                title={r.aiTitle}
+                subtitle={r.aiSubtitle}
+                onPress={() => router.navigate('/ia')}
+                testID="result-ai"
+              />
+            )}
           </View>
         </>
       ) : null}

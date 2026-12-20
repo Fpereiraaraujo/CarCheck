@@ -643,6 +643,17 @@ export function LiveScreen() {
       <Button label={copy.live.resume} onPress={() => service.startLive()} />
     ) : undefined;
 
+  if (state.purchaseInspection) {
+    return (
+      <Screen origin={state.origin} inTabs testID="live-screen">
+        <Card>
+          <AppText>{copy.purchase.inspectionAlert}</AppText>
+          <Button label={copy.purchase.backToReport} onPress={() => router.push('/comprar')} />
+        </Card>
+      </Screen>
+    );
+  }
+
   return (
     <Screen origin={state.origin} inTabs footer={footer} testID="live-screen">
       <View style={styles.header}>

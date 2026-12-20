@@ -90,6 +90,17 @@ export function BatteryScreen() {
     };
   }, [service]);
 
+  if (state.purchaseInspection) {
+    return (
+      <Screen title={b.title} origin={state.origin} onBack={goBack} testID="battery-screen">
+        <Card>
+          <AppText>{copy.purchase.inspectionAlert}</AppText>
+          <Button label={copy.purchase.backToReport} onPress={() => router.push('/comprar')} />
+        </Card>
+      </Screen>
+    );
+  }
+
   /** Lê uma vez. 'STOP' = o teste não pode seguir (sem tensão, desconectou). */
   const readOnce = async (): Promise<number | 'STOP' | null> => {
     const r = await service.readVoltage();

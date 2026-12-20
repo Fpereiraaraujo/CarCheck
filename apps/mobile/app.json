@@ -120,7 +120,8 @@
           ]
         }
       ],
-      "./plugins/withWindowsCmake"
+      "./plugins/withWindowsCmake",
+      "./plugins/withAiAdbPilot"
     ],
     "experiments": {
       "typedRoutes": true,

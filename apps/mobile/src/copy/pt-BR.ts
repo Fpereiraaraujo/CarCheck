@@ -549,7 +549,7 @@ export const copy = {
   },
 
   ai: {
-    title: 'Mecânico IA',
+    title: 'CarCheck AI',
     badge: 'Em breve',
     intro:
       'Um assistente que explica o resultado da verificação em linguagem simples, com o contexto do seu carro.',
@@ -563,6 +563,87 @@ export const copy = {
       'Ele só lê os dados que você autorizar. Não manda comandos para o carro e não substitui a avaliação de um mecânico.',
     notYet: 'Ainda não está disponível nesta versão do app. Nenhuma resposta aqui é inventada.',
     seeResult: 'Ver o último resultado',
+    intelligence: {
+      homeTitle: 'CarCheck AI',
+      homeHint: 'Entenda as leituras e os próximos cuidados do seu carro.',
+      maintenanceOverdue: 'Prazo registrado vencido',
+      maintenanceSoon: 'Prazo registrado próximo',
+      genericInterval: 'Intervalo genérico, confirme no manual',
+      tripEstimate: 'Consumo estimado na última medição',
+      askCodes: 'Explicar códigos de falha',
+      askTemperature: 'Analisar temperatura',
+      askElectrical: 'Verificar sistema elétrico',
+      askMaintenance: 'Consultar manutenção',
+      askTrip: 'Verificar consumo',
+      askAnalysis: 'Quais pontos merecem atenção neste veículo?',
+      stoppedOnly: 'Use a conversa e a análise somente com o veículo parado.',
+      analyze: 'Analisar meu veículo',
+      localTitle: 'Análise local',
+      onlineTitle: 'Converse com a CarCheck AI',
+      connected: 'Scanner conectado',
+      disconnected: 'Scanner desconectado',
+      noCar: 'Cadastre ou selecione um veículo para analisar.',
+      noReading:
+        'Ainda não há leitura real com vínculo confirmado a este veículo. Faça uma nova verificação.',
+      historyOnly:
+        'O contexto usa leituras salvas, com a data informada. Ele não representa a condição atual do veículo.',
+      scope: 'A análise cobre apenas os dados coletados. Não substitui a avaliação de um mecânico.',
+      catalogLimit:
+        'As explicações do catálogo são orientações gerais e ainda exigem revisão técnica.',
+      catalogReference: 'Cadastro técnico do catálogo',
+      catalogOnly: 'Referência geral, sem confirmação deste código no veículo',
+      sourceLabels: {
+        ECU: 'Central do veículo',
+        SCANNER: 'Scanner',
+        USER: 'Registro do usuário',
+        CATALOG: 'Catálogo',
+        RULE: 'Regra local',
+        TRIP: 'Viagem',
+      },
+      readingAvailable: 'Disponível',
+      reference: 'Referência',
+      valueKind: { MEASURED: 'Medido', CALCULATED: 'Calculado', ESTIMATED: 'Estimado' },
+      mil: 'Luz de injeção',
+      milOn: 'A central informou luz de injeção acesa na verificação.',
+      codesFound: (codes: string) => `Códigos observados: ${codes}.`,
+      incomplete: 'A verificação de falhas foi incompleta.',
+      interrupted: 'A verificação foi interrompida.',
+      attention: 'Há observações que merecem atenção.',
+      observationsOnly:
+        'Dados disponíveis para interpretação. Uma leitura isolada não confirma o estado geral do carro.',
+      evidenceCount: (count: number) => `${count} evidências disponíveis`,
+      evidence: 'Evidências e limitações',
+      unavailable: 'Leituras indisponíveis',
+      checkedAt: (when: string) => `Última leitura: ${when}`,
+      notConfigured:
+        'O serviço de conversa ainda não foi configurado. A análise local funciona normalmente.',
+      accessCode: 'Código de acesso à IA',
+      accessHint:
+        'Use o código de acesso fornecido pelo servidor CarCheck. A chave da OpenAI fica no servidor.',
+      question: 'Sua pergunta',
+      send: 'Perguntar',
+      processing: 'Consultando a inteligência…',
+      failure: 'Não conseguimos consultar a IA agora. A análise local está disponível.',
+      quota: 'Limite de consultas ou orçamento atingido. A análise local continua disponível.',
+      consent:
+        'Ao perguntar, você autoriza o serviço CarCheck a enviar esta pergunta e o contexto resumido do veículo à OpenAI. Não inclua placa, VIN, localização, nomes ou dados pessoais.',
+      explain: 'Entender com a CarCheck AI',
+      clear: 'Limpar conversa',
+      report: 'Gerar relatório local',
+      shareAnalysis: 'Compartilhar resposta',
+      saveAnalysis: 'Salvar análise no celular',
+      analysisSaved: 'Análise salva no histórico deste veículo.',
+      history: 'Histórico de análises',
+      localSaved: 'Análise local',
+      aiSaved: 'Análise com IA',
+      clearHistory: 'Apagar histórico de análises',
+      sources: 'Dados utilizados',
+      nextChecks: 'Próximas verificações',
+      feedback: 'Esta resposta ajudou?',
+      useful: 'Sim',
+      notUseful: 'Não',
+      feedbackSaved: 'Feedback registrado.',
+    },
   },
 
   vehicleSetup: {
@@ -570,6 +651,7 @@ export const copy = {
     welcomeIntro:
       'Vamos cadastrar seu carro em poucos toques. Fica salvo só neste celular: sem conta, sem placa, sem chassi.',
     welcomeStart: 'Cadastrar meu carro',
+    welcomePurchase: 'Quero comprar um veículo',
     welcomeSkip: 'Agora não',
     addTitle: 'Novo veículo',
     editTitle: 'Trocar modelo do carro',
@@ -1274,11 +1356,91 @@ export const copy = {
     tile: 'Vou comprar um carro',
     tileHint: 'Laudo em PDF para levar na negociação',
     intro:
-      'Um roteiro para avaliar um carro usado antes de fechar negócio: você confere alguns pontos, o scanner lê a central e o app monta um laudo em PDF.',
+      'Avalie candidatos antes de fechar negócio, com checklist, inspeção eletrônica quando disponível e relatório.',
     notCautelar:
       'É um indicativo. Não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
     carTitle: 'O carro avaliado',
-    carHint: 'Opcional. Não pedimos placa nem chassi.',
+    carHint:
+      'Dados opcionais, guardados nesta avaliação. A placa fica no celular e não entra no relatório compartilhado.',
+    candidates: 'Seus candidatos',
+    unnamedCandidate: 'Candidato sem identificação',
+    newCandidate: 'Nova avaliação',
+    deleteCandidate: 'Excluir este candidato',
+    candidateLimit:
+      'Limite de avaliações salvas atingido. Exclua uma avaliação para adicionar outra.',
+    modality: 'Tipo de avaliação',
+    modes: { HISTORY: 'Documental', ELECTRONIC: 'Scanner', INTEGRATED: 'Integrada' },
+    nickname: 'Apelido do candidato',
+    plate: 'Placa (opcional)',
+    badPlate: 'Confira o formato da placa brasileira.',
+    version: 'Versão',
+    fuel: 'Combustível',
+    transmission: 'Câmbio',
+    askingPrice: 'Preço pedido (R$)',
+    badPrice: 'Informe o preço em reais, por exemplo 38.000,00.',
+    notes: 'Observações técnicas',
+    notesHint: 'Evite dados pessoais, documentos completos e informações de identificação.',
+    historyTitle: 'Histórico e documentação',
+    historyUnavailable:
+      'A consulta automática de histórico ainda não está disponível. Use as fontes oficiais e registre suas observações.',
+    historyNotRequested: 'Histórico documental não consultado.',
+    officialTheft: 'Consultar restrição de roubo ou furto (Sinesp)',
+    officialRecall: 'Consultar recall (Senatran)',
+    fipeTitle: 'Valor de referência FIPE',
+    fipeSearch: 'Consultar referência pelo catálogo FIPE',
+    fipeSource: 'Fonte de terceiros: FipeAPI (Parallelum)',
+    fipeReference: 'Competência de referência',
+    fipeLast: 'Última cotação obtida',
+    fipeCode: (code: string) => `Código FIPE ${code}`,
+    fipeConfirm: 'Confirmo que corresponde à versão avaliada',
+    fipeYearMismatch:
+      'O ano-modelo difere do informado no candidato. Revise os dados antes de vincular.',
+    fipeNoStorage:
+      'Referência apresentada apenas nesta consulta. Armazenamento ainda não autorizado.',
+    fipeDifference: (value: string, percent: string) =>
+      `Diferença para a referência: ${value} (${percent})`,
+    fipeError: 'Não foi possível obter a referência FIPE agora.',
+    fipeStale: 'Competência anterior ao mês atual.',
+    fipeCompetenceUnknown: 'Não foi possível confirmar a atualidade da competência.',
+    fipeRelative: {
+      above: 'Acima da referência',
+      below: 'Abaixo da referência',
+      equal: 'Igual à referência',
+    },
+    fipeUnavailable:
+      'Consulta automática ainda desabilitada. Consulte a referência na página oficial da FIPE.',
+    officialFipe: 'Abrir consulta oficial da FIPE',
+    fipeLimit: 'O preço de referência não garante o valor de negociação ou a condição do carro.',
+    catalogSelection: 'Selecionar modelo no catálogo local',
+    manualEntry: 'Preencher manualmente',
+    inspectionConsent: 'Confirmo autorização do responsável e veículo parado, em condições seguras',
+    inspectionAlert:
+      'Sessão de pré-compra somente leitura. Para verificar outro veículo, finalize e desconecte.',
+    endInspection: 'Encerrar inspeção e desconectar',
+    inspectionBusy:
+      'Encerre a sessão anterior ou a leitura em andamento antes de iniciar esta avaliação.',
+    freezeFrameLoading: 'Consultando o quadro de dados da falha disponível na central…',
+    freezeFrameFound: (code: string) => `Quadro de dados registrado para o código ${code}.`,
+    freezeFrameUnavailable: 'Quadro da falha indisponível ou leitura não concluída.',
+    electronicNotDone: 'Inspeção eletrônica não realizada.',
+    electronicState: {
+      NOT_PERFORMED: 'Não realizada',
+      PARTIAL: 'Parcial',
+      COMPLETED: 'Consultas planejadas concluídas',
+    },
+    noReadCodes: 'Códigos de falha não consultados.',
+    localAiTitle: 'CarCheck AI · análise local',
+    aiQuestion: 'Quais pontos merecem atenção antes da compra e o que falta verificar?',
+    aiPurchaseTitle: 'Conversar sobre este candidato',
+    localAiHint:
+      'Resumo de evidências observadas e informações declaradas. Veja os dados que ainda precisam ser conferidos.',
+    sourceScanner: 'Leitura eletrônica',
+    sourceBuyer: 'Informado pelo comprador',
+    notApplicable: 'Não se aplica',
+    declaredPrice: (price: string) => `Preço pedido declarado: ${price}`,
+    reportWithoutCheck: 'Relatório parcial',
+    declaredSummary:
+      'Há verificações pendentes. O relatório contém somente as informações declaradas e os itens observados.',
     make: 'Marca',
     model: 'Modelo',
     year: 'Ano',
@@ -1296,14 +1458,14 @@ export const copy = {
         finding:
           'A luz da injeção não acendeu no teste da chave. A lâmpada pode estar queimada ou ter sido desligada, e aí uma falha não aparece no painel.',
         findingMilOff:
-          'A luz da injeção não acendeu no teste da chave, e a central diz que ela está apagada. A lâmpada pode ter sido retirada ou desligada para esconder uma falha.',
+          'A luz da injeção não acendeu no teste da chave, e a central diz que está apagada. Peça a conferência do painel e do circuito da luz.',
       },
       COLD_START: {
         question: 'O motor estava frio quando você chegou (capô frio)?',
         good: 'Estava frio',
         bad: 'Já estava quente',
         finding:
-          'O motor já estava quente na sua chegada. Isso pode esconder problemas de partida a frio: se puder, volte e ligue com o motor frio.',
+          'O motor já estava quente na sua chegada. A partida a frio ainda precisa ser avaliada em condições adequadas.',
       },
       OTHER_LIGHTS: {
         question:
@@ -1346,6 +1508,41 @@ export const copy = {
         finding:
           'Recalls não consultados. O site da Senatran mostra os recalls pendentes pela placa ou pelo chassi.',
       },
+      DOCUMENTS: {
+        question: 'Os documentos e a identificação apresentados correspondem ao carro?',
+        good: 'Correspondem',
+        bad: 'Há divergência',
+        finding:
+          'Há divergência documental declarada. Confirme os dados em fontes oficiais e com vistoria independente.',
+      },
+      BODY: {
+        question: 'Observou sinais importantes na pintura, alinhamento ou vidros?',
+        good: 'Sem alteração aparente',
+        bad: 'Ponto de atenção',
+        finding:
+          'Há alteração visual declarada. Solicite uma inspeção profissional da estrutura e da carroceria.',
+      },
+      TIRES: {
+        question: 'Os pneus apresentam desgaste ou danos aparentes?',
+        good: 'Sem alteração aparente',
+        bad: 'Ponto de atenção',
+        finding:
+          'Há desgaste ou dano aparente declarado nos pneus. Solicite verificação profissional.',
+      },
+      MAINTENANCE: {
+        question: 'O vendedor mostrou comprovantes de revisões e serviços?',
+        good: 'Mostrou',
+        bad: 'Não mostrou',
+        finding:
+          'Comprovantes de manutenção não apresentados. Peça registros e avaliação independente.',
+      },
+      RESET_CONTEXT: {
+        question: 'O vendedor informou troca de bateria, reparo ou reinício recente?',
+        good: 'Não informou',
+        bad: 'Informou',
+        finding:
+          'Foi declarada troca de bateria, reparo ou reinício recente. Considere o contexto ao interpretar contadores e autotestes.',
+      },
     },
     checkTitle: 'Verificação com o scanner',
     checkNone:
@@ -1357,14 +1554,15 @@ export const copy = {
     generate: 'Gerar laudo em PDF',
     generating: 'Gerando o PDF…',
     shareText: 'Compartilhar como texto',
-    needCheck: 'Faça a verificação com o scanner para gerar o laudo.',
+    needCheck:
+      'Faça a leitura ou escolha avaliação documental/integrada para gerar um relatório parcial.',
     pdfUnavailable:
       'Esta versão do app ainda não gera PDF. O laudo foi compartilhado como texto. Atualize o app para ter o PDF.',
     pdfFailed: 'Não foi possível gerar o PDF agora. Tente de novo ou compartilhe como texto.',
-    restart: 'Começar outro laudo',
+    restart: 'Nova avaliação',
     backToReport: 'Voltar ao laudo de compra',
-    restartTitle: 'Começar outro laudo?',
-    restartBody: 'As respostas e os dados do carro deste laudo serão apagados do celular.',
+    restartTitle: 'Excluir esta avaliação?',
+    restartBody: 'Os dados e respostas deste candidato serão removidos do celular.',
     // Laudo (tela, texto e PDF)
     reportTitle: 'Laudo de compra (indicativo)',
     reportFile: 'laudo-carcheck',
@@ -1396,7 +1594,7 @@ export const copy = {
       panelLight: (title: string) =>
         `${title} no painel. O scanner não lê esse sistema: peça para uma oficina conferir antes de fechar negócio.`,
       milOn:
-        'A luz da injeção está acesa segundo a central. Há uma falha ativa do motor ou das emissões.',
+        'A central informou luz de injeção acesa. Solicite avaliação profissional antes de decidir sobre a compra.',
       milUnknown: 'Não foi possível saber se a luz da injeção está acesa.',
       permanent: (code: string, title: string | null) =>
         `${code}${title ? ` (${title})` : ''}: código permanente. A central ainda não confirmou que o defeito foi resolvido, e ele não some quando alguém zera a memória de falhas.`,
@@ -1404,16 +1602,14 @@ export const copy = {
         `${code}${title ? ` (${title})` : ''}: falha confirmada pela central.`,
       pending: (code: string, title: string | null) =>
         `${code}${title ? ` (${title})` : ''}: falha em observação (apareceu, mas ainda não foi confirmada).`,
-      recentlyCleared: (incomplete: number) =>
-        `${incomplete} autotestes da central não terminaram. É o que acontece logo depois que os códigos são apagados ou a bateria é desligada. Pergunte ao vendedor e, se puder, verifique de novo depois de alguns dias de uso.`,
       readinessUnknown:
-        'Os autotestes da central não foram lidos. Não dá para saber se os códigos foram apagados há pouco.',
+        'Os autotestes da central não foram lidos. A prontidão permanece desconhecida.',
+      readinessPending: (incomplete: number) =>
+        `${incomplete} autotestes suportados ainda não terminaram. As condições necessárias podem não ter sido atendidas, inclusive após manutenção ou reinício. Solicite nova verificação e avaliação profissional.`,
+      counterObserved: (since: string) =>
+        `Contadores desde a limpeza da memória de falhas informados pela central: ${since}. O significado depende do veículo e do contexto de manutenção.`,
       incomplete: (what: string) => `Não foi possível ler: ${what}. O laudo fica incompleto.`,
       interrupted: 'A verificação não chegou ao fim. O laudo fica incompleto.',
-      recentlyClearedCounters: (since: string) =>
-        `A memória de falhas da central foi zerada há pouco: ${since}. Pode ter sido para esconder um defeito. Trocar ou desligar a bateria também zera esses contadores em alguns carros, então pergunte ao vendedor.`,
-      clearedLongAgo: (since: string) =>
-        `A memória de falhas foi zerada pela última vez há ${since}.`,
       distanceWithMil: (km: string) =>
         `O carro rodou ${km} com a luz da injeção acesa desde a última vez que a memória de falhas foi zerada.`,
     },
@@ -1758,7 +1954,7 @@ export const copy = {
     demo: 'Demonstração',
     exploreRows: {
       live: { title: 'Dados ao vivo', subtitle: 'Acompanhe os sensores com o carro parado' },
-      ai: { title: 'Mecânico IA', subtitle: 'Entenda o que o seu carro diz (em breve)' },
+      ai: { title: 'CarCheck AI', subtitle: 'Entenda as leituras do seu carro' },
       history: { title: 'Histórico', subtitle: 'Veja as verificações anteriores' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
       battery: { title: 'Bateria e partida', subtitle: 'Mede a bateria, a partida e a carga' },

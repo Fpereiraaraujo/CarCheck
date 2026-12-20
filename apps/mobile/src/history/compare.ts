@@ -30,6 +30,13 @@ export function compareWithPrevious(
     .filter(
       (e) =>
         e.id !== result.id &&
+        (result.context?.purchaseRequestAt != null
+          ? !!result.context.purchaseCandidateId &&
+            e.result.context?.purchaseCandidateId === result.context.purchaseCandidateId
+          : e.result.context?.purchaseRequestAt == null &&
+            (!result.context ||
+              !e.result.context ||
+              result.context.vehicleId === e.result.context.vehicleId)) &&
         e.result.origin === result.origin &&
         e.result.finishedAt < result.finishedAt,
     )

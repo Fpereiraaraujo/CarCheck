@@ -61,7 +61,13 @@ export function onDiagnosticResult(
   now: number,
 ): EngineResult {
   if (state.processed.includes(`dx:${result.id}`)) return { state, fresh: [] };
-  const carId = alertCarId(result.origin, garage);
+  if (result.context?.purchaseRequestAt != null) return { state, fresh: [] };
+  const carId =
+    result.origin === 'REAL' && result.context
+      ? (result.context.vehicleId ?? NO_CAR)
+      : alertCarId(result.origin, garage);
+  if (carId !== DEMO_CAR && carId !== NO_CAR && !garage.cars.some((car) => car.id === carId))
+    return { state, fresh: [] };
   const obs: Observation[] = diagnosticObservations(result, carId, state, settings);
   const fuel = liveObservations({
     carId,

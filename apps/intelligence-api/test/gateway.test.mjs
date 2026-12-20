@@ -1,0 +1,135 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createGateway, validContext } from '../src/server.mjs';
+import { validAnswer } from '../src/provider.mjs';
+
+const fixture = {
+  version: 1,
+  vehicle: { make: 'Fiat', model: 'Argo', year: 2019, engine: '1.0', fuel: 'FLEX' },
+  checkedAt: 1000,
+  connected: false,
+  completeness: 'PARTIAL',
+  execution: 'COMPLETED',
+  severity: 'UNKNOWN',
+  evidence: [
+    {
+      id: 'sensor:ENGINE_RPM',
+      label: 'Rotação',
+      status: 'TIMEOUT',
+      at: 1000,
+      value: null,
+      source: 'ECU',
+      unit: null,
+      kind: null,
+    },
+  ],
+  limitations: ['Dados insuficientes'],
+};
+const answer = {
+  summary: 'Não houve leitura válida da rotação.',
+  findings: [],
+  evidence: ['sensor:ENGINE_RPM'],
+  possibleCauses: [],
+  recommendedChecks: [],
+  missingData: ['Rotação'],
+  limitations: ['Dados insuficientes'],
+};
+const tokenHash = (token) => createHash('sha256').update(token).digest('hex');
+
+test('gateway isola veículos, exige consentimento, deduplica e aplica cota', async (t) => {
+  let calls = 0;
+  const server = createGateway({
+    accounts: [
+      { id: 'a', tokenHash: tokenHash('alpha') },
+      { id: 'b', tokenHash: tokenHash('beta') },
+    ],
+    config: { monthly: 1 },
+    provider: {
+      async analyze(request) {
+        calls++;
+        assert.equal(request.consent, true);
+        assert.equal(request.context.vehicle.extra, undefined);
+        return { answer, usage: { input: 100, output: 50 } };
+      },
+    },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (path, body, token = 'alpha') =>
+    fetch(`${url}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await post('/v1/vehicles', { localId: 'car-1' }, 'wrong')).status, 401);
+  const { id } = await (await post('/v1/vehicles', { localId: 'car-1' })).json();
+  const input = {
+    vehicleId: id,
+    intent: 'question',
+    question: 'Por que não leu?',
+    context: { ...fixture, vehicle: { ...fixture.vehicle, extra: 'não encaminhar' } },
+    consent: true,
+  };
+  assert.equal((await post('/v1/analyze', input, 'beta')).status, 404);
+  assert.equal((await post('/v1/analyze', { ...input, consent: false })).status, 400);
+  assert.equal((await post('/v1/analyze', { ...input, question: 'placa ABC1D23' })).status, 400);
+  assert.equal(
+    (await post('/v1/analyze', { ...input, question: 'token: exemplo-sintetico' })).status,
+    400,
+  );
+  const first = await post('/v1/analyze', input);
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).summary, answer.summary);
+  assert.equal((await post('/v1/analyze', input)).status, 200);
+  assert.equal(calls, 1);
+  assert.equal((await post('/v1/analyze', { ...input, question: 'Outra pergunta' })).status, 429);
+});
+
+test('validação rejeita valores indisponíveis e referências inventadas', () => {
+  assert.equal(validContext(fixture), true);
+  assert.equal(
+    validContext({ ...fixture, evidence: [{ ...fixture.evidence[0], value: 0 }] }),
+    false,
+  );
+  assert.equal(validAnswer(answer, fixture.evidence), true);
+  assert.equal(validAnswer({ ...answer, evidence: ['inventada'] }, fixture.evidence), false);
+  assert.equal(validAnswer({ ...answer, summary: 'Carro 100% saudável' }, fixture.evidence), false);
+});
+
+test('falhas do provedor e respostas inválidas degradam para indisponível e abrem o circuito', async (t) => {
+  let calls = 0;
+  const server = createGateway({
+    accounts: [{ id: 'a', tokenHash: tokenHash('alpha') }],
+    provider: {
+      async analyze() {
+        if (++calls === 1) throw new Error('offline');
+        return {
+          answer: { ...answer, evidence: ['inventada'] },
+          usage: { input: 100, output: 50 },
+        };
+      },
+    },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const post = (path, body) =>
+    fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer alpha', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const { id } = await (await post('/v1/vehicles', { localId: 'car-1' })).json();
+  for (let i = 0; i < 4; i++) {
+    const response = await post('/v1/analyze', {
+      vehicleId: id,
+      intent: 'question',
+      question: `Consulta ${i}`,
+      context: fixture,
+      consent: true,
+    });
+    assert.equal(response.status, 503);
+  }
+  assert.equal(calls, 3);
+});

@@ -66,6 +66,7 @@ export class ObdSession {
   private protocol: Elm327Protocol | null = null;
   private ready: ReadyContext | null = null;
   private busy = false;
+  private purchaseReadOnly = false;
   private readonly offTransport: Unsubscribe;
 
   constructor(
@@ -87,6 +88,13 @@ export class ObdSession {
 
   get origin() {
     return this.transport.origin;
+  }
+
+  restrictToPurchaseReadOnly(): boolean {
+    if (this.busy) return false;
+    this.purchaseReadOnly = true;
+    this.queue?.restrictToReadOnly();
+    return true;
   }
 
   state(): ConnectionState {
@@ -126,6 +134,7 @@ export class ObdSession {
 
       this.queue?.close();
       this.queue = new CommandQueue(this.transport, this.clock, this.timeouts.commandMs);
+      if (this.purchaseReadOnly) this.queue.restrictToReadOnly();
       this.protocol = new Elm327Protocol(this.queue, this.timeouts);
 
       const init = await this.protocol.initialize(token);
@@ -240,7 +249,14 @@ export class ObdSession {
    * Null se não estiver pronto ou se outra leitura estiver em curso.
    */
   async clearTroubleCodes(token: CancelToken): Promise<ClearOutcome | null> {
-    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    if (
+      this.purchaseReadOnly ||
+      this.current.step !== 'READY' ||
+      !this.ready ||
+      !this.protocol ||
+      this.busy
+    )
+      return null;
     this.busy = true;
     try {
       const outcome = await clearTroubleCodes(
@@ -265,7 +281,14 @@ export class ObdSession {
    * conexão zera tudo).
    */
   async probeModules(token: CancelToken): Promise<ProbeOutcome | null> {
-    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    if (
+      this.purchaseReadOnly ||
+      this.current.step !== 'READY' ||
+      !this.ready ||
+      !this.protocol ||
+      this.busy
+    )
+      return null;
     this.busy = true;
     try {
       const outcome = await probeModules(
@@ -297,6 +320,7 @@ export class ObdSession {
 
   /** Procura airbag e ABS na linha K (ADR 0012). Sem voltar ao padrão, pede reconexão. */
   async probeKLine(token: CancelToken): Promise<KLineProbeOutcome | null> {
+    if (this.purchaseReadOnly) return null;
     const out = await this.exclusive((ctx) => probeKLine(ctx, token));
     if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
     return out;
@@ -307,6 +331,7 @@ export class ObdSession {
     token: CancelToken,
     module: ProbeModuleId,
   ): Promise<ModuleReadOutcome | null> {
+    if (this.purchaseReadOnly) return null;
     const out = await this.exclusive((ctx) => readModuleCodes(ctx, token, module));
     if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
     return out;
@@ -318,6 +343,7 @@ export class ObdSession {
     module: ProbeModuleId,
     protocol: ModuleProtocol,
   ): Promise<ModuleClearOutcome | null> {
+    if (this.purchaseReadOnly) return null;
     const out = await this.exclusive((ctx) => clearModuleCodes(ctx, token, module, protocol));
     if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
     return out;
@@ -381,6 +407,7 @@ export class ObdSession {
     this.queue = null;
     this.ready = null;
     await this.transport.disconnect();
+    this.purchaseReadOnly = false;
     this.set({ step: 'IDLE' });
   }
 

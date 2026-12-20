@@ -143,12 +143,16 @@ export function AlertDetailScreen() {
             label={d.ai}
             variant="secondary"
             icon="sparkles-outline"
-            disabled
-            onPress={() => {}}
+            disabled={alert.origin !== 'REAL' || alert.carId !== garage.activeId}
+            onPress={() =>
+              router.navigate({
+                pathname: '/ia',
+                params: {
+                  foco: `alert:${alert.id}`,
+                },
+              })
+            }
           />
-          <AppText variant="caption" color={colors.textSecondary}>
-            {d.aiSoon}
-          </AppText>
         </Card>
       ) : null}
       <View style={styles.actions}>

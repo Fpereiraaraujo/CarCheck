@@ -65,6 +65,14 @@ describe('fluxo principal (demonstração)', () => {
   });
   afterEach(() => jest.useRealTimers());
 
+  it('abre a CarCheck AI pela aba central sem inventar dados de veículo', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await openTab(copy.tabs.ai);
+    expect(router.getPathname()).toBe('/ia');
+    expect(screen.getByTestId('ai-screen')).toBeTruthy();
+    expect(screen.getByText(copy.ai.intelligence.noCar)).toBeTruthy();
+  });
+
   it('início → conexão → verificação → resultado, sempre com a faixa de demonstração', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
     expect(screen.getByTestId('home-vehicle')).toBeTruthy();
@@ -236,7 +244,8 @@ describe('fluxo principal (demonstração)', () => {
     await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
     await fireEvent.press(screen.getByTestId('recording-start'));
     expect(screen.getByTestId('recording-active')).toBeTruthy();
-    await advanceUntil(() => screen.queryByText(copy.recording.readings(6)) !== null);
+    // Uma rodada pode entregar vários sensores juntos e ultrapassar seis amostras.
+    await advanceUntil(() => screen.queryByText(/^(?:[6-9]|[1-9]\d+) leituras$/) !== null);
     await act(async () => {
       jest.advanceTimersByTime(3000);
     });

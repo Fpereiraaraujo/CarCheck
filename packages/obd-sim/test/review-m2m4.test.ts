@@ -54,6 +54,33 @@ describe('P1-01: formato dos códigos sem ATDP', () => {
 });
 
 describe('P1-02: respostas negativas', () => {
+  it('sem cabeçalhos, não supõe que resposta vazia e recusa sejam da mesma ECU', async () => {
+    const scenario = withRaw('sem-falhas', '03', ['43 00', '7F 03 22']);
+    const run = await runScenario({
+      ...scenario,
+      adapter: { ...scenario.adapter, understandsHeaders: false },
+    });
+    expect(query(run, 'STORED_DTCS')).toBe('PARTIAL');
+    expect(run.result?.assessment.completeness).toBe('PARTIAL');
+  });
+
+  it('PID 01 positivo e recusa de outra ECU não fecha a consulta', async () => {
+    const run = await runScenario(
+      withRaw('sem-falhas', '0101', ['7E8 06 41 01 00 07 E5 00 00', '7E9 03 7F 01 22 00 00 00 00']),
+    );
+    expect(query(run, 'MONITOR_STATUS')).toBe('PARTIAL');
+    expect(run.result?.assessment.completeness).toBe('PARTIAL');
+    expect(run.result?.mil.status).toBe('INVALID');
+  });
+
+  it('PID 01 parcial preserva a luz acesa observada', async () => {
+    const run = await runScenario(
+      withRaw('sem-falhas', '0101', ['7E8 06 41 01 80 07 E5 00 00', '7E9 03 7F 01 22 00 00 00 00']),
+    );
+    expect(query(run, 'MONITOR_STATUS')).toBe('PARTIAL');
+    expect(run.result?.mil).toMatchObject({ status: 'OK', value: { on: true } });
+    expect(run.result?.assessment.severity).toBe('ATTENTION');
+  });
   it('modo 0A com 7F 0A 22 (condições não atendidas): recusa passageira, não fecha', async () => {
     const run = await runScenario(withRaw('sem-falhas', '0A', ['7E8 03 7F 0A 22 00 00 00 00']));
     expect(query(run, 'PERMANENT_DTCS')).toBe('REFUSED');

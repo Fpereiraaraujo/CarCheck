@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { CancelToken, CommandPolicy, CommandQueue } from '../src';
 import { TIMEOUT_SETTLE_MS } from '../src/elm327/queue';
+import {
+  mintModuleServiceCommand,
+  mintProbeCommand,
+  mintServiceCommand,
+} from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
 
 const ATZ = CommandPolicy.adapter('RESET');
@@ -14,6 +19,27 @@ async function settle<T>(clock: TestClock, promise: Promise<T>, ms: number): Pro
 }
 
 describe('CommandQueue', () => {
+  it('bloqueia comandos de serviço já enfileirados quando a inspeção passa a somente leitura', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => '41 0C 00 00\r\r>');
+    const queue = new CommandQueue(transport, clock);
+    const clear = queue.send(mintServiceCommand('CLEAR_DTCS'), { timeoutMs: 100 });
+    const probe = queue.send(mintProbeCommand('READ_DTC_UDS'), { timeoutMs: 100 });
+    const module = queue.send(mintModuleServiceCommand('CLEAR_DTC_KWP'), { timeoutMs: 100 });
+    queue.restrictToReadOnly();
+    const rejected = Promise.all([
+      expect(clear).rejects.toThrow(),
+      expect(probe).rejects.toThrow(),
+      expect(module).rejects.toThrow(),
+    ]);
+    await clock.advance(1);
+    await rejected;
+    expect(transport.written).toEqual([]);
+    const read = queue.send(RPM, { timeoutMs: 100 });
+    await clock.advance(50);
+    expect(await read).toMatchObject({ status: 'FRAME' });
+    expect(transport.written).toEqual(['010C']);
+  });
   it('um comando por vez, na ordem', async () => {
     const clock = new TestClock();
     const t = new ScriptedTransport(

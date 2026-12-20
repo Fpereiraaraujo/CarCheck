@@ -6,6 +6,7 @@ import { copy } from '@/copy/pt-BR';
 import {
   AppText,
   Button,
+  Card,
   MetricTile,
   NavRow,
   Screen,
@@ -53,6 +54,10 @@ export function HomeScreen() {
   );
 
   const startCheck = () => {
+    if (state.purchaseInspection) {
+      router.push('/comprar');
+      return;
+    }
     if (connected) {
       service.runDiagnostic();
       router.push('/diagnostico');
@@ -110,6 +115,33 @@ export function HomeScreen() {
 
       <Appear index={1}>
         <HomeAlertsCard carId={vehicle?.id ?? null} />
+      </Appear>
+
+      {state.purchaseInspection ? (
+        <Card>
+          <AppText variant="bodyStrong">{copy.purchase.inspectionAlert}</AppText>
+          <Button
+            label={copy.purchase.endInspection}
+            variant="secondary"
+            onPress={() => service.disconnect()}
+            testID="home-end-purchase"
+          />
+        </Card>
+      ) : null}
+
+      <Appear index={2}>
+        <Card glow>
+          <AppText variant="subtitle" color={colors.accent}>
+            {copy.ai.intelligence.homeTitle}
+          </AppText>
+          <AppText>{copy.ai.intelligence.homeHint}</AppText>
+          <Button
+            label={copy.ai.intelligence.analyze}
+            icon="sparkles-outline"
+            onPress={() => router.navigate('/ia')}
+            testID="home-ai-analyze"
+          />
+        </Card>
       </Appear>
 
       <Appear index={2} style={styles.section}>

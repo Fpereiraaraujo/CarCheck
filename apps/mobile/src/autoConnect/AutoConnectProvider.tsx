@@ -46,5 +46,5 @@ export function useAutoConnect(): { status: AutoStatus; retry: () => void } {
     controller?.getStatus ?? (() => OFF),
     controller?.getStatus ?? (() => OFF),
   );
-  return { status, retry: () => controller?.wake() };
+  return { status, retry: () => controller?.retry() };
 }

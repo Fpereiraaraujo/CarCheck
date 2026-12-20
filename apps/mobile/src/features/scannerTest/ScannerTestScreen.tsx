@@ -107,7 +107,13 @@ export function ScannerTestScreen() {
         <BulletList items={t.safety} />
       </Card>
 
-      {ready ? (
+      {ready && state.purchaseInspection ? (
+        <Card>
+          <AppText>{copy.purchase.inspectionAlert}</AppText>
+        </Card>
+      ) : null}
+
+      {ready && !state.purchaseInspection ? (
         <Card testID="probe-card">
           <AppText variant="subtitle" accessibilityRole="header">
             {copy.probe.title}

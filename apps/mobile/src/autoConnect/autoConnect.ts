@@ -141,6 +141,12 @@ export class AutoConnectController {
   private readonly listeners = new Set<() => void>();
   private readonly deps: AutoConnectDeps;
   private targetName = '';
+  private inspecting = false;
+  /**
+   * Depois de uma pré-compra, o scanner ainda pode estar no carro avaliado: não conecta nem
+   * verifica sozinho até a pessoa conectar de novo (senão o resultado iria para o carro dela).
+   */
+  private held = false;
 
   constructor(
     private readonly service: ObdService,
@@ -162,6 +168,12 @@ export class AutoConnectController {
     this.attempt = 0;
     this.clearTimer();
     this.tryNow();
+  }
+
+  /** A pessoa tocou em "tentar de novo": vale como conexão pedida por ela. */
+  retry(): void {
+    this.held = false;
+    this.wake();
   }
 
   /** O app foi para o fundo: para de tentar (a conexão já feita continua). */
@@ -189,6 +201,7 @@ export class AutoConnectController {
       return;
     }
     if (step !== 'IDLE' && step !== 'ERROR') return; // a pessoa está conectando agora
+    if (this.held || state.purchaseInspection) return this.set({ status: 'IDLE' });
     const saved = savedScanner();
     if (!saved) return this.set({ status: 'NO_SCANNER' });
     this.attempt++;
@@ -201,6 +214,11 @@ export class AutoConnectController {
   private onService = (): void => {
     const state = this.service.getState();
     const { connection } = state;
+    if (state.purchaseInspection) this.inspecting = true;
+    else if (this.inspecting) {
+      this.inspecting = false;
+      this.held = true;
+    } else if (this.held && connection.step === 'READY') this.held = false;
     if (this.phase === 'scanning') this.afterScan(connection);
     else if (this.phase === 'connecting') this.afterConnect(state, connection);
     else if (this.phase === 'checking') this.afterCheck(state);
@@ -232,7 +250,11 @@ export class AutoConnectController {
     const name = connection.device.name;
     preferences().set('scanner.last', JSON.stringify({ id: connection.device.id, name }));
     this.phase = 'done';
-    if (!getAutoSettings().quickCheck || state.diagnostic.status === 'RUNNING')
+    if (
+      !getAutoSettings().quickCheck ||
+      state.purchaseInspection ||
+      state.diagnostic.status === 'RUNNING'
+    )
       return this.set({ status: 'CONNECTED', name, check: null });
     this.set({ status: 'CHECKING', name });
     // A sessão avisa "pronto" antes de soltar a conexão: começa a checagem no próximo ciclo.

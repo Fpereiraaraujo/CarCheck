@@ -15,16 +15,19 @@ const APP_DIR = './src/app';
 const DEVICE = 'OBDII (simulado)';
 const p = copy.purchase;
 
-async function advanceUntil(done: () => boolean, maxMs = 60_000) {
+async function advanceUntil(done: () => boolean, label = 'condição', maxMs = 60_000) {
   for (let elapsed = 0; elapsed <= maxMs; elapsed += 25) {
     if (done()) return;
     await act(async () => {
       jest.advanceTimersByTime(25);
     });
   }
-  throw new Error(`condição não atingida em ${maxMs} ms simulados`);
+  throw new Error(`${label} não atingida em ${maxMs} ms simulados`);
 }
 const button = (name: string) => () => screen.queryByRole('button', { name }) !== null;
+const scanner = () =>
+  screen.queryByRole('button', { name: DEVICE }) ??
+  screen.queryByRole('button', { name: copy.connection.lastUsed(DEVICE) });
 
 async function pressBack() {
   const buttons = screen.getAllByRole('button', { name: copy.common.back });
@@ -34,11 +37,11 @@ async function pressBack() {
 async function runCheckFromConnection(router: { getPathname(): string }) {
   await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
   await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
-  await advanceUntil(button(DEVICE));
-  await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
-  await advanceUntil(button(copy.connection.startCheck));
+  await advanceUntil(() => scanner() !== null, 'scanner listado');
+  await fireEvent.press(scanner()!);
+  await advanceUntil(button(copy.connection.startCheck), 'scanner pronto');
   await fireEvent.press(screen.getByRole('button', { name: copy.connection.startCheck }));
-  await advanceUntil(() => router.getPathname() === '/resultado');
+  await advanceUntil(() => router.getPathname() === '/resultado', 'resultado depois da conexão');
 }
 
 describe('modo "Vou comprar este carro"', () => {
@@ -48,6 +51,28 @@ describe('modo "Vou comprar este carro"', () => {
     jest.mocked(shareReportPdf).mockClear();
   });
   afterEach(() => jest.useRealTimers());
+
+  it('avalia documentalmente sem scanner nem veículo próprio, salva outro candidato e preserva o primeiro', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/boas-vindas' });
+    await fireEvent.press(screen.getByTestId('setup-purchase'));
+    expect(router.getPathname()).toBe('/comprar');
+    await fireEvent.press(screen.getByTestId('purchase-mode-HISTORY'));
+    expect(screen.getByTestId('purchase-documentary')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('purchase-nickname'), 'Candidato A');
+    await fireEvent.changeText(screen.getByTestId('purchase-plate'), 'ABC1D23');
+    await fireEvent.changeText(screen.getByTestId('purchase-price'), '38.000,00');
+    expect(screen.getByTestId('purchase-generate')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('purchase-generate'));
+    await act(async () => undefined);
+    const [html, text] = jest.mocked(shareReportPdf).mock.calls[0]!;
+    expect(text).toContain(p.electronicNotDone);
+    expect(text).not.toContain('ABC1D23');
+    expect(html).not.toContain('ABC1D23');
+    await fireEvent.press(screen.getByTestId('purchase-new-candidate'));
+    expect(screen.getByTestId('purchase-price').props.value).toBe('');
+    await fireEvent.press(screen.getByRole('button', { name: 'Candidato A' }));
+    expect(screen.getByTestId('purchase-price').props.value).toBe('38.000,00');
+  });
 
   it('início → roteiro → verificação → volta ao laudo → PDF com o achado da lâmpada', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
@@ -60,15 +85,16 @@ describe('modo "Vou comprar este carro"', () => {
     await fireEvent.changeText(screen.getByTestId('purchase-model'), 'Argo');
     await fireEvent.press(screen.getByTestId('purchase-check-BULB_CHECK-BAD'));
 
+    await fireEvent.press(screen.getByTestId('purchase-consent'));
     await fireEvent.press(screen.getByTestId('purchase-run-check'));
     expect(router.getPathname()).toBe('/conexao');
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
-    await advanceUntil(button(DEVICE));
+    await advanceUntil(button(DEVICE), 'scanner de compra listado');
     await fireEvent.press(screen.getByRole('button', { name: DEVICE }));
-    await advanceUntil(button(copy.connection.startCheck));
+    await advanceUntil(button(copy.connection.startCheck), 'scanner de compra pronto');
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.startCheck }));
-    await advanceUntil(() => router.getPathname() === '/resultado');
+    await advanceUntil(() => router.getPathname() === '/resultado', 'resultado de compra');
 
     await fireEvent.press(screen.getByTestId('result-back-to-purchase'));
     expect(router.getPathname()).toBe('/comprar');
@@ -89,8 +115,13 @@ describe('modo "Vou comprar este carro"', () => {
     expect(router.getPathname()).toBe('/');
 
     // Verificação seguinte (do próprio carro, pelo Início) não oferece voltar ao laudo.
+    await fireEvent.press(screen.getByTestId('home-end-purchase'));
+    await advanceUntil(
+      () => screen.queryByTestId('home-end-purchase') === null,
+      'escopo de compra encerrado',
+    );
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
-    await advanceUntil(() => router.getPathname() === '/resultado');
+    await runCheckFromConnection(router);
     expect(screen.queryByTestId('result-back-to-purchase')).toBeNull();
   });
 
@@ -115,6 +146,7 @@ describe('modo "Vou comprar este carro"', () => {
   it('verificação pedida pelo roteiro, mas com volta pelo Início: o comprador escolhe usá-la', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/' });
     await fireEvent.press(screen.getByTestId('home-purchase'));
+    await fireEvent.press(screen.getByTestId('purchase-consent'));
     await fireEvent.press(screen.getByTestId('purchase-run-check'));
     await runCheckFromConnection(router);
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));

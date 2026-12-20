@@ -23,6 +23,7 @@ export type PreferenceKey =
   | 'conversation.last'
   | 'appearance'
   | 'purchase.draft'
+  | 'purchase.workspace'
   | 'dashboard.lights'
   | 'live.layout'
   | 'live.alerts'
@@ -38,7 +39,8 @@ export type PreferenceKey =
   | 'drives'
   | 'drives.settings'
   | 'performance.runs'
-  | 'widget.snapshot';
+  | 'widget.snapshot'
+  | 'ai.history';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

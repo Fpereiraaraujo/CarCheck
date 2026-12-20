@@ -118,6 +118,24 @@ describe('gravação no simulador (cenário viagem)', () => {
     expect(d!.kmPerL).not.toBeNull();
   });
 
+  it('pré-compra: não grava viagem do carro avaliado', async () => {
+    await connect();
+    await jest.advanceTimersByTimeAsync(100);
+    expect(service.beginPurchaseInspection(1, 'purchase-1')).toBe(true);
+    const read = jest.spyOn(service, 'readTripSample');
+    const rec = new DriveRecorder(service, {
+      now: () => Date.now(),
+      wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+      context: () => ({ carId: 'c1', displacementL: 1.6, fuel: 'GASOLINE', fuelAssumed: false }),
+    });
+    void rec.start();
+    rec.startNow();
+    await jest.advanceTimersByTimeAsync(60_000);
+    rec.stop();
+    expect(read).not.toHaveBeenCalled();
+    expect(getDrives()).toEqual([]);
+  });
+
   it('com o automático desligado, só grava quando pedem', async () => {
     setDriveSettings({ auto: false });
     await connect();

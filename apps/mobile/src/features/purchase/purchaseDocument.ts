@@ -1,10 +1,13 @@
 import { copy } from '@/copy/pt-BR';
 import { formatDateTime } from '@/design-system/format';
+import { comparePrice, formatBrlMinor, referenceFreshness } from './marketPrice';
 
 import {
   carName,
   formatKm,
   PURCHASE_CHECKS,
+  purchaseSummary,
+  purchaseReadingDetails,
   type FindingTone,
   type PurchaseReport,
 } from './purchaseReport';
@@ -20,6 +23,44 @@ export function escapeHtml(text: string): string {
 }
 
 const p = copy.purchase;
+const maskIdentifiers = (text: string) =>
+  text
+    .replace(/\b[A-Z]{3}[- ]?\d[A-Z0-9]\d{2}\b/gi, '•••••••')
+    .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/gi, '•••••••••••••••••')
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '•••.•••.•••-••')
+    .replace(/\b[\w.+-]+@[\w.-]+\.[A-Z]{2,}\b/gi, '••••');
+
+function marketLines(report: PurchaseReport, generatedAt: number): string[] {
+  const ref = report.car.fipeReference;
+  if (!ref) return [p.fipeUnavailable];
+  const comparison =
+    report.car.askingPriceMinor != null
+      ? comparePrice(report.car.askingPriceMinor, ref.valueMinor)
+      : null;
+  const freshness = referenceFreshness(ref.referenceMonth, generatedAt);
+  return [
+    p.fipeSource,
+    `${ref.description} · ${ref.modelYear} · ${ref.fuel}`,
+    `${p.fipeCode(ref.fipeCode)} · ${ref.referenceMonth} · ${formatBrlMinor(ref.valueMinor)}`,
+    `${p.fipeLast} ${formatDateTime(ref.retrievedAt)}`,
+    ...(freshness === 'OLDER'
+      ? [p.fipeStale]
+      : freshness === 'UNKNOWN'
+        ? [p.fipeCompetenceUnknown]
+        : []),
+    ...(comparison
+      ? [
+          p.fipeRelative[comparison.relative] +
+            ' · ' +
+            p.fipeDifference(
+              formatBrlMinor(comparison.differenceMinor),
+              `${comparison.differencePercent.toFixed(2).replace('.', ',')}%`,
+            ),
+        ]
+      : []),
+    p.fipeLimit,
+  ];
+}
 
 function dtcStates(states: readonly string[]): string {
   return states
@@ -29,29 +70,54 @@ function dtcStates(states: readonly string[]): string {
 
 function answerLabel(report: PurchaseReport, id: (typeof PURCHASE_CHECKS)[number]): string {
   const a = report.answers[id];
-  return a === 'GOOD' ? p.checks[id].good : a === 'BAD' ? p.checks[id].bad : p.notChecked;
+  return a === 'GOOD'
+    ? p.checks[id].good
+    : a === 'BAD'
+      ? p.checks[id].bad
+      : a === 'NA'
+        ? p.notApplicable
+        : p.notChecked;
 }
 
 /** Texto do laudo para WhatsApp ou e-mail (o mesmo conteúdo do PDF, sem formatação). */
 export function buildPurchaseText(report: PurchaseReport, generatedAt: number): string {
   const lines: string[] = [p.reportTitle];
-  if (report.origin !== 'REAL') lines.push(p.simulated);
-  lines.push(carName(report.car) ?? p.carUnknown);
+  if (report.origin === 'SIMULATED' || report.origin === 'REPLAY') lines.push(p.simulated);
+  lines.push(maskIdentifiers(carName(report.car) ?? p.carUnknown));
+  const details = [report.car.version, report.car.fuel, report.car.transmission]
+    .filter(Boolean)
+    .join(' · ');
+  if (details) lines.push(maskIdentifiers(details));
   if (report.car.odometerKm !== null) lines.push(p.odometerValue(formatKm(report.car.odometerKm)));
+  if (report.car.askingPriceMinor != null)
+    lines.push(p.declaredPrice(formatBrlMinor(report.car.askingPriceMinor)));
   lines.push(
-    p.checkAt(formatDateTime(report.checkedAt)),
+    report.checkedAt === null ? p.electronicNotDone : p.checkAt(formatDateTime(report.checkedAt)),
+    p.electronicState[report.electronic],
     p.generatedAt(formatDateTime(generatedAt)),
   );
 
-  lines.push('', `${p.summaryTitle}: ${p.summary(report.serious, report.attention)}`);
+  lines.push('', `${p.summaryTitle}: ${purchaseSummary(report)}`);
   if (report.findings.length > 0) {
     lines.push('', `${p.findingsTitle}:`);
-    for (const f of report.findings) lines.push(`- [${p.tones[f.tone]}] ${f.text}`);
+    for (const f of report.findings)
+      lines.push(
+        `- [${p.tones[f.tone]} · ${f.source === 'SCANNER' ? p.sourceScanner : p.sourceBuyer}] ${f.text}`,
+      );
   }
 
   lines.push('', `${p.codesTitle}:`);
-  if (report.codes.length === 0) lines.push(p.noCodes);
-  for (const dtc of report.codes) lines.push(`- ${dtc.code} (${dtcStates(dtc.states)})`);
+  for (const query of report.codeQueries) lines.push(`- ${query.label}: ${query.status}`);
+  if (report.codes.length === 0)
+    lines.push(
+      report.codeQueries.some((query) => query.status === copy.queryStatus.ANSWERED)
+        ? p.noCodes
+        : p.noReadCodes,
+    );
+  for (const dtc of report.codes)
+    lines.push(
+      `- ${dtc.code} (${dtcStates(dtc.states)})${dtc.ecu ? ` · ${copy.fault.technicalEcu} ${dtc.ecu}` : ''}`,
+    );
 
   if (report.readiness && report.readiness.total > 0) {
     lines.push(
@@ -59,15 +125,26 @@ export function buildPurchaseText(report: PurchaseReport, generatedAt: number): 
       `${p.readinessTitle}: ${copy.readiness.summary(report.readiness.done, report.readiness.total)}`,
     );
   }
+  if (report.freezeFrame) lines.push(report.freezeFrame);
 
   lines.push('', `${p.readingsTitle}:`);
-  for (const r of report.readings) lines.push(`- ${r.label}: ${r.text}`);
+  for (const r of report.readings)
+    lines.push(`- ${r.label}: ${r.text} · ${purchaseReadingDetails(r)}`);
+  if (!report.readings.length) lines.push(p.electronicNotDone);
 
   lines.push('', `${p.checksReportTitle} (${p.checksReportHint})`);
   for (const id of PURCHASE_CHECKS)
     lines.push(`- ${p.checks[id].question} ${answerLabel(report, id)}`);
 
-  lines.push('', p.scope, p.disclaimer, p.footer(report.resultId));
+  if (report.notes) lines.push('', p.notes, maskIdentifiers(report.notes));
+  lines.push(
+    '',
+    p.historyNotRequested,
+    ...marketLines(report, generatedAt),
+    p.scope,
+    p.disclaimer,
+    report.resultId ? p.footer(report.resultId) : `CarCheck · ${report.ruleVersion}`,
+  );
   return lines.join('\n');
 }
 
@@ -83,20 +160,28 @@ const TONE_COLOR: Record<FindingTone, { bg: string; fg: string }> = {
  */
 export function buildPurchaseHtml(report: PurchaseReport, generatedAt: number): string {
   const e = escapeHtml;
-  const car = carName(report.car) ?? p.carUnknown;
+  const car = maskIdentifiers(carName(report.car) ?? p.carUnknown);
+  const details = [report.car.version, report.car.fuel, report.car.transmission]
+    .filter(Boolean)
+    .join(' · ');
+  const scope =
+    report.checkedAt === null ? p.electronicNotDone : p.checkAt(formatDateTime(report.checkedAt));
+  const queryRows = report.codeQueries
+    .map((query) => `<p class="meta">${e(query.label)} · ${e(query.status)}</p>`)
+    .join('');
   const findings = report.findings
     .map((f) => {
       const c = TONE_COLOR[f.tone];
-      return `<li class="finding" style="background:${c.bg}"><span class="tag" style="color:${c.fg}">${e(p.tones[f.tone])}</span> ${e(f.text)}</li>`;
+      return `<li class="finding" style="background:${c.bg}"><span class="tag" style="color:${c.fg}">${e(p.tones[f.tone])}</span> ${e(f.source === 'SCANNER' ? p.sourceScanner : p.sourceBuyer)} · ${e(f.text)}</li>`;
     })
     .join('');
   const codes =
     report.codes.length === 0
-      ? `<p>${e(p.noCodes)}</p>`
+      ? `<p>${e(report.codeQueries.some((query) => query.status === copy.queryStatus.ANSWERED) ? p.noCodes : p.noReadCodes)}</p>`
       : `<table><tbody>${report.codes
           .map((d) => {
             const title = copy.fault.explain(d.code)?.title;
-            return `<tr><td class="code">${e(d.code)}</td><td>${e(title ?? '')}</td><td>${e(dtcStates(d.states))}</td></tr>`;
+            return `<tr><td class="code">${e(d.code)}${d.ecu ? `<p class="hint">${e(copy.fault.technicalEcu)} ${e(d.ecu)}</p>` : ''}</td><td>${e(title ?? '')}</td><td>${e(dtcStates(d.states))}</td></tr>`;
           })
           .join('')}</tbody></table>`;
   const readiness =
@@ -109,7 +194,10 @@ export function buildPurchaseHtml(report: PurchaseReport, generatedAt: number): 
           .join('')}</tbody></table>`
       : '';
   const readings = report.readings
-    .map((r) => `<tr><td>${e(r.label)}</td><td>${e(r.text)}</td></tr>`)
+    .map(
+      (r) =>
+        `<tr><td>${e(r.label)}<p class="hint">${e(purchaseReadingDetails(r))}</p></td><td>${e(r.text)}</td></tr>`,
+    )
     .join('');
   const checks = PURCHASE_CHECKS.map(
     (id) =>
@@ -141,22 +229,32 @@ export function buildPurchaseHtml(report: PurchaseReport, generatedAt: number): 
   .footer { margin-top: 10px; font-size: 8.5pt; color: #6B7280; }
 </style></head><body>
 <h1>${e(p.reportTitle)}</h1>
-${report.origin !== 'REAL' ? `<div class="simulated">${e(p.simulated)}</div>` : ''}
+${report.origin === 'SIMULATED' || report.origin === 'REPLAY' ? `<div class="simulated">${e(p.simulated)}</div>` : ''}
 <p class="car">${e(car)}</p>
+${details ? `<p class="meta">${e(maskIdentifiers(details))}</p>` : ''}
 ${report.car.odometerKm !== null ? `<p class="meta">${e(p.odometerValue(formatKm(report.car.odometerKm)))}</p>` : ''}
-<p class="meta">${e(p.checkAt(formatDateTime(report.checkedAt)))} · ${e(p.generatedAt(formatDateTime(generatedAt)))}</p>
+${report.car.askingPriceMinor != null ? `<p class="meta">${e(p.declaredPrice(formatBrlMinor(report.car.askingPriceMinor)))}</p>` : ''}
+<p class="meta">${e(scope)} · ${e(p.generatedAt(formatDateTime(generatedAt)))}</p>
+<p class="meta">${e(p.electronicState[report.electronic])}</p>
 <h2>${e(p.summaryTitle)}</h2>
-<p class="summary">${e(p.summary(report.serious, report.attention))}</p>
+<p class="summary">${e(purchaseSummary(report))}</p>
 ${findings ? `<h2>${e(p.findingsTitle)}</h2><ul>${findings}</ul>` : ''}
 <h2>${e(p.codesTitle)}</h2>
+${queryRows}
 ${codes}
 ${readiness}
+${report.freezeFrame ? `<p>${e(report.freezeFrame)}</p>` : ''}
 <h2>${e(p.readingsTitle)}</h2>
-<table><tbody>${readings}</tbody></table>
+${readings ? `<table><tbody>${readings}</tbody></table>` : `<p>${e(p.electronicNotDone)}</p>`}
 <h2>${e(p.checksReportTitle)}</h2>
 <p class="hint">${e(p.checksReportHint)}</p>
 <table><tbody>${checks}</tbody></table>
+${report.notes ? `<h2>${e(p.notes)}</h2><p>${e(maskIdentifiers(report.notes))}</p>` : ''}
+<h2>${e(p.historyTitle)}</h2><p>${e(p.historyNotRequested)}</p>
+<h2>${e(p.fipeTitle)}</h2>${marketLines(report, generatedAt)
+    .map((line) => `<p>${e(line)}</p>`)
+    .join('')}
 <div class="disclaimer"><p>${e(p.scope)}</p><p>${e(p.disclaimer)}</p></div>
-<p class="footer">${e(p.footer(report.resultId))}</p>
+<p class="footer">${e(report.resultId ? p.footer(report.resultId) : `CarCheck · ${report.ruleVersion}`)}</p>
 </body></html>`;
 }

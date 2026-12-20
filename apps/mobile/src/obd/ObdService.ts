@@ -59,6 +59,9 @@ export interface ObdViewState {
   clear: ClearRunState;
   /** O que o adaptador informou na última conexão (versão, tensão, cabeçalhos). */
   adapter: AdapterProfile | null;
+  /** Escopo de terceiros, mantido até a desconexão física. */
+  purchaseInspection?: { requestAt: number; candidateId: string } | null;
+  purchaseReadingFreezeFrame?: boolean;
 }
 
 /**
@@ -71,7 +74,8 @@ export interface ObdService {
   subscribe(listener: () => void): () => void;
   startScan(): void;
   connect(deviceId: string): void;
-  runDiagnostic(): void;
+  beginPurchaseInspection(requestAt: number, candidateId: string): boolean;
+  runDiagnostic(purchaseRequestAt?: number, purchaseCandidateId?: string): void;
   /** Começa a ler dados ao vivo em ciclo, até `stopLive` ou o carro andar. */
   startLive(): void;
   stopLive(): void;

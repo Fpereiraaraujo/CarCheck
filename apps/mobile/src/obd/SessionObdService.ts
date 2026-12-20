@@ -24,6 +24,7 @@ import {
 import type { ConversationStore } from './conversationStore';
 import type { ObdService, ObdServiceMode, ObdViewState } from './ObdService';
 import { systemClock } from './systemClock';
+import { getGarage } from '@/vehicle/vehicle';
 
 /** Intervalo entre rodadas de dados ao vivo. */
 export const LIVE_INTERVAL_MS = 100;
@@ -103,6 +104,7 @@ export class SessionObdService implements ObdService {
   private readonly clock: Clock;
   private lastDevice: DeviceCandidate | null = null;
   private savedSteps = 0;
+  private disconnecting = false;
 
   constructor(
     private readonly session: ObdSession,
@@ -138,11 +140,13 @@ export class SessionObdService implements ObdService {
   };
 
   startScan(): void {
+    if (this.disconnecting) return;
     this.token?.cancel();
     void this.session.scan();
   }
 
   connect(deviceId: string): void {
+    if (this.disconnecting) return;
     this.extraFailures.clear();
     this.droppedExtras.clear();
     this.token?.cancel();
@@ -150,14 +154,44 @@ export class SessionObdService implements ObdService {
     void this.session.connect(deviceId, this.token);
   }
 
-  runDiagnostic(): void {
+  beginPurchaseInspection(requestAt: number, candidateId: string): boolean {
+    const active = this.state.purchaseInspection;
     if (
+      !Number.isSafeInteger(requestAt) ||
+      requestAt < 0 ||
+      !/^purchase-\d+$/.test(candidateId) ||
+      this.disconnecting ||
+      this.state.diagnostic.status === 'RUNNING' ||
+      this.state.clear.status === 'RUNNING' ||
+      this.state.live.status === 'RUNNING' ||
+      (active && active.candidateId !== candidateId)
+    )
+      return false;
+    this.stopLive();
+    if (!this.session.restrictToPurchaseReadOnly()) return false;
+    this.update({ purchaseInspection: { requestAt, candidateId }, clear: { status: 'IDLE' } });
+    return true;
+  }
+
+  runDiagnostic(purchaseRequestAt?: number, purchaseCandidateId?: string): void {
+    const inspection = this.state.purchaseInspection;
+    if (
+      this.disconnecting ||
+      (inspection
+        ? inspection.requestAt !== purchaseRequestAt ||
+          inspection.candidateId !== purchaseCandidateId
+        : purchaseRequestAt !== undefined) ||
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
       this.state.clear.status === 'RUNNING' ||
       this.state.live.status === 'RUNNING'
     )
       return;
+    const context = {
+      vehicleId: purchaseRequestAt === undefined ? getGarage().activeId : null,
+      purchaseRequestAt: purchaseRequestAt ?? null,
+      ...(inspection ? { purchaseCandidateId: inspection.candidateId } : {}),
+    };
     const token = new CancelToken();
     this.token = token;
     this.update({
@@ -172,13 +206,20 @@ export class SessionObdService implements ObdService {
           if (this.token === token) this.update({ diagnostic: { status: 'RUNNING', progress } });
         }),
       )
-      .then((outcome) => {
+      .then(async (outcome) => {
         if (!outcome) {
           this.update({ diagnostic: { status: 'IDLE' } });
           return;
         }
-        const { result, error } = outcome;
+        const { error } = outcome;
+        let result = { ...outcome.result, context };
+        if (inspection && !error && !token.cancelled && outcome.result.dtcs.length > 0) {
+          this.update({ purchaseReadingFreezeFrame: true });
+          const freezeFrame = await this.session.readFreezeFrame(token);
+          if (freezeFrame) result = { ...result, purchaseFreezeFrame: freezeFrame };
+        }
         this.update({
+          purchaseReadingFreezeFrame: false,
           diagnostic: error
             ? { status: 'FAILED', code: error, result }
             : { status: 'DONE', result },
@@ -190,6 +231,8 @@ export class SessionObdService implements ObdService {
 
   clearTroubleCodes(): void {
     if (
+      this.state.purchaseInspection ||
+      this.disconnecting ||
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
       this.state.clear.status === 'RUNNING'
@@ -212,6 +255,7 @@ export class SessionObdService implements ObdService {
 
   probeModules(): Promise<ProbeOutcome | null> {
     if (
+      this.state.purchaseInspection ||
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
       this.state.clear.status === 'RUNNING'
@@ -251,6 +295,7 @@ export class SessionObdService implements ObdService {
   /** Leitura avulsa: para o Ao vivo, espera a rodada terminar e confere a conexão no fim. */
   private exclusiveRead<T>(run: (token: CancelToken) => Promise<T | null>): Promise<T | null> {
     if (
+      this.state.purchaseInspection ||
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
       this.state.clear.status === 'RUNNING'
@@ -274,6 +319,7 @@ export class SessionObdService implements ObdService {
 
   readVoltage(): Promise<VoltageOutcome | null> {
     if (
+      this.state.purchaseInspection ||
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
       this.state.clear.status === 'RUNNING'
@@ -291,6 +337,7 @@ export class SessionObdService implements ObdService {
 
   startLive(): void {
     if (
+      this.state.purchaseInspection ||
       this.state.connection.step !== 'READY' ||
       this.state.diagnostic.status === 'RUNNING' ||
       this.state.clear.status === 'RUNNING' ||
@@ -327,9 +374,20 @@ export class SessionObdService implements ObdService {
   }
 
   disconnect(): void {
+    if (this.disconnecting) return;
+    this.disconnecting = true;
     this.token?.cancel();
     this.liveToken?.cancel();
-    void this.session.disconnect();
+    void this.session
+      .disconnect()
+      .then(() => {
+        this.disconnecting = false;
+        this.update({ purchaseInspection: null, purchaseReadingFreezeFrame: false });
+      })
+      .catch(() => {
+        // Sem desconexão confirmada, o escopo somente leitura continua valendo.
+        this.disconnecting = false;
+      });
     this.update({
       diagnostic: { status: 'IDLE' },
       live: { status: 'IDLE' },

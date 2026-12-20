@@ -82,6 +82,33 @@ describe('conectar sozinho', () => {
     expect(c.getStatus().status).toBe('IDLE');
   });
 
+  it('pré-compra: depois de encerrar, não volta sozinho ao carro avaliado até a pessoa pedir', async () => {
+    service = createSimulatedObdService({ isDev: true }, 'sem-falhas');
+    const c = new AutoConnectController(service);
+    service.startScan();
+    for (let i = 0; i < 400 && service.getState().connection.step !== 'DEVICE_FOUND'; i++)
+      await jest.advanceTimersByTimeAsync(25);
+    const st = service.getState().connection;
+    if (st.step !== 'DEVICE_FOUND') throw new Error('sem aparelho');
+    const dev = st.devices[0]!;
+    preferences().set('scanner.last', JSON.stringify({ id: dev.id, name: dev.name }));
+    service.connect(dev.id);
+    for (let i = 0; i < 400 && service.getState().connection.step !== 'READY'; i++)
+      await jest.advanceTimersByTimeAsync(25);
+    await jest.advanceTimersByTimeAsync(100);
+    expect(service.beginPurchaseInspection(1, 'purchase-1')).toBe(true);
+    service.disconnect();
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(service.getState().purchaseInspection).toBeNull();
+    c.wake();
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(c.getStatus().status).toBe('IDLE');
+    expect(service.getState().connection.step).toBe('IDLE');
+    c.retry();
+    expect(c.getStatus().status).toBe('SEARCHING');
+    await advanceUntil(c, (s) => s.status === 'CONNECTED' && s.check !== null);
+  });
+
   it('scanner fora de alcance: tenta de novo e depois desiste', async () => {
     preferences().set('scanner.last', JSON.stringify({ id: 'x', name: 'OBD' }));
     service = createSimulatedObdService({ isDev: true }, 'sem-scanner');

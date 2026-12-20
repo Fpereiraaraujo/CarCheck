@@ -65,6 +65,15 @@ export function PerformanceScreen() {
       </Screen>
     );
 
+  if (state.purchaseInspection && !measuring)
+    return (
+      <Screen title={p.title} origin={state.origin} onBack={goBack} testID="performance-screen">
+        <Card>
+          <AppText>{copy.purchase.inspectionAlert}</AppText>
+        </Card>
+      </Screen>
+    );
+
   const connected = state.connection.step === 'READY';
   const arm = () =>
     void armMeter(service, {

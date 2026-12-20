@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -35,6 +35,7 @@ export function FaultScreen() {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const goBack = useGoBack();
+  const router = useRouter();
   const { codigo, verificacao } = useLocalSearchParams<{ codigo: string; verificacao?: string }>();
   const { state } = useObd();
   const { entries } = useHistory();
@@ -131,6 +132,16 @@ export function FaultScreen() {
       <Card>
         <SectionTitle icon="construct-outline">{copy.fault.whatToDoTitle}</SectionTitle>
         <BulletList items={copy.fault.whatToDo} />
+        <Button
+          label={copy.ai.intelligence.explain}
+          icon="sparkles-outline"
+          variant="secondary"
+          onPress={() =>
+            result.context?.purchaseRequestAt != null
+              ? router.push('/comprar')
+              : router.navigate({ pathname: '/ia', params: { foco: `dtc:${dtc.code}` } })
+          }
+        />
       </Card>
 
       <Card>
