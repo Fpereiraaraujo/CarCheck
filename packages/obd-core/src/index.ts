@@ -94,6 +94,8 @@ export {
   type TraceSummary,
 } from './transport/recorder';
 export {
+  assertPhysicalObdAllowed,
+  isOfflineOrigin,
   CancelToken,
   errorCodeOf,
   TransportError,

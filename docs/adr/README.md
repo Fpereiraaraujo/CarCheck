@@ -21,4 +21,6 @@
 | [0017](0017-pre-compra-isolada-somente-leitura.md)     | Inspeção pré-compra e isolamento de candidatos        | Aprovada para MVP local       |
 | [0018](0018-referencia-fipe-e-historico-documental.md) | Referência FIPE e histórico documental                | Operação externa desabilitada |
 
+| [0019](0019-safety-engine-contencao-p0.md) | Contenção P0 da comunicação automotiva | Aprovada para implementação |
+
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

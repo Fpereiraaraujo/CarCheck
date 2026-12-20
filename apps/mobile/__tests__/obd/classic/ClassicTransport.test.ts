@@ -1,4 +1,4 @@
-import { CancelToken, CommandPolicy, ObdSession, TransportError } from '@carcheck/obd-core';
+import { CancelToken, ObdSession, TransportError } from '@carcheck/obd-core';
 import { Elm327Emulator, VirtualClock, findScenario } from '@carcheck/obd-sim';
 
 import { ClassicTransport } from '@/obd/classic/ClassicTransport';
@@ -85,7 +85,7 @@ describe('ClassicTransport (Bluetooth clássico)', () => {
     await expect(new ClassicTransport(driver).scan()).rejects.toEqual(new TransportError(code));
   });
 
-  it('permissão negada → PERMISSION_DENIED; falha ao abrir → ADAPTER_NOT_RESPONDING', async () => {
+  it('permissão negada para scan e conexão bloqueada antes de abrir', async () => {
     const denied = new FakeClassic();
     denied.permissions = false;
     await expect(new ClassicTransport(denied).scan()).rejects.toMatchObject({
@@ -97,38 +97,34 @@ describe('ClassicTransport (Bluetooth clássico)', () => {
     const states: string[] = [];
     t.onStateChange((s) => states.push(s));
     await expect(t.connect('classic:AA:BB')).rejects.toMatchObject({
-      code: 'ADAPTER_NOT_RESPONDING',
+      code: 'ADAPTER_NOT_VALIDATED',
     });
-    expect(states).toEqual(['CONNECTING', 'DISCONNECTED']);
+    expect(states).toEqual([]);
   });
 
-  it('sessão completa do núcleo: resultado REAL, só comandos permitidos', async () => {
+  it('sessão do núcleo bloqueia adaptador real antes da transmissão', async () => {
     const clock = new VirtualClock();
     const driver = new FakeClassic(clock);
     const session = new ObdSession(new ClassicTransport(driver), clock);
-    await clock.drive(session.scan());
-    const state = await clock.drive(
-      session.connect('classic:00:1D:A5:68:98:8B', new CancelToken()),
-    );
-    expect(state.step).toBe('READY');
-    expect(driver.connectedTo).toBe('00:1D:A5:68:98:8B');
-    const outcome = await clock.drive(session.runDiagnostic(new CancelToken(), () => undefined));
-    expect(outcome?.result.origin).toBe('REAL');
-    expect(outcome?.result.dtcs.map((d) => d.code)).toContain('P0301');
-    expect(driver.written.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
+    expect(await session.scan()).toEqual([]);
+    expect(await session.connect('classic:00:1D:A5:68:98:8B', new CancelToken())).toMatchObject({
+      step: 'ERROR',
+      code: 'ADAPTER_NOT_VALIDATED',
+      recoverable: false,
+    });
+    expect(driver.written).toEqual([]);
+    expect(await session.runDiagnostic(new CancelToken(), () => undefined)).toBeNull();
   });
 
-  it('queda do link avisa DISCONNECTED e escrita depois falha', async () => {
+  it('escrita direta clássica bloqueia qualquer buffer sem chamar o driver', async () => {
     const driver = new FakeClassic();
-    const t = new ClassicTransport(driver);
-    const states: string[] = [];
-    t.onStateChange((s) => states.push(s));
-    await t.connect('classic:AA:BB');
-    driver.dropLink();
-    expect(states).toEqual(['CONNECTING', 'CONNECTED', 'DISCONNECTED']);
-    await expect(t.write(new Uint8Array([0x41]))).rejects.toMatchObject({
-      code: 'CONNECTION_LOST',
-    });
+    const transport = new ClassicTransport(driver);
+    for (const bytes of [[], [0x30, 0x34, 0x0d], [0x41, 0x54, 0x5a, 0x0d]]) {
+      await expect(transport.write(new Uint8Array(bytes))).rejects.toMatchObject({
+        code: 'ADAPTER_NOT_VALIDATED',
+      });
+    }
+    expect(driver.written).toEqual([]);
   });
 });
 
@@ -195,21 +191,17 @@ describe('DualTransport (BLE + clássico numa lista só)', () => {
     await expect(both.scan()).rejects.toMatchObject({ code: 'BLUETOOTH_OFF' });
   });
 
-  it('conecta pelo transporte certo e só repassa dados dele', async () => {
-    const ble = fakeBle([{ id: 'ble-1', name: 'OBD' }]);
-    const classic = new FakeClassic();
-    const dual = new DualTransport(ble, new ClassicTransport(classic));
-    const got: number[][] = [];
-    dual.onData((c) => got.push(Array.from(c)));
-    await dual.connect('classic:AA:BB');
-    expect(classic.connectedTo).toBe('AA:BB');
-    expect(ble.connected).toBeNull();
-    ble.push([1, 2]);
-    expect(got).toEqual([]);
-    await dual.connect('ble-1');
-    expect(classic.connectedTo).toBeNull();
-    ble.push([3]);
-    expect(got).toEqual([[3]]);
+  it('transporte combinado rejeita conexão e escrita diretas em ambos os tipos', async () => {
+    const transport = new DualTransport(
+      fakeBle([{ id: 'ble', name: 'OBD' }]),
+      new ClassicTransport(new FakeClassic()),
+    );
+    for (const id of ['ble', 'classic:AA:BB']) {
+      await expect(transport.connect(id)).rejects.toMatchObject({ code: 'ADAPTER_NOT_VALIDATED' });
+    }
+    await expect(transport.write(new Uint8Array([0x30, 0x34, 0x0d]))).rejects.toMatchObject({
+      code: 'ADAPTER_NOT_VALIDATED',
+    });
   });
 });
 

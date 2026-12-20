@@ -26,11 +26,11 @@ describe('foto da falha (modo 02, ADR 0013)', () => {
     assertAllWritesAllowed(transport.writtenLines);
   });
 
-  it('depois de apagar os códigos, não há mais foto', async () => {
+  it('bloqueio da limpeza mantém a foto da falha', async () => {
     const { clock, session } = await ready(findScenario('apagar-codigos'));
     await clock.drive(session.clearTroubleCodes(new CancelToken()));
     const out = await clock.drive(session.readFreezeFrame(new CancelToken()));
-    expect(out).toMatchObject({ status: 'NONE' });
+    expect(out).toMatchObject({ status: 'DONE', dtc: 'P0301' });
   });
 
   it('central que não responde ao 02', async () => {

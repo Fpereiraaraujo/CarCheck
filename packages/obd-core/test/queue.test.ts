@@ -15,6 +15,34 @@ async function settle<T>(clock: TestClock, promise: Promise<T>, ms: number): Pro
 }
 
 describe('CommandQueue', () => {
+  it('P0: valida e transmite a mesma linha, mesmo com objeto mutável', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => '41 0C 00 00\r>');
+    const queue = new CommandQueue(transport, clock);
+    let reads = 0;
+    const command = {
+      get text() {
+        return ++reads === 1 ? '010C' : '04';
+      },
+    } as typeof RPM;
+    const result = queue.send(command, { timeoutMs: 100 });
+    await clock.advance(50);
+    expect(await result).toMatchObject({ status: 'FRAME' });
+    expect(transport.written).toEqual(['010C']);
+    queue.close();
+  });
+  it('P0: rejeita toda transmissão REAL ou de origem desconhecida', async () => {
+    for (const origin of ['REAL', 'UNKNOWN']) {
+      const clock = new TestClock();
+      const transport = new ScriptedTransport(clock, () => 'OK\r>');
+      Object.defineProperty(transport, 'origin', { value: origin });
+      const queue = new CommandQueue(transport, clock);
+      expect(await queue.send(ATZ, { timeoutMs: 100 })).toEqual({ status: 'DISCONNECTED' });
+      expect(await queue.send(RPM, { timeoutMs: 100 })).toEqual({ status: 'DISCONNECTED' });
+      expect(transport.written).toEqual([]);
+      queue.close();
+    }
+  });
   it('bloqueia comandos de serviço já enfileirados quando a inspeção passa a somente leitura', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => '41 0C 00 00\r\r>');

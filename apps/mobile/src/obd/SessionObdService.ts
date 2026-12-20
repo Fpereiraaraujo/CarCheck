@@ -225,47 +225,12 @@ export class SessionObdService implements ObdService {
   }
 
   clearTroubleCodes(): void {
-    if (
-      this.state.purchaseInspection ||
-      this.disconnecting ||
-      this.state.connection.step !== 'READY' ||
-      this.state.diagnostic.status === 'RUNNING' ||
-      this.state.clear.status === 'RUNNING'
-    )
-      return;
-    // O Ao vivo divide a sessão: para antes, e o apagar espera a rodada em curso terminar.
-    this.stopLive();
-    const token = new CancelToken();
-    this.token = token;
-    this.update({ clear: { status: 'RUNNING' } });
-    void this.liveRun
-      .then(() => this.session.clearTroubleCodes(token))
-      .then((outcome) => {
-        this.update({
-          clear: outcome ? { status: 'DONE', outcome } : { status: 'IDLE' },
-        });
-      });
+    // P0: a operação fica indisponível em todas as sessões.
   }
 
   probeModules(): Promise<ProbeOutcome | null> {
-    if (
-      this.state.purchaseInspection ||
-      this.state.connection.step !== 'READY' ||
-      this.state.diagnostic.status === 'RUNNING' ||
-      this.state.clear.status === 'RUNNING'
-    )
-      return Promise.resolve(null);
-    this.stopLive();
-    const token = new CancelToken();
-    this.token = token;
-    return this.liveRun
-      .then(() => this.session.probeModules(token))
-      .then((out) => {
-        this.checkpoint();
-        return out;
-      });
+    return Promise.resolve(null);
   }
-
   readFreezeFrame(): Promise<FreezeFrameOutcome | null> {
     return this.exclusiveRead((token) => this.session.readFreezeFrame(token));
   }

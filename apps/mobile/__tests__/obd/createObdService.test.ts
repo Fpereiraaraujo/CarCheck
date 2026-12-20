@@ -46,7 +46,7 @@ describe('escolha do serviço OBD', () => {
     service.startScan();
     expect(service.getState().connection).toEqual({
       step: 'ERROR',
-      code: 'TRANSPORT_UNAVAILABLE',
+      code: 'ADAPTER_NOT_VALIDATED',
       recoverable: false,
     });
     service.runDiagnostic();
@@ -61,15 +61,25 @@ describe('escolha do serviço OBD', () => {
     };
     const withoutDriver = { loadBleDriver: () => null };
 
-    it('produção com Bluetooth usa a sessão real, LIVE/REAL', () => {
+    it('produção com Bluetooth bloqueia o scanner antes de iniciar', () => {
       const service = createObdService({ isDev: false }, 'sem-falhas', withDriver);
-      expect(service).toBeInstanceOf(SessionObdService);
-      expect(service.getState()).toMatchObject({ mode: 'LIVE', origin: 'REAL' });
+      expect(service).toBeInstanceOf(UnavailableObdService);
+      service.startScan();
+      expect(service.getState()).toMatchObject({
+        mode: 'UNAVAILABLE',
+        origin: 'REAL',
+        connection: { step: 'ERROR', code: 'ADAPTER_NOT_VALIDATED' },
+      });
     });
 
-    it('em desenvolvimento, o item "Scanner real" também usa o Bluetooth', () => {
+    it('em desenvolvimento, o item "Scanner real" também é bloqueado', () => {
       const service = createObdService({ isDev: true }, REAL_SCANNER_ID, withDriver);
-      expect(service.getState()).toMatchObject({ mode: 'LIVE', origin: 'REAL' });
+      service.startScan();
+      expect(service.getState()).toMatchObject({
+        mode: 'UNAVAILABLE',
+        origin: 'REAL',
+        connection: { step: 'ERROR', code: 'ADAPTER_NOT_VALIDATED' },
+      });
       expect(listDemoScenarios({ isDev: true })[0]?.id).toBe(REAL_SCANNER_ID);
     });
 

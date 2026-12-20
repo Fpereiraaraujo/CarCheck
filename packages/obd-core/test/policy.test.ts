@@ -145,7 +145,7 @@ describe('CommandPolicy (ADR 0004)', () => {
     for (const id of Object.keys(PROBE_COMMANDS) as ProbeCommandId[]) {
       const command = mintProbeCommand(id);
       expect(command.text).toBe(PROBE_COMMANDS[id]);
-      expect(() => CommandPolicy.assertSendable(command)).not.toThrow();
+      expect(() => CommandPolicy.assertSendable(command)).toThrow(ForbiddenCommandError);
       expect(() => CommandPolicy.assertSendable({ ...command })).toThrow(ForbiddenCommandError);
     }
     for (const text of ['ATSH7D1', 'ATSH7D2', 'ATCRA7DA', '1902FF', '1800FF00', 'ATSH7DF']) {
@@ -154,7 +154,7 @@ describe('CommandPolicy (ADR 0004)', () => {
     expect(Object.keys(CoreIndex)).not.toContain('mintProbeCommand');
   });
 
-  it('ADR 0011: a fila aceita o 04 só do caminho protegido, nunca uma cópia', async () => {
+  it('P0: a fila rejeita o 04 mesmo criado internamente ou copiado', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => '44\r>');
     const queue = new CommandQueue(transport, clock);
@@ -162,10 +162,8 @@ describe('CommandPolicy (ADR 0004)', () => {
     const copyOf = { ...real } as AllowedCommand;
     await expect(queue.send(copyOf, { timeoutMs: 100 })).rejects.toThrow(ForbiddenCommandError);
     expect(transport.written).toEqual([]);
-    const sent = queue.send(real, { timeoutMs: 100 });
-    await clock.advance(10);
-    await expect(sent).resolves.toMatchObject({ status: 'FRAME' });
-    expect(transport.written).toEqual(['04']);
+    await expect(queue.send(real, { timeoutMs: 100 })).rejects.toThrow(ForbiddenCommandError);
+    expect(transport.written).toEqual([]);
     queue.close();
   });
 

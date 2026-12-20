@@ -1,4 +1,5 @@
 import {
+  assertPhysicalObdAllowed,
   TransportError,
   type Clock,
   type DeviceCandidate,
@@ -77,6 +78,7 @@ export class BleTransport implements Transport {
   }
 
   async connect(deviceId: string): Promise<void> {
+    assertPhysicalObdAllowed();
     await this.ensureReady();
     this.emit('CONNECTING');
     try {
@@ -106,6 +108,7 @@ export class BleTransport implements Transport {
   }
 
   async write(bytes: Uint8Array): Promise<void> {
+    assertPhysicalObdAllowed();
     const id = this.peripheralId;
     const serial = this.serial;
     if (!id || !serial) throw new TransportError('CONNECTION_LOST');

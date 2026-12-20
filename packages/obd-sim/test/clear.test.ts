@@ -19,13 +19,8 @@ function withEngine(id: string, patch: Partial<SimScenario['vehicle'] & { reacha
   return { ...base, vehicle: { ...base.vehicle, ...patch } } as SimScenario;
 }
 
-/** Escritas sem o único modo 04 esperado: o resto continua só leitura. */
-function withoutClear(lines: readonly string[]): string[] {
-  return lines.filter((l) => l !== '04');
-}
-
 describe('apagar códigos (ADR 0011)', () => {
-  it('pré-compra bloqueia 04 e descoberta OEM até a desconexão explícita', async () => {
+  it('pré-compra e reconexão preservam o bloqueio global', async () => {
     const { clock, transport, session } = await ready(findScenario('apagar-codigos'));
     const inProgress = session.runDiagnostic(new CancelToken(), () => undefined);
     expect(session.restrictToPurchaseReadOnly()).toBe(false);
@@ -42,29 +37,24 @@ describe('apagar códigos (ADR 0011)', () => {
     await clock.drive(session.disconnect());
     await clock.drive(session.scan());
     await clock.drive(session.connect('sim-obdii', new CancelToken()));
-    expect(await clock.drive(session.clearTroubleCodes(new CancelToken()))).toMatchObject({
-      status: 'CLEARED',
-    });
+    expect(await session.clearTroubleCodes(new CancelToken())).toBeNull();
   });
-  it('motor desligado e parado: confere rotação e velocidade, envia 04 uma vez e a central apaga', async () => {
+  it('motor desligado e parado: não envia limpeza e preserva códigos', async () => {
     const { clock, transport, session } = await ready(findScenario('apagar-codigos'));
     const before = transport.writtenLines.length;
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
-    expect(out).toMatchObject({ status: 'CLEARED', origin: 'SIMULATED', ecus: ['7E8'] });
-    expect(transport.writtenLines.slice(before)).toEqual(['010C', '010D', '04']);
-    assertAllWritesAllowed(withoutClear(transport.writtenLines));
-
-    // A verificação seguinte não acha mais os códigos e mostra os autotestes zerados.
+    expect(out).toBeNull();
+    expect(transport.writtenLines.slice(before)).toEqual([]);
+    assertAllWritesAllowed(transport.writtenLines);
     const after = await clock.drive(session.runDiagnostic(new CancelToken(), () => undefined));
-    expect(after?.result.dtcs).toEqual([]);
-    expect(after?.result.readings.DISTANCE_SINCE_CLEAR).toMatchObject({ status: 'OK', value: 0 });
-    expect(transport.writtenLines.filter((l) => l === '04')).toHaveLength(1);
+    expect(after?.result.dtcs.map((dtc) => dtc.code)).toContain('P0301');
+    expect(transport.writtenLines.filter((l) => l === '04')).toHaveLength(0);
   });
 
   it('motor ligado: recusa sem enviar 04', async () => {
     const { clock, transport, session } = await ready(findScenario('falha-combustao'));
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
-    expect(out).toEqual({ status: 'ENGINE_RUNNING', rpm: 850 });
+    expect(out).toBeNull();
     expect(transport.writtenLines).not.toContain('04');
     assertAllWritesAllowed(transport.writtenLines);
   });
@@ -78,7 +68,7 @@ describe('apagar códigos (ADR 0011)', () => {
     });
     const { clock, transport, session } = await ready(moving);
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
-    expect(out).toEqual({ status: 'MOVING', speedKmh: 20 });
+    expect(out).toBeNull();
     expect(transport.writtenLines).not.toContain('04');
   });
 
@@ -89,11 +79,11 @@ describe('apagar códigos (ADR 0011)', () => {
     };
     const { clock, transport, session } = await ready(scenario);
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
-    expect(out).toEqual({ status: 'ENGINE_STATE_UNKNOWN' });
+    expect(out).toBeNull();
     expect(transport.writtenLines).not.toContain('04');
   });
 
-  it('negativa da central (22) vira REFUSED', async () => {
+  it('central que recusaria 04: bloqueia antes da transmissão', async () => {
     const base = findScenario('apagar-codigos');
     if (!base.vehicle.reachable) throw new Error('cenário sem central');
     const refusing = withEngine('apagar-codigos', {
@@ -101,10 +91,10 @@ describe('apagar códigos (ADR 0011)', () => {
     });
     const { clock, session } = await ready(refusing);
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
-    expect(out).toMatchObject({ status: 'REFUSED', detail: '7F 04 22' });
+    expect(out).toBeNull();
   });
 
-  it('sem resposta ao 04: NO_REPLY (não dá para saber se apagou)', async () => {
+  it('central que não responderia ao 04: bloqueia antes da transmissão', async () => {
     const base = findScenario('apagar-codigos');
     if (!base.vehicle.reachable) throw new Error('cenário sem central');
     const silent = withEngine('apagar-codigos', {
@@ -112,7 +102,7 @@ describe('apagar códigos (ADR 0011)', () => {
     });
     const { clock, session } = await ready(silent);
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
-    expect(out?.status).toBe('NO_REPLY');
+    expect(out).toBeNull();
   });
 
   it('não roda sem conexão pronta', async () => {

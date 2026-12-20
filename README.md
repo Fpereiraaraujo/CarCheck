@@ -2,7 +2,7 @@
 
 Aplicativo mobile que conversa com um scanner OBD2 (ELM327) por Bluetooth e explica, em português simples, o que está acontecendo com o carro.
 
-> **Status:** M0 — Fundação. Ainda não há telas reais nem comunicação com scanner. Veja o planejamento técnico e os relatórios em [`docs/`](docs/).
+> **Status:** M7 + Safety Engine P0. A comunicação física com scanners está suspensa até a validação de hardware. O simulador permanece restrito ao desenvolvimento. Consulte a [ADR 0019](docs/adr/0019-safety-engine-contencao-p0.md).
 
 ## Estrutura
 

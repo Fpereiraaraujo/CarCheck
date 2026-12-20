@@ -13,9 +13,9 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 
 ## Segurança automotiva (crítico)
 
-- O app executa **somente leitura** na central do veículo. Única exceção: apagar os códigos do motor (modo 04), só por `ObdSession.clearTroubleCodes`, com as conferências da ADR 0011. A descoberta de módulos (ADR 0012) só lê e sempre volta o cabeçalho ao padrão. Modos 02 (só quadro 00) e 06 (lista fechada de MIDs, carro parado) são leitura, pela ADR 0013. Com o carro andando, só a medição de consumo lê sensores (ADR 0016), e a tela não mostra números enquanto mede.
+- A ADR 0019 (Safety Engine P0) bloqueia toda conexão e transmissão física até validação de adaptador, firmware, protocolo e escopo veicular. A limpeza de códigos (04) e a descoberta de módulos também estão suspensas na execução offline. Modos 01, 02, 03, 06, 07 e 0A permanecem restritos à allowlist no simulador/replay.
 - Todo comando enviado ao scanner vem de uma allowlist explícita (ADR 0004). Não existe API que aceite texto livre.
-- Proibido: modo 04 fora do caminho da ADR 0011, modo 08, modo 09/VIN sem avaliação, serviços UDS/KWP e `ATSH` fora da descoberta da ADR 0012, `ATMA`, `ATPP`, comandos vindos da IA ou do usuário, terminal genérico.
+- Proibido: modo 04, modo 08, modo 09/VIN, serviços UDS/KWP e comandos de endereçamento proprietários, ATMA, ATPP, ações vindas da IA ou do usuário e terminal genérico. A retomada física depende de revisão da ADR 0019 e dos gates correspondentes.
 - Mudar a allowlist exige ADR, aprovação do Fernando e revisão.
 - Nenhum texto pode dizer que o carro está "100% saudável" ou "seguro para dirigir". Nada de nota de saúde 0–100 sem metodologia validada.
 

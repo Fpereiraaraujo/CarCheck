@@ -1,3 +1,4 @@
+import type { ConnectionErrorCode } from '@carcheck/obd-core';
 import type { ObdService, ObdViewState } from './ObdService';
 
 /**
@@ -18,6 +19,8 @@ export class UnavailableObdService implements ObdService {
   };
   private readonly listeners = new Set<() => void>();
 
+  constructor(private readonly reason: ConnectionErrorCode = 'TRANSPORT_UNAVAILABLE') {}
+
   getState = (): ObdViewState => this.state;
 
   subscribe = (listener: () => void): (() => void) => {
@@ -28,7 +31,7 @@ export class UnavailableObdService implements ObdService {
   startScan(): void {
     this.state = {
       ...this.state,
-      connection: { step: 'ERROR', code: 'TRANSPORT_UNAVAILABLE', recoverable: false },
+      connection: { step: 'ERROR', code: this.reason, recoverable: false },
     };
     for (const listener of this.listeners) listener();
   }

@@ -1,25 +1,8 @@
-import type { ClearOutcome, DiagnosticResult } from '@carcheck/obd-core';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import type { DiagnosticResult } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
-import { useConfirmDestructive } from '@/design-system/confirm';
-import {
-  AppText,
-  BulletList,
-  Button,
-  Card,
-  Screen,
-  SectionTitle,
-  StatusBadge,
-} from '@/design-system/components';
-import { radius, spacing, type StatusTone } from '@/design-system/tokens';
-import { makeStyles, useTheme } from '@/design-system/theme';
-import { recordClear } from '@/dtcClear/clearLog';
+import { AppText, Card, Screen } from '@/design-system/components';
 import { useObd } from '@/obd/ObdProvider';
-import { getGarage } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
 
@@ -35,294 +18,32 @@ export function clearableCodes(result: DiagnosticResult) {
   return { clearable, permanentOnly, milOn };
 }
 
-const OUTCOME_TONE: Record<ClearOutcome['status'], StatusTone> = {
-  CLEARED: 'ok',
-  ENGINE_RUNNING: 'attention',
-  MOVING: 'attention',
-  ENGINE_STATE_UNKNOWN: 'attention',
-  REFUSED: 'attention',
-  NO_REPLY: 'attention',
-  CANCELLED: 'neutral',
-  CONNECTION_LOST: 'serious',
-};
-
-function CheckRow({
-  label,
-  checked,
-  onToggle,
-  testID,
-}: {
-  label: string;
-  checked: boolean;
-  onToggle: () => void;
-  testID: string;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  return (
-    <Pressable
-      onPress={onToggle}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      accessibilityLabel={label}
-      testID={testID}
-      style={({ pressed }) => [styles.check, pressed && styles.pressed]}
-    >
-      <Ionicons
-        name={checked ? 'checkbox' : 'square-outline'}
-        size={24}
-        color={checked ? colors.accent : colors.textSecondary}
-        importantForAccessibility="no"
-      />
-      <AppText style={styles.flex}>{label}</AppText>
-    </Pressable>
-  );
-}
-
-/**
- * Apagar a luz da injeção (modo 04, ADR 0011). Proteções: só com a verificação desta conexão
- * (a pessoa vê o que vai sumir), duas marcações, uma confirmação e as conferências do núcleo
- * (motor desligado e carro parado). Cada apagar fica registrado neste celular.
- */
+/** A limpeza permanece suspensa até uma validação específica de segurança. */
 export function ClearCodesScreen() {
-  const { colors, statusPalette } = useTheme();
-  const styles = useStyles();
-  const router = useRouter();
   const goBack = useGoBack();
-  const confirm = useConfirmDestructive();
-  const { state, service } = useObd();
-  const [ignition, setIgnition] = useState(false);
-  const [understood, setUnderstood] = useState(false);
-  const c = copy.clearCodes;
-  const result = state.lastResult;
-  const ready = state.connection.step === 'READY';
-  const run = state.clear;
+  const { state } = useObd();
+  const codes = state.lastResult ? clearableCodes(state.lastResult).clearable : [];
 
-  // Registra o apagar confirmado (uma vez por horário) com os códigos que a pessoa viu.
-  const cleared = run.status === 'DONE' && run.outcome.status === 'CLEARED' ? run.outcome : null;
-  useEffect(() => {
-    if (!cleared) return;
-    recordClear({
-      at: cleared.at,
-      origin: cleared.origin,
-      codes: result ? clearableCodes(result).clearable.map((d) => d.code) : [],
-      carId: getGarage().activeId,
-    });
-  }, [cleared, result]);
-
-  // Ao sair da tela, o próximo acesso começa do zero.
-  useEffect(() => () => service.resetClear(), [service]);
-
-  if (state.purchaseInspection || state.lastResult?.context?.purchaseRequestAt != null) {
-    return (
-      <Screen title={c.title} onBack={goBack} origin={state.origin} testID="clear-screen">
-        <Card>
-          <AppText>{copy.purchase.inspectionAlert}</AppText>
-          <Button label={copy.purchase.backToReport} onPress={() => router.replace('/comprar')} />
-        </Card>
-      </Screen>
-    );
-  }
-
-  const checkAgain = () => {
-    service.resetClear();
-    if (ready) {
-      service.runDiagnostic();
-      router.replace('/diagnostico');
-    } else router.replace('/conexao');
-  };
-
-  if (run.status === 'RUNNING') {
-    return (
-      <Screen title={c.title} origin={state.origin} testID="clear-screen">
-        <Card testID="clear-running">
-          <ActivityIndicator color={colors.accent} />
-          <AppText variant="subtitle" accessibilityRole="header" style={styles.center}>
-            {c.running}
-          </AppText>
-          <AppText color={colors.textSecondary} style={styles.center}>
-            {c.runningHint}
-          </AppText>
-        </Card>
-      </Screen>
-    );
-  }
-
-  if (run.status === 'DONE') {
-    const o = run.outcome;
-    const text = c.outcomes[o.status];
-    const tone = OUTCOME_TONE[o.status];
-    const done = o.status === 'CLEARED' || o.status === 'NO_REPLY';
-    return (
-      <Screen
-        title={c.title}
-        origin={state.origin}
-        testID="clear-screen"
-        footer={
-          <View style={styles.footer}>
-            {done || o.status === 'CONNECTION_LOST' ? (
-              <Button label={c.checkAgain} onPress={checkAgain} testID="clear-check-again" />
-            ) : (
-              <Button
-                label={c.tryAgain}
-                onPress={() => service.resetClear()}
-                testID="clear-try-again"
-              />
-            )}
-            <Button label={c.back} variant="ghost" onPress={goBack} />
-          </View>
-        }
-      >
-        <View
-          style={[
-            styles.outcome,
-            {
-              borderColor: statusPalette[tone].foreground,
-              backgroundColor: statusPalette[tone].background,
-            },
-          ]}
-          testID={`clear-outcome-${o.status}`}
-        >
-          <Ionicons
-            name={statusPalette[tone].icon}
-            size={32}
-            color={statusPalette[tone].foreground}
-            importantForAccessibility="no"
-          />
-          <AppText variant="subtitle" accessibilityRole="header">
-            {text.title}
-          </AppText>
-          <AppText>{text.body}</AppText>
-        </View>
-      </Screen>
-    );
-  }
-
-  if (!result || !ready) {
-    return (
-      <Screen title={c.title} origin={state.origin} onBack={goBack} testID="clear-screen">
-        <Card testID="clear-need-check">
-          <AppText variant="subtitle" accessibilityRole="header">
-            {c.needCheckTitle}
-          </AppText>
-          <AppText color={colors.textSecondary}>{c.needCheckBody}</AppText>
-          <Button label={c.needCheckAction} onPress={checkAgain} />
-        </Card>
-      </Screen>
-    );
-  }
-
-  const { clearable, permanentOnly, milOn } = clearableCodes(result);
-  if (clearable.length === 0 && !milOn) {
-    return (
-      <Screen title={c.title} origin={state.origin} onBack={goBack} testID="clear-screen">
-        <Card testID="clear-nothing">
-          <AppText variant="subtitle" accessibilityRole="header">
-            {c.nothingTitle}
-          </AppText>
-          <AppText color={colors.textSecondary}>{c.nothingBody}</AppText>
-          {permanentOnly.length ? (
-            <AppText>{c.permanentNote(permanentOnly.map((d) => d.code).join(', '))}</AppText>
-          ) : null}
-        </Card>
-        <OtherLights />
-      </Screen>
-    );
-  }
-
-  const canClear = ignition && understood;
   return (
     <Screen
-      title={c.title}
+      title={copy.clearCodes.title}
       origin={state.origin}
       onBack={goBack}
       testID="clear-screen"
-      footer={
-        <Button
-          label={c.action}
-          variant="danger"
-          icon="trash-outline"
-          disabled={!canClear}
-          testID="clear-action"
-          onPress={() => confirm(c.confirmTitle, c.confirmBody, () => service.clearTroubleCodes())}
-        />
-      }
     >
-      <Card testID="clear-codes">
-        <SectionTitle icon="warning-outline">{c.codesTitle}</SectionTitle>
-        {clearable.map((d) => (
-          <View key={`${d.ecu ?? '-'}:${d.code}`} style={styles.code}>
-            <AppText variant="bodyStrong">{d.code}</AppText>
-            <AppText style={styles.flex}>{copy.fault.explain(d.code)?.title ?? ''}</AppText>
-            <StatusBadge
-              tone={d.states.includes('STORED') ? 'attention' : 'info'}
-              label={copy.dtcStates[d.states.includes('STORED') ? 'STORED' : 'PENDING'].label}
-            />
-          </View>
-        ))}
-        {permanentOnly.length ? (
-          <AppText color={colors.textSecondary}>
-            {c.permanentNote(permanentOnly.map((d) => d.code).join(', '))}
-          </AppText>
-        ) : null}
+      <Card testID="clear-safety-blocked">
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.clearCodes.safetyBlocked}
+        </AppText>
+        {state.purchaseInspection ? <AppText>{copy.purchase.inspectionAlert}</AppText> : null}
       </Card>
-      <Card>
-        <SectionTitle icon="information-circle-outline">{c.beforeTitle}</SectionTitle>
-        <BulletList items={c.before} />
-      </Card>
-      <Card>
-        <CheckRow
-          label={c.checkIgnition}
-          checked={ignition}
-          onToggle={() => setIgnition((v) => !v)}
-          testID="clear-check-ignition"
-        />
-        <CheckRow
-          label={c.checkUnderstand}
-          checked={understood}
-          onToggle={() => setUnderstood((v) => !v)}
-          testID="clear-check-understand"
-        />
-      </Card>
-      <OtherLights />
+      {codes.length > 0 ? (
+        <Card testID="clear-codes">
+          {codes.map((code) => (
+            <AppText key={`${code.ecu ?? '-'}:${code.code}`}>{code.code}</AppText>
+          ))}
+        </Card>
+      ) : null}
     </Screen>
   );
 }
-
-function OtherLights() {
-  const { colors } = useTheme();
-  return (
-    <Card>
-      <AppText variant="bodyStrong">{copy.clearCodes.otherLightsTitle}</AppText>
-      <AppText color={colors.textSecondary}>{copy.clearCodes.otherLightsBody}</AppText>
-    </Card>
-  );
-}
-
-const useStyles = makeStyles(({ colors }) => ({
-  flex: { flex: 1 },
-  center: { textAlign: 'center' },
-  footer: { gap: spacing.sm },
-  pressed: { opacity: 0.7 },
-  check: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    minHeight: 48,
-  },
-  code: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  outcome: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-  },
-}));

@@ -1,5 +1,13 @@
+import { CommandPolicy } from '../policy/commands';
 import type { DataOrigin, DeviceCandidate } from '../model/types';
-import type { Clock, Transport, TransportState, Unsubscribe } from './types';
+import {
+  assertPhysicalObdAllowed,
+  isOfflineOrigin,
+  type Clock,
+  type Transport,
+  type TransportState,
+  type Unsubscribe,
+} from './types';
 
 /**
  * Gravação da conversa com o scanner (formato de trace, versão 1). Cada passo é uma linha
@@ -36,7 +44,6 @@ export const MAX_RX_CHARS_PER_STEP = 4000;
 export class ConversationRecorder implements Transport {
   private steps: TraceStep[] = [];
   private sentAt = 0;
-  private outBuffer = '';
   private dropped = 0;
 
   constructor(
@@ -81,7 +88,6 @@ export class ConversationRecorder implements Transport {
 
   reset(): void {
     this.steps = [];
-    this.outBuffer = '';
     this.dropped = 0;
   }
 
@@ -90,23 +96,20 @@ export class ConversationRecorder implements Transport {
   }
 
   connect(deviceId: string) {
+    if (!isOfflineOrigin(this.origin)) assertPhysicalObdAllowed();
     this.reset();
     return this.inner.connect(deviceId);
   }
 
   write(bytes: Uint8Array) {
-    for (const b of bytes) this.outBuffer += String.fromCharCode(b);
-    let index = this.outBuffer.indexOf('\r');
-    while (index !== -1) {
-      this.steps.push({ tx: this.outBuffer.slice(0, index), rx: [] });
-      if (this.steps.length > MAX_TRACE_STEPS) {
-        this.steps.shift();
-        this.dropped++;
-      }
-      this.sentAt = this.clock.now();
-      this.outBuffer = this.outBuffer.slice(index + 1);
-      index = this.outBuffer.indexOf('\r');
+    if (!isOfflineOrigin(this.origin)) assertPhysicalObdAllowed();
+    const text = CommandPolicy.assertWireLine(bytes);
+    this.steps.push({ tx: text, rx: [] });
+    if (this.steps.length > MAX_TRACE_STEPS) {
+      this.steps.shift();
+      this.dropped++;
     }
+    this.sentAt = this.clock.now();
     return this.inner.write(bytes);
   }
 

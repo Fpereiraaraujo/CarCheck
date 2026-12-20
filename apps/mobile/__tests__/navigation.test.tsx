@@ -321,7 +321,7 @@ describe('build sem demonstração (produção antes do M3)', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.home.checkCar }));
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.instructionsDone }));
     await fireEvent.press(screen.getByRole('button', { name: copy.connection.permissionAction }));
-    await advanceUntil(visible(copy.problems.TRANSPORT_UNAVAILABLE.title));
+    await advanceUntil(visible(copy.problems.ADAPTER_NOT_VALIDATED.title));
     expect(screen.queryByText(DEVICE)).toBeNull();
   });
 

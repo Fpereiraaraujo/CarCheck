@@ -2,8 +2,8 @@ import { decodeSupportedPids } from '../decoder/obd';
 import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { CommandQueue } from '../elm327/queue';
-import { clearTroubleCodes, type ClearOutcome } from '../diagnostic/clear';
-import { probeModules, type ProbeOutcome } from '../diagnostic/probe';
+import type { ClearOutcome } from '../diagnostic/clear';
+import type { ProbeOutcome } from '../diagnostic/probe';
 import { runDiagnostic, type EngineContext, type EngineOutcome } from '../diagnostic/engine';
 import { readFreezeFrame, type FreezeFrameOutcome } from '../diagnostic/freezeFrame';
 import { readMonitorTests, type MonitorTestsOutcome } from '../diagnostic/monitorTests';
@@ -21,6 +21,7 @@ import type {
 import { CommandPolicy, ECU_REQUESTS } from '../policy/commands';
 import {
   errorCodeOf,
+  isOfflineOrigin,
   type CancelToken,
   type Clock,
   type Transport,
@@ -94,6 +95,11 @@ export class ObdSession {
   }
 
   async scan(): Promise<DeviceCandidate[]> {
+    if (!isOfflineOrigin(this.transport.origin)) {
+      this.fail('ADAPTER_NOT_VALIDATED');
+      return [];
+    }
+    if (this.busy) return [];
     this.set({ step: 'SCANNING' });
     try {
       this.devices = await this.transport.scan();
@@ -107,6 +113,8 @@ export class ObdSession {
   }
 
   async connect(deviceId: string, token: CancelToken): Promise<ConnectionState> {
+    if (!isOfflineOrigin(this.transport.origin)) return this.fail('ADAPTER_NOT_VALIDATED');
+    if (this.busy) return this.current;
     const device = this.devices.find((d) => d.id === deviceId);
     if (!device) return this.fail('NO_DEVICE_FOUND');
     this.busy = true;
@@ -230,71 +238,15 @@ export class ObdSession {
     }
   }
 
-  /**
-   * Apaga os códigos de falha do motor (modo 04, ADR 0011). Antes, confere motor desligado e
-   * carro parado com leituras da allowlist; se não der para confirmar, nada é enviado.
-   * Null se não estiver pronto ou se outra leitura estiver em curso.
-   */
-  async clearTroubleCodes(token: CancelToken): Promise<ClearOutcome | null> {
-    if (
-      this.purchaseReadOnly ||
-      this.current.step !== 'READY' ||
-      !this.ready ||
-      !this.protocol ||
-      this.busy
-    )
-      return null;
-    this.busy = true;
-    try {
-      const outcome = await clearTroubleCodes(
-        {
-          protocol: this.protocol,
-          clock: this.clock,
-          origin: this.transport.origin,
-          ...this.ready,
-        },
-        token,
-      );
-      if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
-      return outcome;
-    } finally {
-      this.busy = false;
-    }
+  /** Operação suspensa pelo Safety Engine, independentemente do contexto. */
+  async clearTroubleCodes(_token: CancelToken): Promise<ClearOutcome | null> {
+    return null;
   }
 
-  /**
-   * Descoberta de ABS, airbag e câmbio (ADR 0012, proposta): só leitura de códigos. Se não der
-   * para voltar o cabeçalho ao padrão, a sessão cai para ERROR e pede reconexão (o ATZ da
-   * conexão zera tudo).
-   */
-  async probeModules(token: CancelToken): Promise<ProbeOutcome | null> {
-    if (
-      this.purchaseReadOnly ||
-      this.current.step !== 'READY' ||
-      !this.ready ||
-      !this.protocol ||
-      this.busy
-    )
-      return null;
-    this.busy = true;
-    try {
-      const outcome = await probeModules(
-        {
-          protocol: this.protocol,
-          clock: this.clock,
-          origin: this.transport.origin,
-          ...this.ready,
-        },
-        token,
-      );
-      if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
-      else if (!outcome.restored) this.fail('ADAPTER_NOT_RESPONDING');
-      return outcome;
-    } finally {
-      this.busy = false;
-    }
+  /** A descoberta proprietária está suspensa até validação de escopo. */
+  async probeModules(_token: CancelToken): Promise<ProbeOutcome | null> {
+    return null;
   }
-
   /** Foto da falha (modo 02, ADR 0013). Null se não estiver pronto ou ocupado. */
   async readFreezeFrame(token: CancelToken): Promise<FreezeFrameOutcome | null> {
     return this.exclusive((ctx) => readFreezeFrame(ctx, token));
@@ -381,7 +333,13 @@ export class ObdSession {
 
   private fail(code: ConnectionErrorCode): ConnectionState {
     this.ready = null;
-    return this.set({ step: 'ERROR', code, recoverable: code !== 'TRANSPORT_UNAVAILABLE' });
+    this.queue?.close();
+    this.queue = null;
+    return this.set({
+      step: 'ERROR',
+      code,
+      recoverable: code !== 'TRANSPORT_UNAVAILABLE' && code !== 'ADAPTER_NOT_VALIDATED',
+    });
   }
 
   private set(state: ConnectionState): ConnectionState {

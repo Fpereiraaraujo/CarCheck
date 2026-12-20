@@ -8,7 +8,6 @@ import type { BleDriver } from './ble/types';
 import { createClassicSerialDriver } from './classic/classicSerialDriver';
 import { ClassicTransport } from './classic/ClassicTransport';
 import type { ClassicDriver } from './classic/types';
-import { preferencesConversationStore } from './conversationStore';
 import { DualTransport } from './DualTransport';
 import type { ObdService } from './ObdService';
 import { SessionObdService } from './SessionObdService';
@@ -21,7 +20,7 @@ export interface ObdEnvironment {
 }
 
 export const DEFAULT_DEMO_SCENARIO = 'sem-falhas';
-/** Em desenvolvimento, escolher este "cenário" usa o scanner Bluetooth de verdade. */
+/** Identificador de scanner físico, bloqueado pelo Safety Engine. */
 export const REAL_SCANNER_ID = 'scanner-real';
 
 export interface ObdDependencies {
@@ -77,50 +76,14 @@ export function createObdService(
   deps: ObdDependencies = defaultDependencies,
 ): ObdService {
   if (!isDemoAllowed(env)) return createLiveObdService(deps);
-  if (scenarioId === REAL_SCANNER_ID) return createRecordedLiveObdService(env, deps);
+  if (scenarioId === REAL_SCANNER_ID) return createLiveObdService(deps);
   return createSimulatedObdService(env, scenarioId);
 }
 
-/**
- * Só em desenvolvimento: scanner real com gravação da conversa (trace). Ao fim de cada
- * verificação o trace sai no log do Metro com o prefixo [carcheck-trace], para virar
- * teste de replay. Contém só comandos da allowlist e respostas; sem VIN, placa ou local,
- * e o endereço Bluetooth do aparelho é trocado por "scanner".
- */
-function createRecordedLiveObdService(env: ObdEnvironment, deps: ObdDependencies): ObdService {
-  const sim = env.isDev ? loadSimulator() : null;
-  const transport = createRealTransport(deps);
-  if (!sim || !transport) return new UnavailableObdService();
-  const recorder = new ConversationRecorder(transport, systemClock);
-  return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
-    recorder,
-    store: preferencesConversationStore,
-    onDispose: () => transport.dispose(),
-    onFinished: (state) => {
-      const name =
-        state.connection.step === 'READY' ? state.connection.device.name : 'desconhecido';
-      const trace = recorder.toTrace(
-        { id: 'scanner', name },
-        `Leitura real ${new Date(systemClock.now()).toISOString().slice(0, 10)}`,
-      );
-      console.log(`[carcheck-trace] ${JSON.stringify(trace)}`);
-    },
-  });
+/** Nenhum adaptador físico está validado para a política P0. */
+export function createLiveObdService(_deps: ObdDependencies = defaultDependencies): ObdService {
+  return new UnavailableObdService('ADAPTER_NOT_VALIDATED');
 }
-
-/** Scanner real por Bluetooth (origem REAL). Sem módulo nativo, serviço indisponível. */
-export function createLiveObdService(deps: ObdDependencies = defaultDependencies): ObdService {
-  const transport = createRealTransport(deps);
-  if (!transport) return new UnavailableObdService();
-  // Grava a conversa (só memória, até a próxima conexão) para a tela "Testar o scanner".
-  const recorder = new ConversationRecorder(transport, systemClock);
-  return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
-    recorder,
-    store: preferencesConversationStore,
-    onDispose: () => transport.dispose(),
-  });
-}
-
 /** Sessão real do núcleo sobre o ELM327 simulado. Recusa rodar fora do desenvolvimento. */
 export function createSimulatedObdService(env: ObdEnvironment, scenarioId: string): ObdService {
   const sim = env.isDev ? loadSimulator() : null;

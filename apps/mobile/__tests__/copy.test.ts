@@ -54,9 +54,9 @@ describe('textos do app', () => {
     expect(visible).toEqual([]);
   });
 
-  it('cobre as 12 situações da seção 11, o cancelamento e o build sem scanner', () => {
+  it('cobre as 12 situações da seção 11, o cancelamento o build sem scanner e o bloqueio de segurança', () => {
     const entries = Object.entries(copy.problems);
-    expect(entries).toHaveLength(14);
+    expect(entries).toHaveLength(15);
     for (const [, m] of entries) {
       expect(m.title.trim()).not.toBe('');
       expect(m.body.trim()).not.toBe('');

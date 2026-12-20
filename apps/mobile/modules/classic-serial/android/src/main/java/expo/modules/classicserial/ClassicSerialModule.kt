@@ -18,6 +18,7 @@ import java.util.UUID
 /** UUID padrão do Serial Port Profile (SPP), usado pelos ELM327 Bluetooth clássicos. */
 private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
+class SafetyBlockedException : CodedException("ADAPTER_NOT_VALIDATED", "Transmissão física bloqueada", null)
 class NotConnectedException : CodedException("NOT_CONNECTED", "Sem conexão com o scanner", null)
 class PermissionException : CodedException("PERMISSION_DENIED", "Sem permissão de Bluetooth", null)
 class ConnectException(cause: Throwable?) :
@@ -44,6 +45,10 @@ class ClassicSerialModule : Module() {
       context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
       PackageManager.PERMISSION_GRANTED
 
+  private fun requireValidatedPhysicalAdapter(): Unit {
+    throw SafetyBlockedException()
+  }
+
   override fun definition() = ModuleDefinition {
     Name("CarcheckClassicSerial")
     Events("onData", "onDisconnect")
@@ -63,22 +68,14 @@ class ClassicSerialModule : Module() {
       bonded()
     }
 
-    AsyncFunction("connect") { address: String ->
-      if (!hasConnectPermission()) throw PermissionException()
-      open(address)
+    // P0: no physical adapter has a validated profile. Do not open sockets or emit bytes.
+    AsyncFunction("connect") { _: String ->
+      requireValidatedPhysicalAdapter()
     }
 
-    AsyncFunction("write") { bytes: List<Int> ->
-      val s = synchronized(lock) { socket } ?: throw NotConnectedException()
-      try {
-        s.outputStream.write(ByteArray(bytes.size) { bytes[it].toByte() })
-        s.outputStream.flush()
-      } catch (e: IOException) {
-        closeIfCurrent(s, notify = true)
-        throw NotConnectedException()
-      }
+    AsyncFunction("write") { _: List<Int> ->
+      requireValidatedPhysicalAdapter()
     }
-
     AsyncFunction("disconnect") {
       synchronized(lock) { socket }?.let { closeIfCurrent(it, notify = false) }
     }

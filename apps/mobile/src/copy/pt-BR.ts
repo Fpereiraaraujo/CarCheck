@@ -1009,9 +1009,11 @@ export const copy = {
   },
 
   clearCodes: {
+    safetyBlocked:
+      'A limpeza de códigos está bloqueada até a validação específica de segurança. Os registros de falhas ficam preservados.',
     title: 'Apagar luz da injeção',
     entry: 'Apagar luz da injeção',
-    entryHint: 'Depois do conserto, apaga os códigos e a luz do motor.',
+    entryHint: 'Operação suspensa pela política de segurança.',
     needCheckTitle: 'Verifique o carro antes',
     needCheckBody:
       'Para apagar, o app precisa ler os códigos agora, com o scanner conectado. Assim você vê o que vai ser apagado.',
@@ -1538,6 +1540,8 @@ export const copy = {
   },
 
   probe: {
+    safetyBlocked:
+      'A descoberta de módulos está suspensa até a validação do adaptador, protocolo e veículo.',
     title: 'Airbag, ABS e câmbio (Kia/Hyundai)',
     intro:
       'Teste só de leitura: o app procura esses módulos no endereço usado pela Kia/Hyundai e pede a lista de falhas. Nada é apagado. Depois, compartilhe a gravação abaixo para a gente montar a leitura completa.',
@@ -2203,7 +2207,7 @@ export const copy = {
     intro:
       'Visível só em builds de desenvolvimento. Escolha o que o scanner simulado vai responder.',
     selected: 'selecionado',
-    realScanner: 'Scanner real (Bluetooth)',
+    realScanner: 'Scanner real (bloqueado pela segurança)',
     choose: (label: string) => `Usar cenário: ${label}`,
     errorsTitle: 'Prévia das mensagens de erro',
     errorPreviewTitle: 'Prévia de mensagem de erro',
@@ -2269,6 +2273,11 @@ export const copy = {
       title: 'Você está sem internet',
       body: 'Sem problema: a verificação do carro funciona sem internet.',
       action: 'Continuar',
+    },
+    ADAPTER_NOT_VALIDATED: {
+      title: 'Scanner não validado — conexão bloqueada',
+      body: 'Nenhum adaptador físico tem validação de segurança registrada. A comunicação com o veículo está bloqueada. Use a demonstração de desenvolvimento para testes.',
+      action: 'Voltar ao início',
     },
     TRANSPORT_UNAVAILABLE: {
       title: 'Conexão com scanner ainda não disponível',

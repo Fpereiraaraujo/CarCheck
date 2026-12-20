@@ -1,3 +1,4 @@
+import { assertPhysicalObdAllowed } from '@carcheck/obd-core';
 import { PermissionsAndroid, Platform } from 'react-native';
 import type BleManagerDefault from 'react-native-ble-manager';
 
@@ -58,7 +59,7 @@ export function createBleManagerDriver(): BleDriver | null {
       );
       return () => sub.remove();
     },
-    connect: (id) => ble.connect(id),
+    connect: async () => assertPhysicalObdAllowed(),
     disconnect: (id) => ble.disconnect(id),
     characteristics: async (id) => {
       const info = await ble.retrieveServices(id);
@@ -71,10 +72,7 @@ export function createBleManagerDriver(): BleDriver | null {
     requestMtu: (id, mtu) => ble.requestMTU(id, mtu),
     startNotification: (id, s, c) => ble.startNotification(id, s, c),
     stopNotification: (id, s, c) => ble.stopNotification(id, s, c),
-    write: (id, s, c, bytes, withResponse) =>
-      withResponse
-        ? ble.write(id, s, c, bytes, bytes.length)
-        : ble.writeWithoutResponse(id, s, c, bytes, bytes.length),
+    write: async () => assertPhysicalObdAllowed(),
     onValue: (listener) => {
       const sub = ble.onDidUpdateValueForCharacteristic((e) =>
         listener({

@@ -6,9 +6,9 @@ import type { EcuRequestId } from '../model/types';
  * Os modos 08 e 09, serviços UDS/KWP e comandos AT de escrita
  * (ATSH, ATCRA, ATCF, ATCM, ATMA, ATPP, ATWM) simplesmente não têm identificador.
  *
- * O modo 04 (apagar códigos, ADR 0011) é o único comando que muda algo na central. Ele fica
- * fora desta allowlist de leitura: só `ObdSession.clearTroubleCodes` cria esse comando, depois
- * de conferir motor desligado e carro parado (ver `policy/serviceCommands.ts`).
+ * O modo 04 (ADR 0011) está suspenso pelo Safety Engine. Ele fica
+ * fora da allowlist de leitura e nenhum caminho pode enviá-lo.
+ * Os identificadores antigos permanecem apenas para testes de rejeição e histórico.
  */
 export const ADAPTER_COMMANDS = {
   RESET: 'ATZ',
@@ -150,10 +150,7 @@ export interface AllowedCommand {
   readonly [allowedBrand]: true;
 }
 
-/**
- * Comandos que mudam algo na central (ADR 0011). Não entram em `allowedTexts()` nem em
- * `isAllowedLine`: a fila só os aceita quando o objeto foi criado por `mintServiceCommand`.
- */
+/** Operação histórica, bloqueada pelo P0, inclusive quando criada internamente. */
 export const SERVICE_REQUESTS = {
   CLEAR_DTCS: '04',
 } as const;
@@ -180,8 +177,6 @@ export const PROBE_COMMANDS = {
 } as const;
 
 export type ProbeCommandId = keyof typeof PROBE_COMMANDS;
-
-const minted = new WeakSet<object>();
 
 const ALLOWED_TEXTS: ReadonlySet<string> = new Set<string>([
   ...Object.values(ADAPTER_COMMANDS),
@@ -223,36 +218,31 @@ export const CommandPolicy = {
   assertAllowedLine(text: string): void {
     if (!ALLOWED_TEXTS.has(text)) throw new ForbiddenCommandError(text);
   },
-  /**
-   * Conferência da fila antes de escrever: comando de leitura da allowlist, ou comando de
-   * serviço criado pelo caminho protegido (o mesmo objeto, não uma cópia com o mesmo texto).
-   */
-  assertSendable(command: AllowedCommand): void {
-    if (ALLOWED_TEXTS.has(command.text)) return;
-    const isService = (
-      [...Object.values(SERVICE_REQUESTS), ...Object.values(PROBE_COMMANDS)] as string[]
-    ).includes(command.text);
-    if (isService && minted.has(command)) return;
-    throw new ForbiddenCommandError(command.text);
+  /** P0: apenas a allowlist de leitura e configuração do simulador pode chegar à fila. */
+  assertSendable(command: AllowedCommand): AllowedText {
+    const text = command.text;
+    CommandPolicy.assertAllowedLine(text);
+    return text;
+  },
+  /** A porta de saída aceita somente uma linha ASCII completa e exata por requisição. */
+  assertWireLine(bytes: Uint8Array): string {
+    if (bytes.length < 2 || bytes.length > 16 || bytes[bytes.length - 1] !== 13)
+      throw new ForbiddenCommandError('linha inválida');
+    const text = String.fromCharCode(...bytes.subarray(0, bytes.length - 1));
+    CommandPolicy.assertAllowedLine(text);
+    return text;
   },
   allowedTexts(): readonly string[] {
     return [...ALLOWED_TEXTS];
   },
 } as const;
 
-/**
- * Cria um comando de serviço (ADR 0011). Uso interno do núcleo: não é exportado pelo pacote.
- * Só `ObdSession.clearTroubleCodes` chama, depois das conferências de segurança.
- */
+/** Constrói o identificador histórico; não concede autorização de transmissão. */
 export function mintServiceCommand(id: ServiceRequestId): AllowedCommand {
-  const command = make(SERVICE_REQUESTS[id]);
-  minted.add(command);
-  return command;
+  return make(SERVICE_REQUESTS[id]);
 }
 
-/** Comando da descoberta de módulos (ADR 0012). Uso interno: só `ObdSession.probeModules`. */
+/** Identificador histórico da descoberta de módulos, suspensa pelo P0. */
 export function mintProbeCommand(id: ProbeCommandId): AllowedCommand {
-  const command = make(PROBE_COMMANDS[id]);
-  minted.add(command);
-  return command;
+  return make(PROBE_COMMANDS[id]);
 }

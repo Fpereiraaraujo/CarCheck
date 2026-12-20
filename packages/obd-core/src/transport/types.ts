@@ -35,6 +35,15 @@ export class TransportError extends Error {
   }
 }
 
+/** P0: nenhum perfil físico foi validado. A liberação exige revisão e nova versão. */
+export function assertPhysicalObdAllowed(): void {
+  throw new TransportError('ADAPTER_NOT_VALIDATED');
+}
+
+export function isOfflineOrigin(origin: DataOrigin): boolean {
+  return origin === 'SIMULATED' || origin === 'REPLAY';
+}
+
 export function errorCodeOf(error: unknown, fallback: ConnectionErrorCode): ConnectionErrorCode {
   return error instanceof TransportError ? error.code : fallback;
 }

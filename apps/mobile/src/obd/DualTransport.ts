@@ -1,4 +1,5 @@
 import {
+  assertPhysicalObdAllowed,
   TransportError,
   type DeviceCandidate,
   type Transport,
@@ -49,6 +50,7 @@ export class DualTransport implements Transport {
   }
 
   async connect(deviceId: string): Promise<void> {
+    assertPhysicalObdAllowed();
     const target = ClassicTransport.owns(deviceId) ? this.classic : this.ble;
     if (this.active && this.active !== target) await this.active.disconnect();
     this.active = target;
@@ -61,6 +63,7 @@ export class DualTransport implements Transport {
   }
 
   async write(bytes: Uint8Array): Promise<void> {
+    assertPhysicalObdAllowed();
     if (!this.active) throw new TransportError('CONNECTION_LOST');
     return this.active.write(bytes);
   }

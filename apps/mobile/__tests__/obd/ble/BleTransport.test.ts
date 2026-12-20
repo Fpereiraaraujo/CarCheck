@@ -1,4 +1,4 @@
-import { CancelToken, CommandPolicy, ObdSession, TransportError } from '@carcheck/obd-core';
+import { CancelToken, ObdSession, TransportError } from '@carcheck/obd-core';
 import { Elm327Emulator, VirtualClock, findScenario } from '@carcheck/obd-sim';
 
 import { BleTransport, SCAN_SECONDS } from '@/obd/ble/BleTransport';
@@ -118,55 +118,42 @@ describe('BleTransport', () => {
     });
   });
 
-  it('aparelho sem canal serial → ADAPTER_INCOMPATIBLE e desconecta', async () => {
+  it('conexão direta BLE bloqueada antes do canal serial', async () => {
     const driver = new FakeDriver();
-    driver.chars = [{ service: '1800', characteristic: '2a00', properties: ['Read'] }];
     await expect(
       new BleTransport(driver, new VirtualClock()).connect('fone'),
-    ).rejects.toMatchObject({ code: 'ADAPTER_INCOMPATIBLE' });
-    expect(driver.connected).toBeNull();
+    ).rejects.toMatchObject({
+      code: 'ADAPTER_NOT_VALIDATED',
+    });
+    expect(driver.written).toEqual([]);
   });
-
-  it('sessão completa do núcleo sobre o BLE falso: resultado REAL, só comandos permitidos', async () => {
+  it('sessão real BLE bloqueada antes de iniciar', async () => {
     const clock = new VirtualClock();
     const driver = new FakeDriver(clock);
     const session = new ObdSession(new BleTransport(driver, clock), clock);
-    const scanning = session.scan();
-    await clock.advance(SCAN_SECONDS * 1000);
-    await scanning;
-    const state = await clock.drive(session.connect('obd', new CancelToken()));
-    expect(state.step).toBe('READY');
-    const outcome = await clock.drive(session.runDiagnostic(new CancelToken(), () => undefined));
-    expect(outcome?.result.origin).toBe('REAL');
-    expect(outcome?.result.dtcs.map((d) => d.code)).toContain('P0301');
-    expect(driver.written.length).toBeGreaterThan(5);
-    expect(driver.written.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
+    expect(await session.scan()).toEqual([]);
+    expect(await session.connect('obd', new CancelToken())).toMatchObject({
+      step: 'ERROR',
+      code: 'ADAPTER_NOT_VALIDATED',
+      recoverable: false,
+    });
+    expect(await session.runDiagnostic(new CancelToken(), () => undefined)).toBeNull();
+    expect(driver.written).toEqual([]);
   });
 
-  it('queda do link avisa DISCONNECTED e escrita depois falha com CONNECTION_LOST', async () => {
+  it('escrita BLE direta bloqueia bytes proibidos, leitura, sequências e buffers vazios', async () => {
     const driver = new FakeDriver();
-    const t = new BleTransport(driver, new VirtualClock());
-    const states: string[] = [];
-    t.onStateChange((s) => states.push(s));
-    await t.connect('obd');
-    driver.dropLink();
-    expect(states).toEqual(['CONNECTING', 'CONNECTED', 'DISCONNECTED']);
-    await expect(t.write(new Uint8Array([0x41]))).rejects.toMatchObject({
-      code: 'CONNECTION_LOST',
-    });
-  });
-
-  it('ignora notificações de outro aparelho ou característica', async () => {
-    const driver = new FakeDriver();
-    const t = new BleTransport(driver, new VirtualClock());
-    const chunks: Uint8Array[] = [];
-    t.onData((c) => chunks.push(c));
-    await t.connect('obd');
-    (driver as unknown as { value: Set<(e: object) => void> }).value.forEach((l) => {
-      l({ peripheral: 'outro', characteristic: 'fff1', value: [0x3e] });
-      l({ peripheral: 'obd', characteristic: 'fff2', value: [0x3e] });
-      l({ peripheral: 'obd', characteristic: 'fff1', value: [0x3e] });
-    });
-    expect(chunks).toHaveLength(1);
+    const transport = new BleTransport(driver, new VirtualClock());
+    for (const bytes of [
+      [],
+      [0x30, 0x34, 0x0d],
+      [0x41, 0x54, 0x5a, 0x0d],
+      [0x30, 0x34, 0x0d, 0x30],
+    ]) {
+      await expect(transport.write(new Uint8Array(bytes))).rejects.toMatchObject({
+        code: 'ADAPTER_NOT_VALIDATED',
+      });
+    }
+    expect(driver.written).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { summarizeTrace, type ProbeOutcome, type ProbeReply } from '@carcheck/obd-core';
+import { summarizeTrace } from '@carcheck/obd-core';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -17,12 +17,6 @@ import { shareConversation } from './shareConversation';
 
 const t = copy.scannerTest;
 
-/** O que mostrar de um módulo: resposta com dados vence recusa, que vence silêncio. */
-function bestReply(a: ProbeReply, b: ProbeReply): ProbeReply {
-  const rank = { DATA: 0, NEGATIVE: 1, ERROR: 2, NO_DATA: 3 } as const;
-  return rank[a.kind] <= rank[b.kind] ? a : b;
-}
-
 /** Nome do arquivo com a data e a hora de agora (fora do componente: não é cálculo de tela). */
 function fileName(): string {
   const d = new Date(nowMs());
@@ -39,17 +33,6 @@ export function ScannerTestScreen() {
   const { state, service } = useObd();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [probing, setProbing] = useState(false);
-  const [probe, setProbe] = useState<ProbeOutcome | null>(null);
-
-  const runProbe = async () => {
-    setProbing(true);
-    setProbe(null);
-    const out = await service.probeModules();
-    setProbe(out);
-    setProbing(false);
-  };
-
   const { connection, adapter } = state;
   const ready = connection.step === 'READY';
   const capabilities = ready ? connection.capabilities : null;
@@ -84,45 +67,12 @@ export function ScannerTestScreen() {
         <BulletList items={t.safety} />
       </Card>
 
-      {ready ? (
-        <Card testID="probe-card">
-          <AppText variant="subtitle" accessibilityRole="header">
-            {copy.probe.title}
-          </AppText>
-          <AppText color={colors.textSecondary}>{copy.probe.intro}</AppText>
-          {probe?.status === 'DONE'
-            ? probe.modules.map((m) => {
-                const best = bestReply(m.uds, m.kwp);
-                return (
-                  <View key={m.module} style={styles.probeRow} testID={`probe-${m.module}`}>
-                    <AppText variant="bodyStrong" style={styles.flex}>
-                      {copy.probe.modules[m.module]}
-                    </AppText>
-                    <StatusBadge
-                      tone={
-                        best.kind === 'DATA' ? 'ok' : best.kind === 'NEGATIVE' ? 'info' : 'neutral'
-                      }
-                      label={copy.probe.status[best.kind]}
-                    />
-                  </View>
-                );
-              })
-            : null}
-          {probe &&
-          probe.status !== 'CANCELLED' &&
-          (probe.status === 'CONNECTION_LOST' || !probe.restored) ? (
-            <AppText>{copy.probe.restoreFailed}</AppText>
-          ) : null}
-          <Button
-            label={probing ? copy.probe.running : copy.probe.action}
-            variant="secondary"
-            disabled={probing}
-            onPress={() => void runProbe()}
-            testID="probe-run"
-          />
-        </Card>
-      ) : null}
-
+      <Card testID="probe-card">
+        <AppText variant="subtitle" accessibilityRole="header">
+          {copy.probe.title}
+        </AppText>
+        <AppText color={colors.textSecondary}>{copy.probe.safetyBlocked}</AppText>
+      </Card>
       <Card testID="scanner-test-status">
         <AppText variant="subtitle" accessibilityRole="header">
           {t.adapterTitle}
@@ -250,5 +200,4 @@ const useStyles = makeStyles(() => ({
   reading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   flex: { flex: 1, minWidth: 140 },
   value: { flexShrink: 1 },
-  probeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
 }));

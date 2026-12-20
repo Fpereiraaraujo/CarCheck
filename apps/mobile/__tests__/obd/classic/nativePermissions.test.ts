@@ -25,6 +25,13 @@ function body(name: string): string {
 }
 
 describe('módulo Bluetooth clássico: permissões', () => {
+  it('P0: a ponte nativa bloqueia abertura e escrita diretamente', () => {
+    expect(body('requireValidatedPhysicalAdapter')).toContain('throw SafetyBlockedException()');
+    expect(source).toMatch(
+      /AsyncFunction\("connect"\)\s*\{[^}]*requireValidatedPhysicalAdapter\(\)/,
+    );
+    expect(source).toMatch(/AsyncFunction\("write"\)\s*\{[^}]*requireValidatedPhysicalAdapter\(\)/);
+  });
   it('cancelDiscovery só dentro do guarda que confere BLUETOOTH_SCAN', () => {
     const guard = body('cancelDiscoveryIfAllowed');
     expect(guard).toContain('BLUETOOTH_SCAN');

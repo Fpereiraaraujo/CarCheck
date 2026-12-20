@@ -1,3 +1,4 @@
+import { assertPhysicalObdAllowed } from '@carcheck/obd-core';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 import { PermissionsAndroid, Platform } from 'react-native';
 
@@ -35,8 +36,8 @@ export function createClassicSerialDriver(): ClassicDriver | null {
     requestPermissions: requestConnectPermission,
     adapterState: () => native.adapterState(),
     bondedDevices: () => native.bondedDevices(),
-    connect: (address) => native.connect(address),
-    write: (bytes) => native.write(bytes),
+    connect: async () => assertPhysicalObdAllowed(),
+    write: async () => assertPhysicalObdAllowed(),
     disconnect: () => native.disconnect(),
     onData: (listener) => {
       const sub = native.addListener('onData', (e) => listener(e.bytes));

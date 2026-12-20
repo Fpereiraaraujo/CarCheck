@@ -39,7 +39,7 @@ describe('apagar a luz da injeção (ADR 0011)', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('resultado → apagar com duas marcações e confirmação → verificar de novo explica o apagar', async () => {
+  it('resultado → limpeza suspensa, preserva evidências e não registra limpeza', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/dev-cenarios' });
     await fireEvent.press(
       screen.getByLabelText(copy.devScenarios.choose('Ignição ligada, motor desligado (P0301)')),
@@ -52,23 +52,10 @@ describe('apagar a luz da injeção (ADR 0011)', () => {
     expect(router.getPathname()).toBe('/apagar-codigos');
     expect(screen.getByTestId('clear-codes')).toHaveTextContent(/P0301/);
     expect(screen.getByTestId('clear-codes')).toHaveTextContent(/P0171/);
-    expect(screen.getByTestId('clear-action')).toBeDisabled();
-
-    await fireEvent.press(screen.getByTestId('clear-check-ignition'));
-    expect(screen.getByTestId('clear-action')).toBeDisabled();
-    await fireEvent.press(screen.getByTestId('clear-check-understand'));
-    expect(screen.getByTestId('clear-action')).toBeEnabled();
-
-    await fireEvent.press(screen.getByTestId('clear-action'));
-    expect(screen.getByText(copy.clearCodes.confirmTitle)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('confirm-yes'));
-    await advanceUntil(() => screen.queryByTestId('clear-outcome-CLEARED') !== null);
-    expect(getClears()).toHaveLength(1);
-    expect(getClears()[0]?.codes.sort()).toEqual(['P0171', 'P0301']);
-
-    await fireEvent.press(screen.getByTestId('clear-check-again'));
-    await advanceUntil(() => screen.queryByTestId('result-cleared-by-app') !== null);
-    expect(router.getPathname()).toBe('/resultado');
-    expect(screen.queryByTestId('result-clear-codes')).toBeNull();
+    expect(screen.getByTestId('clear-safety-blocked')).toHaveTextContent(
+      copy.clearCodes.safetyBlocked,
+    );
+    expect(screen.queryByTestId('clear-action')).toBeNull();
+    expect(getClears()).toHaveLength(0);
   });
 });

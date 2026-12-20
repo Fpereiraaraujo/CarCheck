@@ -45,34 +45,21 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
-  it('ADR 0011: apaga os códigos com o motor desligado e para o Ao vivo antes', async () => {
+  it('P0: bloqueia limpeza mesmo com motor desligado e sessão pronta', async () => {
     const h = build('apagar-codigos');
     await connect(h);
-    h.service.startLive();
-    await h.until((s) => s.live.status === 'RUNNING' && s.live.snapshot !== null);
+    const before = h.transport.writtenLines.length;
     h.service.clearTroubleCodes();
-    expect(h.service.getState().clear.status).toBe('RUNNING');
-    expect(h.service.getState().live.status).toBe('IDLE');
-    const s = await h.until((st) => st.clear.status === 'DONE');
-    expect(s.clear).toMatchObject({ status: 'DONE', outcome: { status: 'CLEARED' } });
-    expect(h.transport.writtenLines.filter((l) => l === '04')).toHaveLength(1);
-    // Tudo o mais continua só leitura.
-    expect(
-      h.transport.writtenLines
-        .filter((l) => l !== '04')
-        .every((l) => CommandPolicy.isAllowedLine(l)),
-    ).toBe(true);
-    h.service.resetClear();
+    await h.clock.advance(1_000);
     expect(h.service.getState().clear.status).toBe('IDLE');
+    expect(h.transport.writtenLines).toHaveLength(before);
     h.service.dispose();
   });
-
   it('ADR 0011: com o motor ligado, recusa sem enviar 04', async () => {
     const h = build('falha-combustao');
     await connect(h);
     h.service.clearTroubleCodes();
-    const s = await h.until((st) => st.clear.status === 'DONE');
-    expect(s.clear).toMatchObject({ outcome: { status: 'ENGINE_RUNNING' } });
+    expect(h.service.getState().clear.status).toBe('IDLE');
     expect(h.transport.writtenLines).not.toContain('04');
     h.service.dispose();
   });
@@ -88,15 +75,16 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
-  it('ADR 0012: descoberta de módulos acha airbag e ABS e devolve o scanner ao padrão', async () => {
+  it('P0: descoberta de módulos não transmite comandos', async () => {
     const h = build('modulos-kia');
     await connect(h);
+    const before = h.transport.writtenLines.length;
     const p = h.service.probeModules();
     await h.clock.advance(20_000);
     const out = await p;
-    expect(out).toMatchObject({ status: 'DONE', restored: true });
+    expect(out).toBeNull();
     expect(h.service.getState().connection.step).toBe('READY');
-    expect(h.transport.writtenLines.slice(-2)).toEqual(['ATCRA', 'ATSH7DF']);
+    expect(h.transport.writtenLines).toHaveLength(before);
     h.service.dispose();
   });
 

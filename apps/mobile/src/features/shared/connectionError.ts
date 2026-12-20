@@ -16,6 +16,7 @@ export function connectionErrorAction(
         void Linking.openSettings();
       };
     case 'CANCELLED':
+    case 'ADAPTER_NOT_VALIDATED':
     case 'TRANSPORT_UNAVAILABLE':
       return () => {
         service.disconnect();

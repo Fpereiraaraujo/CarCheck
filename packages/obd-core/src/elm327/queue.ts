@@ -1,5 +1,12 @@
 import { CommandPolicy, type AllowedCommand } from '../policy/commands';
-import type { Cancel, CancelToken, Clock, Transport, Unsubscribe } from '../transport/types';
+import {
+  isOfflineOrigin,
+  type Cancel,
+  type CancelToken,
+  type Clock,
+  type Transport,
+  type Unsubscribe,
+} from '../transport/types';
 import { cleanFrame, ResponseFramer } from './framer';
 
 export type QueueResult =
@@ -14,7 +21,7 @@ export interface SendOptions {
 }
 
 interface InFlight {
-  command: AllowedCommand;
+  text: string;
   finish: (result: QueueResult) => void;
 }
 
@@ -30,8 +37,8 @@ const encoder = (text: string): Uint8Array => {
 /**
  * Fila de comandos: um por vez, com timeout, cancelamento e descarte de resposta atrasada.
  *
- * - Antes de escrever, confere o texto exato contra a allowlist (ADR 0004). O modo 04
- *   (ADR 0011) só passa se o comando veio do caminho protegido da sessão.
+ * - Antes de escrever, confere a origem offline e o texto exato contra a allowlist.
+ *   O modo 04 e a descoberta proprietária estão bloqueados.
  * - Se o prazo acaba sem `>`, devolve TIMEOUT e entra em "dreno": a próxima resposta que
  *   chegar (a atrasada) é descartada, e só então o próximo comando é escrito.
  * - Se a carência do dreno acaba sem `>`, não há como saber se a resposta atrasada ainda vem:
@@ -47,7 +54,6 @@ export class CommandQueue {
   private draining: { until: number; release: (() => void) | null } | null = null;
   private tail: Promise<unknown> = Promise.resolve();
   private connected = true;
-  private readOnly = false;
   /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
   private closedReason: 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null = null;
   private readonly unsubscribe: Unsubscribe[];
@@ -73,7 +79,7 @@ export class CommandQueue {
 
   /** Irreversível nesta fila: uma sessão de compra só aceita a allowlist de leitura. */
   restrictToReadOnly(): void {
-    this.readOnly = true;
+    // P0: desde a criação, todas as filas já são somente leitura.
   }
 
   close(): void {
@@ -89,13 +95,14 @@ export class CommandQueue {
 
   private async execute(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
     if (options.signal?.cancelled) return { status: 'CANCELLED' };
-    if (!this.connected) return { status: 'DISCONNECTED' };
+    if (!this.connected || !isOfflineOrigin(this.transport.origin))
+      return { status: 'DISCONNECTED' };
     await this.waitForDrain();
     if (options.signal?.cancelled) return { status: 'CANCELLED' };
-    if (!this.connected) return { status: 'DISCONNECTED' };
+    if (!this.connected || !isOfflineOrigin(this.transport.origin))
+      return { status: 'DISCONNECTED' };
 
-    if (this.readOnly) CommandPolicy.assertAllowedLine(command.text);
-    CommandPolicy.assertSendable(command);
+    const text = CommandPolicy.assertSendable(command);
 
     return new Promise<QueueResult>((resolve) => {
       let settled = false;
@@ -110,7 +117,7 @@ export class CommandQueue {
         if (expectLate) this.startDrain();
         resolve(result);
       };
-      this.inFlight = { command, finish };
+      this.inFlight = { text, finish };
       // Ao vencer o prazo, espera mais um instante antes de declarar TIMEOUT: se o celular
       // travou por um momento, a resposta pode já estar na fila de eventos, atrás do timer.
       cancelTimer = this.clock.schedule(options.timeoutMs, () => {
@@ -121,7 +128,7 @@ export class CommandQueue {
       if (options.signal) {
         offCancel = options.signal.onCancel(() => finish({ status: 'CANCELLED' }, true));
       }
-      this.transport.write(encoder(`${command.text}\r`)).catch(() => {
+      this.transport.write(encoder(`${text}\r`)).catch(() => {
         this.closedReason ??= 'WRITE_FAILED';
         this.connected = false;
         finish({ status: 'DISCONNECTED' });
@@ -138,7 +145,7 @@ export class CommandQueue {
       }
       const current = this.inFlight;
       if (!current) continue; // resposta sem pedido: descartada
-      current.finish({ status: 'FRAME', lines: cleanFrame(raw, current.command.text) });
+      current.finish({ status: 'FRAME', lines: cleanFrame(raw, current.text) });
     }
   }
 

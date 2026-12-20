@@ -9,7 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 
+import { AppState } from 'react-native';
+
 import { nowMs } from '@/design-system/format';
+import { stopTrip } from '@/trip/tripRecorder';
 
 import {
   createObdService,
@@ -52,6 +55,16 @@ export function ObdProvider({
     [injected, isDev, scenarioId],
   );
   useEffect(() => () => service.dispose(), [service]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') return;
+      stopTrip();
+      service.cancel();
+      service.stopLive();
+      service.disconnect();
+    });
+    return () => subscription.remove();
+  }, [service]);
   // Registro das leituras ao vivo da sessão (tela de detalhe do sensor). Começa do zero a
   // cada serviço novo e a cada nova conexão; nada sai do celular.
   useEffect(() => {

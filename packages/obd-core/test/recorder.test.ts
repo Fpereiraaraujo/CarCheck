@@ -12,6 +12,18 @@ function setup(script: (line: string) => string | null = () => 'OK\r\r>', delay 
 }
 
 describe('gravação da conversa com o scanner', () => {
+  it('P0: o gravador bloqueia comandos livres, 04, fragmentos e transmissão real', async () => {
+    const { inner, rec } = setup();
+    await rec.connect('d');
+    for (const line of ['04\r', '1902FF\r', '0100\r04\r', 'AT', '\r', '']) {
+      expect(() => rec.write(enc(line))).toThrow();
+    }
+    expect(inner.written).toEqual([]);
+    Object.defineProperty(inner, 'origin', { value: 'REAL' });
+    expect(() => rec.connect('d')).toThrow();
+    expect(() => rec.write(enc('0100\r'))).toThrow();
+    expect(inner.written).toEqual([]);
+  });
   it('grava cada linha enviada com as respostas e o tempo, e guarda a origem', async () => {
     const { clock, rec } = setup((l) => (l === '0100' ? '41 00 BE 3E B8 11\r\r>' : 'OK\r\r>'));
     await rec.connect('d');
