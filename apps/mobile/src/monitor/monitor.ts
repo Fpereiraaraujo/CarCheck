@@ -1,0 +1,266 @@
+import type { DataOrigin, WatchOutcome } from '@carcheck/obd-core';
+import { useSyncExternalStore } from 'react';
+
+import type { ObdService } from '@/obd/ObdService';
+import { claimScanner, releaseScanner, scannerClaimed } from '@/obd/scannerLoops';
+
+import type { MonitorNativeModule, NativeStopReason } from './nativeMonitor';
+
+/**
+ * Monitoramento em segundo plano (ADR 0019). Só começa por um toque da pessoa, com o scanner
+ * conectado. Lê em rodadas curtas (modo 01 da allowlist) e entrega cada rodada à central de
+ * alertas, que decide o que vira notificação. Nunca inventa dado: sem scanner pronto, para.
+ *
+ * Divide o scanner com o resto do app: espera enquanto o Ao vivo, uma verificação, apagar
+ * códigos, consumo ou desempenho estão lendo; o diário de viagens espera a rodada dele.
+ */
+export const ROUND_GAP_MS = 4_000;
+export const BUSY_GAP_MS = 2_000;
+/** Sem nenhuma leitura válida por este tempo, o carro provavelmente foi desligado. */
+export const NO_DATA_STOP_MS = 90_000;
+/** De quanto em quanto tempo atualizar o texto da notificação fixa. */
+export const NOTIFICATION_UPDATE_MS = 60_000;
+
+export type MonitorEnd =
+  'USER' | 'NOTIFICATION' | 'APP_CLOSED' | 'DISCONNECTED' | 'NO_DATA' | 'START_FAILED';
+
+export type MonitorState =
+  | { status: 'OFF'; lastEnd: MonitorEnd | null }
+  | {
+      status: 'RUNNING';
+      startedAt: number;
+      lastSampleAt: number | null;
+      samples: number;
+      origin: DataOrigin;
+      /** false: build sem o serviço nativo; só lê com o app na tela. */
+      background: boolean;
+      /** Última velocidade válida acima de 3 km/h: a tela não mostra nada além do estado. */
+      moving: boolean;
+    };
+
+export type StartOutcome = 'STARTED' | 'NOT_CONNECTED' | 'ALREADY_RUNNING' | 'START_FAILED';
+
+export interface MonitorDeps {
+  now: () => number;
+  wait: (ms: number) => Promise<void>;
+  native: () => MonitorNativeModule | null;
+  /** Rodada lida: vai para a central de alertas. */
+  ingest: (outcome: WatchOutcome, origin: DataOrigin) => void;
+  /** Aviso de que o monitoramento parou sozinho (scanner caiu, carro desligou). */
+  notifyEnded: (end: MonitorEnd, origin: DataOrigin) => void;
+  carName: () => string;
+  clockText: (at: number) => string;
+  texts: {
+    title: string;
+    titleDemo: string;
+    text: (car: string) => string;
+    textAt: (car: string, time: string) => string;
+    stop: string;
+    channel: string;
+  };
+}
+
+let state: MonitorState = { status: 'OFF', lastEnd: null };
+const listeners = new Set<() => void>();
+let run: { stop: (end: MonitorEnd) => void; done: Promise<void> } | null = null;
+/** Promessa da sessão em curso, criada antes de chamar o nativo (a tarefa headless começa lá). */
+let session: Promise<void> | null = null;
+
+function set(next: MonitorState) {
+  state = next;
+  for (const l of listeners) l();
+}
+
+export function getMonitorState(): MonitorState {
+  return state;
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+export function useMonitorState(): MonitorState {
+  return useSyncExternalStore(subscribe, getMonitorState, getMonitorState);
+}
+
+const OWNER = 'monitor';
+
+function busy(service: ObdService): boolean {
+  const s = service.getState();
+  return (
+    s.live.status === 'RUNNING' ||
+    s.diagnostic.status === 'RUNNING' ||
+    s.clear.status === 'RUNNING' ||
+    scannerClaimed(OWNER)
+  );
+}
+
+function hasValidReading(o: WatchOutcome): boolean {
+  return Object.values(o.snapshot.readings).some((r) => r?.status === 'OK') || o.mil !== null;
+}
+
+const NATIVE_END: Record<NativeStopReason, MonitorEnd> = {
+  notification: 'NOTIFICATION',
+  task_removed: 'APP_CLOSED',
+  start_failed: 'START_FAILED',
+};
+
+/** Começa a monitorar. Chamar só a partir de um toque na tela (o Android exige app visível). */
+export async function startMonitoring(
+  service: ObdService,
+  deps: MonitorDeps,
+): Promise<StartOutcome> {
+  if (state.status === 'RUNNING') return 'ALREADY_RUNNING';
+  const view = service.getState();
+  if (view.connection.step !== 'READY' || view.mode === 'UNAVAILABLE' || view.purchaseInspection)
+    return 'NOT_CONNECTED';
+  const origin = view.origin;
+  const native = deps.native();
+  let background = false;
+  let finishSession: () => void = () => undefined;
+  session = new Promise<void>((resolve) => {
+    finishSession = resolve;
+  });
+  if (native) {
+    try {
+      await native.start(
+        origin === 'REAL' ? deps.texts.title : deps.texts.titleDemo,
+        deps.texts.text(origin === 'REAL' ? deps.carName() : ''),
+        deps.texts.stop,
+        deps.texts.channel,
+      );
+      background = true;
+    } catch {
+      set({ status: 'OFF', lastEnd: 'START_FAILED' });
+      finishSession();
+      session = null;
+      return 'START_FAILED';
+    }
+  }
+  const startedAt = deps.now();
+  set({
+    status: 'RUNNING',
+    startedAt,
+    lastSampleAt: null,
+    samples: 0,
+    origin,
+    background,
+    moving: false,
+  });
+
+  let running = true;
+  let end: MonitorEnd = 'USER';
+  const stop = (why: MonitorEnd) => {
+    if (!running) return;
+    running = false;
+    end = why;
+  };
+  const sub = native?.addListener('onStop', (e) => stop(NATIVE_END[e.reason] ?? 'NOTIFICATION'));
+
+  const loop = async () => {
+    let slot = 0;
+    let lastValid = startedAt;
+    let lastNotified = startedAt;
+    while (running) {
+      const s = service.getState();
+      if (s.connection.step !== 'READY') {
+        stop('DISCONNECTED');
+        break;
+      }
+      if (s.purchaseInspection) {
+        // Pré-compra (ADR 0020): o carro no scanner não é o da Garagem. Para sem aviso.
+        stop('USER');
+        break;
+      }
+      if (busy(service)) {
+        // Outra leitura está usando o scanner (ex.: Ao vivo, que já alimenta a central).
+        lastValid = Math.max(lastValid, deps.now() - NO_DATA_STOP_MS / 2);
+        await deps.wait(BUSY_GAP_MS);
+        continue;
+      }
+      claimScanner(OWNER);
+      let out: WatchOutcome | null;
+      try {
+        out = await service.readWatchRound(slot++);
+      } finally {
+        releaseScanner(OWNER);
+      }
+      if (!running) break;
+      const now = deps.now();
+      if (out?.stop === 'CONNECTION_LOST') {
+        stop('DISCONNECTED');
+        break;
+      }
+      if (out && out.stop === null) {
+        deps.ingest(out, origin);
+        if (hasValidReading(out)) {
+          lastValid = now;
+          const speed = out.snapshot.readings.VEHICLE_SPEED;
+          const cur = getMonitorState();
+          if (cur.status === 'RUNNING')
+            set({
+              ...cur,
+              lastSampleAt: now,
+              samples: cur.samples + 1,
+              moving: speed?.status === 'OK' ? speed.value > 3 : cur.moving,
+            });
+        }
+      }
+      if (now - lastValid >= NO_DATA_STOP_MS) {
+        stop('NO_DATA');
+        break;
+      }
+      if (background && now - lastNotified >= NOTIFICATION_UPDATE_MS) {
+        lastNotified = now;
+        const car = origin === 'REAL' ? deps.carName() : '';
+        void native?.update(deps.texts.textAt(car, deps.clockText(now))).catch(() => undefined);
+      }
+      await deps.wait(ROUND_GAP_MS);
+    }
+  };
+
+  const done = loop()
+    .catch(() => {
+      stop('DISCONNECTED');
+    })
+    .finally(() => {
+      sub?.remove();
+      if (end !== 'NOTIFICATION' && end !== 'APP_CLOSED' && end !== 'START_FAILED')
+        void native?.stop().catch(() => undefined);
+      set({ status: 'OFF', lastEnd: end });
+      if (end === 'DISCONNECTED' || end === 'NO_DATA' || end === 'START_FAILED')
+        deps.notifyEnded(end, origin);
+      run = null;
+      session = null;
+      finishSession();
+    });
+  run = { stop, done };
+  return 'STARTED';
+}
+
+/** Para a pedido da pessoa (botão na tela). */
+export async function stopMonitoring(): Promise<void> {
+  const r = run;
+  if (!r) return;
+  r.stop('USER');
+  await r.done;
+}
+
+/**
+ * Tarefa "headless" do React Native (registrada em index.js): enquanto ela não termina, os
+ * temporizadores do JavaScript seguem rodando com o app fora da tela.
+ */
+export function monitorHeadlessTask(): Promise<void> {
+  return session ?? Promise.resolve();
+}
+
+/** Para testes. */
+export function resetMonitorForTests(): void {
+  run?.stop('USER');
+  run = null;
+  session = null;
+  state = { status: 'OFF', lastEnd: null };
+}

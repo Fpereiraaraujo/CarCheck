@@ -87,9 +87,60 @@ export interface LiveOutcome {
   stop: 'CANCELLED' | 'CONNECTION_LOST' | 'MOVING' | 'SPEED_UNAVAILABLE' | null;
 }
 
-type ReadOne =
+export type ReadOne =
   | { kind: 'READING'; reading: Reading<number> }
   | { kind: 'STOP'; stop: 'CANCELLED' | 'CONNECTION_LOST'; at: number };
+
+/** Um pedido do Ao vivo: leitura com status (nunca zero) ou o motivo para parar. */
+export async function readLiveRequest(
+  ctx: EngineContext,
+  token: CancelToken,
+  request: LiveRequest,
+): Promise<ReadOne> {
+  const { clock, origin } = ctx;
+  const family = familyFromDescription(ctx.protocolDescription);
+  if (!ctx.supportedPids.has(PID_OF[request])) {
+    return { kind: 'READING', reading: { status: 'UNSUPPORTED', at: clock.now(), origin } };
+  }
+  const outcome = await ctx.protocol.request(CommandPolicy.ecu(request), token);
+  const at = clock.now();
+  if (outcome.kind === 'CANCELLED') return { kind: 'STOP', stop: 'CANCELLED', at };
+  if (outcome.kind === 'DISCONNECTED') return { kind: 'STOP', stop: 'CONNECTION_LOST', at };
+  if (outcome.kind === 'TIMEOUT') {
+    return { kind: 'READING', reading: { status: 'TIMEOUT', at, origin } };
+  }
+  const reply = outcome.reply;
+  if (reply.kind !== 'DATA') {
+    return {
+      kind: 'READING',
+      reading: {
+        status:
+          reply.kind === 'NO_DATA' || reply.kind === 'UNABLE_TO_CONNECT' ? 'NO_DATA' : 'INVALID',
+        at,
+        origin,
+      },
+    };
+  }
+  const spec = PID_SPECS[request];
+  const frames = parseFrames(reply.lines, { headers: ctx.profile.headersEnabled, family });
+  const decoded = frames.ok ? decodePid(frames.messages, spec) : null;
+  return {
+    kind: 'READING',
+    reading:
+      decoded?.status === 'OK'
+        ? {
+            status: 'OK',
+            value: decoded.value,
+            unit: spec.unit,
+            kind: spec.kind,
+            at,
+            origin,
+            ecu: decoded.ecu,
+            raw: decoded.raw,
+          }
+        : { status: decoded?.status === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'INVALID', at, origin },
+  };
+}
 
 /**
  * Uma rodada de leituras ao vivo: um pedido por vez, pulando o que o carro não suporta.
@@ -102,57 +153,14 @@ export async function readLiveSnapshot(
   token: CancelToken,
   plan: LiveRoundPlan = 'FULL',
 ): Promise<LiveOutcome> {
-  const { clock, origin } = ctx;
-  const family = familyFromDescription(ctx.protocolDescription);
+  const { clock } = ctx;
   const readings: LiveSnapshot['readings'] = {};
   const done = (stop: LiveOutcome['stop'], at = clock.now()): LiveOutcome => ({
     snapshot: { at, readings },
     stop,
   });
 
-  const readOne = async (request: LiveRequest): Promise<ReadOne> => {
-    if (!ctx.supportedPids.has(PID_OF[request])) {
-      return { kind: 'READING', reading: { status: 'UNSUPPORTED', at: clock.now(), origin } };
-    }
-    const outcome = await ctx.protocol.request(CommandPolicy.ecu(request), token);
-    const at = clock.now();
-    if (outcome.kind === 'CANCELLED') return { kind: 'STOP', stop: 'CANCELLED', at };
-    if (outcome.kind === 'DISCONNECTED') return { kind: 'STOP', stop: 'CONNECTION_LOST', at };
-    if (outcome.kind === 'TIMEOUT') {
-      return { kind: 'READING', reading: { status: 'TIMEOUT', at, origin } };
-    }
-    const reply = outcome.reply;
-    if (reply.kind !== 'DATA') {
-      return {
-        kind: 'READING',
-        reading: {
-          status:
-            reply.kind === 'NO_DATA' || reply.kind === 'UNABLE_TO_CONNECT' ? 'NO_DATA' : 'INVALID',
-          at,
-          origin,
-        },
-      };
-    }
-    const spec = PID_SPECS[request];
-    const frames = parseFrames(reply.lines, { headers: ctx.profile.headersEnabled, family });
-    const decoded = frames.ok ? decodePid(frames.messages, spec) : null;
-    return {
-      kind: 'READING',
-      reading:
-        decoded?.status === 'OK'
-          ? {
-              status: 'OK',
-              value: decoded.value,
-              unit: spec.unit,
-              kind: spec.kind,
-              at,
-              origin,
-              ecu: decoded.ecu,
-              raw: decoded.raw,
-            }
-          : { status: decoded?.status === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'INVALID', at, origin },
-    };
-  };
+  const readOne = (request: LiveRequest) => readLiveRequest(ctx, token, request);
 
   /** Confere a velocidade. null = pode seguir; senão, o motivo para parar. */
   const checkSpeed = async (): Promise<LiveOutcome['stop']> => {

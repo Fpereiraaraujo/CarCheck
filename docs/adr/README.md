@@ -20,7 +20,8 @@
 | [0016](0016-consumo-com-o-carro-andando.md)            | Consumo lido com o carro andando, tela sem números    | Aprovada, aguarda revisão     |
 | [0017](0017-uso-diario-viagens-e-desempenho.md)        | Diário de viagens, estilo, desempenho, GPS e widget   | Aprovada, aguarda revisão     |
 | [0018](0018-apagar-airbag-abs-cambio.md)               | Ler e apagar airbag, ABS e câmbio                     | Aprovada, aguarda revisão     |
-| [0019](0019-pre-compra-isolada-somente-leitura.md)     | Inspeção pré-compra e isolamento de candidatos        | Aprovada para MVP local       |
-| [0020](0020-referencia-fipe-e-historico-documental.md) | Referência FIPE e histórico documental                | Operação externa desabilitada |
+| [0019](0019-notificacoes-nativas-e-monitoramento.md)   | Notificações nativas, monitoramento e FCM             | Aprovada, aguarda revisão     |
+| [0020](0020-pre-compra-isolada-somente-leitura.md)     | Inspeção pré-compra e isolamento de candidatos        | Aprovada para MVP local       |
+| [0021](0021-referencia-fipe-e-historico-documental.md) | Referência FIPE e histórico documental                | Operação externa desabilitada |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

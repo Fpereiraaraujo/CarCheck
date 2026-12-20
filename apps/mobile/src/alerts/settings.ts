@@ -26,6 +26,8 @@ export interface AlertSettings {
   connection: boolean;
   /** Notificações do Android (a permissão é pedida ao ligar). */
   native: boolean;
+  /** Avisos do CarCheck pela internet (FCM, ADR 0019). */
+  remote: boolean;
   sound: boolean;
   vibration: boolean;
 }
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: AlertSettings = {
   maintenanceDaysBefore: 7,
   connection: true,
   native: false,
+  remote: true,
   sound: true,
   vibration: true,
 };

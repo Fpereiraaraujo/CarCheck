@@ -21,6 +21,7 @@ import { runDiagnostic, type EngineContext, type EngineOutcome } from '../diagno
 import { readFreezeFrame, type FreezeFrameOutcome } from '../diagnostic/freezeFrame';
 import { readMonitorTests, type MonitorTestsOutcome } from '../diagnostic/monitorTests';
 import { readSpeedSample, readTripSample, type TripSampleOutcome } from '../diagnostic/trip';
+import { readWatchRound, type WatchOutcome } from '../diagnostic/watch';
 import { readLiveSnapshot, type LiveOutcome, type LiveRoundPlan } from '../diagnostic/live';
 import type {
   AdapterProfile,
@@ -352,6 +353,31 @@ export class ObdSession {
   /** Uma rodada de leituras para o consumo, com o carro andando (ADR 0016). */
   async readTripSample(token: CancelToken): Promise<TripSampleOutcome | null> {
     return this.exclusive((ctx) => readTripSample(ctx, token));
+  }
+
+  /**
+   * Uma rodada do monitoramento em segundo plano (ADR 0019): segue com o carro andando, só
+   * leituras do modo 01 da allowlist. Null se não estiver pronto ou ocupado.
+   */
+  async readWatch(token: CancelToken, slot: number): Promise<WatchOutcome | null> {
+    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    this.busy = true;
+    try {
+      const outcome = await readWatchRound(
+        {
+          protocol: this.protocol,
+          clock: this.clock,
+          origin: this.transport.origin,
+          ...this.ready,
+        },
+        token,
+        slot,
+      );
+      if (outcome.stop === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
+      return outcome;
+    } finally {
+      this.busy = false;
+    }
   }
 
   /** Só a velocidade, para o medidor de desempenho (ADR 0017). */

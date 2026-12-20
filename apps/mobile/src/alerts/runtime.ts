@@ -1,4 +1,4 @@
-import type { DataOrigin, DiagnosticResult, LiveSnapshot } from '@carcheck/obd-core';
+import type { DataOrigin, DiagnosticResult, LiveSnapshot, MilStatus } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
 import { getAlertRules } from '@/obd/alertRules';
@@ -10,6 +10,7 @@ import { applyObservations, forgetCar, markProcessed, type EngineResult } from '
 import { diagnosticObservations } from './rules/diagnostic';
 import { liveObservations } from './rules/live';
 import { maintenanceObservations, serviceObservations } from './rules/maintenance';
+import { milObservations } from './rules/mil';
 import type { AlertSettings } from './settings';
 import type { AlertsState, Observation } from './types';
 
@@ -51,6 +52,21 @@ export function onLiveSnapshot(
     levelOf: levelOf(state),
   });
   return applyObservations(state, obs, now);
+}
+
+/** Luz de injeção lida pelo monitoramento em segundo plano (ADR 0019). */
+export function onMilStatus(
+  state: AlertsState,
+  mil: MilStatus,
+  garage: Garage,
+  settings: AlertSettings,
+  now: number,
+): EngineResult {
+  return applyObservations(
+    state,
+    milObservations(mil, alertCarId(mil.origin, garage), settings),
+    now,
+  );
 }
 
 export function onDiagnosticResult(

@@ -8,3 +8,12 @@ if (TurboModuleRegistry.get('AndroidWidget') || NativeModules.AndroidWidget) {
   const { widgetTaskHandler } = require('./src/widget/taskHandler');
   registerWidgetTaskHandler(widgetTaskHandler);
 }
+
+// Monitoramento em segundo plano (ADR 0019): o serviço nativo abre esta tarefa para os
+// temporizadores do JavaScript seguirem com o app fora da tela. Build sem o módulo: nada muda.
+const { requireOptionalNativeModule } = require('expo');
+if (requireOptionalNativeModule('CarcheckMonitor')) {
+  const { AppRegistry } = require('react-native');
+  const { monitorHeadlessTask } = require('./src/monitor/monitor');
+  AppRegistry.registerHeadlessTask('CarCheckMonitor', () => monitorHeadlessTask);
+}

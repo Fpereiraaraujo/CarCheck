@@ -149,7 +149,7 @@ export class DriveRecorder {
         await this.deps.wait(BUSY_GAP_MS);
         continue;
       }
-      // Pré-compra (ADR 0019): o carro no scanner não é o da Garagem. Nada é gravado nele.
+      // Pré-compra (ADR 0020): o carro no scanner não é o da Garagem. Nada é gravado nele.
       if (this.service.getState().purchaseInspection) {
         this.wantStart = false;
         if (this.active) this.finish('STOPPED');

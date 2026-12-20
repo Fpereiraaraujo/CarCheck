@@ -7,7 +7,15 @@ import type { DataOrigin, Unit } from '@carcheck/obd-core';
 export type AlertSeverity = 'info' | 'success' | 'warning' | 'critical';
 
 export type AlertCategory =
-  'fuel' | 'temperature' | 'electrical' | 'sensor' | 'maintenance' | 'diagnostic' | 'connection';
+  | 'fuel'
+  | 'temperature'
+  | 'electrical'
+  | 'sensor'
+  | 'maintenance'
+  | 'diagnostic'
+  | 'connection'
+  /** Avisos do CarCheck vindos do servidor (FCM, ADR 0019). */
+  | 'service';
 
 export const ALERT_CATEGORIES: readonly AlertCategory[] = [
   'diagnostic',
@@ -17,6 +25,7 @@ export const ALERT_CATEGORIES: readonly AlertCategory[] = [
   'sensor',
   'maintenance',
   'connection',
+  'service',
 ];
 
 /**
@@ -26,7 +35,7 @@ export const ALERT_CATEGORIES: readonly AlertCategory[] = [
 export type AlertStatus = 'active' | 'resolved' | 'unconfirmed';
 
 /** De onde veio o dado: central do carro, scanner (ATRV), informado pelo usuário, calculado. */
-export type AlertSource = 'ecu' | 'scanner' | 'manual' | 'calculated' | 'scheduled';
+export type AlertSource = 'ecu' | 'scanner' | 'manual' | 'calculated' | 'scheduled' | 'remote';
 
 export type RuleId =
   | 'fuel.low'
@@ -34,6 +43,9 @@ export type RuleId =
   | 'electrical.charging'
   | 'sensor.limit'
   | 'dtc.new'
+  | 'dtc.mil'
+  | 'monitor.stopped'
+  | 'remote.message'
   | 'diagnostic.done'
   | 'maintenance.due'
   | 'maintenance.done'

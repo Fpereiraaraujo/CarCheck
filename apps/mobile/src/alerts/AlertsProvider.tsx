@@ -1,56 +1,43 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AppState, Vibration } from 'react-native';
+import { AppState } from 'react-native';
 
 import { nowMs } from '@/design-system/format';
 import { getMaintenance, useMaintenance } from '@/maintenance/maintenance';
 import { useObd } from '@/obd/ObdProvider';
-import { getGarage, useGarage, vehicleName } from '@/vehicle/vehicle';
+import { appPushDeps, syncPush } from '@/notifications/push';
+import { getGarage, useGarage } from '@/vehicle/vehicle';
 
-import { enqueueBanners } from './bannerQueue';
-import type { EngineResult } from './engine';
-import { loadNotifications, routeFromNotification, showNativeAlert } from './nativeNotifications';
+import { applyAlerts as apply, ingestRemote, parseRemoteMessage } from './delivery';
 import {
-  DEMO_CAR,
-  onConnectionChange,
-  onDiagnosticResult,
-  onLiveSnapshot,
-  onMaintenance,
-} from './runtime';
+  dismissSettledAlerts,
+  ensureChannels,
+  loadNotifications,
+  routeFromNotification,
+} from './nativeNotifications';
+import { onConnectionChange, onDiagnosticResult, onLiveSnapshot, onMaintenance } from './runtime';
 import { getAlertSettings, useAlertSettings } from './settings';
-import { commitAlertsState, flushAlerts, getAlertsState } from './store';
-import type { Alert } from './types';
+import { flushAlerts, getAlertsState, useAlertsState } from './store';
 
 const MAINTENANCE_RECHECK_MS = 60 * 60_000;
+const DISMISS_DELAY_MS = 1_500;
 
-/** Entrega os alertas novos: na tela se o app estiver aberto; no Android se estiver em segundo plano. */
-function deliver(fresh: readonly Alert[]): void {
-  if (!fresh.length) return;
-  const settings = getAlertSettings();
-  if (AppState.currentState === 'active') {
-    enqueueBanners(fresh);
-    if (
-      settings.vibration &&
-      fresh.some((a) => a.severity === 'warning' || a.severity === 'critical')
-    )
-      Vibration.vibrate(400);
-    return;
-  }
-  if (!settings.native) return;
-  const cars = getGarage().cars;
-  for (const a of fresh) {
-    const car = cars.find((c) => c.id === a.carId);
-    void showNativeAlert(
-      a,
-      a.carId === DEMO_CAR ? '' : car ? vehicleName(car) : '',
-      settings.sound,
-    );
-  }
-}
+type PushLike = {
+  request: {
+    identifier: string;
+    content: { title?: string | null; body?: string | null; data?: unknown };
+  };
+};
 
-function apply(result: EngineResult, urgent = false): void {
-  commitAlertsState(result.state, urgent || result.fresh.length > 0);
-  deliver(result.fresh);
+/** Push do CarCheck recebido (aberto, tocado ou ainda na barra) entra no histórico da central. */
+function importRemote(n: PushLike): void {
+  const msg = parseRemoteMessage(
+    n.request.content.title,
+    n.request.content.body,
+    n.request.content.data,
+    routeFromNotification,
+  );
+  if (msg) ingestRemote(msg);
 }
 
 /**
@@ -134,29 +121,91 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Toque numa notificação do CarCheck abre a tela dela (também com o app fechado).
+  // Notificações: canais, exibição com o app aberto, toque abre a tela, pushes vão ao histórico.
   const handled = useRef<string | null>(null);
   useEffect(() => {
     const N = loadNotifications();
     if (!N) return;
-    const open = (response: {
-      notification: { request: { identifier: string; content: { data?: unknown } } };
-    }) => {
+    const open = (response: { notification: PushLike }) => {
       const id = response.notification.request.identifier;
       if (handled.current === id) return;
       handled.current = id;
+      importRemote(response.notification);
       const url = routeFromNotification(response.notification.request.content.data);
       if (url) router.push(url as never);
     };
+    const importShown = () => {
+      void Promise.resolve(N.getPresentedNotificationsAsync())
+        .then((list) => (Array.isArray(list) ? list.forEach(importRemote) : undefined))
+        .catch(() => undefined);
+    };
     try {
+      void Promise.resolve(N.getPermissionsAsync())
+        .then((p) => (p?.granted ? ensureChannels(getAlertSettings().sound) : false))
+        .catch(() => undefined);
+      // Com o app na tela, o Android só mostra se o app pedir. Alertas locais com o app aberto
+      // viram aviso dentro do app (não chegam aqui); lembretes e pushes aparecem na barra.
+      N.setNotificationHandler({
+        handleNotification: () =>
+          Promise.resolve({
+            shouldShowBanner: true,
+            shouldShowList: true,
+            shouldPlaySound: getAlertSettings().sound,
+            shouldSetBadge: false,
+          }),
+      });
+      importShown();
       const last = N.getLastNotificationResponse();
       if (last) open(last);
-      const sub = N.addNotificationResponseReceivedListener(open);
-      return () => sub.remove();
+      const subs = [
+        N.addNotificationResponseReceivedListener(open),
+        N.addNotificationReceivedListener((n) => importRemote(n)),
+      ];
+      const app = AppState.addEventListener('change', (s) => {
+        if (s === 'active') importShown();
+      });
+      return () => {
+        subs.forEach((x) => {
+          if (typeof x?.remove === 'function') x.remove();
+        });
+        app.remove();
+      };
     } catch {
       return;
     }
   }, [router]);
+
+  // Push (FCM): registra, renova e apaga o token no servidor conforme a preferência.
+  const remote = settings.remote;
+  useEffect(() => {
+    const N = loadNotifications();
+    const sync = (token?: string) =>
+      void syncPush(remote, appPushDeps, token).catch(() => undefined);
+    sync();
+    const app = AppState.addEventListener('change', (st) => {
+      if (st === 'active') sync();
+    });
+    let tokenSub: { remove(): void } | null = null;
+    try {
+      tokenSub =
+        N?.addPushTokenListener((t) => {
+          if (typeof t.data === 'string') sync(t.data);
+        }) ?? null;
+    } catch {
+      tokenSub = null;
+    }
+    return () => {
+      app.remove();
+      if (typeof tokenSub?.remove === 'function') tokenSub.remove();
+    };
+  }, [remote]);
+
+  // Barra e central contam a mesma história: lido, arquivado ou encerrado sai da barra.
+  const alertsState = useAlertsState();
+  useEffect(() => {
+    const t = setTimeout(() => void dismissSettledAlerts(alertsState.alerts), DISMISS_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [alertsState]);
 
   return children;
 }

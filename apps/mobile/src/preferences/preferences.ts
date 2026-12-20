@@ -40,7 +40,9 @@ export type PreferenceKey =
   | 'drives.settings'
   | 'performance.runs'
   | 'widget.snapshot'
-  | 'ai.history';
+  | 'ai.history'
+  | 'push.installation'
+  | 'push.registration';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();

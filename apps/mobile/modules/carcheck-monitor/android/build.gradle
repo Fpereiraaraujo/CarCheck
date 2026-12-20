@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'br.carcheck'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.carcheckmonitor"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // NotificationCompat e ServiceCompat. O app já traz uma versão mais nova pelo React Native;
+  // o Gradle usa a maior.
+  implementation 'androidx.core:core:1.13.1'
+}

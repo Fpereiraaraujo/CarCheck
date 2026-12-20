@@ -45,3 +45,10 @@ npm-debug.*
 Thumbs.db
 .idea/
 .vscode/
+
+# Backend local (ADR 0019): chave do Firebase Admin, dados e saída do Gradle
+*firebase-adminsdk*.json
+service-account*.json
+/apps/backend/data/
+/apps/backend/build/
+/apps/backend/.gradle/

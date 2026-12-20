@@ -288,6 +288,78 @@ export const copy = {
   },
 
   /** Central de alertas (19/12/2026). */
+  notifications: {
+    channels: {
+      'alertas-falhas': 'Falhas e luz de injeção',
+      'alertas-combustivel': 'Combustível',
+      'alertas-temperatura': 'Temperatura do motor',
+      'alertas-eletrica': 'Sistema elétrico',
+      'alertas-limites': 'Seus limites de sensor',
+      'alertas-conexao': 'Conexão com o scanner',
+      manutencao: 'Lembretes de manutenção',
+      avisos: 'Avisos do CarCheck',
+      monitoramento: 'Monitoramento em andamento',
+    },
+    channelDescriptions: {
+      'alertas-falhas': 'Novos códigos de falha e luz de injeção acesa.',
+      'alertas-combustivel': 'Nível de combustível baixo, lido da central do carro.',
+      'alertas-temperatura': 'Temperatura do líquido de arrefecimento alta.',
+      'alertas-eletrica': 'Tensão baixa com o motor ligado.',
+      'alertas-limites': 'Limites que você definiu nos sensores.',
+      'alertas-conexao': 'Scanner desconectado e monitoramento encerrado.',
+      manutencao: 'Lembretes programados de manutenção.',
+      avisos: 'Avisos enviados pelo CarCheck pela internet.',
+      monitoramento: 'Notificação fixa enquanto o CarCheck lê o carro em segundo plano.',
+    },
+    permission: {
+      denied:
+        'As notificações do CarCheck estão bloqueadas no Android. Os alertas continuam na central do app.',
+      openSettings: 'Abrir configurações',
+    },
+  },
+  monitor: {
+    title: 'Monitoramento em segundo plano',
+    intro:
+      'Com o scanner conectado, o CarCheck continua lendo temperatura, tensão, combustível e a luz de injeção com o app minimizado ou a tela bloqueada, e avisa por notificação.',
+    start: 'Monitorar em segundo plano',
+    stop: 'Parar monitoramento',
+    running: 'Monitorando',
+    runningSince: (time: string) => `Desde ${time}`,
+    lastRead: (time: string) => `Última leitura às ${time}`,
+    waitingFirst: 'Aguardando a primeira leitura…',
+    movingHint: 'Carro em movimento: nada para olhar aqui. Os alertas chegam por notificação.',
+    demo: 'Demonstração: dados simulados, nenhum carro real está sendo lido.',
+    needScanner: 'Conecte o scanner para monitorar. Sem scanner, nada é lido.',
+    connect: 'Conectar o scanner',
+    foregroundOnly:
+      'Este build não tem o serviço de segundo plano: o monitoramento só funciona com o app aberto.',
+    startFailed:
+      'O Android não deixou começar o monitoramento em segundo plano. Abra o app e tente de novo com ele na tela.',
+    permissionDenied:
+      'Sem permissão de notificação: o monitoramento roda, mas os alertas só aparecem dentro do app.',
+    battery:
+      'Alguns celulares (Samsung, Xiaomi e outros) fecham apps em segundo plano para economizar bateria. Se o monitoramento parar sozinho, deixe o CarCheck "Sem restrições" em Bateria.',
+    batterySettings: 'Abrir configurações de bateria',
+    readsWhat:
+      'Lê só da lista permitida (modo 01): velocidade, rotação, temperatura, tensão, combustível e luz de injeção. Nada é enviado à internet e nada é escrito no carro.',
+    ended: {
+      USER: 'Você parou o monitoramento.',
+      NOTIFICATION: 'Parado pela notificação.',
+      APP_CLOSED: 'O app foi fechado, então o monitoramento parou.',
+      DISCONNECTED: 'O scanner desconectou. O monitoramento parou e nada foi simulado.',
+      NO_DATA: 'O carro parou de responder (provavelmente foi desligado). Monitoramento encerrado.',
+      START_FAILED: 'O Android não deixou começar o monitoramento em segundo plano.',
+    },
+    notification: {
+      title: 'CarCheck monitorando seu carro',
+      titleDemo: 'CarCheck: demonstração em andamento',
+      text: (car: string) => (car ? `${car} · alertas ligados` : 'Alertas ligados'),
+      textAt: (car: string, time: string) =>
+        car ? `${car} · última leitura às ${time}` : `Última leitura às ${time}`,
+      stop: 'Parar',
+    },
+    homeChip: 'Monitorando em segundo plano',
+  },
   alerts: {
     title: 'Notificações',
     bellLabel: (n: number) =>
@@ -319,6 +391,7 @@ export const copy = {
       sensor: 'Seus limites',
       maintenance: 'Manutenção',
       connection: 'Conexão',
+      service: 'Avisos do CarCheck',
     },
     severity: {
       info: 'Informativo',
@@ -337,6 +410,7 @@ export const copy = {
       manual: 'Informado por você',
       calculated: 'Calculado pelo app',
       scheduled: 'Lembrete programado',
+      remote: 'Enviado pelo CarCheck',
     },
     simulated: 'Dados simulados',
     demoCar: 'Demonstração',
@@ -425,6 +499,15 @@ export const copy = {
       unknownMeaning: 'Código sem explicação no catálogo do app',
       note: 'O código não confirma sozinho qual componente está defeituoso. A central de alertas nunca apaga códigos.',
       gone: 'Não apareceu na última leitura válida. Isso não confirma que o problema foi reparado.',
+      mil: {
+        title: 'Luz de injeção acesa',
+        body: (n: number) =>
+          n > 0
+            ? `A central do motor acendeu a luz de injeção e informa ${n} ${n === 1 ? 'código' : 'códigos'}. Com o carro parado, faça uma verificação.`
+            : 'A central do motor acendeu a luz de injeção. Com o carro parado, faça uma verificação.',
+        note: 'Lida pelo monitoramento em segundo plano. A luz sozinha não diz qual é o problema: a verificação lê os códigos.',
+        gone: 'A luz apagou na última leitura válida. Isso não confirma que o problema foi reparado.',
+      },
     },
     diagnosticDone: {
       title: 'Verificação concluída',
@@ -458,6 +541,9 @@ export const copy = {
         body: 'A leitura parou. Alertas abertos continuam valendo até uma nova leitura válida.',
       },
     },
+    monitorStopped: {
+      title: 'Monitoramento encerrado',
+    },
     native: {
       channel: 'Alertas do carro',
       body: (car: string, body: string) => (car ? `${car}: ${body}` : body),
@@ -465,7 +551,7 @@ export const copy = {
     settingsScreen: {
       title: 'Configurar alertas',
       intro:
-        'Escolha o que o CarCheck acompanha. Leituras do carro só acontecem com o app aberto e o scanner conectado; com o app fechado chegam só os lembretes de manutenção.',
+        'Escolha o que o CarCheck acompanha. Leituras do carro só acontecem com o scanner conectado: com o app aberto ou no monitoramento em segundo plano. Com o scanner desligado chegam só os lembretes de manutenção e os avisos do CarCheck.',
       sections: {
         car: 'Leituras do carro',
         maintenance: 'Manutenção',
@@ -492,6 +578,17 @@ export const copy = {
       nativeDenied:
         'O Android não deu permissão. Libere as notificações do CarCheck nas configurações do celular.',
       nativeUnavailable: 'Este build do app não tem notificações. Instale a versão mais nova.',
+      remote: 'Avisos do CarCheck (pela internet)',
+      remoteHint:
+        'Novidades e avisos importantes do app. Nada da leitura do seu carro é enviado: o servidor só guarda o endereço de notificação deste celular.',
+      remoteUnavailable: 'Este build não tem o Firebase configurado.',
+      remoteNoServer: 'Servidor do CarCheck não configurado neste build.',
+      remoteError: 'Não foi possível falar com o servidor agora. O app tenta de novo depois.',
+      androidChannels: 'Som e tela de bloqueio por tipo',
+      androidChannelsHint:
+        'Abre as configurações do Android, onde cada tipo de alerta tem seu canal.',
+      monitor: 'Monitoramento em segundo plano',
+      monitorHint: 'Continua lendo o carro com o app minimizado ou a tela bloqueada.',
       sound: 'Som',
       vibration: 'Vibração',
       soundHint: 'O volume e o modo silencioso do celular continuam valendo.',

@@ -16,7 +16,7 @@ Autor: Codex. Base `c891644`, branch `codex/carcheck-ai`. Escopo autorizado pelo
 
 | Área             | Arquivos principais                                                                                                                                                                              |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Projeto          | [Plano](M6-pre-compra-plano.md), [ADR 0019](../adr/0019-pre-compra-isolada-somente-leitura.md), [ADR 0020](../adr/0020-referencia-fipe-e-historico-documental.md)                                |
+| Projeto          | [Plano](M6-pre-compra-plano.md), [ADR 0020](../adr/0020-pre-compra-isolada-somente-leitura.md), [ADR 0021](../adr/0021-referencia-fipe-e-historico-documental.md)                                |
 | Candidatos e UI  | `apps/mobile/src/features/purchase/purchaseDraft.ts`, `PurchaseScreen.tsx`, `PurchaseCatalogPicker.tsx`, `PurchaseFipeCard.tsx`, preferências e atalhos existentes                               |
 | Segurança        | `packages/obd-core/src/session/ObdSession.ts`, `elm327/queue.ts`, `model/types.ts`, `apps/mobile/src/obd/SessionObdService.ts`, telas de conexão, diagnóstico, limpeza, Ao vivo, testes e viagem |
 | Evidências e PDF | `purchaseReport.ts`, `purchaseDocument.ts`, `HistoryProvider.tsx`, `checkCars.ts`, `history/compare.ts`                                                                                          |

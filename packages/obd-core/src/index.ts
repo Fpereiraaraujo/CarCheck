@@ -39,6 +39,13 @@ export {
   type TripSample,
   type TripSampleOutcome,
 } from './diagnostic/trip';
+export {
+  readWatchRound,
+  WATCH_ROTATION,
+  type MilStatus,
+  type WatchOutcome,
+  type WatchSlot,
+} from './diagnostic/watch';
 export { MONITOR_TEST_MIDS, type MonitorTestsOutcome } from './diagnostic/monitorTests';
 export {
   decodeMonitorTests,
