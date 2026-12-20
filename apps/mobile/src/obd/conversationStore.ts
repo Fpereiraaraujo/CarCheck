@@ -1,4 +1,4 @@
-import type { Trace } from '@carcheck/obd-core';
+import { MAX_TRACE_STEPS, MAX_RX_CHARS_PER_STEP, type Trace } from '@carcheck/obd-core';
 
 import { preferences } from '@/preferences/preferences';
 
@@ -10,19 +10,40 @@ export interface ConversationStore {
 
 /** Lê sem confiar: só aceita o formato de trace com passos válidos. */
 export function parseStoredTrace(json: string | null): Trace | null {
-  if (!json) return null;
+  if (!json || json.length > MAX_TRACE_STEPS * (MAX_RX_CHARS_PER_STEP * 3 + 512)) return null;
   try {
     const raw = JSON.parse(json) as Partial<Trace>;
     if (raw.format !== 'carcheck-trace' || raw.version !== 1 || !Array.isArray(raw.steps))
       return null;
-    if (!raw.device || typeof raw.device.name !== 'string') return null;
+    if (!raw.device || typeof raw.device.name !== 'string' || raw.steps.length > MAX_TRACE_STEPS)
+      return null;
     const ok = raw.steps.every(
-      (s) =>
-        typeof s?.tx === 'string' &&
-        Array.isArray(s.rx) &&
-        s.rx.every((r) => typeof r?.afterMs === 'number' && typeof r.data === 'string'),
+      (step) =>
+        typeof step?.tx === 'string' &&
+        step.tx.length <= 16 &&
+        Array.isArray(step.rx) &&
+        step.rx.length <= MAX_RX_CHARS_PER_STEP &&
+        step.rx.every(
+          (r) => Number.isFinite(r?.afterMs) && r.afterMs >= 0 && typeof r.data === 'string',
+        ) &&
+        step.rx.reduce((sum, r) => sum + r.data.length, 0) <= MAX_RX_CHARS_PER_STEP,
     );
-    return ok ? (raw as Trace) : null;
+    if (!ok || (raw.origin !== undefined && !['SIMULATED', 'REPLAY', 'REAL'].includes(raw.origin)))
+      return null;
+    return {
+      format: 'carcheck-trace',
+      version: 1,
+      device: { id: 'scanner', name: 'scanner' },
+      note:
+        typeof raw.note === 'string' && /^Gravação do CarCheck \d{4}-\d{2}-\d{2}$/.test(raw.note)
+          ? raw.note
+          : 'Gravação técnica',
+      ...(raw.origin === undefined ? {} : { origin: raw.origin }),
+      steps: raw.steps.map((step) => ({
+        tx: step.tx,
+        rx: step.rx.map((r) => ({ afterMs: r.afterMs, data: r.data })),
+      })),
+    };
   } catch {
     return null;
   }
@@ -31,7 +52,8 @@ export function parseStoredTrace(json: string | null): Trace | null {
 export const preferencesConversationStore: ConversationStore = {
   save(trace) {
     try {
-      preferences().set('conversation.last', JSON.stringify(trace));
+      const safe = parseStoredTrace(JSON.stringify(trace));
+      if (safe) preferences().set('conversation.last', JSON.stringify(safe));
     } catch {
       // Gravação é ajuda para análise: falha ao salvar não pode atrapalhar a leitura.
     }

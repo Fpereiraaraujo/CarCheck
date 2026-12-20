@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CancelToken, CommandQueue, Elm327Protocol } from '../src';
+import { CancelToken, CommandPolicy, CommandQueue, Elm327Protocol } from '../src';
 import { flush, ScriptedTransport, TestClock } from './support';
 
 function setup(script: Record<string, string | null>) {
@@ -38,6 +38,37 @@ const GOOD = {
 };
 
 describe('Elm327Protocol', () => {
+  it('P1: falhas consecutivas iniciam espera limitada e depois bloqueiam a sessão', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => 'CAN ERROR\r>');
+    const queue = new CommandQueue(transport, clock);
+    const p = new Elm327Protocol(queue);
+    const token = new CancelToken();
+    const request = CommandPolicy.ecu('ENGINE_RPM');
+    expect(await run(clock, p.request(request, token))).toMatchObject({
+      kind: 'REPLY',
+      reply: { kind: 'BUS_ERROR' },
+    });
+    const second = p.request(request, token);
+    await clock.advance(20);
+    expect(transport.written).toEqual(['010C']);
+    await run(clock, second);
+    expect(await run(clock, p.request(request, token))).toEqual({ kind: 'DISCONNECTED' });
+    expect(queue.lostReason).toBe('COMMUNICATION_FAULT');
+    expect(await p.request(request, token)).toEqual({ kind: 'DISCONNECTED' });
+    expect(transport.written).toEqual(['010C', '010C', '010C']);
+  });
+  it('P1: confirma serviço e PID antes de entregar resposta de outra consulta', async () => {
+    const { clock, p } = setup({ '010C': '41 05 20\r>' });
+    p.setResponseContext(false, 'CAN11');
+    expect(await run(clock, p.request(CommandPolicy.ecu('ENGINE_RPM'), new CancelToken()))).toEqual(
+      {
+        kind: 'REPLY',
+        reply: { kind: 'TEXT', lines: [] },
+      },
+    );
+  });
+
   it('inicialização completa monta o perfil', async () => {
     const { clock, t, p } = setup(GOOD);
     const r = await run(clock, p.initialize(new CancelToken()));

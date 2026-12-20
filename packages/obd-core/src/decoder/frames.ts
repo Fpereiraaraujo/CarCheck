@@ -71,20 +71,29 @@ function parseWithHeaders(lines: string[], family: ProtocolFamily | null): Frame
     const ecu = line.slice(0, idLength);
     const bytes = parseHexBytes(line.slice(idLength));
     if (!/^[0-9A-F]+$/.test(ecu) || bytes === null) return { ok: false, reason: `hex: ${line}` };
+    if (bytes.length < 2 || bytes.length > 8)
+      return { ok: false, reason: 'tamanho de quadro CAN inválido' };
     const pci = bytes[0] ?? 0;
     const type = pci >> 4;
     if (type === 0) {
       const length = pci & 0x0f;
-      if (length === 0 || bytes.length < 1 + length) return { ok: false, reason: `SF: ${line}` };
+      if (length === 0 || length > 7 || bytes.length < 1 + length || assemblies.has(ecu))
+        return { ok: false, reason: `SF: ${line}` };
       singles.push({ ecu, data: bytes.slice(1, 1 + length) });
       if (!order.includes(ecu)) order.push(ecu);
     } else if (type === 1) {
       const expected = ((pci & 0x0f) << 8) | (bytes[1] ?? 0);
+      if (expected <= 7 || bytes.length < 3 || assemblies.has(ecu))
+        return { ok: false, reason: 'início multi-quadro inválido' };
       assemblies.set(ecu, { expected, data: bytes.slice(2), nextSeq: 1 });
       if (!order.includes(ecu)) order.push(ecu);
     } else if (type === 2) {
       const assembly = assemblies.get(ecu);
-      if (!assembly || (pci & 0x0f) !== assembly.nextSeq % 16) {
+      if (
+        !assembly ||
+        assembly.data.length >= assembly.expected ||
+        (pci & 0x0f) !== assembly.nextSeq % 16
+      ) {
         return { ok: false, reason: `CF fora de ordem: ${line}` };
       }
       assembly.data.push(...bytes.slice(1));
@@ -130,7 +139,10 @@ function parseWithoutHeaders(lines: string[], family: ProtocolFamily | null): Fr
   if (/^[0-9A-F]{3}$/.test(first) && lines.slice(1).every((l) => /^[0-9A-F]:/.test(l))) {
     const expected = Number.parseInt(first, 16);
     const data: number[] = [];
-    for (const line of lines.slice(1)) {
+    if (expected === 0) return { ok: false, reason: 'multi-quadro vazio' };
+    for (const [index, line] of lines.slice(1).entries()) {
+      if (Number.parseInt(line[0] ?? '', 16) !== index % 16 || data.length >= expected)
+        return { ok: false, reason: 'sequência multi-quadro inválida' };
       const bytes = parseHexBytes(line.slice(2));
       if (bytes === null) return { ok: false, reason: `hex: ${line}` };
       data.push(...bytes);

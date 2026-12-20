@@ -2,6 +2,7 @@ import { familyFromDescription, parseFrames, type EcuMessage } from '../decoder/
 import { NEGATIVE_RESPONSE } from '../decoder/obd';
 import type { AllowedCommand } from '../policy/commands';
 import type { CancelToken } from '../transport/types';
+import type { QueuePriority } from '../elm327/queue';
 import type { EngineContext } from './engine';
 
 export type SimpleRead =
@@ -17,8 +18,9 @@ export async function readOnce(
   command: AllowedCommand,
   token: CancelToken,
   service: number,
+  priority: QueuePriority = 'INTERACTIVE',
 ): Promise<SimpleRead> {
-  const outcome = await ctx.protocol.request(command, token);
+  const outcome = await ctx.protocol.request(command, token, undefined, priority);
   if (outcome.kind === 'CANCELLED') return { kind: 'CANCELLED' };
   if (outcome.kind === 'DISCONNECTED') return { kind: 'CONNECTION_LOST' };
   if (outcome.kind !== 'REPLY' || outcome.reply.kind !== 'DATA') return { kind: 'NONE' };

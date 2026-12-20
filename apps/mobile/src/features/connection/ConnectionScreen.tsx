@@ -138,13 +138,19 @@ export function ConnectionScreen() {
         <View style={styles.illustration}>
           <IconBadge name="bluetooth" size={96} />
         </View>
-        <AppText>{copy.connection.instructionsIntro}</AppText>
-        {copy.connection.instructions.map((line, index) => (
-          <View key={line} style={styles.instruction}>
-            <AppText variant="bodyStrong" color={colors.accent}>{`${index + 1}.`}</AppText>
-            <AppText style={styles.flex}>{line}</AppText>
-          </View>
-        ))}
+        <AppText>
+          {state.origin === 'REAL'
+            ? copy.safety.physicalBlocked
+            : copy.connection.instructionsIntro}
+        </AppText>
+        {state.origin !== 'REAL'
+          ? copy.connection.instructions.map((line, index) => (
+              <View key={line} style={styles.instruction}>
+                <AppText variant="bodyStrong" color={colors.accent}>{`${index + 1}.`}</AppText>
+                <AppText style={styles.flex}>{line}</AppText>
+              </View>
+            ))
+          : null}
       </Card>
     );
     footer = (
@@ -159,7 +165,9 @@ export function ConnectionScreen() {
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.connection.permissionTitle}
         </AppText>
-        <AppText color={colors.textSecondary}>{copy.connection.permissionBody}</AppText>
+        <AppText color={colors.textSecondary}>
+          {state.origin === 'REAL' ? copy.safety.physicalBlocked : copy.connection.permissionBody}
+        </AppText>
       </Card>
     );
     footer = (

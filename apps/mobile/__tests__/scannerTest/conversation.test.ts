@@ -86,7 +86,16 @@ describe('gravação da conversa no serviço', () => {
       note: '',
       steps: [{ tx: 'ATZ', rx: [{ afterMs: 1, data: '>' }] }],
     };
-    expect(parseStoredTrace(JSON.stringify(ok))).toEqual(ok);
+    expect(parseStoredTrace(JSON.stringify(ok))).toEqual({
+      ...ok,
+      device: { id: 'scanner', name: 'scanner' },
+      note: 'Gravação técnica',
+    });
+    expect(
+      parseStoredTrace(
+        JSON.stringify({ ...ok, steps: [{ tx: 'ATZ', rx: [{ afterMs: -1, data: '>' }] }] }),
+      ),
+    ).toBeNull();
     expect(parseStoredTrace(JSON.stringify({ ...ok, steps: [{ tx: 1, rx: [] }] }))).toBeNull();
   });
 

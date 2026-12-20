@@ -23,4 +23,6 @@
 
 | [0019](0019-safety-engine-contencao-p0.md) | Contenção P0 da comunicação automotiva | Aprovada para implementação |
 
+| [0020](0020-safety-engine-p1.md) | Evolução P1 do Safety Engine | Aprovada para implementação |
+
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

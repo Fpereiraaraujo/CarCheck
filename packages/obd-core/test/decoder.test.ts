@@ -288,6 +288,18 @@ describe('parseFrames', () => {
     ]);
   });
 
+  it('P1: rejeita início repetido, continuação após conclusão e sequência sem cabeçalho incorreta', () => {
+    const options = { headers: true, family: 'CAN11' as const };
+    const start = '7E8 10 08 43 03 03 00 01 71';
+    const tail = '7E8 21 04 20 00 00 00 00 00';
+    expect(parseFrames([start, start, tail], options).ok).toBe(false);
+    expect(parseFrames([start, tail, '7E8 22 00 00 00 00 00 00 00'], options).ok).toBe(false);
+    expect(
+      parseFrames(['008', '1: 43 03 03 00 01 71', '0: 04 20'], { headers: false, family: 'CAN11' })
+        .ok,
+    ).toBe(false);
+  });
+
   it('CAN 29 bits', () => {
     expect(msgs(['18DAF110 03 41 05 84 00 00 00 00'], true, 'CAN29')).toEqual([
       { ecu: '18DAF110', data: [0x41, 0x05, 0x84] },

@@ -63,28 +63,36 @@ export class MockTransport implements Transport {
 
   scan(): Promise<DeviceCandidate[]> {
     return new Promise((resolve, reject) => {
-      this.later(this.latency * 3, () => {
-        const scan = this.scenario.scan;
-        if (scan?.error) reject(new TransportError(scan.error));
-        else resolve(scan?.devices ?? DEFAULT_DEVICES);
-      });
+      this.later(
+        this.latency * 3,
+        () => {
+          const scan = this.scenario.scan;
+          if (scan?.error) reject(new TransportError(scan.error));
+          else resolve(scan?.devices ?? DEFAULT_DEVICES);
+        },
+        () => reject(new TransportError('CANCELLED')),
+      );
     });
   }
 
   connect(deviceId: string): Promise<void> {
     this.setState('CONNECTING');
     return new Promise((resolve, reject) => {
-      this.later(this.latency * 2, () => {
-        if (deviceId !== 'sim-obdii') {
-          this.setState('DISCONNECTED');
-          reject(new TransportError('ADAPTER_INCOMPATIBLE'));
-          return;
-        }
-        this.connectedAt = this.clock.now();
-        this.busyUntil = this.clock.now();
-        this.setState('CONNECTED');
-        resolve();
-      });
+      this.later(
+        this.latency * 2,
+        () => {
+          if (deviceId !== 'sim-obdii') {
+            this.setState('DISCONNECTED');
+            reject(new TransportError('ADAPTER_INCOMPATIBLE'));
+            return;
+          }
+          this.connectedAt = this.clock.now();
+          this.busyUntil = this.clock.now();
+          this.setState('CONNECTED');
+          resolve();
+        },
+        () => reject(new TransportError('CANCELLED')),
+      );
     });
   }
 
@@ -155,14 +163,17 @@ export class MockTransport implements Transport {
     this.later(time - this.clock.now(), fn);
   }
 
-  private later(ms: number, fn: () => void): void {
-    const cancel = this.clock.schedule(ms, () => {
+  private later(ms: number, fn: () => void, onCancel?: () => void): void {
+    const timer = this.clock.schedule(ms, () => {
       this.pending.delete(cancel);
       fn();
     });
+    const cancel = () => {
+      timer();
+      onCancel?.();
+    };
     this.pending.add(cancel);
   }
-
   private setState(state: TransportState): void {
     if (this.state === state) return;
     this.state = state;

@@ -157,6 +157,10 @@ describe('detalhes dos cenários', () => {
     const run = await runScenario(findScenario('cancelamento'));
     expect(run.result?.assessment.execution).toBe('CANCELLED');
     expect(run.writesAfterCancel).toBe(0);
+    // O único timer restante é o encerramento da sessão ociosa, não polling.
+    const writes = run.transport.writtenLines.length;
+    await run.clock.advance(60_000);
+    expect(run.transport.writtenLines).toHaveLength(writes);
     expect(run.clock.pendingTasks).toBe(0);
   });
 

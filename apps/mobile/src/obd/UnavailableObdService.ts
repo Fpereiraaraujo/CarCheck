@@ -1,3 +1,4 @@
+import { safetySessionStatus } from '@carcheck/obd-core';
 import type { ConnectionErrorCode } from '@carcheck/obd-core';
 import type { ObdService, ObdViewState } from './ObdService';
 
@@ -11,6 +12,7 @@ export class UnavailableObdService implements ObdService {
     mode: 'UNAVAILABLE',
     origin: 'REAL',
     connection: { step: 'IDLE' },
+    safety: safetySessionStatus({ step: 'IDLE' }, 'REAL'),
     diagnostic: { status: 'IDLE' },
     lastResult: null,
     live: { status: 'IDLE' },
@@ -32,6 +34,7 @@ export class UnavailableObdService implements ObdService {
     this.state = {
       ...this.state,
       connection: { step: 'ERROR', code: this.reason, recoverable: false },
+      safety: safetySessionStatus({ step: 'ERROR', code: this.reason, recoverable: false }, 'REAL'),
     };
     for (const listener of this.listeners) listener();
   }
@@ -95,7 +98,12 @@ export class UnavailableObdService implements ObdService {
   cancel(): void {}
 
   disconnect(): void {
-    this.state = { ...this.state, connection: { step: 'IDLE' }, purchaseInspection: null };
+    this.state = {
+      ...this.state,
+      connection: { step: 'IDLE' },
+      safety: safetySessionStatus({ step: 'IDLE' }, 'REAL'),
+      purchaseInspection: null,
+    };
     for (const listener of this.listeners) listener();
   }
 

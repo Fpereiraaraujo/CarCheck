@@ -19,9 +19,11 @@ import type {
   EcuRequestId,
 } from '../model/types';
 import { CommandPolicy, ECU_REQUESTS } from '../policy/commands';
+import { safetySessionStatus, type SafetySessionStatus } from '../policy/compatibility';
 import {
   errorCodeOf,
   isOfflineOrigin,
+  type Cancel,
   type CancelToken,
   type Clock,
   type Transport,
@@ -46,6 +48,9 @@ interface ReadyContext {
  * Sessão OBD (plano técnico, seção 7.7): conexão em etapas que não pulam umas às outras
  * e verificação. A origem dos dados vem do transporte.
  */
+/** Tempo de inatividade exclusivamente da sessão offline. Perfil físico permanece bloqueado. */
+export const OFFLINE_IDLE_TIMEOUT_MS = 60_000;
+
 export class ObdSession {
   private current: ConnectionState = { step: 'IDLE' };
   private readonly listeners = new Set<(s: ConnectionState) => void>();
@@ -54,6 +59,12 @@ export class ObdSession {
   private protocol: Elm327Protocol | null = null;
   private ready: ReadyContext | null = null;
   private busy = false;
+  private generation = 0;
+  private stopping = false;
+  private disposed = false;
+  private cleanup: Promise<void> = Promise.resolve();
+  private cleanupFailed = false;
+  private idleTimer: Cancel | null = null;
   private purchaseReadOnly = false;
   private readonly offTransport: Unsubscribe;
 
@@ -65,6 +76,8 @@ export class ObdSession {
     this.offTransport = transport.onStateChange((state) => {
       if (
         state === 'DISCONNECTED' &&
+        !this.stopping &&
+        !this.disposed &&
         this.current.step !== 'IDLE' &&
         this.current.step !== 'ERROR' &&
         !this.busy
@@ -78,8 +91,12 @@ export class ObdSession {
     return this.transport.origin;
   }
 
+  safetyStatus(): SafetySessionStatus {
+    return safetySessionStatus(this.current, this.origin, this.stopping);
+  }
+
   restrictToPurchaseReadOnly(): boolean {
-    if (this.busy) return false;
+    if (this.busy || this.stopping || this.disposed) return false;
     this.purchaseReadOnly = true;
     this.queue?.restrictToReadOnly();
     return true;
@@ -99,41 +116,74 @@ export class ObdSession {
       this.fail('ADAPTER_NOT_VALIDATED');
       return [];
     }
-    if (this.busy) return [];
-    this.set({ step: 'SCANNING' });
+    if (this.busy || this.stopping || this.disposed || this.current.step === 'READY') return [];
+    const generation = this.generation;
+    this.busy = true;
+    this.clearIdleTimer();
     try {
-      this.devices = await this.transport.scan();
+      await this.cleanup;
+      if (generation !== this.generation) return [];
+      if (this.cleanupFailed) {
+        this.set({ step: 'ERROR', code: 'CONNECTION_LOST', recoverable: true });
+        return [];
+      }
+      this.set({ step: 'SCANNING' });
+      const devices = await this.transport.scan();
+      if (generation !== this.generation) return [];
+      if (this.cleanupFailed) {
+        this.set({ step: 'ERROR', code: 'CONNECTION_LOST', recoverable: true });
+        return [];
+      }
+      this.devices = devices;
+      if (devices.length === 0) this.fail('NO_DEVICE_FOUND');
+      else this.set({ step: 'DEVICE_FOUND', devices });
+      return devices;
     } catch (error) {
-      this.fail(errorCodeOf(error, 'NO_DEVICE_FOUND'));
+      if (generation === this.generation) this.fail(errorCodeOf(error, 'NO_DEVICE_FOUND'));
       return [];
+    } finally {
+      this.busy = false;
+      this.armIdleTimer();
     }
-    if (this.devices.length === 0) this.fail('NO_DEVICE_FOUND');
-    else this.set({ step: 'DEVICE_FOUND', devices: this.devices });
-    return this.devices;
   }
-
   async connect(deviceId: string, token: CancelToken): Promise<ConnectionState> {
     if (!isOfflineOrigin(this.transport.origin)) return this.fail('ADAPTER_NOT_VALIDATED');
-    if (this.busy) return this.current;
+    if (this.busy || this.stopping || this.disposed || this.current.step !== 'DEVICE_FOUND')
+      return this.current;
     const device = this.devices.find((d) => d.id === deviceId);
     if (!device) return this.fail('NO_DEVICE_FOUND');
+    const generation = this.generation;
     this.busy = true;
+    this.clearIdleTimer();
     try {
+      await this.cleanup;
+      if (generation !== this.generation) return this.current;
       try {
         await this.transport.connect(deviceId);
       } catch (error) {
+        if (generation !== this.generation) return this.current;
         return this.fail(errorCodeOf(error, 'ADAPTER_INCOMPATIBLE'));
+      }
+      if (generation !== this.generation) {
+        await this.transport.disconnect().catch(() => undefined);
+        return this.current;
       }
       if (token.cancelled) return this.abortConnect();
       this.set({ step: 'LINK_CONNECTED', device });
 
       this.queue?.close();
       this.queue = new CommandQueue(this.transport, this.clock, this.timeouts.commandMs);
+      this.queue.onFault((reason) => {
+        if (reason !== 'CLOSED' && !this.busy && !this.stopping && generation === this.generation)
+          this.fail('CONNECTION_LOST');
+      });
       if (this.purchaseReadOnly) this.queue.restrictToReadOnly();
       this.protocol = new Elm327Protocol(this.queue, this.timeouts);
 
       const init = await this.protocol.initialize(token);
+      if (generation !== this.generation) return this.current;
       if (!init.ok) return init.code === 'CANCELLED' ? this.abortConnect() : this.fail(init.code);
+      this.protocol.setResponseContext(init.profile.headersEnabled, null);
       const profileReadAt = this.clock.now();
       this.set({ step: 'ADAPTER_RESPONDING', device, adapter: init.profile });
 
@@ -143,12 +193,14 @@ export class ObdSession {
         token,
         this.timeouts.searchMs,
       );
+      if (generation !== this.generation) return this.current;
       if (first.kind === 'CANCELLED') return this.abortConnect();
       if (first.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
       if (first.kind === 'TIMEOUT') return this.fail('TIMEOUT');
       if (first.reply.kind !== 'DATA') return this.fail('VEHICLE_NOT_RESPONDING');
 
       const description = await this.protocol.describeProtocol(token);
+      if (generation !== this.generation) return this.current;
       if (description.kind === 'CANCELLED') return this.abortConnect();
       if (description.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
       const protocolDescription = description.kind === 'DESCRIPTION' ? description.text : null;
@@ -157,6 +209,7 @@ export class ObdSession {
         supportsProtocolDescription: protocolDescription !== null,
       };
       const family = familyFromDescription(protocolDescription);
+      this.protocol.setResponseContext(profile.headersEnabled, family);
       const frames = parseFrames(first.reply.lines, { headers: profile.headersEnabled, family });
       const supported = frames.ok ? decodeSupportedPids(frames.messages, 0x00) : null;
       if (!supported) return this.fail('VEHICLE_NOT_RESPONDING');
@@ -169,6 +222,7 @@ export class ObdSession {
       ] as const) {
         if (!supported.has(base)) break;
         const r = await this.protocol.request(CommandPolicy.ecu(request), token);
+        if (generation !== this.generation) return this.current;
         if (r.kind === 'CANCELLED') return this.abortConnect();
         if (r.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
         if (r.kind !== 'REPLY' || r.reply.kind !== 'DATA') break;
@@ -189,6 +243,7 @@ export class ObdSession {
       });
     } finally {
       this.busy = false;
+      this.armIdleTimer();
     }
   }
 
@@ -196,8 +251,18 @@ export class ObdSession {
     token: CancelToken,
     onProgress: (p: DiagnosticProgress) => void,
   ): Promise<EngineOutcome | null> {
-    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    if (
+      this.current.step !== 'READY' ||
+      !this.ready ||
+      !this.protocol ||
+      this.busy ||
+      this.stopping ||
+      this.disposed
+    )
+      return null;
+    const generation = this.generation;
     this.busy = true;
+    this.clearIdleTimer();
     try {
       const outcome = await runDiagnostic(
         {
@@ -209,17 +274,29 @@ export class ObdSession {
         token,
         onProgress,
       );
+      if (generation !== this.generation) return null;
       if (outcome.error) this.fail(outcome.error);
       return outcome;
     } finally {
       this.busy = false;
+      this.armIdleTimer();
     }
   }
 
   /** Uma rodada de dados ao vivo. Null se não estiver pronto ou se outra leitura estiver em curso. */
   async readLive(token: CancelToken, plan: LiveRoundPlan = 'FULL'): Promise<LiveOutcome | null> {
-    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    if (
+      this.current.step !== 'READY' ||
+      !this.ready ||
+      !this.protocol ||
+      this.busy ||
+      this.stopping ||
+      this.disposed
+    )
+      return null;
+    const generation = this.generation;
     this.busy = true;
+    this.clearIdleTimer();
     try {
       const outcome = await readLiveSnapshot(
         {
@@ -231,10 +308,12 @@ export class ObdSession {
         token,
         plan,
       );
+      if (generation !== this.generation) return null;
       if (outcome.stop === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
       return outcome;
     } finally {
       this.busy = false;
+      this.armIdleTimer();
     }
   }
 
@@ -265,8 +344,18 @@ export class ObdSession {
   private async exclusive<T extends { status: string }>(
     run: (ctx: EngineContext) => Promise<T>,
   ): Promise<T | null> {
-    if (this.current.step !== 'READY' || !this.ready || !this.protocol || this.busy) return null;
+    if (
+      this.current.step !== 'READY' ||
+      !this.ready ||
+      !this.protocol ||
+      this.busy ||
+      this.stopping ||
+      this.disposed
+    )
+      return null;
+    const generation = this.generation;
     this.busy = true;
+    this.clearIdleTimer();
     try {
       const outcome = await run({
         protocol: this.protocol,
@@ -274,10 +363,12 @@ export class ObdSession {
         origin: this.transport.origin,
         ...this.ready,
       });
+      if (generation !== this.generation) return null;
       if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
       return outcome;
     } finally {
       this.busy = false;
+      this.armIdleTimer();
     }
   }
 
@@ -286,10 +377,20 @@ export class ObdSession {
    * partida. Null se não estiver pronto ou se outra leitura estiver em curso.
    */
   async readBatteryVoltage(token: CancelToken): Promise<VoltageOutcome | null> {
-    if (this.current.step !== 'READY' || !this.protocol || this.busy) return null;
+    if (
+      this.current.step !== 'READY' ||
+      !this.protocol ||
+      this.busy ||
+      this.stopping ||
+      this.disposed
+    )
+      return null;
+    const generation = this.generation;
     this.busy = true;
+    this.clearIdleTimer();
     try {
       const r = await this.protocol.readVoltage(token);
+      if (generation !== this.generation) return null;
       const at = this.clock.now();
       if (r.kind === 'CANCELLED') return { status: 'CANCELLED' };
       if (r.kind === 'DISCONNECTED') {
@@ -301,47 +402,94 @@ export class ObdSession {
       return { status: 'UNAVAILABLE', at };
     } finally {
       this.busy = false;
+      this.armIdleTimer();
     }
   }
 
-  /** Desconecta e volta ao início, mantendo os assinantes. */
+  /** Encerra a sessão e invalida resultados de operações em curso. */
   async disconnect(): Promise<void> {
+    if (this.stopping) return this.cleanup;
+    this.generation++;
+    this.stopping = true;
+    this.clearIdleTimer();
     this.queue?.close();
     this.queue = null;
+    this.protocol = null;
     this.ready = null;
-    await this.transport.disconnect();
-    this.purchaseReadOnly = false;
+    this.devices = [];
     this.set({ step: 'IDLE' });
+    this.cleanup = this.cleanup.then(() => this.transport.disconnect());
+    try {
+      await this.cleanup;
+      this.purchaseReadOnly = false;
+      this.cleanupFailed = false;
+    } catch (error) {
+      this.cleanupFailed = true;
+      this.cleanup = Promise.resolve();
+      throw error;
+    } finally {
+      this.stopping = false;
+      if (this.cleanupFailed)
+        this.set({ step: 'ERROR', code: 'CONNECTION_LOST', recoverable: true });
+      else this.set({ step: 'IDLE' });
+    }
   }
 
   async close(): Promise<void> {
-    this.queue?.close();
-    this.queue = null;
-    this.ready = null;
+    this.disposed = true;
     this.offTransport();
-    await this.transport.disconnect();
-    this.set({ step: 'IDLE' });
-    this.listeners.clear();
+    try {
+      await this.disconnect();
+    } finally {
+      this.listeners.clear();
+    }
   }
 
   private abortConnect(): ConnectionState {
     this.queue?.close();
     this.queue = null;
-    void this.transport.disconnect();
+    this.protocol = null;
+    this.ready = null;
+    this.cleanup = this.transport.disconnect().catch(() => {
+      this.cleanupFailed = true;
+    });
     return this.set({ step: 'IDLE' });
   }
 
   private fail(code: ConnectionErrorCode): ConnectionState {
+    this.clearIdleTimer();
     this.ready = null;
+    this.protocol = null;
     this.queue?.close();
     this.queue = null;
-    return this.set({
+    const failed = this.set({
       step: 'ERROR',
       code,
       recoverable: code !== 'TRANSPORT_UNAVAILABLE' && code !== 'ADAPTER_NOT_VALIDATED',
     });
+    if (isOfflineOrigin(this.origin))
+      this.cleanup = this.cleanup
+        .then(() => this.transport.disconnect())
+        .catch(() => {
+          this.cleanupFailed = true;
+        });
+    return failed;
   }
 
+  private clearIdleTimer(): void {
+    this.idleTimer?.();
+    this.idleTimer = null;
+  }
+
+  private armIdleTimer(): void {
+    this.clearIdleTimer();
+    if (this.busy || this.stopping || this.disposed || this.current.step !== 'READY') return;
+    if (!isOfflineOrigin(this.origin)) return;
+    this.idleTimer = this.clock.schedule(OFFLINE_IDLE_TIMEOUT_MS, () => {
+      this.idleTimer = null;
+      void this.disconnect().catch(() => this.fail('CONNECTION_LOST'));
+    });
+  }
   private set(state: ConnectionState): ConnectionState {
     this.current = state;
     for (const listener of this.listeners) listener(state);

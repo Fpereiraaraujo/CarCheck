@@ -2,7 +2,8 @@ import type { AdapterProfile, ConnectionErrorCode } from '../model/types';
 import { CommandPolicy, type AllowedCommand } from '../policy/commands';
 import type { CancelToken } from '../transport/types';
 import { parseAdapterVoltage } from '../decoder/obd';
-import type { CommandQueue } from './queue';
+import type { CommandQueue, QueuePriority } from './queue';
+import { parseFrames, type ProtocolFamily } from '../decoder/frames';
 import { classifyReply, type AdapterReply } from './response';
 
 export interface ProtocolTimeouts {
@@ -33,7 +34,17 @@ export type InitResult =
  * Conversa com o ELM327 (docs/hardware/elm327-comandos.md). Inicialização tolerante:
  * clones que não entendem ATH1, ATRV ou ATDP seguem funcionando, e o perfil registra a limitação.
  */
+/** Política de falhas de software offline, sem qualquer inferência de tráfego físico seguro. */
+export const MAX_CONSECUTIVE_COMMUNICATION_FAULTS = 3;
+const OFFLINE_BACKOFF_MS = 100;
+
 export class Elm327Protocol {
+  private consecutiveFaults = 0;
+  private frameContext: { headers: boolean; family: ProtocolFamily | null } | null = null;
+
+  setResponseContext(headers: boolean, family: ProtocolFamily | null): void {
+    this.frameContext = { headers, family };
+  }
   constructor(
     private readonly queue: CommandQueue,
     readonly timeouts: ProtocolTimeouts = DEFAULT_TIMEOUTS,
@@ -43,12 +54,53 @@ export class Elm327Protocol {
     command: AllowedCommand,
     token: CancelToken,
     timeoutMs = this.timeouts.commandMs,
+    priority: QueuePriority = 'INTERACTIVE',
   ): Promise<RequestOutcome> {
-    const result = await this.queue.send(command, { timeoutMs, signal: token });
-    if (result.status === 'FRAME') return { kind: 'REPLY', reply: classifyReply(result.lines) };
-    return { kind: result.status };
+    const result = await this.queue.send(command, { timeoutMs, signal: token, priority });
+    if (result.status === 'BACKPRESSURE') return { kind: 'CANCELLED' };
+    if (result.status === 'TIMEOUT') {
+      if (this.noteFault(false)) return { kind: 'DISCONNECTED' };
+      return { kind: 'TIMEOUT' };
+    }
+    if (result.status !== 'FRAME') return { kind: result.status };
+    const reply = classifyReply(result.lines);
+    const fault =
+      reply.kind === 'BUS_ERROR' ||
+      reply.kind === 'STOPPED' ||
+      reply.kind === 'UNABLE_TO_CONNECT' ||
+      (command.text[0] === '0' &&
+        (reply.kind === 'TEXT' ||
+          reply.kind === 'OK' ||
+          (reply.kind === 'DATA' && !this.expectedData(command.text, reply.lines))));
+    if (fault) {
+      if (this.noteFault(true)) return { kind: 'DISCONNECTED' };
+      if (reply.kind === 'DATA') return { kind: 'REPLY', reply: { kind: 'TEXT', lines: [] } };
+    } else this.consecutiveFaults = 0;
+    return { kind: 'REPLY', reply };
   }
 
+  private noteFault(backoff: boolean): boolean {
+    this.consecutiveFaults++;
+    if (this.consecutiveFaults >= MAX_CONSECUTIVE_COMMUNICATION_FAULTS) {
+      this.queue.abort('COMMUNICATION_FAULT');
+      return true;
+    }
+    if (backoff) this.queue.deferFor(OFFLINE_BACKOFF_MS * this.consecutiveFaults);
+    return false;
+  }
+
+  private expectedData(text: string, lines: string[]): boolean {
+    if (!this.frameContext) return true;
+    const frames = parseFrames(lines, this.frameContext);
+    if (!frames.ok) return false;
+    const service = Number.parseInt(text.slice(0, 2), 16);
+    const pid = text.length >= 4 ? Number.parseInt(text.slice(2, 4), 16) : null;
+    return frames.messages.some(
+      ({ data }) =>
+        (data[0] === 0x7f && data[1] === service) ||
+        (data[0] === service + 0x40 && (pid === null || data[1] === pid)),
+    );
+  }
   /**
    * Código de falha da inicialização. Se a fila perdeu a sincronia (resposta que não veio nem
    * na carência), o problema é o adaptador mudo, não a queda do link.

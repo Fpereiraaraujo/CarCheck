@@ -65,6 +65,22 @@ export function ScannerTestScreen() {
           {t.safetyTitle}
         </AppText>
         <BulletList items={t.safety} />
+        {state.safety ? (
+          <>
+            <Row
+              label={copy.safety.compatibilityTitle}
+              value={copy.safety.compatibility[state.safety.compatibility.status]}
+            />
+            <Row
+              label={copy.safety.evidenceTitle}
+              value={copy.safety.evidence[state.safety.compatibility.evidence]}
+            />
+            <Row label={copy.safety.phaseTitle} value={copy.safety.phase[state.safety.phase]} />
+            <AppText>
+              {state.origin === 'REAL' ? copy.safety.physicalBlocked : copy.safety.offline}
+            </AppText>
+          </>
+        ) : null}
       </Card>
 
       <Card testID="probe-card">

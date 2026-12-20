@@ -6,7 +6,6 @@ import {
   type Clock,
   type LiveExtraRequest,
   type ConversationRecorder,
-  type DeviceCandidate,
   type LiveRoundPlan,
   type LiveSnapshot,
   type Reading,
@@ -35,6 +34,8 @@ export const LIVE_RESUME_AFTER_STOPPED = 2;
 export const LIVE_EXTRA_MAX_FAILURES = 3;
 /** Rodadas seguidas com a sessão ocupada antes de o Ao vivo desistir (~1 s). */
 export const LIVE_BUSY_RETRIES = 10;
+/** Prazo de validade da exibição offline, sem inferir ignição ou saúde. */
+export const OFFLINE_READING_FRESH_MS = 5_000;
 
 /**
  * Junta a rodada nova com a anterior: rodadas curtas não leem tudo, então o que não veio
@@ -42,7 +43,11 @@ export const LIVE_BUSY_RETRIES = 10;
  * (mostrada apagada, com a hora), nunca zero.
  */
 export function mergeLiveSnapshot(prev: LiveSnapshot | null, next: LiveSnapshot): LiveSnapshot {
-  const readings: LiveSnapshot['readings'] = { ...prev?.readings };
+  const incoming = Object.values(next.readings);
+  const origin = incoming[0]?.origin;
+  const previous = Object.values(prev?.readings ?? {});
+  const compatible = origin === undefined || previous.every((reading) => reading.origin === origin);
+  const readings: LiveSnapshot['readings'] = compatible ? { ...prev?.readings } : {};
   for (const [key, reading] of Object.entries(next.readings) as [
     keyof LiveSnapshot['readings'],
     Reading<number>,
@@ -65,6 +70,24 @@ export function mergeLiveSnapshot(prev: LiveSnapshot | null, next: LiveSnapshot)
             }
           : before;
     } else readings[key] = reading;
+  }
+  // Sensores omitidos por rodízio também expiram. O último valor mantém idade e origem.
+  for (const [key, reading] of Object.entries(readings) as [
+    keyof LiveSnapshot['readings'],
+    Reading<number>,
+  ][]) {
+    if (
+      reading.status === 'OK' &&
+      (next.at < reading.at || next.at - reading.at > OFFLINE_READING_FRESH_MS)
+    ) {
+      readings[key] = {
+        status: 'STALE',
+        lastValue: reading.value,
+        unit: reading.unit,
+        lastAt: reading.at,
+        origin: reading.origin,
+      };
+    }
   }
   return { at: next.at, readings };
 }
@@ -99,9 +122,9 @@ export class SessionObdService implements ObdService {
   private readonly droppedExtras = new Set<LiveExtraRequest>();
   private readonly offSession: () => void;
   private readonly clock: Clock;
-  private lastDevice: DeviceCandidate | null = null;
   private savedSteps = 0;
   private disconnecting = false;
+  private openingConnection = false;
 
   constructor(
     private readonly session: ObdSession,
@@ -113,6 +136,7 @@ export class SessionObdService implements ObdService {
       mode,
       origin: session.origin,
       connection: session.state(),
+      safety: session.safetyStatus(),
       diagnostic: { status: 'IDLE' },
       lastResult: null,
       live: { status: 'IDLE' },
@@ -120,11 +144,11 @@ export class SessionObdService implements ObdService {
       adapter: null,
     };
     this.offSession = session.subscribe((connection) => {
-      if ('device' in connection) this.lastDevice = connection.device;
-      if (connection.step === 'LINK_CONNECTED') this.update({ connection, adapter: null });
+      const safety = session.safetyStatus();
+      if (connection.step === 'LINK_CONNECTED') this.update({ connection, safety, adapter: null });
       else if (connection.step === 'ADAPTER_RESPONDING')
-        this.update({ connection, adapter: connection.adapter });
-      else this.update({ connection });
+        this.update({ connection, safety, adapter: connection.adapter });
+      else this.update({ connection, safety });
       if (connection.step !== 'READY') this.liveToken?.cancel();
     });
   }
@@ -137,18 +161,24 @@ export class SessionObdService implements ObdService {
   };
 
   startScan(): void {
-    if (this.disconnecting) return;
+    if (this.disconnecting || this.openingConnection) return;
+    this.openingConnection = true;
     this.token?.cancel();
-    void this.session.scan();
+    void this.session.scan().finally(() => {
+      this.openingConnection = false;
+    });
   }
 
   connect(deviceId: string): void {
-    if (this.disconnecting) return;
+    if (this.disconnecting || this.openingConnection) return;
+    this.openingConnection = true;
     this.extraFailures.clear();
     this.droppedExtras.clear();
     this.token?.cancel();
     this.token = new CancelToken();
-    void this.session.connect(deviceId, this.token);
+    void this.session.connect(deviceId, this.token).finally(() => {
+      this.openingConnection = false;
+    });
   }
 
   beginPurchaseInspection(requestAt: number, candidateId: string): boolean {
@@ -202,6 +232,7 @@ export class SessionObdService implements ObdService {
         if (this.token === token) this.update({ diagnostic: { status: 'RUNNING', progress } });
       })
       .then(async (outcome) => {
+        if (this.token !== token || this.disconnecting) return;
         if (!outcome) {
           this.update({ diagnostic: { status: 'IDLE' } });
           return;
@@ -211,6 +242,7 @@ export class SessionObdService implements ObdService {
         if (inspection && !error && !token.cancelled && outcome.result.dtcs.length > 0) {
           this.update({ purchaseReadingFreezeFrame: true });
           const freezeFrame = await this.session.readFreezeFrame(token);
+          if (this.token !== token || this.disconnecting) return;
           if (freezeFrame) result = { ...result, purchaseFreezeFrame: freezeFrame };
         }
         this.update({
@@ -323,6 +355,7 @@ export class SessionObdService implements ObdService {
     if (this.disconnecting) return;
     this.disconnecting = true;
     this.token?.cancel();
+    this.token = null;
     this.liveToken?.cancel();
     void this.session
       .disconnect()
@@ -349,10 +382,7 @@ export class SessionObdService implements ObdService {
 
   private currentTrace(recorder: ConversationRecorder): Trace {
     const date = new Date(this.clock.now()).toISOString().slice(0, 10);
-    return recorder.toTrace(
-      { id: 'scanner', name: this.lastDevice?.name ?? 'desconhecido' },
-      `Gravação do CarCheck ${date}`,
-    );
+    return recorder.toTrace({ id: 'scanner', name: 'scanner' }, `Gravação do CarCheck ${date}`);
   }
 
   dispose(): void {
@@ -446,10 +476,15 @@ export class SessionObdService implements ObdService {
 
   private wait(token: CancelToken, ms: number): Promise<void> {
     return new Promise<void>((resolve) => {
-      const cancelTimer = this.clock.schedule(ms, resolve);
-      token.onCancel(() => {
-        cancelTimer();
+      let off = () => {};
+      const finish = () => {
+        off();
         resolve();
+      };
+      const cancelTimer = this.clock.schedule(ms, finish);
+      off = token.onCancel(() => {
+        cancelTimer();
+        finish();
       });
     });
   }

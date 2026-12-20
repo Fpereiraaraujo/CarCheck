@@ -351,6 +351,21 @@ describe('SessionObdService sobre o simulador', () => {
 });
 
 describe('mergeLiveSnapshot', () => {
+  it('P1: preserva idade e origem de valor omitido que venceu; não mistura sessões', () => {
+    const a = mergeLiveSnapshot(null, { at: 1, readings: { ENGINE_RPM: ok(800, 1) } });
+    const expired = mergeLiveSnapshot(a, { at: 6_000, readings: {} });
+    expect(expired.readings.ENGINE_RPM).toMatchObject({
+      status: 'STALE',
+      lastAt: 1,
+      lastValue: 800,
+      origin: 'REAL',
+    });
+    const next = mergeLiveSnapshot(a, {
+      at: 2,
+      readings: { COOLANT_TEMP: { ...ok(90, 2), origin: 'SIMULATED' } },
+    });
+    expect(next.readings.ENGINE_RPM).toBeUndefined();
+  });
   const ok = (value: number, at: number): Reading<number> => ({
     status: 'OK',
     value,

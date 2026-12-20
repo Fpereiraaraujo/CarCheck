@@ -1,4 +1,6 @@
-# Roteiro do primeiro teste com o scanner (Kia Cerato 2011)
+# Roteiro histórico do primeiro teste com o scanner (Kia Cerato 2011)
+
+> **Roteiro substituído pelo Safety Engine.** Não execute os passos abaixo com um scanner sem validação. Siga o [plano G2/G3](validacao-fisica-scanner-cerato.md). A comunicação física continua bloqueada no aplicativo.
 
 Objetivo: confirmar que o scanner conecta, que o Cerato responde e gravar a conversa para análise. O app só lê; nenhum comando muda nada no carro (allowlist da ADR 0004 e ADR 0009).
 

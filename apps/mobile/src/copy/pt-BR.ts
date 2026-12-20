@@ -1008,6 +1008,36 @@ export const copy = {
     volts: (v: number) => `${Number(v).toFixed(1).replace('.', ',')} V`,
   },
 
+  safety: {
+    title: 'Segurança da comunicação',
+    offline: 'Simulação ou replay. Nenhuma leitura atual de um veículo real.',
+    physicalBlocked: 'Scanner físico bloqueado até a validação de hardware e veículo.',
+    compatibilityTitle: 'Compatibilidade',
+    phaseTitle: 'Estado da sessão',
+    evidenceTitle: 'Evidência',
+    evidence: {
+      NONE: 'Sem evidência',
+      DECLARED: 'Declarada pelo adaptador',
+      OBSERVED: 'Observada no ambiente offline',
+      VALIDATED: 'Revisada no escopo registrado',
+    },
+    compatibility: {
+      NOT_VALIDATED: 'Não validado',
+      LIMITED: 'Limitado ao ambiente offline',
+      VALIDATED_IN_SCOPE: 'Validado no escopo registrado',
+      INCOMPATIBLE: 'Incompatível',
+      BLOCKED: 'Bloqueado',
+    },
+    phase: {
+      DISCONNECTED: 'Desconectado',
+      CONNECTING: 'Preparando conexão',
+      ADAPTER_CHECK: 'Verificando adaptador',
+      VEHICLE_CAPABILITIES: 'Consultando capacidades',
+      ACTIVE_READ_ONLY: 'Ativo em somente leitura',
+      STOPPING: 'Encerrando sessão',
+      FAULT_BLOCKED: 'Bloqueado por falha ou política',
+    },
+  },
   clearCodes: {
     safetyBlocked:
       'A limpeza de códigos está bloqueada até a validação específica de segurança. Os registros de falhas ficam preservados.',

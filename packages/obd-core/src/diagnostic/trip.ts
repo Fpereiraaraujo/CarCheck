@@ -45,7 +45,7 @@ export async function readTripSample(
     const spec = PID_SPECS[request];
     if (!ctx.supportedPids.has(spec.pid)) continue;
     if (hasMaf && (request === 'INTAKE_PRESSURE' || request === 'INTAKE_AIR_TEMP')) continue;
-    const r = await readOnce(ctx, CommandPolicy.ecu(request), token, 0x01);
+    const r = await readOnce(ctx, CommandPolicy.ecu(request), token, 0x01, 'POLL');
     if (r.kind === 'CANCELLED' || r.kind === 'CONNECTION_LOST') return { status: r.kind };
     if (r.kind !== 'MESSAGES') continue;
     const decoded = decodePid(r.messages, spec);

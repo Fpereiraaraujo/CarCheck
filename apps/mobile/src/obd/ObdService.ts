@@ -1,5 +1,6 @@
 import type {
   AdapterProfile,
+  SafetySessionStatus,
   ClearOutcome,
   ConnectionErrorCode,
   ConnectionState,
@@ -52,6 +53,7 @@ export interface ObdViewState {
   /** Origem dos dados deste serviço (ADR 0005). A UI mostra a faixa de simulação a partir daqui. */
   origin: DataOrigin;
   connection: ConnectionState;
+  safety?: SafetySessionStatus;
   diagnostic: DiagnosticRunState;
   lastResult: DiagnosticResult | null;
   live: LiveState;

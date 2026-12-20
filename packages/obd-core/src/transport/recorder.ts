@@ -57,7 +57,7 @@ export class ConversationRecorder implements Transport {
       if (used >= MAX_RX_CHARS_PER_STEP) return;
       step.rx.push({
         afterMs: this.clock.now() - this.sentAt,
-        data: String.fromCharCode(...chunk).slice(0, MAX_RX_CHARS_PER_STEP - used),
+        data: String.fromCharCode(...chunk.subarray(0, MAX_RX_CHARS_PER_STEP - used)),
       });
     });
   }
@@ -75,11 +75,11 @@ export class ConversationRecorder implements Transport {
     return this.steps.length;
   }
 
-  toTrace(device: DeviceCandidate, note: string): Trace {
+  toTrace(_device: DeviceCandidate, note: string): Trace {
     return {
       format: 'carcheck-trace',
       version: 1,
-      device,
+      device: { id: 'scanner', name: 'scanner' },
       origin: this.inner.origin,
       note,
       steps: this.steps.map((s) => ({ tx: s.tx, rx: s.rx.map((r) => ({ ...r })) })),

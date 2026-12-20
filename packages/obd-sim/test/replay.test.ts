@@ -27,7 +27,8 @@ describe('ReplayTransport e formato de trace', () => {
     const replay = new ReplayTransport(JSON.parse(JSON.stringify(trace)), clock2);
     const session2 = new ObdSession(replay, clock2);
     await clock2.drive(session2.scan());
-    await clock2.drive(session2.connect('sim-obdii', new CancelToken()));
+    expect(trace.device).toEqual({ id: 'scanner', name: 'scanner' });
+    await clock2.drive(session2.connect(trace.device.id, new CancelToken()));
     const replayed = await clock2.drive(session2.runDiagnostic(new CancelToken(), () => undefined));
 
     expect(replay.mismatches).toEqual([]);

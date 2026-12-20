@@ -114,7 +114,12 @@ export async function readLiveSnapshot(
     if (!ctx.supportedPids.has(PID_OF[request])) {
       return { kind: 'READING', reading: { status: 'UNSUPPORTED', at: clock.now(), origin } };
     }
-    const outcome = await ctx.protocol.request(CommandPolicy.ecu(request), token);
+    const outcome = await ctx.protocol.request(
+      CommandPolicy.ecu(request),
+      token,
+      undefined,
+      'POLL',
+    );
     const at = clock.now();
     if (outcome.kind === 'CANCELLED') return { kind: 'STOP', stop: 'CANCELLED', at };
     if (outcome.kind === 'DISCONNECTED') return { kind: 'STOP', stop: 'CONNECTION_LOST', at };

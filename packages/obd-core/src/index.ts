@@ -54,7 +54,22 @@ export {
 } from './diagnostic/engine';
 export { cleanFrame, ResponseFramer } from './elm327/framer';
 export { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from './elm327/protocol';
-export { CommandQueue, type QueueResult } from './elm327/queue';
+export {
+  CommandQueue,
+  type QueueResult,
+  type QueuePriority,
+  type QueueFault,
+} from './elm327/queue';
+export {
+  COMPATIBILITY_REGISTRY,
+  resolveCompatibility,
+  safetySessionStatus,
+  type CompatibilityRecord,
+  type CompatibilityStatus,
+  type HardwareIdentity,
+  type VehicleScope,
+  type SafetySessionStatus,
+} from './policy/compatibility';
 export { classifyReply, type AdapterReply } from './elm327/response';
 export {
   ADAPTER_COMMANDS,

@@ -13,50 +13,64 @@ export type QueueResult =
   | { status: 'FRAME'; lines: string[] }
   | { status: 'TIMEOUT' }
   | { status: 'CANCELLED' }
+  | { status: 'BACKPRESSURE' }
   | { status: 'DISCONNECTED' };
+
+export type QueuePriority = 'INTERACTIVE' | 'POLL';
 
 export interface SendOptions {
   timeoutMs: number;
   signal?: CancelToken;
+  priority?: QueuePriority;
 }
+
+export type QueueFault =
+  | 'DISCONNECTED'
+  | 'LOST_SYNC'
+  | 'WRITE_FAILED'
+  | 'BUFFER_OVERFLOW'
+  | 'COMMUNICATION_FAULT'
+  | 'CLOSED';
 
 interface InFlight {
   text: string;
   finish: (result: QueueResult) => void;
 }
 
-/** Folga depois do prazo, para eventos de dados que já chegaram e ainda não foram tratados. */
+interface PendingRequest {
+  text: string;
+  options: SendOptions;
+  result: Promise<QueueResult>;
+  finish: (result: QueueResult) => void;
+}
+
+/** Limites de memória e espera do scheduler offline; não representam taxas seguras de uma ECU. */
+export const MAX_PENDING_REQUESTS = 8;
+export const MAX_QUEUE_WAIT_MS = 15_000;
 export const TIMEOUT_SETTLE_MS = 50;
+const MAX_TIMEOUT_MS = 60_000;
 
 const encoder = (text: string): Uint8Array => {
   const bytes = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0x7f;
+  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
   return bytes;
 };
 
-/**
- * Fila de comandos: um por vez, com timeout, cancelamento e descarte de resposta atrasada.
- *
- * - Antes de escrever, confere a origem offline e o texto exato contra a allowlist.
- *   O modo 04 e a descoberta proprietária estão bloqueados.
- * - Se o prazo acaba sem `>`, devolve TIMEOUT e entra em "dreno": a próxima resposta que
- *   chegar (a atrasada) é descartada, e só então o próximo comando é escrito.
- * - Se a carência do dreno acaba sem `>`, não há como saber se a resposta atrasada ainda vem:
- *   a fila perde a sincronia e se encerra (DISCONNECTED para o pedido seguinte e todos os
- *   outros). A sessão exige reconexão. Esperar mais ou "limpar o buffer" só deslocaria o
- *   problema: a resposta antiga poderia ser entregue ao pedido novo.
- * - Falha de escrita também encerra a fila: o link não é confiável.
- * - Com o sinal abortado, nada mais é escrito.
+/** Um único executor, com fila limitada, deduplicação na mesma operação e prioridade interativa.
+ * A resposta atrasada é drenada; perder a sincronia exige uma sessão nova. Nenhum retry de bytes.
  */
 export class CommandQueue {
   private readonly framer = new ResponseFramer();
   private inFlight: InFlight | null = null;
-  private draining: { until: number; release: (() => void) | null } | null = null;
-  private tail: Promise<unknown> = Promise.resolve();
+  private draining: { done: Promise<void>; release: () => void } | null = null;
+  private readonly pending: PendingRequest[] = [];
+  private active: PendingRequest | null = null;
   private connected = true;
-  /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
-  private closedReason: 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null = null;
+  private closedReason: QueueFault | null = null;
   private readonly unsubscribe: Unsubscribe[];
+  private readonly faultListeners = new Set<(reason: QueueFault) => void>();
+  private notBefore = 0;
+  private releaseBackoff: (() => void) | null = null;
 
   constructor(
     private readonly transport: Transport,
@@ -66,126 +80,241 @@ export class CommandQueue {
     this.unsubscribe = [
       transport.onData((chunk) => this.onData(chunk)),
       transport.onStateChange((state) => {
-        if (state === 'DISCONNECTED') this.onDisconnected();
+        if (state === 'DISCONNECTED') this.abort('DISCONNECTED');
       }),
     ];
   }
 
   send(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
-    const run = this.tail.then(() => this.execute(command, options));
-    this.tail = run.catch(() => undefined);
-    return run;
+    if (options.signal?.cancelled) return Promise.resolve({ status: 'CANCELLED' });
+    if (!this.connected || !isOfflineOrigin(this.transport.origin))
+      return Promise.resolve({ status: 'DISCONNECTED' });
+
+    // Captura uma vez: objeto mutável não pode alterar o comando depois da aprovação.
+    let text: string;
+    try {
+      text = CommandPolicy.assertSendable(command);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    if (
+      !Number.isSafeInteger(options.timeoutMs) ||
+      options.timeoutMs <= 0 ||
+      options.timeoutMs > MAX_TIMEOUT_MS ||
+      (options.priority !== undefined &&
+        options.priority !== 'POLL' &&
+        options.priority !== 'INTERACTIVE')
+    )
+      return Promise.resolve({ status: 'BACKPRESSURE' });
+    const snapshot = { ...options, priority: options.priority ?? 'INTERACTIVE' };
+    // Só compartilha na mesma operação, com a mesma semântica de cancelamento e prazo.
+    const same = this.pending.find(
+      (entry) =>
+        entry.text === text &&
+        entry.options.signal === snapshot.signal &&
+        entry.options.timeoutMs === snapshot.timeoutMs &&
+        entry.options.priority === snapshot.priority,
+    );
+    if (same) return same.result;
+    if (this.pending.length >= MAX_PENDING_REQUESTS)
+      return Promise.resolve({ status: 'BACKPRESSURE' });
+
+    let resolveResult: (result: QueueResult) => void = () => undefined;
+    const result = new Promise<QueueResult>((resolve) => {
+      resolveResult = resolve;
+    });
+    let settled = false;
+    let offCancel: Unsubscribe = () => undefined;
+    let cancelWait: Cancel = () => undefined;
+    const entry: PendingRequest = {
+      text,
+      options: snapshot,
+      result,
+      finish: (value) => {
+        if (settled) return;
+        settled = true;
+        offCancel();
+        cancelWait();
+        const index = this.pending.indexOf(entry);
+        if (index >= 0) this.pending.splice(index, 1);
+        resolveResult(value);
+      },
+    };
+    this.pending.push(entry);
+    cancelWait = this.clock.schedule(MAX_QUEUE_WAIT_MS, () => {
+      if (this.pending.includes(entry)) entry.finish({ status: 'BACKPRESSURE' });
+    });
+    offCancel =
+      snapshot.signal?.onCancel(() => entry.finish({ status: 'CANCELLED' })) ?? (() => undefined);
+    this.pump();
+    return result;
   }
 
-  /** Irreversível nesta fila: uma sessão de compra só aceita a allowlist de leitura. */
-  restrictToReadOnly(): void {
-    // P0: desde a criação, todas as filas já são somente leitura.
-  }
+  /** P0: todas as filas já são somente leitura. */
+  restrictToReadOnly(): void {}
 
-  close(): void {
-    for (const off of this.unsubscribe) off();
-    this.closedReason ??= 'CLOSED';
-    this.onDisconnected();
-  }
-
-  /** Por que a fila deixou de aceitar comandos (null = ainda aceita). */
-  get lostReason(): 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null {
+  get lostReason(): QueueFault | null {
     return this.closedReason;
   }
 
-  private async execute(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
-    if (options.signal?.cancelled) return { status: 'CANCELLED' };
-    if (!this.connected || !isOfflineOrigin(this.transport.origin))
-      return { status: 'DISCONNECTED' };
-    await this.waitForDrain();
-    if (options.signal?.cancelled) return { status: 'CANCELLED' };
-    if (!this.connected || !isOfflineOrigin(this.transport.origin))
-      return { status: 'DISCONNECTED' };
+  onFault(listener: (reason: QueueFault) => void): Unsubscribe {
+    this.faultListeners.add(listener);
+    return () => this.faultListeners.delete(listener);
+  }
 
-    const text = CommandPolicy.assertSendable(command);
+  /** Apenas atraso offline após erro de comunicação, sem reenviar o comando anterior. */
+  deferFor(ms: number): void {
+    if (this.connected && Number.isFinite(ms) && ms > 0)
+      this.notBefore = Math.max(this.notBefore, this.clock.now() + Math.min(ms, 500));
+  }
+
+  close(): void {
+    this.abort('CLOSED');
+  }
+
+  abort(reason: QueueFault): void {
+    if (!this.connected) return;
+    this.closedReason = reason;
+    this.connected = false;
+    for (const off of this.unsubscribe) off();
+    this.inFlight?.finish({ status: 'DISCONNECTED' });
+    this.active?.finish({ status: 'DISCONNECTED' });
+    for (const entry of [...this.pending]) entry.finish({ status: 'DISCONNECTED' });
+    this.endDrain();
+    this.releaseBackoff?.();
+    this.framer.reset();
+    for (const listener of this.faultListeners) listener(reason);
+    this.faultListeners.clear();
+  }
+
+  private pump(): void {
+    if (!this.connected || this.active || this.pending.length === 0) return;
+    const interactive = this.pending.findIndex((entry) => entry.options.priority === 'INTERACTIVE');
+    const [entry] = this.pending.splice(interactive < 0 ? 0 : interactive, 1);
+    if (!entry) return;
+    this.active = entry;
+    void this.execute(entry.text, entry.options)
+      .then(
+        (result) => entry.finish(result),
+        () => {
+          this.abort('WRITE_FAILED');
+          entry.finish({ status: 'DISCONNECTED' });
+        },
+      )
+      .finally(() => {
+        this.active = null;
+        this.pump();
+      });
+  }
+
+  private async execute(text: string, options: SendOptions): Promise<QueueResult> {
+    await this.draining?.done;
+    await this.waitForBackoff();
+    if (options.signal?.cancelled) return { status: 'CANCELLED' };
+    if (!this.connected || !isOfflineOrigin(this.transport.origin))
+      return { status: 'DISCONNECTED' };
+    // O buffer não pode levar bytes sem pedido para a próxima requisição.
+    this.framer.reset();
 
     return new Promise<QueueResult>((resolve) => {
       let settled = false;
+      let writing = true;
+      let earlyFrame: QueueResult | null = null;
       let cancelTimer: Cancel = () => undefined;
-      let offCancel: () => void = () => undefined;
+      let offCancel: Unsubscribe = () => undefined;
       const finish = (result: QueueResult, expectLate = false) => {
         if (settled) return;
+        if (writing && result.status === 'FRAME') {
+          earlyFrame ??= result;
+          return;
+        }
         settled = true;
         cancelTimer();
         offCancel();
         this.inFlight = null;
-        if (expectLate) this.startDrain();
+        if (expectLate) {
+          if (writing) this.abort('WRITE_FAILED');
+          else if (this.connected) this.startDrain();
+        }
         resolve(result);
       };
       this.inFlight = { text, finish };
-      // Ao vencer o prazo, espera mais um instante antes de declarar TIMEOUT: se o celular
-      // travou por um momento, a resposta pode já estar na fila de eventos, atrás do timer.
       cancelTimer = this.clock.schedule(options.timeoutMs, () => {
         cancelTimer = this.clock.schedule(TIMEOUT_SETTLE_MS, () =>
           finish({ status: 'TIMEOUT' }, true),
         );
       });
-      if (options.signal) {
-        offCancel = options.signal.onCancel(() => finish({ status: 'CANCELLED' }, true));
+      offCancel =
+        options.signal?.onCancel(() => finish({ status: 'CANCELLED' }, true)) ?? (() => undefined);
+      if (settled) return;
+      try {
+        void this.transport.write(encoder(`${text}\r`)).then(
+          () => {
+            writing = false;
+            if (earlyFrame) finish(earlyFrame);
+          },
+          () => this.abort('WRITE_FAILED'),
+        );
+      } catch {
+        this.abort('WRITE_FAILED');
       }
-      this.transport.write(encoder(`${text}\r`)).catch(() => {
-        this.closedReason ??= 'WRITE_FAILED';
-        this.connected = false;
-        finish({ status: 'DISCONNECTED' });
-        this.endDrain();
-      });
     });
   }
 
   private onData(chunk: Uint8Array): void {
-    for (const raw of this.framer.push(chunk)) {
-      if (this.draining) {
-        this.endDrain();
-        continue;
+    if (!this.connected || (!this.inFlight && !this.draining)) {
+      this.framer.reset();
+      return;
+    }
+    try {
+      for (const raw of this.framer.push(chunk)) {
+        if (this.draining) {
+          this.endDrain();
+          continue;
+        }
+        const current = this.inFlight;
+        if (current) current.finish({ status: 'FRAME', lines: cleanFrame(raw, current.text) });
       }
-      const current = this.inFlight;
-      if (!current) continue; // resposta sem pedido: descartada
-      current.finish({ status: 'FRAME', lines: cleanFrame(raw, current.text) });
+    } catch {
+      this.abort('BUFFER_OVERFLOW');
     }
   }
 
   private startDrain(): void {
-    this.draining = { until: this.clock.now() + this.drainGraceMs, release: null };
+    let release: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const cancel = this.clock.schedule(this.drainGraceMs, () => this.abort('LOST_SYNC'));
+    this.draining = {
+      done,
+      release: () => {
+        cancel();
+        release();
+      },
+    };
   }
 
   private endDrain(): void {
-    const release = this.draining?.release;
+    const drain = this.draining;
     this.draining = null;
-    release?.();
+    this.framer.reset();
+    drain?.release();
   }
 
-  private waitForDrain(): Promise<void> {
-    const drain = this.draining;
-    if (!drain) return Promise.resolve();
-    const remaining = drain.until - this.clock.now();
-    return new Promise<void>((resolve) => {
-      const cancel = this.clock.schedule(Math.max(remaining, 0), () => {
-        // A resposta atrasada não veio: a sincronia com o adaptador se perdeu. Não segue.
-        if (this.draining === drain) {
-          this.draining = null;
-          this.framer.reset();
-          this.closedReason ??= 'LOST_SYNC';
-          this.connected = false;
-        }
-        resolve();
-      });
-      drain.release = () => {
-        cancel();
-        this.framer.reset();
+  private waitForBackoff(): Promise<void> {
+    const delay = this.notBefore - this.clock.now();
+    if (!this.connected || delay <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const finish = () => {
+        this.releaseBackoff = null;
         resolve();
       };
+      const cancel = this.clock.schedule(delay, finish);
+      this.releaseBackoff = () => {
+        cancel();
+        finish();
+      };
     });
-  }
-
-  private onDisconnected(): void {
-    this.closedReason ??= 'DISCONNECTED';
-    this.connected = false;
-    this.inFlight?.finish({ status: 'DISCONNECTED' });
-    this.endDrain();
   }
 }

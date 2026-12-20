@@ -1,3 +1,7 @@
+/** Limites locais de memória para respostas offline. Não são parâmetros de uma rede veicular. */
+export const MAX_RESPONSE_BYTES = 16_384;
+export const MAX_RESPONSE_FRAMES = 64;
+
 /**
  * Junta os pedaços que chegam do transporte até o prompt `>` do ELM327 e devolve o texto de
  * cada resposta completa. Os pedaços podem ter qualquer tamanho (até 1 byte); o resultado é
@@ -8,16 +12,18 @@ export class ResponseFramer {
 
   /** Recebe um pedaço e devolve as respostas completas (sem o `>`), em ordem. */
   push(chunk: Uint8Array): string[] {
-    for (const byte of chunk) {
-      // Alguns adaptadores mandam bytes nulos; não fazem parte da resposta.
-      if (byte !== 0) this.buffer += String.fromCharCode(byte);
-    }
     const frames: string[] = [];
-    let index = this.buffer.indexOf('>');
-    while (index !== -1) {
-      frames.push(this.buffer.slice(0, index));
-      this.buffer = this.buffer.slice(index + 1);
-      index = this.buffer.indexOf('>');
+    for (const byte of chunk) {
+      if (byte === 0) continue;
+      if (byte === 0x3e) {
+        if (frames.length >= MAX_RESPONSE_FRAMES) throw new Error('Limite de quadros excedido');
+        frames.push(this.buffer);
+        this.buffer = '';
+      } else {
+        if (this.buffer.length >= MAX_RESPONSE_BYTES)
+          throw new Error('Limite de resposta excedido');
+        this.buffer += String.fromCharCode(byte);
+      }
     }
     return frames;
   }

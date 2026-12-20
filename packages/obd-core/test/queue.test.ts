@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CancelToken, CommandPolicy, CommandQueue } from '../src';
-import { TIMEOUT_SETTLE_MS } from '../src/elm327/queue';
+import { MAX_PENDING_REQUESTS, MAX_QUEUE_WAIT_MS, TIMEOUT_SETTLE_MS } from '../src/elm327/queue';
 import { mintProbeCommand, mintServiceCommand } from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
 
@@ -15,6 +15,105 @@ async function settle<T>(clock: TestClock, promise: Promise<T>, ms: number): Pro
 }
 
 describe('CommandQueue', () => {
+  it('P1: expira pendência por backpressure antes de qualquer transmissão', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => null);
+    const queue = new CommandQueue(transport, clock);
+    void queue.send(ATZ, { timeoutMs: 60_000 });
+    const next = queue.send(RPM, { timeoutMs: 100 });
+    await clock.advance(MAX_QUEUE_WAIT_MS);
+    expect(await next).toEqual({ status: 'BACKPRESSURE' });
+    expect(transport.written).toEqual(['ATZ']);
+    queue.close();
+  });
+
+  it('P1: resposta anterior não libera a próxima escrita antes do término do write', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => 'OK\r>');
+    const original = transport.write.bind(transport);
+    let release = () => {};
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    transport.write = (bytes) =>
+      transport.written.length === 0 ? original(bytes).then(() => delayed) : original(bytes);
+    const queue = new CommandQueue(transport, clock);
+    const first = queue.send(ATZ, { timeoutMs: 100 });
+    const second = queue.send(RPM, { timeoutMs: 100 });
+    await clock.advance(25);
+    expect(transport.written).toEqual(['ATZ']);
+    release();
+    await clock.advance(25);
+    expect(await first).toMatchObject({ status: 'FRAME' });
+    expect(await second).toMatchObject({ status: 'FRAME' });
+    expect(transport.written).toEqual(['ATZ', '010C']);
+    queue.close();
+  });
+
+  it('P1: deduplica espera da mesma operação e prioriza ação interativa', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => 'OK\r>');
+    const queue = new CommandQueue(transport, clock);
+    const first = queue.send(ATZ, { timeoutMs: 100 });
+    const shared = new CancelToken();
+    const poll = queue.send(RPM, { timeoutMs: 100, signal: shared, priority: 'POLL' });
+    expect(queue.send(RPM, { timeoutMs: 100, signal: shared, priority: 'POLL' })).toBe(poll);
+    const high = queue.send(TEMP, { timeoutMs: 100, priority: 'INTERACTIVE' });
+    await clock.advance(50);
+    expect((await first).status).toBe('FRAME');
+    expect((await high).status).toBe('FRAME');
+    expect((await poll).status).toBe('FRAME');
+    expect(transport.written).toEqual(['ATZ', '0105', '010C']);
+    queue.close();
+  });
+
+  it('P1: limita fila e cancela pendências imediatamente sem nova escrita', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => null);
+    const queue = new CommandQueue(transport, clock);
+    const first = queue.send(ATZ, { timeoutMs: 1000 });
+    const tokens = Array.from({ length: MAX_PENDING_REQUESTS }, () => new CancelToken());
+    const pending = tokens.map((signal) => queue.send(RPM, { timeoutMs: 1000, signal }));
+    expect(await queue.send(TEMP, { timeoutMs: 1000 })).toEqual({ status: 'BACKPRESSURE' });
+    tokens[0]!.cancel();
+    expect(await pending[0]).toEqual({ status: 'CANCELLED' });
+    await clock.advance(5);
+    expect(transport.written).toEqual(['ATZ']);
+    queue.close();
+    expect(await first).toEqual({ status: 'DISCONNECTED' });
+    expect((await Promise.all(pending.slice(1))).every((r) => r.status === 'DISCONNECTED')).toBe(
+      true,
+    );
+    expect(transport.written).toEqual(['ATZ']);
+  });
+
+  it('P1: resposta sem prompt acima do teto bloqueia e descarta a fila', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => null);
+    const queue = new CommandQueue(transport, clock);
+    const first = queue.send(RPM, { timeoutMs: 1000 });
+    const next = queue.send(TEMP, { timeoutMs: 1000 });
+    await clock.advance(5);
+    transport.emit('A'.repeat(17_000));
+    expect(await first).toEqual({ status: 'DISCONNECTED' });
+    expect(await next).toEqual({ status: 'DISCONNECTED' });
+    expect(queue.lostReason).toBe('BUFFER_OVERFLOW');
+    expect(transport.written).toEqual(['010C']);
+  });
+
+  it('P1: perda de sincronia bloqueia mesmo sem nova solicitação', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => null);
+    const queue = new CommandQueue(transport, clock, 200);
+    const first = queue.send(RPM, { timeoutMs: 100 });
+    await clock.advance(100 + TIMEOUT_SETTLE_MS);
+    expect(await first).toEqual({ status: 'TIMEOUT' });
+    await clock.advance(200);
+    expect(queue.lostReason).toBe('LOST_SYNC');
+    expect(await queue.send(TEMP, { timeoutMs: 100 })).toEqual({ status: 'DISCONNECTED' });
+    expect(transport.written).toEqual(['010C']);
+  });
+
   it('P0: valida e transmite a mesma linha, mesmo com objeto mutável', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => '41 0C 00 00\r>');
