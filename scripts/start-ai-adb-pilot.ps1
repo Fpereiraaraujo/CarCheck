@@ -1,5 +1,6 @@
 param(
     [string]$NodePath = 'node',
+    [string]$DeviceSerial = '',
     [string]$DatabasePath = (Join-Path $PSScriptRoot '..\carcheck-ai-pilot.sqlite')
 )
 
@@ -17,7 +18,8 @@ if ($listener) {
 
 Write-Host 'CarCheck AI — piloto local' -ForegroundColor Cyan
 Write-Host 'A chave da OpenAI será lida somente neste computador.'
-& adb reverse tcp:4317 tcp:4317
+$adbArguments = if ($DeviceSerial) { @('-s', $DeviceSerial) } else { @() }
+& adb @adbArguments reverse tcp:4317 tcp:4317
 if ($LASTEXITCODE -ne 0) {
     throw 'Conecte o Android ao ADB antes de iniciar.'
 }
@@ -55,5 +57,5 @@ try {
 } finally {
     Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
     Remove-Item Env:CARCHECK_AI_ACCOUNTS -ErrorAction SilentlyContinue
-    & adb reverse --remove tcp:4317
+    & adb @adbArguments reverse --remove tcp:4317
 }

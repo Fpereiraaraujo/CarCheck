@@ -1160,6 +1160,8 @@ export const copy = {
     },
     noReadCodes: 'Códigos de falha não consultados.',
     localAiTitle: 'CarCheck AI · análise local',
+    aiQuestion: 'Quais pontos merecem atenção antes da compra e o que falta verificar?',
+    aiPurchaseTitle: 'Conversar sobre este candidato',
     localAiHint:
       'Resumo de evidências observadas e informações declaradas. Veja os dados que ainda precisam ser conferidos.',
     sourceScanner: 'Leitura eletrônica',

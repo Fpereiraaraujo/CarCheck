@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = 'carcheck-ai-1';
+export const PROMPT_VERSION = 'carcheck-ai-2';
 const fields = [
   'findings',
   'evidence',
@@ -32,7 +32,11 @@ export function createOpenAIProvider({ apiKey, model, outputTokens, timeoutMs })
           store: false,
           reasoning: { effort: 'low' },
           max_output_tokens: outputTokens,
-          instructions: SYSTEM,
+          instructions:
+            intent === 'purchase'
+              ? SYSTEM +
+                ' Avaliação pré-compra: separe observações, declarações e lacunas. Autotestes pendentes e contadores de reset não comprovam fraude. Não certifique a compra nem invente histórico, valor de mercado ou custo de reparo. Sugira perguntas ao vendedor e inspeção independente.'
+              : SYSTEM,
           input: JSON.stringify({ intent, question, context }),
           text: {
             format: {
