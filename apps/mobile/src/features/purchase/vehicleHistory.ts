@@ -32,6 +32,8 @@ export const HISTORY_CODES = [
   'TRIBUTARIA',
   'GUINCHO',
   'ROUBO_FURTO',
+  'ROUBO_FURTO_ENCERRADO',
+  'KM_QUEDA',
   'COMUNICACAO_VENDA',
   'OUTRA',
   'IPVA',
@@ -47,6 +49,7 @@ export const SHOWN_CATEGORIES: readonly HistoryCategory[] = [
   'THEFT',
   'RESTRICTIONS',
   'AUCTION',
+  'MILEAGE',
   'ACCIDENT',
   'DEBTS',
 ];
@@ -151,6 +154,7 @@ export function describeHistoryItem(item: HistoryItem): string {
   const details = [
     ...item.codes.map((code) => p.historyCodes[code]),
     ...(item.category === 'AUCTION' && item.count ? [p.historyAuctionCount(item.count)] : []),
+    ...(item.category === 'MILEAGE' && item.count ? [p.historyKmCount(item.count)] : []),
   ];
   return `${p.historyCategory[item.category]}: ${p.historyStatus[item.status]}${
     details.length ? ` (${details.join(', ')})` : ''

@@ -7,8 +7,18 @@ import { createGateway } from '../src/server.mjs';
 
 const KEY = 'zc_test_fixture1234';
 
-/** Imita o sandbox: cada placa TST define um cenário (docs/sandbox da ZapCar). */
-function sandbox({ scenario = 'LIMPO', pendingPolls = 0, ambiente = 'test' } = {}) {
+/**
+ * Imita o sandbox com os formatos conferidos em 21/12/2026: só `consulta` traz `veiculo`;
+ * roubo/furto, leilão e km vêm em `dados`. Valores sintéticos.
+ */
+function sandbox({
+  scenario = 'LIMPO',
+  pendingPolls = 0,
+  ambiente = 'test',
+  theft,
+  auctions = 0,
+  kmDrop = false,
+} = {}) {
   const calls = [];
   const polls = new Map();
   const fetchImpl = async (url, init) => {
@@ -31,30 +41,68 @@ function sandbox({ scenario = 'LIMPO', pendingPolls = 0, ambiente = 'test' } = {
       return new Response(
         JSON.stringify({ status: 'erro', erro_codigo: 'QUERY_NOT_FOUND', retryable: false }),
       );
-    const restricoes = [];
-    if (scenario === 'GRAVAME' && service === 'gravame')
-      restricoes.push({ tipo: 'FINANCEIRA', ativa: true, descricao: 'Banco X' });
-    if (service === 'gravame')
-      restricoes.push({ tipo: 'FINANCEIRA', ativa: false, descricao: 'quitado' });
-    const veiculo = {
-      placa: 'TST0001',
-      restricoes,
-      debitos: [],
-      debitos_total_centavos: 0,
-      baixado: false,
-      sinistro: scenario === 'RISCO' ? true : null,
-      proprietario: { nome: 'Fulano', documento: '000' },
-      leilao:
-        service === 'leilao'
-          ? { consta: scenario === 'RISCO', ocorrencias: scenario === 'RISCO' ? 2 : 0 }
-          : null,
-    };
-    const dados =
-      service === 'roubo-furto'
-        ? { rouboFurto: { constaOcorrencia: false, ocorrenciaAtiva: false, ocorrencias: [] } }
-        : {};
+    const done = { status: 'concluido', ambiente, valor_cobrado: 0 };
+    if (service === 'consulta')
+      return new Response(
+        JSON.stringify({
+          ...done,
+          dados: { proprietario_s_: { proprietario_atual: 'Fulano' } },
+          proprietario: { nome: 'Fulano', documento: '000' },
+          veiculo: {
+            placa: 'TST0001',
+            restricoes: [
+              { tipo: 'FINANCEIRA', ativa: scenario === 'GRAVAME', descricao: 'Banco X' },
+              { tipo: 'RENAJUD', ativa: scenario === 'RENAJUD', descricao: null },
+            ],
+            debitos:
+              scenario === 'DEBITOS'
+                ? [{ tipo: 'IPVA', valor_centavos: 0, valor_informado: false }]
+                : [],
+            debitos_total_centavos: 0,
+            baixado: false,
+            // O sandbox preenche sinistro/leilão aqui mesmo na consulta simples: não vale.
+            sinistro: false,
+            leilao: { consta: false, ocorrencias: 0 },
+            proprietario: { nome: 'Fulano', documento: '000' },
+          },
+        }),
+      );
+    if (service === 'roubo-furto')
+      return new Response(
+        JSON.stringify({
+          ...done,
+          dados: {
+            veiculo: null,
+            rouboFurto: theft ?? {
+              constaOcorrencia: false,
+              ocorrenciaAtiva: false,
+              ocorrencias: [],
+            },
+          },
+        }),
+      );
+    if (service === 'leilao')
+      return new Response(
+        JSON.stringify({
+          ...done,
+          dados: {
+            leilao: {
+              baseDisponivel: true,
+              ocorrencias: Array.from({ length: auctions }, () => ({ lote: '1', patio: 'P' })),
+            },
+          },
+        }),
+      );
     return new Response(
-      JSON.stringify({ status: 'concluido', ambiente, valor_cobrado: 0, veiculo, dados }),
+      JSON.stringify({
+        ...done,
+        dados: {
+          historicoKm: {
+            registros: [{ km: 10 }, { km: kmDrop ? 5 : 20 }],
+            inconsistente: kmDrop,
+          },
+        },
+      }),
     );
   };
   return { calls, fetchImpl };
@@ -92,27 +140,45 @@ test('placa limpa vira "nada consta" só nas categorias consultadas, sem dados p
   assert.equal(status(result, 'THEFT').status, 'NO_RECORD_IN_SOURCE');
   assert.equal(status(result, 'RESTRICTIONS').status, 'NO_RECORD_IN_SOURCE');
   assert.equal(status(result, 'AUCTION').status, 'NO_RECORD_IN_SOURCE');
+  assert.equal(status(result, 'MILEAGE').status, 'NO_RECORD_IN_SOURCE');
+  assert.equal(status(result, 'MILEAGE').count, 2);
+  // Sinistro e leilão do bloco `veiculo` da consulta simples não são aceitos como "nada consta".
   assert.equal(status(result, 'ACCIDENT').status, 'NOT_INCLUDED');
+  assert.equal(status(result, 'DEBTS').status, 'NOT_INCLUDED');
   assert.equal(status(result, 'RECALL').status, 'NOT_REQUESTED');
   assert.doesNotMatch(JSON.stringify(result), /Fulano|TST0001|Banco/);
   const posts = fake.calls.filter((c) => c.init.method === 'POST');
   assert.deepEqual(posts.map((c) => JSON.parse(c.init.body).servico).sort(), [
-    'gravame',
+    'consulta',
+    'historico-km',
     'leilao',
-    'renajud',
     'roubo-furto',
   ]);
   assert(posts.every((c) => c.url === 'https://api.zapcarconsulta.com.br/v1/consultas'));
 });
 
-test('gravame ativo e leilão com sinistro aparecem como apontamentos', async () => {
+test('roubo encerrado, gravame, Renajud, débitos, leilão e queda de km viram apontamentos', async () => {
+  const closed = await provider(
+    sandbox({ theft: { constaOcorrencia: true, ocorrenciaAtiva: false, ocorrencias: [{}] } }),
+  ).lookup('o', 'TST0001');
+  assert.deepEqual(status(closed, 'THEFT').codes, ['ROUBO_FURTO_ENCERRADO']);
+  const active = await provider(
+    sandbox({ theft: { constaOcorrencia: true, ocorrenciaAtiva: true, ocorrencias: [{}] } }),
+  ).lookup('o', 'TST0001');
+  assert.deepEqual(status(active, 'THEFT').codes, ['ROUBO_FURTO']);
+  const renajud = await provider(sandbox({ scenario: 'RENAJUD' })).lookup('o', 'TST0003');
+  assert.deepEqual(status(renajud, 'RESTRICTIONS').codes, ['RENAJUD']);
+  const debts = await provider(sandbox({ scenario: 'DEBITOS' })).lookup('o', 'TST0004');
+  assert.deepEqual(status(debts, 'DEBTS').codes, ['IPVA']);
+  const risk = await provider(sandbox({ auctions: 2, kmDrop: true })).lookup('o', 'TST0005');
+  assert.equal(status(risk, 'AUCTION').count, 2);
+  assert.deepEqual(status(risk, 'MILEAGE').codes, ['KM_QUEDA']);
+});
+
+test('gravame ativo aparece como financiamento', async () => {
   const gravame = await provider(sandbox({ scenario: 'GRAVAME' })).lookup('o', 'TST0002');
   assert.equal(status(gravame, 'RESTRICTIONS').status, 'FOUND');
   assert.deepEqual(status(gravame, 'RESTRICTIONS').codes, ['FINANCEIRA']);
-  const risco = await provider(sandbox({ scenario: 'RISCO' })).lookup('o', 'TST0005');
-  assert.equal(status(risco, 'AUCTION').status, 'FOUND');
-  assert.equal(status(risco, 'AUCTION').count, 2);
-  assert.equal(status(risco, 'ACCIDENT').status, 'FOUND');
 });
 
 test('placa não encontrada, demora e ambiente trocado não viram "nada consta"', async () => {
@@ -139,7 +205,7 @@ test('mesma placa no mesmo dia repete a chave de idempotência (sem cobrar de no
   await p.lookup('o', 'TST0001');
   await p.lookup('o', 'TST0001');
   const keys = fake.calls
-    .filter((c) => c.init.method === 'POST' && JSON.parse(c.init.body).servico === 'gravame')
+    .filter((c) => c.init.method === 'POST' && JSON.parse(c.init.body).servico === 'consulta')
     .map((c) => c.init.headers['Idempotency-Key']);
   assert.equal(keys.length, 2);
   assert.equal(keys[0], keys[1]);

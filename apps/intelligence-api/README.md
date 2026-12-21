@@ -36,7 +36,7 @@ Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC 
 
 ### Histórico por placa (ZapCar) — só teste
 
-Ligue com `CARCHECK_HISTORY_ZAPCAR_KEY` = chave de teste da ZapCar (`zc_test_...`, criada em Conta › Integrações no painel). O sandbox responde com placas fictícias e não cobra: `TST0001` limpa, `TST0002` gravame, `TST0003` Renajud, `TST0004` débitos, `TST0005` leilão e sinistro, `TST0404` não encontrada, `TST0503` falha temporária. `CARCHECK_HISTORY_DAILY` limita as consultas por conta (padrão 20 por 24 horas). A chave real (`zc_live_`) só é aceita com `CARCHECK_HISTORY_LIVE_AUTHORIZED=1` e `CARCHECK_HISTORY_MONTHLY_LIVE` maior que 0, que dependem de nova autorização do Fernando. No app, a build precisa de `EXPO_PUBLIC_CARCHECK_HISTORY_ENABLED=1` (veja `apps/mobile/.env.example`).
+Ligue com `CARCHECK_HISTORY_ZAPCAR_KEY` = chave de teste da ZapCar (`zc_test_...`, criada em Conta › Integrações no painel). O sandbox responde com placas fictícias e não cobra: `TST0001` limpa, `TST0002` gravame, `TST0003` Renajud, `TST0004` débitos, `TST0404` não encontrada, `TST0503` falha temporária, `TST9999` nunca conclui. No sandbox, roubo/furto, leilão e km devolvem sempre o mesmo exemplo. `node scripts/zapcar-sandbox-check.mjs` confere o adaptador contra o sandbox real (a chave vem só da variável de ambiente). `CARCHECK_HISTORY_DAILY` limita as consultas por conta (padrão 20 por 24 horas). A chave real (`zc_live_`) só é aceita com `CARCHECK_HISTORY_LIVE_AUTHORIZED=1` e `CARCHECK_HISTORY_MONTHLY_LIVE` maior que 0, que dependem de nova autorização do Fernando. No app, a build precisa de `EXPO_PUBLIC_CARCHECK_HISTORY_ENABLED=1` (veja `apps/mobile/.env.example`).
 
 ### FIPEAPI v2 — modo de desenvolvimento
 

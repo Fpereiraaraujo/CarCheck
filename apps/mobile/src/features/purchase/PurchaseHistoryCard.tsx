@@ -72,8 +72,8 @@ export function PurchaseHistoryCard({
     active.current = controller;
     setBusy(true);
     setMessage('');
-    // O servidor espera até 20 s por fonte; um pouco mais aqui para não cortar a resposta.
-    const timeout = setTimeout(() => controller.abort(), 30000);
+    // O servidor espera até 45 s por fonte; um pouco mais aqui para não cortar a resposta.
+    const timeout = setTimeout(() => controller.abort(), 60000);
     try {
       const result = parseVehicleHistory(
         await lookupVehicleHistory(token.trim(), normalizePlate(plate), controller.signal),

@@ -1519,7 +1519,7 @@ export const copy = {
       `Autorizo enviar a placa ao fornecedor ${provider} só para esta consulta. O CarCheck não guarda a placa no servidor.`,
     historyTestBadge: 'Ambiente de teste: resultado fictício, não vale para este carro.',
     historyTestPlates:
-      'No teste, use placas fictícias: TST0001 (limpa), TST0002 (financiamento), TST0003 (bloqueio judicial), TST0005 (leilão e sinistro), TST0404 (não encontrada).',
+      'No teste, use placas fictícias: TST0001 (limpa), TST0002 (financiamento), TST0003 (bloqueio judicial), TST0004 (débitos), TST0404 (não encontrada). Roubo, leilão e km vêm sempre com o mesmo exemplo no teste.',
     historySource: (provider: string, date: string) => `Fonte: ${provider} · consultado em ${date}`,
     historyIncomplete:
       'Parte das fontes não respondeu. Itens sem resposta aparecem como inconclusivos.',
@@ -1539,7 +1539,7 @@ export const copy = {
       ACCIDENT: 'Sinistro (seguradora)',
       RECALL: 'Recall',
       DEBTS: 'Débitos',
-      MILEAGE: 'Quilometragem',
+      MILEAGE: 'Histórico de quilometragem',
     },
     historyStatus: {
       FOUND: 'Consta apontamento',
@@ -1557,7 +1557,9 @@ export const copy = {
       ADMINISTRATIVA: 'restrição administrativa',
       TRIBUTARIA: 'restrição tributária',
       GUINCHO: 'remoção ou pátio',
-      ROUBO_FURTO: 'registro de roubo ou furto',
+      ROUBO_FURTO: 'roubo ou furto em aberto',
+      ROUBO_FURTO_ENCERRADO: 'roubo ou furto já encerrado (recuperado)',
+      KM_QUEDA: 'quilometragem caiu entre registros',
       COMUNICACAO_VENDA: 'comunicação de venda',
       OUTRA: 'outra restrição',
       IPVA: 'IPVA',
@@ -1566,6 +1568,7 @@ export const copy = {
       MULTA: 'multas',
       OUTRO: 'outros débitos',
     },
+    historyKmCount: (n: number) => (n === 1 ? '1 registro de km' : `${n} registros de km`),
     historyAuctionCount: (n: number) =>
       n === 1 ? '1 registro de leilão' : `${n} registros de leilão`,
     officialTheft: 'Consultar restrição de roubo ou furto (Sinesp)',
