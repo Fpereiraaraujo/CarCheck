@@ -99,12 +99,13 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     expect(screen.getByText(copy.severity.NO_CODES_DETECTED.title)).toBeTruthy();
     expect(screen.queryByTestId(/^completeness-/)).toBeNull();
-    // Resumo visual no topo; leituras ficam na aba Técnico.
+    // Resumo por sistema no topo (estilo de 21/12); a lista de leituras fica na aba Técnico.
     expect(screen.getByTestId('result-tiles')).toBeTruthy();
+    expect(screen.getByTestId('system-cooling')).toBeTruthy();
     expect(screen.getByTestId('dashboard-lights')).toBeTruthy();
-    expect(screen.queryByText('92 °C')).toBeNull();
+    expect(screen.getAllByText('92 °C')).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('result-tab-TECH'));
-    expect(screen.getByText('92 °C')).toBeTruthy();
+    expect(screen.getAllByText('92 °C')).toHaveLength(2);
 
     // A verificação foi guardada no histórico, marcada como simulada.
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
@@ -273,9 +274,9 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.queryByText(copy.diagnostic.notConnectedTitle)).toBeNull();
     await advanceUntil(() => router.getPathname() === '/resultado');
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
-    expect(screen.getByText(`${copy.home.demo}: OBDII (simulado)`)).toBeTruthy();
     // ADR 0005: a última verificação simulada aparece marcada também no Início.
-    expect(screen.getByText(copy.vehicleHero.simulated)).toBeTruthy();
+    expect(screen.getByTestId('simulated-banner')).toBeTruthy();
+    expect(screen.getByText(new RegExp(`^${copy.vehicleHero.simulated} · `))).toBeTruthy();
   });
 
   it('erro de conexão mostra mensagem com ação', async () => {
