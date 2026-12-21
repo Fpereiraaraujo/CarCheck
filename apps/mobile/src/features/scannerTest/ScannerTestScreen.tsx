@@ -11,7 +11,15 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, BulletList, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import {
+  AppText,
+  BulletList,
+  Button,
+  Card,
+  MoreInfo,
+  Screen,
+  StatusBadge,
+} from '@/design-system/components';
 import { nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -98,7 +106,7 @@ export function ScannerTestScreen() {
 
   return (
     <Screen title={t.title} origin={state.origin} onBack={goBack} testID="scanner-test-screen">
-      <AppText color={colors.textSecondary}>{t.intro}</AppText>
+      <MoreInfo text={t.intro} />
 
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
@@ -118,7 +126,7 @@ export function ScannerTestScreen() {
           <AppText variant="subtitle" accessibilityRole="header">
             {copy.probe.title}
           </AppText>
-          <AppText color={colors.textSecondary}>{copy.probe.intro}</AppText>
+          <MoreInfo text={copy.probe.intro} />
           {probe?.status === 'DONE'
             ? probe.modules.map((m) => {
                 const best = bestReply(m.uds, m.kwp);
@@ -150,7 +158,7 @@ export function ScannerTestScreen() {
             testID="probe-run"
           />
           <AppText variant="bodyStrong">{copy.probe.kline.title}</AppText>
-          <AppText color={colors.textSecondary}>{copy.probe.kline.intro}</AppText>
+          <MoreInfo text={copy.probe.kline.intro} />
           {kline?.status === 'DONE'
             ? kline.modules.map((m) => {
                 const st = klineStatus(m);

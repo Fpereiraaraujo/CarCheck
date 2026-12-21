@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import { AppText, Button, Card, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatDateTime } from '@/design-system/format';
 import { radius, spacing, touch } from '@/design-system/tokens';
@@ -84,7 +84,7 @@ export function HistoryScreen() {
   };
   return (
     <Screen title={copy.history.title} onBack={goBack} testID="history-screen">
-      <AppText color={colors.textSecondary}>{copy.history.intro}</AppText>
+      <MoreInfo text={copy.history.intro} />
       {!loaded ? (
         <AppText color={colors.textSecondary}>{copy.history.loading}</AppText>
       ) : entries.length === 0 ? (

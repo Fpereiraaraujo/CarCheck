@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Card, Gauge } from '@/design-system/components';
+import { AppText, Card, Gauge, MoreInfo } from '@/design-system/components';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 
@@ -24,7 +24,7 @@ export function ReadinessCard({
       <AppText variant="subtitle" accessibilityRole="header">
         {copy.readiness.title}
       </AppText>
-      <AppText color={colors.textSecondary}>{copy.readiness.intro}</AppText>
+      <MoreInfo text={copy.readiness.intro} />
       {view === null ? (
         <AppText>{copy.readiness.unavailable}</AppText>
       ) : view.total === 0 ? (

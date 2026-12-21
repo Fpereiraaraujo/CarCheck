@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   ErrorState,
+  MoreInfo,
   NavRow,
   Screen,
   SegmentedTabs,
@@ -684,8 +685,9 @@ export function LiveScreen() {
           testID="live-modes"
         />
         <AppText variant="caption" color={colors.textSecondary}>
-          {copy.live.intro}
+          {copy.live.introShort}
         </AppText>
+        <MoreInfo text={copy.live.intro} testID="live-more-info" />
         <RecordingControl origin={state.origin} canStart={connected} />
         <NavRow
           icon="phone-landscape-outline"

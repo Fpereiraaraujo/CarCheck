@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, TextField } from '@/design-system/components';
+import { AppText, Button, Card, MoreInfo, TextField } from '@/design-system/components';
 import { formatNumber, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -59,7 +59,7 @@ export function AlertRuleCard({ sensor }: { sensor: LiveRequest }) {
   return (
     <Card testID="sensor-alert-rule">
       <AppText variant="bodyStrong">{r.title}</AppText>
-      <AppText color={colors.textSecondary}>{r.intro}</AppText>
+      <MoreInfo text={r.intro} />
       {active ? (
         <AppText variant="caption" color={colors.accent} testID="sensor-alert-active">
           {r.active(active)}

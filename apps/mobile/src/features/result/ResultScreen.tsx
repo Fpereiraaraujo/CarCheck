@@ -10,6 +10,7 @@ import {
   AppText,
   Button,
   Card,
+  MoreInfo,
   NavRow,
   ReadingRow,
   RoundIconButton,
@@ -380,7 +381,7 @@ export function ResultBody({
         onChange={setTab}
         testID="result-tab"
       />
-      <AppText color={colors.textSecondary}>{assessmentSummary(assessment)}</AppText>
+      <MoreInfo text={assessmentSummary(assessment)} label={r.overview.aboutResult} />
 
       <DashboardAlerts result={result} />
 

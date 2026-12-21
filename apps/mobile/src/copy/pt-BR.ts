@@ -43,6 +43,7 @@ export const copy = {
     backHome: 'Voltar ao início',
     today: 'Hoje',
     yesterday: 'Ontem',
+    moreInfo: 'Saiba mais',
     cancel: 'Cancelar',
     tryAgain: 'Tentar de novo',
     simulatedBanner: 'Modo demonstração: dados simulados. Nenhum carro de verdade foi lido.',
@@ -157,6 +158,7 @@ export const copy = {
       BARO_PRESSURE: 'Pressão atmosférica',
       FUEL_LEVEL: 'Combustível',
     },
+    introShort: 'Use só com o carro parado.',
     intro:
       'Use só com o carro parado. A rotação e a velocidade atualizam a cada segundo; as outras leituras, a cada poucos segundos.',
     starting: 'Lendo os primeiros valores…',
@@ -447,7 +449,9 @@ export const copy = {
       title: 'Atenção ao seu veículo',
       count: (n: number) => `${n} ${n === 1 ? 'alerta' : 'alertas'}`,
       seeAll: 'Ver todos os alertas',
-      none: 'Nenhum alerta ativo agora. Isso não garante que o carro está sem problemas.',
+      none: 'Nenhum alerta ativo agora.',
+      noneNote:
+        'Isso não garante que o carro está sem problemas: o app só avisa o que consegue ler.',
     },
     banner: {
       see: 'Ver',
@@ -649,6 +653,9 @@ export const copy = {
       drives: { title: 'Diário de viagens', subtitle: 'Trajetos, consumo e estilo de direção' },
       purchase: { title: 'Vou comprar um carro', subtitle: 'Roteiro e laudo para a compra' },
     },
+    tiles: {
+      vehicle: 'Dados do carro',
+    },
   },
 
   settings: {
@@ -680,6 +687,7 @@ export const copy = {
 
   ai: {
     title: 'CarCheck AI',
+    limitations: 'Limites desta análise',
     badge: 'Em breve',
     intro:
       'Um assistente que explica o resultado da verificação em linguagem simples, com o contexto do seu carro.',
@@ -2367,6 +2375,7 @@ export const copy = {
       share: 'Compartilhar o resultado',
       aiQuestion: 'Ficou com dúvida? Pergunte à IA',
       aiLink: 'Explicar este resultado →',
+      aboutResult: 'Sobre este resultado',
     },
     aiTitle: 'Entenda o resultado com a IA',
     aiSubtitle: 'Em breve: limitações, hipóteses e o que conferir',

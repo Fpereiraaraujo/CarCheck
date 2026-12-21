@@ -16,7 +16,7 @@ import {
   type AlertSettings,
 } from '@/alerts/settings';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen } from '@/design-system/components';
+import { AppText, Button, Card, MoreInfo, Screen } from '@/design-system/components';
 import { formatThousands, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing, touch } from '@/design-system/tokens';
@@ -72,7 +72,7 @@ export function AlertSettingsScreen() {
 
   return (
     <Screen title={t.title} onBack={goBack} testID="alert-settings">
-      <AppText color={colors.textSecondary}>{t.intro}</AppText>
+      <MoreInfo text={t.intro} />
 
       <Section title={t.sections.car}>
         <SwitchRow
@@ -94,9 +94,7 @@ export function AlertSettingsScreen() {
               options={FUEL_THRESHOLDS.map((n) => ({ value: String(n), label: `${n}%` }))}
               testID="alert-settings-fuel-threshold"
             />
-            <AppText variant="caption" color={colors.textSecondary}>
-              {t.fuelHint}
-            </AppText>
+            <MoreInfo text={t.fuelHint} />
             <SwitchRow
               label={t.fuelEarly}
               value={s.fuelEarly}
@@ -193,9 +191,7 @@ export function AlertSettingsScreen() {
           onChange={toggle('vibration')}
           id="vibration"
         />
-        <AppText variant="caption" color={colors.textSecondary}>
-          {t.soundHint}
-        </AppText>
+        <MoreInfo text={t.soundHint} />
         <Button
           label={t.androidChannels}
           icon="notifications-outline"
@@ -203,13 +199,11 @@ export function AlertSettingsScreen() {
           onPress={openNotificationSettings}
           testID="alert-settings-channels"
         />
-        <AppText variant="caption" color={colors.textSecondary}>
-          {t.androidChannelsHint}
-        </AppText>
+        <MoreInfo text={t.androidChannelsHint} />
       </Section>
 
       <Section title={t.monitor}>
-        <AppText color={colors.textSecondary}>{t.monitorHint}</AppText>
+        <MoreInfo text={t.monitorHint} />
         <Button
           label={copy.monitor.title}
           icon="pulse-outline"
@@ -239,9 +233,7 @@ export function AlertSettingsScreen() {
         </AppText>
       </Section>
 
-      <AppText variant="caption" color={colors.textSecondary}>
-        {t.pending}
-      </AppText>
+      <MoreInfo text={t.pending} />
     </Screen>
   );
 }

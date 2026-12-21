@@ -10,7 +10,7 @@ import {
 } from '@/alerts/nativeNotifications';
 import { updateAlertSettings } from '@/alerts/settings';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, StatusPill } from '@/design-system/components';
+import { AppText, Button, Card, MoreInfo, Screen, StatusPill } from '@/design-system/components';
 import { useTheme } from '@/design-system/theme';
 import { appMonitorDeps } from '@/monitor/appDeps';
 import { startMonitoring, stopMonitoring, useMonitorState } from '@/monitor/monitor';
@@ -68,7 +68,7 @@ export function MonitorScreen() {
 
   return (
     <Screen title={m.title} onBack={goBack} testID="monitor-screen">
-      <AppText color={colors.textSecondary}>{m.intro}</AppText>
+      <MoreInfo text={m.intro} />
       <Card>
         {running ? (
           <>

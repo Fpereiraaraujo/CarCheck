@@ -8,9 +8,10 @@ import {
   AppText,
   Button,
   Card,
+  ChoiceChips,
+  MoreInfo,
   Screen,
   SegmentedTabs,
-  ChoiceChips,
   StatusPill,
   TimeChart,
 } from '@/design-system/components';
@@ -314,9 +315,7 @@ export function SensorDetailScreen() {
             </AppText>
           </>
         ) : null}
-        <AppText variant="caption" color={colors.textSecondary}>
-          {copy.sensor.gapsNote}
-        </AppText>
+        <MoreInfo text={copy.sensor.gapsNote} />
       </Card>
 
       <ChoiceChips
@@ -340,11 +339,11 @@ export function SensorDetailScreen() {
       <AlertRuleCard key={id} sensor={id} />
 
       <Card testID="sensor-meaning">
-        <AppText variant="bodyStrong">{copy.sensor.meaningTitle}</AppText>
-        <AppText color={colors.textSecondary}>{copy.sensor.meaning[id]}</AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {copy.sensor.referenceNote}
-        </AppText>
+        <MoreInfo
+          label={copy.sensor.meaningTitle}
+          text={[copy.sensor.meaning[id], copy.sensor.referenceNote]}
+          testID="sensor-meaning-more"
+        />
         <Button
           label={copy.ai.intelligence.explain}
           icon="sparkles-outline"
@@ -362,9 +361,7 @@ export function SensorDetailScreen() {
             ? copy.sensor.interval((interval / 1000).toFixed(1).replace('.', ','))
             : copy.sensor.intervalUnknown}
         </AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {copy.sensor.sessionOnly}
-        </AppText>
+        <MoreInfo text={copy.sensor.sessionOnly} />
       </Card>
     </Screen>
   );

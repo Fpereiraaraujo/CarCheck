@@ -4,7 +4,15 @@ import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, NavRow, Screen, SwitchRow } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  MoreInfo,
+  NavRow,
+  Screen,
+  SwitchRow,
+} from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -74,7 +82,7 @@ export function DrivesScreen() {
 
   return (
     <Screen title={d.title} origin={state.origin} onBack={goBack} testID="drives-screen">
-      <AppText color={colors.textSecondary}>{d.intro}</AppText>
+      <MoreInfo text={d.intro} />
 
       <Card glow={recording} testID="drives-status">
         <AppText variant="subtitle" testID="drives-status-text">

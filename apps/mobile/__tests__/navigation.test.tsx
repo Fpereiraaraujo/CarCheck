@@ -215,6 +215,7 @@ describe('fluxo principal (demonstração)', () => {
     await advanceUntil(() => screen.queryByTestId('sensor-stats') !== null);
     await advanceUntil(() => screen.queryByTestId('sensor-fresh') !== null);
     expect(screen.getByText(copy.sensor.sourceSimulated)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sensor-meaning-more'));
     expect(screen.getByText(copy.sensor.meaning.ENGINE_RPM)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('sensor-window-SESSION'));
     expect(screen.getByText(copy.sensor.windowCaption.SESSION)).toBeTruthy();
