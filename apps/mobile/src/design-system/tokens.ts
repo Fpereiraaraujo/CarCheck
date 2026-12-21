@@ -41,34 +41,40 @@ export const lightColors = {
 export type Palette = Record<keyof typeof lightColors, string>;
 
 /**
- * Tema escuro (o visual principal da marca): fundo índigo profundo, botões roxos com texto
- * branco e `accent` lilás para texto e ícones sobre o fundo.
+ * Tema escuro (o visual principal da marca, estilo das 4 telas aprovado em 21/12): azul-marinho
+ * com brilho no topo, cartões azul-índigo translúcidos e destaque coral.
  */
 export const darkColors: Palette = {
-  // Guia visual de 17/12: fundo quase preto, superfícies azul-ardósia, borda discreta.
-  background: '#080B14',
-  surface: '#121827',
-  surfaceMuted: '#182134',
-  border: '#273248',
+  background: '#0E1235',
+  surface: '#20266B',
+  surfaceMuted: '#272E7E',
+  border: '#2F3685',
 
-  text: '#F6F7FC',
-  textSecondary: '#94A3B8',
+  text: '#F3F4FF',
+  textSecondary: '#9AA1DA',
   textOnPrimary: '#FFFFFF',
 
-  primary: '#7957FF',
-  primaryPressed: '#6847F0',
-  primarySoft: '#241C4D',
-  accent: '#B59BFF',
-  // Cartão de destaque escuro (sem degradê roxo em toda tela, pedido do guia).
-  heroStart: '#2B2466',
-  heroEnd: '#2B2466',
-  onPrimarySoft: '#D9D0FF',
-  glow: '#7957FF',
-  backdrop: 'radial-gradient(circle at 50% 0%, #10162A 0%, #080B14 55%)',
+  /** Coral do botão principal (o botão grande ainda leva degradê; ver `ctaGradient`). */
+  primary: '#F2475C',
+  primaryPressed: '#E0435A',
+  primarySoft: '#3B2A5E',
+  accent: '#FF7A7C',
+  heroStart: '#2A2F86',
+  heroEnd: '#3B1D5C',
+  onPrimarySoft: '#D9DBFF',
+  glow: '#FF5A5F',
+  backdrop: 'radial-gradient(ellipse at 50% 22%, #232A7A 0%, #1A1F5E 38%, #0E1235 100%)',
 
-  focus: '#B59BFF',
-  telemetry: '#59D7FB',
+  focus: '#FF8A65',
+  telemetry: '#62D6FF',
 };
+
+/** Degradê coral do botão "Verificar meu carro" e do arco dos medidores. */
+export const ctaGradient = 'linear-gradient(90deg, #FF4E63 0%, #FF8A5B 100%)';
+export const arcStart = '#FF3D5A';
+export const arcEnd = '#FF9A6B';
+/** Fundo da barra de abas (um tom abaixo do fundo). */
+export const tabBarColor = '#11154A';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -94,12 +100,12 @@ export const lightStatus: Record<StatusTone, StatusStyle> = {
 };
 
 export const darkStatus: Record<StatusTone, StatusStyle> = {
-  ok: { background: '#0F2A24', foreground: '#45DFB0', icon: 'checkmark-circle' },
-  attention: { background: '#2E2313', foreground: '#FFBF68', icon: 'alert-circle' },
-  serious: { background: '#34161D', foreground: '#FF7180', icon: 'warning' },
-  neutral: { background: '#1E2638', foreground: '#CBD5E1', icon: 'help-circle' },
-  info: { background: '#0F2633', foreground: '#59D7FB', icon: 'information-circle' },
-  simulated: { background: '#231C45', foreground: '#B59BFF', icon: 'flask' },
+  ok: { background: '#243D79', foreground: '#3EE0A8', icon: 'checkmark-circle' },
+  attention: { background: '#3E3B6B', foreground: '#FFC266', icon: 'alert-circle' },
+  serious: { background: '#3E316F', foreground: '#FF8290', icon: 'warning' },
+  neutral: { background: '#2A3078', foreground: '#CBD0F5', icon: 'help-circle' },
+  info: { background: '#253B7D', foreground: '#62D6FF', icon: 'information-circle' },
+  simulated: { background: '#33307F', foreground: '#B59BFF', icon: 'flask' },
 };
 
 export const spacing = {
@@ -113,43 +119,62 @@ export const spacing = {
 
 export const radius = {
   sm: 10,
-  md: 16,
-  lg: 22,
+  md: 18,
+  lg: 20,
   pill: 999,
 } as const;
 
-/** Tamanhos em pontos; o sistema multiplica pela escala de fonte do aparelho. */
 /**
- * Fonte do app: Inter (OFL-1.1), embutida no build pelo plugin do expo-font como família XML
- * no Android; `fontWeight` escolhe o arquivo (400, 600 ou 700). Números de dados usam dígitos
- * tabulares para não "pular" quando o valor muda. Sem o build nativo novo, cai na do sistema.
+ * Fontes (ambas OFL-1.1, embutidas pelo plugin do expo-font como família XML no Android):
+ * - Exo 2 ("Exo2"): texto e números; `fontWeight` escolhe o arquivo (400, 600 ou 700).
+ * - Michroma: títulos de tela e de seção, sempre em maiúsculas e com espaçamento largo.
+ * Tamanhos em pontos; o sistema multiplica pela escala de fonte do aparelho. Números de dados
+ * usam dígitos tabulares para não "pular" quando o valor muda. Sem o build nativo novo, cai na
+ * fonte do sistema.
  */
-export const brandFont = 'Inter';
+export const brandFont = 'Exo2';
+export const displayFont = 'Michroma';
 
 const tabular = ['tabular-nums'] as 'tabular-nums'[];
 
 export const typography = {
   display: { fontSize: 28, lineHeight: 34, fontWeight: '700', fontFamily: brandFont },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: '700', fontFamily: brandFont },
-  subtitle: { fontSize: 17, lineHeight: 23, fontWeight: '600', fontFamily: brandFont },
+  title: {
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: '400',
+    fontFamily: displayFont,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  /** Título de seção ("O QUE DÁ PRA FAZER"). */
+  section: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '400',
+    fontFamily: displayFont,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  subtitle: { fontSize: 18, lineHeight: 24, fontWeight: '600', fontFamily: brandFont },
   body: { fontSize: 15, lineHeight: 22, fontWeight: '400', fontFamily: brandFont },
   bodyStrong: { fontSize: 15, lineHeight: 22, fontWeight: '600', fontFamily: brandFont },
   caption: { fontSize: 13, lineHeight: 18, fontWeight: '400', fontFamily: brandFont },
   /** Rótulo curto de bloco de dado (ex.: "Bateria"). */
-  label: { fontSize: 12, lineHeight: 16, fontWeight: '600', fontFamily: brandFont },
-  /** Número de dado (ex.: "14,1 V"). */
+  label: { fontSize: 13, lineHeight: 17, fontWeight: '600', fontFamily: brandFont },
+  /** Número de dado (ex.: "14,1"). */
   metric: {
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: '700',
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '600',
     fontFamily: brandFont,
     fontVariant: tabular,
   },
   /** Número central de instrumento (ex.: rotação no conta-giros). */
   hero: {
-    fontSize: 40,
-    lineHeight: 46,
-    fontWeight: '700',
+    fontSize: 48,
+    lineHeight: 56,
+    fontWeight: '600',
     fontFamily: brandFont,
     fontVariant: tabular,
   },

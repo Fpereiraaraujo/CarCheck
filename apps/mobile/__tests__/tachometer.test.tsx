@@ -2,7 +2,13 @@ import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { measuredRate } from '@/features/live/LiveScreen';
-import { needleAngle, Tachometer, TACH_START, TACH_SWEEP } from '@/features/live/Tachometer';
+import {
+  needleAngle,
+  Tachometer,
+  tachGeometry,
+  TACH_START,
+  TACH_SWEEP,
+} from '@/features/live/Tachometer';
 
 describe('conta-giros', () => {
   it('ângulo: mínimo, meio, máximo e fora da escala (só o desenho é limitado)', () => {
@@ -28,7 +34,7 @@ describe('conta-giros', () => {
     expect(screen.queryByTestId('tach-needle', { includeHiddenElements: true })).toBeNull();
   });
 
-  it('ponteiro e arco seguem o valor real (o deslize só anima o desenho)', async () => {
+  it('bolinha e arco seguem o valor real (o deslize só anima o desenho)', async () => {
     await render(
       <Tachometer
         value={3500}
@@ -43,7 +49,7 @@ describe('conta-giros', () => {
       { rotate: `${TACH_START + TACH_SWEEP / 2}deg` },
     ]);
     const fill = screen.getByTestId('tach-fill', { includeHiddenElements: true });
-    const arcLength = ((240 / 2 - 14) * Math.PI * TACH_SWEEP) / 180;
+    const arcLength = (tachGeometry(240).rArc * Math.PI * TACH_SWEEP) / 180;
     expect(fill.props.strokeDashoffset).toBeCloseTo(arcLength / 2, 5);
     expect(screen.getByText('3.500')).toBeTruthy();
   });

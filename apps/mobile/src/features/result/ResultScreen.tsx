@@ -1,11 +1,10 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { useLights } from '@/dashboard/dashboardLights';
+import { getLights, useLights } from '@/dashboard/dashboardLights';
 import { clearBefore, useClears } from '@/dtcClear/clearLog';
 import {
   AppText,
@@ -13,29 +12,32 @@ import {
   Card,
   NavRow,
   ReadingRow,
+  RoundIconButton,
   Screen,
   SectionTitle,
   SegmentedTabs,
   StatusBadge,
 } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { Appear, PopIn } from '@/design-system/motion';
+import { Appear } from '@/design-system/motion';
 import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
-import { useGarage } from '@/vehicle/vehicle';
+import { useGarage, type Car } from '@/vehicle/vehicle';
 
 import { clearableCodes } from '../clearCodes/ClearCodesScreen';
 import { DashboardAlerts, DashboardLightsCard, lightsTone } from '../dashboard/DashboardLights';
 import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
+import { HeaderIcons } from '../shared/HeaderIcons';
 import { attachResult, canAttach, usePurchaseDraft } from '../purchase/purchaseDraft';
 import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentView';
 import { ReadinessCard } from './ReadinessCard';
 import { readinessView } from './readinessView';
 import { buildShareText } from './shareText';
+import { AskAiCard, OverviewHero, SystemRows, systemCards } from './DiagnosticOverview';
 import { summaryMetrics, systemRows, type SummaryMetric } from './summaryMetrics';
 
 const READING_ORDER = [
@@ -49,6 +51,29 @@ const READING_ORDER = [
   'TIME_SINCE_CLEAR',
   'DISTANCE_WITH_MIL',
 ] as const;
+
+function carLabel(car: Car): string {
+  return [car.make, car.model, car.year ? String(car.year) : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * Temperatura do motor nas últimas verificações deste carro até esta (mais antiga primeiro).
+ * Só leituras válidas; menos de 2 pontos não desenha nada.
+ */
+export function coolantTrend(
+  entries: readonly { result: DiagnosticResult }[],
+  result: DiagnosticResult,
+  max = 12,
+): number[] {
+  const upTo = entries.some((e) => e.result.id === result.id)
+    ? entries.filter((e) => e.result.finishedAt <= result.finishedAt)
+    : [{ result }, ...entries.filter((e) => e.result.finishedAt < result.finishedAt)];
+  return upTo
+    .slice(0, max)
+    .map((e) => e.result.readings.COOLANT_TEMP)
+    .flatMap((r) => (r?.status === 'OK' ? [r.value] : []))
+    .reverse();
+}
 
 function Bullets({ items }: { items: readonly string[] }) {
   const styles = useStyles();
@@ -99,7 +124,12 @@ export function ResultScreen() {
 
   if (!result) {
     return (
-      <Screen title={copy.result.screenTitle} origin={state.origin} inTabs>
+      <Screen
+        title={copy.result.screenTitle}
+        origin={state.origin}
+        inTabs
+        headerLeft={<HeaderIcons testID="result-header-ai" />}
+      >
         <ActiveCarChip car={resultCar} />
         <Card>
           <AppText variant="subtitle" accessibilityRole="header">
@@ -131,6 +161,17 @@ export function ResultScreen() {
       origin={result.origin}
       inTabs
       testID="result-screen"
+      headerLeft={<HeaderIcons testID="result-header-ai" />}
+      headerRight={
+        <RoundIconButton
+          icon="share-outline"
+          label={copy.result.overview.share}
+          onPress={() =>
+            void Share.share({ message: buildShareText(result, getLights(result.id)) })
+          }
+          testID="result-share"
+        />
+      }
       footer={
         <View style={styles.footer}>
           {purchase && canAttach(purchase, result) ? (
@@ -158,9 +199,10 @@ export function ResultScreen() {
         </View>
       }
     >
-      <ActiveCarChip car={resultCar} testID="result-car" />
       <ResultBody
         result={result}
+        carName={resultCar ? carLabel(resultCar) : null}
+        trend={coolantTrend(entries, result)}
         comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
         onClearCodes={
@@ -227,9 +269,15 @@ export function ResultBody({
   comparison = null,
   onClearCodes,
   onCentralTests,
+  carName = null,
+  trend = [],
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
+  /** Nome do carro na linha de data do cartão de cima. */
+  carName?: string | null;
+  /** Temperatura do motor nas últimas verificações (mais antiga primeiro). */
+  trend?: readonly number[];
   comparison?: Comparison | null;
   /** Só na aba Diagnóstico (verificação desta conexão); o histórico não oferece apagar. */
   onClearCodes?: (() => void) | undefined;
@@ -256,6 +304,14 @@ export function ResultBody({
       ? panelTone
       : clearedTone;
   const hero = statusPalette[heroTone];
+  const cards = systemCards(result);
+  const points =
+    cards.filter((c) => c.tone === 'attention' || c.tone === 'serious').length +
+    (panelTone ? 1 : 0);
+  const topTone: StatusTone =
+    points > 0 && (heroTone === 'ok' || heroTone === 'info' || heroTone === 'neutral')
+      ? 'attention'
+      : heroTone;
   const extraBadges = assessmentBadges(assessment).slice(1);
   const [codes, mil, readiness, battery] = summaryMetrics(result) as [
     SummaryMetric,
@@ -269,42 +325,16 @@ export function ResultBody({
 
   return (
     <>
-      <AppText variant="caption" color={colors.textSecondary}>
-        {r.readAt(formatDateTime(result.finishedAt))}
-      </AppText>
-      <SegmentedTabs
-        label={r.tabsLabel}
-        options={RESULT_TABS.map((t) => ({ value: t, label: r.tabs[t] }))}
-        value={tab}
-        onChange={setTab}
-        testID="result-tab"
-      />
-
       <Appear index={0}>
-        <View
-          style={[styles.hero, { borderColor: hero.foreground, backgroundColor: hero.background }]}
-          testID={`severity-${assessment.severity}`}
+        <OverviewHero
+          result={result}
+          title={points > 0 ? r.overview.points(points) : severity.title}
+          tone={topTone}
+          icon={points > 0 ? 'warning-outline' : hero.icon}
+          carName={carName}
+          trend={trend}
         >
-          <View style={styles.heroHead}>
-            <PopIn>
-              <View style={[styles.heroIcon, { borderColor: hero.foreground }]}>
-                <Ionicons
-                  name={hero.icon}
-                  size={26}
-                  color={hero.foreground}
-                  importantForAccessibility="no"
-                />
-              </View>
-            </PopIn>
-            <View style={styles.flex}>
-              <AppText variant="label" color={hero.foreground} style={styles.upper}>
-                {r.resultLabel}
-              </AppText>
-              <AppText variant="subtitle" accessibilityRole="header">
-                {severity.title}
-              </AppText>
-            </View>
-          </View>
+          {points > 0 ? <AppText variant="bodyStrong">{severity.title}</AppText> : null}
           {appClear ? (
             <AppText testID="result-cleared-by-app">
               {copy.clearCodes.resultNote(formatDateTime(appClear.at))}
@@ -321,8 +351,6 @@ export function ResultBody({
               {copy.dashboard.heroNote}
             </AppText>
           ) : null}
-          <AppText color={colors.textSecondary}>{assessmentSummary(assessment)}</AppText>
-          {/* O título já diz a gravidade: aqui só os selos extras (leitura parcial, interrompida). */}
           {extraBadges.length ? (
             <View style={styles.badges}>
               {extraBadges.map((b) => (
@@ -330,45 +358,34 @@ export function ResultBody({
               ))}
             </View>
           ) : null}
+        </OverviewHero>
+      </Appear>
+
+      <Appear index={1}>
+        <View testID="result-tiles">
+          <SystemRows cards={cards} />
         </View>
       </Appear>
+
+      {result.context?.purchaseRequestAt == null ? (
+        <Appear index={2}>
+          <AskAiCard onPress={() => router.navigate('/ia')} />
+        </Appear>
+      ) : null}
+
+      <SegmentedTabs
+        label={r.tabsLabel}
+        options={RESULT_TABS.map((t) => ({ value: t, label: r.tabs[t] }))}
+        value={tab}
+        onChange={setTab}
+        testID="result-tab"
+      />
+      <AppText color={colors.textSecondary}>{assessmentSummary(assessment)}</AppText>
 
       <DashboardAlerts result={result} />
 
       {tab === 'SUMMARY' ? (
         <>
-          <View style={styles.section} testID="result-tiles">
-            <AppText variant="subtitle" accessibilityRole="header">
-              {r.coveredTitle}
-            </AppText>
-            <Card testID="systems-status">
-              <CoverageRow
-                title={mil.label}
-                hint={r.hints.mil}
-                status={mil.value}
-                tone={mil.tone}
-              />
-              <CoverageRow
-                title={readiness.label}
-                hint={r.hints.readiness}
-                status={readiness.value}
-                tone={readiness.tone}
-              />
-              <CoverageRow
-                title={codes.label}
-                hint={r.hints.codes}
-                status={result.dtcs.length > 0 ? r.codesCount(result.dtcs.length) : codes.value}
-                tone={codes.tone}
-              />
-              <CoverageRow
-                title={battery.label}
-                hint={r.hints.battery}
-                status={battery.value}
-                tone={battery.tone}
-              />
-            </Card>
-          </View>
-
           {outside.length > 0 ? (
             <View style={styles.section}>
               <AppText variant="subtitle" accessibilityRole="header">
@@ -458,21 +475,44 @@ export function ResultBody({
                 ]}
               />
             </Card>
-            {result.context?.purchaseRequestAt == null && (
-              <NavRow
-                icon="sparkles-outline"
-                title={r.aiTitle}
-                subtitle={r.aiSubtitle}
-                onPress={() => router.navigate('/ia')}
-                testID="result-ai"
-              />
-            )}
           </View>
         </>
       ) : null}
 
       {tab === 'TECH' ? (
         <>
+          <View style={styles.section}>
+            <AppText variant="subtitle" accessibilityRole="header">
+              {r.coveredTitle}
+            </AppText>
+            <Card testID="systems-status">
+              <CoverageRow
+                title={mil.label}
+                hint={r.hints.mil}
+                status={mil.value}
+                tone={mil.tone}
+              />
+              <CoverageRow
+                title={readiness.label}
+                hint={r.hints.readiness}
+                status={readiness.value}
+                tone={readiness.tone}
+              />
+              <CoverageRow
+                title={codes.label}
+                hint={r.hints.codes}
+                status={result.dtcs.length > 0 ? r.codesCount(result.dtcs.length) : codes.value}
+                tone={codes.tone}
+              />
+              <CoverageRow
+                title={battery.label}
+                hint={r.hints.battery}
+                status={battery.value}
+                tone={battery.tone}
+              />
+            </Card>
+          </View>
+
           {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
             <Card testID={`completeness-${assessment.completeness}`}>
               <AppText variant="subtitle" accessibilityRole="header">
@@ -584,22 +624,6 @@ const useStyles = makeStyles(({ colors }) => ({
     borderTopColor: colors.border,
   },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  hero: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-  },
-  heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  heroIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  upper: { textTransform: 'uppercase', letterSpacing: 0.6 },
   coverRow: {
     flexDirection: 'row',
     alignItems: 'center',

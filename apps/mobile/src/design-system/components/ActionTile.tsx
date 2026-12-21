@@ -1,11 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+
 import { ScalePressable } from '../motion';
 
 import { makeStyles, useTheme } from '../theme';
 import { radius, spacing, type IconName } from '../tokens';
 import { AppText } from './AppText';
-import { IconBadge } from './IconBadge';
 
-/** Atalho grande do Início (grade 2×2): ícone + rótulo, área de toque generosa. */
+/** Atalho da grade de recursos (3 por linha): ícone coral + rótulo, área de toque generosa. */
 export function ActionTile({
   icon,
   label,
@@ -28,7 +29,7 @@ export function ActionTile({
       onPress={onPress}
       style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.primarySoft }]}
     >
-      <IconBadge name={icon} size={44} />
+      <Ionicons name={icon} size={28} color={colors.accent} importantForAccessibility="no" />
       <AppText variant="bodyStrong" style={styles.label} numberOfLines={2}>
         {label}
       </AppText>
@@ -37,20 +38,21 @@ export function ActionTile({
 }
 
 const useStyles = makeStyles(({ colors }) => ({
-  cell: { flexGrow: 1, flexBasis: '45%' },
+  cell: { flexGrow: 1, flexBasis: '30%', maxWidth: '33.3%' },
   tile: {
     flexGrow: 1,
-    minHeight: 96,
+    minHeight: 92,
     alignItems: 'center',
     // Pelo topo: ícones alinhados na fileira mesmo se um rótulo quebrar em duas linhas.
     justifyContent: 'flex-start',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
+    gap: spacing.sm,
+    paddingTop: spacing.md - 2,
+    paddingBottom: spacing.sm,
+    paddingHorizontal: 6,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  label: { textAlign: 'center', fontSize: 16, lineHeight: 22 },
+  label: { textAlign: 'center', fontSize: 14, lineHeight: 17 },
 }));

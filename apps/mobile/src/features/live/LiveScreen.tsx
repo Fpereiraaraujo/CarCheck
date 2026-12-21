@@ -14,11 +14,13 @@ import {
   Screen,
   SegmentedTabs,
   Sparkline,
-  StatusPill,
+  RoundIconButton,
+  StatTile,
 } from '@/design-system/components';
-import { formatClock, formatNumber, formatReading, unitLabel } from '@/design-system/format';
+import { formatClock, formatNumber, formatReading, nowMs, unitLabel } from '@/design-system/format';
+import { readingParts } from '@/design-system/readingParts';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { radius, spacing, touch, type IconName, type StatusTone } from '@/design-system/tokens';
+import { radius, spacing, touch, type IconName } from '@/design-system/tokens';
 import { useAlertRules } from '@/obd/alertRules';
 import { liveAlerts } from '@/obd/liveAlerts';
 import { useObd } from '@/obd/ObdProvider';
@@ -36,9 +38,9 @@ import {
   useLiveLayout,
 } from './liveLayout';
 import { alertBody, alertTitle } from './liveAlertText';
+import { HeaderIcons } from '../shared/HeaderIcons';
 import { RecordingControl } from './RecordingControl';
 import { Tachometer } from './Tachometer';
-import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
 
 type Mode = 'ESSENTIAL' | 'SPORT' | 'ADVANCED';
 type Category = 'ALL' | 'ENGINE' | 'ELECTRIC' | 'EMISSIONS';
@@ -223,13 +225,6 @@ export function LiveScreen() {
 
   const running = live.status === 'RUNNING';
   const paused = live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED';
-  const headerPill: { tone: StatusTone; label: string } = !connected
-    ? { tone: 'neutral', label: copy.live.statusOffline }
-    : running
-      ? { tone: 'ok', label: copy.live.statusLive }
-      : paused
-        ? { tone: 'attention', label: copy.live.statusPaused }
-        : { tone: 'neutral', label: copy.live.statusStopped };
 
   const tachSize = Math.min(280, Math.floor(Math.min(width, 640) - 6 * spacing.md));
   const rpm = snapshot?.readings.ENGINE_RPM;
@@ -281,7 +276,7 @@ export function LiveScreen() {
     router.push({ pathname: '/sensor/[id]', params: { id: r } });
 
   const tach = (size: number) => (
-    <Card testID="live-gauges">
+    <View testID="live-gauges">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
@@ -293,16 +288,31 @@ export function LiveScreen() {
           value={rpmShown?.value ?? null}
           size={size}
           valueText={rpmShown ? formatNumber(rpmShown.value, rpmShown.unit) : '—'}
-          unitText={rpmShown ? unitLabel(rpmShown.unit) : rpmText}
+          unitText={rpmShown ? copy.live.rpmUnitLong : rpmText}
           caption={copy.live.rpmCaption}
-          footnote={copy.live.rpmScale}
           stale={!running || (rpmShown?.stale ?? false)}
           accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
           testID="live-ENGINE_RPM"
         />
       </Pressable>
-    </Card>
+    </View>
   );
+  /** Bloco da fileira de 3 do Essencial (estilo de 21/12). */
+  const stat = (r: LiveRequest, icon: IconName, label: string, unit: string) => {
+    const parts = readingParts(snapshot?.readings[r], unit);
+    return (
+      <StatTile
+        key={r}
+        icon={icon}
+        label={label}
+        value={parts.value}
+        unit={parts.unit === 'V' ? copy.home.volts : parts.unit}
+        dim={!parts.available || parts.stale || !running}
+        onPress={() => openSensor(r)}
+        testID={`live-tile-${r}`}
+      />
+    );
+  };
   const card = (r: LiveRequest, wide = false) =>
     snapshot ? (
       <MetricCard
@@ -314,6 +324,55 @@ export function LiveScreen() {
         onOpen={openSensor}
       />
     ) : null;
+
+  const canStop = connected && (running || (live.status === 'PAUSED_MOVING' && live.resuming));
+  const canResume = connected && !canStop && live.status !== 'FAILED';
+  const scannerText = connected
+    ? copy.live.scannerState(connection.device.name, state.mode === 'DEMO')
+    : copy.live.statusOffline;
+  const updatedText = snapshot
+    ? running && nowMs() - snapshot.at < 3000
+      ? copy.live.justNow
+      : clockTime(snapshot.at)
+    : '—';
+  const controls = (
+    <View style={styles.controls} testID="live-controls">
+      <View style={styles.kv}>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {copy.live.scannerLabel}
+        </AppText>
+        <AppText variant="bodyStrong" numberOfLines={2} testID="live-status">
+          {scannerText}
+        </AppText>
+      </View>
+      {canStop || canResume ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={canStop ? copy.live.stop : copy.live.resume}
+          onPress={() => (canStop ? service.stopLive() : service.startLive())}
+          style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+          testID="live-toggle"
+        >
+          <Ionicons
+            name={canStop ? 'pause' : 'play'}
+            size={28}
+            color="#FF5A5F"
+            importantForAccessibility="no"
+          />
+        </Pressable>
+      ) : (
+        <View style={styles.roundSpacer} />
+      )}
+      <View style={[styles.kv, styles.kvRight]}>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {copy.live.updatedLabel}
+        </AppText>
+        <AppText variant="bodyStrong" style={styles.right}>
+          {updatedText}
+        </AppText>
+      </View>
+    </View>
+  );
 
   let body;
   if (live.status === 'FAILED') {
@@ -367,27 +426,20 @@ export function LiveScreen() {
             ) : null}
           </Card>
         ) : null}
-        <SegmentedTabs
-          label={copy.live.modesLabel}
-          options={MODES.map((m) => ({ value: m, label: copy.live.modes[m] }))}
-          value={mode}
-          onChange={setMode}
-          testID="live-modes"
-        />
         {snapshot ? (
           <>
             {mode === 'ESSENTIAL' ? (
               <>
                 {tach(tachSize)}
-                <View style={styles.grid} testID="live-grid">
-                  {(
-                    [
-                      'COOLANT_TEMP',
-                      'VEHICLE_SPEED',
-                      'ENGINE_LOAD',
-                      'CONTROL_MODULE_VOLTAGE',
-                    ] as const
-                  ).map((r) => card(r))}
+                <View style={styles.row3} testID="live-grid">
+                  {stat('COOLANT_TEMP', 'thermometer-outline', copy.home.engine, '°C')}
+                  {stat('CONTROL_MODULE_VOLTAGE', 'flash-outline', copy.home.battery, 'volts')}
+                  {stat(
+                    'VEHICLE_SPEED',
+                    'speedometer-outline',
+                    copy.live.tiles.VEHICLE_SPEED,
+                    'km/h',
+                  )}
                 </View>
               </>
             ) : null}
@@ -623,7 +675,17 @@ export function LiveScreen() {
         ) : (
           <AppText color={colors.textSecondary}>{copy.live.stoppedBody}</AppText>
         )}
-        {/* Depois dos instrumentos: no Essencial os 4 cartões ficam visíveis sem rolar. */}
+        {controls}
+        <SegmentedTabs
+          label={copy.live.modesLabel}
+          options={MODES.map((m) => ({ value: m, label: copy.live.modes[m] }))}
+          value={mode}
+          onChange={setMode}
+          testID="live-modes"
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          {copy.live.intro}
+        </AppText>
         <RecordingControl origin={state.origin} canStart={connected} />
         <NavRow
           icon="phone-landscape-outline"
@@ -635,13 +697,6 @@ export function LiveScreen() {
       </>
     );
   }
-
-  const footer =
-    connected && (running || (live.status === 'PAUSED_MOVING' && live.resuming)) ? (
-      <Button label={copy.live.stop} variant="secondary" onPress={() => service.stopLive()} />
-    ) : connected && live.status !== 'FAILED' ? (
-      <Button label={copy.live.resume} onPress={() => service.startLive()} />
-    ) : undefined;
 
   if (state.purchaseInspection) {
     return (
@@ -655,18 +710,20 @@ export function LiveScreen() {
   }
 
   return (
-    <Screen origin={state.origin} inTabs footer={footer} testID="live-screen">
-      <View style={styles.header}>
-        <View style={styles.flex}>
-          <AppText variant="title" accessibilityRole="header">
-            {copy.live.screenTitle}
-          </AppText>
-          <ActiveCarChip car={vehicle} testID="live-car" />
-        </View>
-        <StatusPill tone={headerPill.tone} label={headerPill.label} testID="live-status" />
+    <Screen origin={state.origin} inTabs testID="live-screen">
+      <View style={styles.topBar}>
+        <HeaderIcons testID="live-ai" />
+        <RoundIconButton
+          icon="car-sport-outline"
+          label={
+            vehicle ? copy.vehicleHero.open(vehicle.model || vehicle.make) : copy.vehicleHero.empty
+          }
+          onPress={() => router.push('/meu-carro')}
+          testID="live-car"
+        />
       </View>
-      <AppText variant="caption" color={colors.textSecondary}>
-        {copy.live.intro}
+      <AppText variant="title" accessibilityRole="header" style={styles.title}>
+        {copy.tabs.live}
       </AppText>
       {body}
       <View style={styles.more}>
@@ -693,7 +750,31 @@ export function LiveScreen() {
 }
 
 const useStyles = makeStyles(({ colors, statusPalette }) => ({
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { textAlign: 'center', fontSize: 22, letterSpacing: 2 },
+  row3: { flexDirection: 'row', gap: spacing.sm + 2 },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  kv: { flex: 1, gap: 2 },
+  kvRight: { alignItems: 'flex-end' },
+  right: { textAlign: 'right' },
+  round: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,90,95,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,90,95,0.35)',
+    boxShadow: '0 0 30px rgba(255,90,95,0.25)',
+  },
+  roundSpacer: { width: 66, height: 66 },
   more: { gap: spacing.sm, marginTop: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: {

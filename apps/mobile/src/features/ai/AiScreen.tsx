@@ -32,6 +32,8 @@ import { useVehicle } from '@/vehicle/vehicle';
 import { useTripState, useTrips } from '@/trip/tripRecorder';
 import { carStatus, useMaintenance } from '@/maintenance/maintenance';
 
+import { HeaderIcons } from '@/features/shared/HeaderIcons';
+import { SettingsButton } from '@/features/settings/SettingsButton';
 import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
 
 export function AiScreen() {
@@ -83,7 +85,13 @@ export function AiScreen() {
     state.live.status === 'PAUSED_MOVING' ||
     state.live.status === 'PAUSED_NO_SPEED';
   return (
-    <Screen title={copy.ai.title} inTabs testID="ai-screen">
+    <Screen
+      title={copy.ai.title}
+      inTabs
+      testID="ai-screen"
+      headerLeft={<HeaderIcons testID="ai-header-ai" />}
+      headerRight={<SettingsButton testID="ai-settings" />}
+    >
       <ActiveCarChip car={vehicle} testID="ai-car" />
       <Button
         label={copy.vehicleSetup.welcomePurchase}

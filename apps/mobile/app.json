@@ -49,19 +49,28 @@
           "android": {
             "fonts": [
               {
-                "fontFamily": "Inter",
+                "fontFamily": "Exo2",
                 "fontDefinitions": [
                   {
-                    "path": "../../node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf",
+                    "path": "../../node_modules/@expo-google-fonts/exo-2/400Regular/Exo2_400Regular.ttf",
                     "weight": 400
                   },
                   {
-                    "path": "../../node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf",
+                    "path": "../../node_modules/@expo-google-fonts/exo-2/600SemiBold/Exo2_600SemiBold.ttf",
                     "weight": 600
                   },
                   {
-                    "path": "../../node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf",
+                    "path": "../../node_modules/@expo-google-fonts/exo-2/700Bold/Exo2_700Bold.ttf",
                     "weight": 700
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Michroma",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/michroma/400Regular/Michroma_400Regular.ttf",
+                    "weight": 400
                   }
                 ]
               }
@@ -72,11 +81,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F5FF",
+          "backgroundColor": "#0E1235",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120,
           "dark": {
-            "backgroundColor": "#0A0B1E"
+            "backgroundColor": "#0E1235"
           }
         }
       ],

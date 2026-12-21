@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider, useTheme } from '@/design-system/theme';
-import { HelpScreen } from '@/features/help/HelpScreen';
+import { SettingsScreen } from '@/features/settings/SettingsScreen';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { setAppearance, useAppearance } from '@/preferences/appearance';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
@@ -31,10 +31,10 @@ describe('aparência', () => {
     expect(screen.getByTestId('scheme').props.children).toBe('light');
   });
 
-  it('a Ajuda tem a escolha de aparência', async () => {
+  it('os Ajustes têm a escolha de aparência', async () => {
     await render(
       <ObdProvider isDev={false}>
-        <HelpScreen />
+        <SettingsScreen />
       </ObdProvider>,
     );
     await fireEvent.press(screen.getByRole('radio', { name: copy.help.appearances.light }));

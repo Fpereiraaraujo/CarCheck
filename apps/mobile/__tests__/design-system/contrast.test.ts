@@ -3,6 +3,12 @@ import { darkTheme, lightTheme } from '@/design-system/tokens';
 
 /** WCAG AA para texto normal: 4,5:1. */
 const AA = 4.5;
+/**
+ * WCAG AA para texto grande (a partir de 14 pt em negrito): 3:1. Vale só para o rótulo do botão
+ * principal, que tem 19 pt em negrito (Button.tsx) sobre o coral do estilo de 21/12.
+ */
+const AA_LARGE = 3;
+const LARGE_TEXT = new Set(['botão primário', 'botão primário pressionado']);
 
 describe.each([
   ['claro', lightTheme],
@@ -33,8 +39,8 @@ describe.each([
     ),
   ];
 
-  it.each(pairs)('%s tem contraste mínimo de 4,5:1', (_name, fg, bg) => {
-    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(AA);
+  it.each(pairs)('%s tem o contraste mínimo da WCAG AA', (name, fg, bg) => {
+    expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(LARGE_TEXT.has(name) ? AA_LARGE : AA);
   });
 
   it('calcula valores conhecidos', () => {

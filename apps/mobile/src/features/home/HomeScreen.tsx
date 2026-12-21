@@ -1,40 +1,52 @@
+import type { DiagnosticResult } from '@carcheck/obd-core';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import {
-  ActionTile,
-  AppText,
-  Button,
-  Card,
-  MetricTile,
-  Screen,
-  StatusPill,
-} from '@/design-system/components';
-import { formatReading, formatShortWhen, nowMs } from '@/design-system/format';
+import { AppText, Button, Card, StatTile, Screen } from '@/design-system/components';
+import { formatShortWhen, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
+import { readingParts } from '@/design-system/readingParts';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing } from '@/design-system/tokens';
+import { spacing, touch } from '@/design-system/tokens';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
 import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
-import { BellButton } from '../alerts/BellButton';
 import { HomeAlertsCard } from '../alerts/HomeAlertsCard';
 import { AutoConnectCard } from '../autoConnect/AutoConnectCard';
-import { VehicleHero } from '../garage/VehicleHero';
+import { lastCheckPill } from '../garage/VehicleHero';
+import { ResourceGrid } from '../resources/ResourceGrid';
+import { HOME_RESOURCES } from '../resources/resources';
 import { SettingsButton } from '../settings/SettingsButton';
+import { HeaderIcons } from '../shared/HeaderIcons';
+import { HomeDial } from './HomeDial';
 
 /**
- * Início (guia visual de 17/12): o carro é o protagonista. Cabeçalho com o estado da conexão,
- * cartão do carro, última leitura, ação principal e atalhos. Valores sempre da última
- * verificação salva, com data; nunca apresentados como "ao vivo".
+ * Quantos códigos a última verificação achou. Zero só quando a verificação terminou completa
+ * sem códigos: ausência de resposta não é ausência de falha (fica "—").
+ */
+export function faultCount(result: DiagnosticResult | null): string {
+  if (!result) return '—';
+  if (result.dtcs.length > 0) return String(result.dtcs.length);
+  const { assessment } = result;
+  return assessment.completeness === 'COMPLETE' &&
+    assessment.execution === 'COMPLETED' &&
+    assessment.severity === 'NO_CODES_DETECTED'
+    ? '0'
+    : '—';
+}
+
+/**
+ * Início (estilo de 21/12): o carro no anel, os 3 números da última verificação, o botão
+ * principal e a grade "O que dá pra fazer". Os números são sempre da última verificação salva,
+ * nunca apresentados como "ao vivo".
  */
 export function HomeScreen() {
-  const { colors } = useTheme();
+  const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
@@ -69,46 +81,81 @@ export function HomeScreen() {
 
   if (needsSetup) return <Redirect href="/boas-vindas" />;
 
-  const coolant = lastResult?.readings.COOLANT_TEMP;
-  const voltage = lastResult?.readings.CONTROL_MODULE_VOLTAGE;
-  const reading = (r: typeof coolant) => {
-    const f = r ? formatReading(r) : null;
-    return f?.available ? f.text : copy.summary.unknown;
-  };
+  const coolant = readingParts(lastResult?.readings.COOLANT_TEMP, h.celsius);
+  const voltage = readingParts(lastResult?.readings.CONTROL_MODULE_VOLTAGE, h.volts);
+  const pill = lastCheckPill(lastResult);
+  const name = vehicle
+    ? [vehicle.make, vehicle.model, vehicle.year ? String(vehicle.year) : '']
+        .filter(Boolean)
+        .join(' ')
+    : h.noCar;
+  const statusColor =
+    pill.tone === 'neutral' ? colors.textSecondary : statusPalette[pill.tone].foreground;
+  const statusText = lastResult
+    ? h.statusLine(pill.label, formatShortWhen(lastResult.finishedAt, nowMs()))
+    : h.lastCheckEmpty;
 
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">
       <Appear index={0} style={styles.topBar}>
-        <AppText variant="title" accessibilityRole="header" accessibilityLabel="CarCheck">
-          Car
-          <AppText variant="title" color={colors.accent}>
-            Check
-          </AppText>
+        <HeaderIcons testID="home-ai-analyze" />
+        <SettingsButton testID="home-settings" />
+      </Appear>
+
+      <Appear index={0}>
+        <AppText variant="title" accessibilityRole="header" style={styles.brand}>
+          CarCheck
         </AppText>
-        <View style={styles.topRight}>
-          <StatusPill
-            tone={connected ? (state.mode === 'DEMO' ? 'simulated' : 'ok') : 'neutral'}
-            label={
-              connected
-                ? state.mode === 'DEMO'
-                  ? `${h.demo}: ${connection.device.name}`
-                  : h.scannerConnected(connection.device.name)
-                : h.disconnected
-            }
-            testID="home-connection"
-          />
-          <BellButton />
-          <SettingsButton testID="home-settings" />
-        </View>
       </Appear>
 
       <Appear index={1}>
-        <VehicleHero
-          car={vehicle}
-          lastResult={lastResult}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={vehicle ? copy.vehicleHero.open(name) : copy.vehicleHero.empty}
           onPress={() => router.push('/meu-carro')}
           testID="home-vehicle"
-        />
+          style={styles.hero}
+        >
+          <HomeDial size={260} />
+          <AppText variant="subtitle" style={styles.center} numberOfLines={1}>
+            {name}
+          </AppText>
+          <View style={styles.statusRow} testID="vehicle-hero-status">
+            <View style={[styles.dot, { backgroundColor: statusColor }]} />
+            <AppText variant="caption" color={statusColor} style={styles.statusText}>
+              {statusText}
+            </AppText>
+          </View>
+        </Pressable>
+      </Appear>
+
+      <Appear index={2} style={styles.tiles}>
+        <View style={styles.row} testID="home-summary">
+          <StatTile
+            icon="thermometer-outline"
+            label={h.engine}
+            value={coolant.value}
+            unit={coolant.unit}
+            dim={!coolant.available || coolant.stale}
+            testID="home-coolant"
+          />
+          <StatTile
+            icon="flash-outline"
+            label={h.battery}
+            value={voltage.value}
+            unit={voltage.unit === 'V' ? h.volts : voltage.unit}
+            dim={!voltage.available || voltage.stale}
+            testID="home-voltage"
+          />
+          <StatTile
+            icon="alert-circle-outline"
+            label={h.faults}
+            value={faultCount(lastResult)}
+            unit={h.faultsUnit}
+            {...(lastResult ? { onPress: () => router.navigate('/resultado') } : {})}
+            testID="home-faults"
+          />
+        </View>
       </Appear>
 
       {state.purchaseInspection ? (
@@ -123,107 +170,37 @@ export function HomeScreen() {
         </Card>
       ) : null}
 
-      <Appear index={1}>
-        <Button
-          label={h.checkCar}
-          onPress={startCheck}
-          testID="home-check"
-          icon={connected ? 'speedometer-outline' : 'bluetooth'}
-        />
-      </Appear>
-
-      <Appear index={1}>
-        <AutoConnectCard />
-      </Appear>
-
-      <Appear index={1}>
-        <HomeAlertsCard carId={vehicle?.id ?? null} />
-      </Appear>
-
-      <Appear index={2} style={styles.section}>
-        <View style={styles.sectionHead}>
-          <AppText variant="subtitle" accessibilityRole="header">
-            {h.lastReading}
-          </AppText>
-          {lastResult ? (
-            <AppText variant="caption" color={colors.accent}>
-              {formatShortWhen(lastResult.finishedAt, nowMs())}
-            </AppText>
-          ) : null}
-        </View>
-        {lastResult ? (
-          <View style={styles.grid} testID="home-summary">
-            <MetricTile
-              icon="thermometer-outline"
-              label={h.coolant}
-              value={reading(coolant)}
-              testID="home-coolant"
-            />
-            <MetricTile
-              icon="flash-outline"
-              label={h.voltage}
-              value={reading(voltage)}
-              testID="home-voltage"
-            />
-          </View>
-        ) : (
-          <AppText color={colors.textSecondary}>{h.lastCheckEmpty}</AppText>
-        )}
-        {lastResult ? (
-          <Button
-            label={h.seeResult}
-            variant="ghost"
-            icon="document-text-outline"
-            onPress={() => router.navigate('/resultado')}
-          />
-        ) : null}
+      <Appear index={2}>
+        <Button label={h.checkCar} onPress={startCheck} testID="home-check" icon="scan" />
       </Appear>
 
       <Appear index={3} style={styles.section}>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {h.shortcuts}
-        </AppText>
-        <View style={styles.grid}>
-          <ActionTile
-            icon="pricetag-outline"
-            label={h.shortcutTiles.purchase}
-            onPress={() => router.push('/comprar')}
-            testID="home-purchase"
-          />
-          <ActionTile
-            icon="water-outline"
-            label={h.shortcutTiles.fuelup}
-            onPress={() => router.push('/abastecimentos/novo')}
-            testID="home-fuelup"
-          />
-          <ActionTile
-            icon="map-outline"
-            label={h.shortcutTiles.drives}
-            onPress={() => router.push('/viagens')}
-            testID="home-drives"
-          />
-          <ActionTile
-            icon="time-outline"
-            label={h.shortcutTiles.history}
-            onPress={() => router.push('/historico')}
-            testID="home-history"
-          />
+        <View style={styles.sectionHead}>
+          <AppText variant="section" accessibilityRole="header" style={styles.flex}>
+            {h.whatYouCanDo}
+          </AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={h.seeAllLabel}
+            onPress={() => router.push('/recursos')}
+            hitSlop={10}
+            style={styles.link}
+            testID="home-see-all"
+          >
+            <AppText variant="bodyStrong" color={colors.accent}>
+              {h.seeAll}
+            </AppText>
+          </Pressable>
         </View>
+        <ResourceGrid items={HOME_RESOURCES} testIDPrefix="home" />
       </Appear>
 
       <Appear index={4}>
-        <Card glow>
-          <AppText variant="subtitle" color={colors.accent}>
-            {copy.ai.intelligence.homeTitle}
-          </AppText>
-          <AppText>{copy.ai.intelligence.homeHint}</AppText>
-          <Button
-            label={copy.ai.intelligence.analyze}
-            icon="sparkles-outline"
-            onPress={() => router.navigate('/ia')}
-            testID="home-ai-analyze"
-          />
-        </Card>
+        <AutoConnectCard />
+      </Appear>
+
+      <Appear index={4}>
+        <HomeAlertsCard carId={vehicle?.id ?? null} />
       </Appear>
     </Screen>
   );
@@ -232,19 +209,25 @@ export function HomeScreen() {
 const useStyles = makeStyles(() => ({
   topBar: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    marginTop: spacing.xs,
   },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
-  section: { gap: spacing.sm },
+  brand: { textAlign: 'center', fontSize: 22, letterSpacing: 2 },
+  hero: { alignItems: 'center', marginTop: -spacing.md, gap: 2 },
+  center: { textAlign: 'center', fontWeight: '700', fontSize: 19 },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center' },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { flexShrink: 1, textAlign: 'center' },
+  tiles: { marginTop: spacing.xs },
+  row: { flexDirection: 'row', gap: spacing.sm + 2 },
+  section: { gap: spacing.sm + 2 },
   sectionHead: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  flex: { flex: 1 },
+  link: { minHeight: touch.minSize, justifyContent: 'center' },
 }));

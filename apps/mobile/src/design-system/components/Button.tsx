@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { ScalePressable } from '../motion';
 
-import { radius, spacing, touch } from '../tokens';
+import { ctaGradient, radius, spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 
@@ -31,7 +31,7 @@ export function Button({
   testID,
   icon,
 }: ButtonProps) {
-  const { colors, statusPalette } = useTheme();
+  const { colors, statusPalette, scheme } = useTheme();
   const styles = useStyles();
   const textColor =
     variant === 'danger'
@@ -57,6 +57,7 @@ export function Button({
         variant === 'primary' && [
           styles.primary,
           { backgroundColor: pressed ? colors.primaryPressed : colors.primary },
+          scheme === 'dark' && !pressed && styles.gradient,
         ],
         variant === 'secondary' && [
           styles.secondary,
@@ -77,9 +78,18 @@ export function Button({
     >
       <View style={styles.content}>
         {icon ? (
-          <Ionicons name={icon} size={22} color={textColor} importantForAccessibility="no" />
+          <Ionicons
+            name={icon}
+            size={variant === 'primary' ? 24 : 22}
+            color={textColor}
+            importantForAccessibility="no"
+          />
         ) : null}
-        <AppText variant="bodyStrong" color={textColor} style={styles.label}>
+        <AppText
+          variant="bodyStrong"
+          color={textColor}
+          style={[styles.label, variant === 'primary' && styles.primaryLabel]}
+        >
           {label}
         </AppText>
       </View>
@@ -97,10 +107,17 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Pílula coral com brilho (estilo de 21/12). Rótulo de 19 pt em negrito: texto grande pela
+  // WCAG, por isso o branco sobre o coral precisa de 3:1 (e não 4,5:1).
   primary: {
-    boxShadow: `0 6px 18px ${colors.glow}55`,
+    minHeight: 60,
+    borderRadius: radius.pill,
+    boxShadow: `0 12px 30px ${colors.glow}66`,
   },
+  gradient: { backgroundImage: ctaGradient },
+  primaryLabel: { fontSize: 19, lineHeight: 24, fontWeight: '700', letterSpacing: 0.3 },
   secondary: {
+    borderRadius: radius.pill,
     backgroundColor: 'transparent',
     borderWidth: 1.5,
     borderColor: colors.accent,

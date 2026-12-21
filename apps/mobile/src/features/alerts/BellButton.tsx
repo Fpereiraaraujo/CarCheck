@@ -25,7 +25,7 @@ export function BellButton() {
       <Ionicons
         name={n ? 'notifications' : 'notifications-outline'}
         size={24}
-        color={colors.text}
+        color={n ? colors.text : colors.textSecondary}
       />
       {n > 0 ? (
         <View style={styles.badge} testID="home-bell-count">
@@ -40,27 +40,24 @@ export function BellButton() {
 
 const useStyles = makeStyles(({ colors }) => ({
   bell: {
-    width: touch.minSize,
+    width: 40,
     height: touch.minSize,
-    borderRadius: touch.minSize / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  pressed: { backgroundColor: colors.surfaceMuted },
+  pressed: { opacity: 0.6 },
   badge: {
     position: 'absolute',
-    top: 4,
-    right: 2,
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 5,
-    borderRadius: 10,
+    top: 6,
+    right: 0,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    boxShadow: `0 0 8px ${colors.glow}`,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
   },
-  badgeText: { fontSize: 11, lineHeight: 14 },
+  badgeText: { fontSize: 10, lineHeight: 13 },
 }));

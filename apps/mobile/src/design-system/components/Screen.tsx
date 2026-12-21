@@ -10,6 +10,7 @@ import { spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { SimulatedDataBanner } from './SimulatedDataBanner';
+import { Starfield } from './Starfield';
 
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -23,6 +24,10 @@ export interface ScreenProps {
   testID?: string;
   /** Tela dentro das abas: a barra de abas já cuida da margem de baixo. */
   inTabs?: boolean;
+  /** Botão redondo no canto direito do cabeçalho (compartilhar, buscar...). */
+  headerRight?: ReactNode;
+  /** Ícones no canto esquerdo, quando a tela não tem Voltar (abas). */
+  headerLeft?: ReactNode;
 }
 
 /**
@@ -37,8 +42,10 @@ export function Screen({
   children,
   testID,
   inTabs = false,
+  headerRight,
+  headerLeft,
 }: ScreenProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useStyles();
   // Margens da área segura por JS, não pelo SafeAreaView nativo: no Android, ao voltar para
   // uma aba, o nativo às vezes ficava sem margem (faixa por cima da barra de status, tela vazia).
@@ -57,27 +64,45 @@ export function Screen({
       ]}
       testID={testID}
     >
+      {scheme === 'dark' ? <Starfield /> : null}
       {origin ? <SimulatedDataBanner origin={origin} /> : null}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.inner}>
-          {onBack ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={copy.common.back}
-              onPress={onBack}
-              hitSlop={8}
-              style={styles.back}
-            >
-              <Ionicons name="chevron-back" size={22} color={colors.accent} />
-              <AppText variant="bodyStrong" color={colors.accent}>
-                {copy.common.back}
-              </AppText>
-            </Pressable>
-          ) : null}
-          {title ? (
-            <AppText variant="title" accessibilityRole="header">
-              {title}
-            </AppText>
+          {onBack || title || headerRight || headerLeft ? (
+            <View style={styles.header}>
+              <View style={[styles.side, { width: headerLeft ? 84 : 48 }]}>
+                {onBack ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={copy.common.back}
+                    onPress={onBack}
+                    hitSlop={8}
+                    style={styles.back}
+                  >
+                    <Ionicons name="chevron-back" size={26} color={colors.text} />
+                  </Pressable>
+                ) : (
+                  headerLeft
+                )}
+              </View>
+              {title ? (
+                <AppText
+                  variant="title"
+                  accessibilityRole="header"
+                  style={styles.title}
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                >
+                  {title}
+                </AppText>
+              ) : (
+                <View style={styles.flex} />
+              )}
+              <View style={[styles.side, styles.sideRight, { width: headerLeft ? 84 : 48 }]}>
+                {headerRight}
+              </View>
+            </View>
           ) : null}
           {children}
         </View>
@@ -99,7 +124,8 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   content: {
     flexGrow: 1,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md + 4,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
     alignItems: 'center',
   },
@@ -109,19 +135,27 @@ const useStyles = makeStyles(({ colors }) => ({
     maxWidth: 640,
     gap: spacing.md,
   },
-  back: {
-    minHeight: touch.minSize,
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    alignSelf: 'flex-start',
+    gap: spacing.sm,
+    minHeight: touch.minSize,
+  },
+  side: { alignItems: 'flex-start', justifyContent: 'center' },
+  sideRight: { alignItems: 'flex-end' },
+  title: { flex: 1, textAlign: 'center' },
+  flex: { flex: 1 },
+  back: {
+    minHeight: touch.minSize,
+    minWidth: touch.minSize,
+    justifyContent: 'center',
   },
   footer: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
     alignItems: 'center',
   },
 }));

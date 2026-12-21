@@ -25,3 +25,6 @@ export { StatusPill } from './StatusPill';
 export { StatusRow } from './StatusRow';
 export { StepList, type StepItem, type StepState } from './StepList';
 export { TextField } from './TextField';
+export { Starfield } from './Starfield';
+export { RoundIconButton } from './RoundIconButton';
+export { StatTile } from './StatTile';

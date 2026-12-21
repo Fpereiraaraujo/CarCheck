@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
 import { useTheme } from '@/design-system/theme';
-import { typography } from '@/design-system/tokens';
+import { brandFont, tabBarColor } from '@/design-system/tokens';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -19,31 +19,16 @@ function tabIcon(active: IconName, idle: IconName) {
     focused: boolean;
     size: number;
   }) {
-    const { colors } = useTheme();
-    // Aba ativa: ícone numa pílula tingida (cor, forma e rótulo, nunca só cor). A pílula fica
-    // atrás, fora do fluxo: a barra dá ao ícone uma largura fixa, e preenchimento ali deixava
-    // o ícone com largura zero (só um ponto na tela).
-    const iconSize = size - 2;
+    // Aba ativa: ícone cheio, coral e com brilho (forma, cor e rótulo, nunca só cor).
     return (
-      <View style={{ width: iconSize, height: iconSize, overflow: 'visible' }}>
-        {focused ? (
-          <View
-            testID="tab-active-pill"
-            style={{
-              position: 'absolute',
-              top: -3,
-              bottom: -3,
-              left: -14,
-              right: -14,
-              borderRadius: 999,
-              backgroundColor: colors.primarySoft,
-            }}
-          />
-        ) : null}
+      <View
+        testID={focused ? 'tab-active-pill' : undefined}
+        style={focused ? { boxShadow: '0 0 14px rgba(255,90,95,0.55)', borderRadius: 14 } : null}
+      >
         <Ionicons
           name={focused ? active : idle}
           color={typeof color === 'string' ? color : undefined}
-          size={iconSize}
+          size={size}
         />
       </View>
     );
@@ -51,28 +36,32 @@ function tabIcon(active: IconName, idle: IconName) {
   return TabIcon;
 }
 
-/** Abas do guia visual: Início, Ao vivo, Diagnóstico, Garagem e IA. Conexão e verificação abrem por cima. */
+/**
+ * Abas do estilo de 21/12: Início, Diagnóstico, Ao vivo, IA e Meu carro (a Garagem).
+ * Conexão e verificação abrem por cima.
+ */
 export default function TabsLayout() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: scheme === 'dark' ? '#FF5A5F' : colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
         // Altura explícita: com navegação por 3 botões a barra padrão cortava os rótulos.
         tabBarStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: scheme === 'dark' ? tabBarColor : colors.surface,
           borderTopColor: colors.border,
-          height: 64 + insets.bottom,
-          paddingTop: 6,
+          height: 68 + insets.bottom,
+          paddingTop: 8,
           paddingBottom: insets.bottom + 6,
         },
-        // lineHeight e respiro embaixo: sem isso a perna do "j" de "Ajuda" era cortada.
+        // lineHeight e respiro embaixo: sem isso a perna do "g" era cortada.
         tabBarLabelStyle: {
-          fontSize: typography.caption.fontSize - 2,
-          lineHeight: 20,
+          fontSize: 11.5,
+          lineHeight: 18,
+          fontFamily: brandFont,
           fontWeight: '600',
           paddingBottom: 2,
         },
@@ -88,11 +77,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="resultado"
+        options={{
+          title: copy.tabs.diagnostic,
+          tabBarButtonTestID: `tab-${copy.tabs.diagnostic}`,
+          tabBarIcon: tabIcon('scan', 'scan-outline'),
+        }}
+      />
+      <Tabs.Screen
         name="ao-vivo"
         options={{
           title: copy.tabs.live,
           tabBarButtonTestID: `tab-${copy.tabs.live}`,
-          tabBarIcon: tabIcon('pulse', 'pulse-outline'),
+          tabBarIcon: tabIcon('speedometer', 'speedometer-outline'),
         }}
       />
       <Tabs.Screen
@@ -101,14 +98,6 @@ export default function TabsLayout() {
           title: copy.tabs.ai,
           tabBarButtonTestID: `tab-${copy.tabs.ai}`,
           tabBarIcon: tabIcon('sparkles', 'sparkles-outline'),
-        }}
-      />
-      <Tabs.Screen
-        name="resultado"
-        options={{
-          title: copy.tabs.diagnostic,
-          tabBarButtonTestID: `tab-${copy.tabs.diagnostic}`,
-          tabBarIcon: tabIcon('scan', 'scan-outline'),
         }}
       />
       <Tabs.Screen

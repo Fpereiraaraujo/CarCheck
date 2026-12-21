@@ -8,11 +8,20 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient,
+  Path,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 
 import { AppText } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing } from '@/design-system/tokens';
+import { arcEnd, arcStart, brandFont, spacing } from '@/design-system/tokens';
 
 /** Início e amplitude do arco (graus, 0 = direita, sentido horário): de 135° a 405°. */
 export const TACH_START = 135;
@@ -47,15 +56,22 @@ const arc = (c: number, r: number, from: number, to: number) => {
   return `M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}`;
 };
 
+/** Raios do desenho (fora para dentro): marcas, números da escala e o arco do valor. */
+export function tachGeometry(size: number) {
+  const c = size / 2;
+  return { c, rTicks: c - 4, rLabels: c - 32, rArc: c - 50 };
+}
+
 /**
- * Conta-giros: escala com marcas a cada 1.000 rpm (números × 1.000), ponteiro, arco até o
- * valor e o número digital no centro. Sem valor: só a escala, sem ponteiro (nunca zero).
- * A escala é ilustrativa: não marca faixa vermelha porque não sabemos o limite do motor.
+ * Conta-giros (estilo de 21/12): marcas a cada 250 rpm (coral até o valor), números × 1.000,
+ * arco coral com brilho até o valor, bolinha branca na ponta e o número grande no centro.
+ * Sem valor: só a escala, sem arco nem bolinha (nunca zero). A escala é ilustrativa: não marca
+ * faixa vermelha porque não sabemos o limite do motor.
  */
 export function Tachometer({
   value,
   max = 7000,
-  size = 240,
+  size = 260,
   valueText,
   unitText,
   caption,
@@ -78,11 +94,9 @@ export function Tachometer({
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const c = size / 2;
-  const rTrack = c - 14;
-  const rTicks = rTrack - 10;
-  const rLabels = rTrack - 30;
+  const { c, rTicks, rLabels, rArc } = tachGeometry(size);
   const steps = Math.round(max / 1000);
+  const minor = steps * 4;
   const target = value === null ? null : needleAngle(value, 0, max);
   const reduced = useReducedMotion();
   // Ângulo desenhado: desliza até o alvo; começa no início da escala.
@@ -95,15 +109,18 @@ export function Tachometer({
         : withTiming(target, { duration: NEEDLE_GLIDE_MS, easing: Easing.out(Easing.cubic) }),
     );
   }, [angle, target, reduced]);
-  const needleLength = rTrack - 22;
-  const arcLength = (rTrack * Math.PI * TACH_SWEEP) / 180;
-  const needleStyle = useAnimatedStyle(() => ({
+  const arcLength = (rArc * Math.PI * TACH_SWEEP) / 180;
+  const knobStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${angle.get()}deg` }],
   }));
   const fillProps = useAnimatedProps(() => ({
     strokeDashoffset: arcLength * (1 - (angle.get() - TACH_START) / TACH_SWEEP),
   }));
-  const fill = colors.primary;
+  const glowProps = useAnimatedProps(() => ({
+    strokeDashoffset: arcLength * (1 - (angle.get() - TACH_START) / TACH_SWEEP),
+  }));
+  const full = arc(c, rArc, TACH_START, TACH_START + TACH_SWEEP);
+  const height = Math.round(size * 0.86);
   return (
     <View
       style={[styles.wrap, { width: size }, stale && styles.stale]}
@@ -111,105 +128,104 @@ export function Tachometer({
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     >
-      <Svg width={size} height={size} importantForAccessibility="no-hide-descendants">
-        <Circle cx={c} cy={c} r={rTrack - 6} fill={colors.surfaceMuted} opacity={0.5} />
-        <Path
-          d={arc(c, rTrack, TACH_START, TACH_START + TACH_SWEEP)}
-          stroke={colors.border}
-          strokeWidth={8}
-          strokeLinecap="round"
-          fill="none"
-        />
-        {target !== null && target > TACH_START ? (
-          <AnimatedPath
-            d={arc(c, rTrack, TACH_START, TACH_START + TACH_SWEEP)}
-            stroke={fill}
-            strokeWidth={8}
-            strokeLinecap="round"
-            fill="none"
-            strokeDasharray={[arcLength, arcLength]}
-            animatedProps={fillProps}
-            testID="tach-fill"
-          />
+      <View style={{ width: size, height }}>
+        <Svg width={size} height={size} importantForAccessibility="no-hide-descendants">
+          <Defs>
+            <LinearGradient id="tachArc" x1="0" y1="1" x2="1" y2="0">
+              <Stop offset="0" stopColor={arcStart} />
+              <Stop offset="1" stopColor={arcEnd} />
+            </LinearGradient>
+          </Defs>
+          <Path d={full} stroke={colors.border} strokeWidth={3} fill="none" />
+          {target !== null && target > TACH_START ? (
+            <>
+              <AnimatedPath
+                d={full}
+                stroke="#FF4E63"
+                strokeOpacity={0.25}
+                strokeWidth={16}
+                fill="none"
+                strokeDasharray={[arcLength, arcLength]}
+                animatedProps={glowProps}
+              />
+              <AnimatedPath
+                d={full}
+                stroke="url(#tachArc)"
+                strokeWidth={5}
+                strokeLinecap="round"
+                fill="none"
+                strokeDasharray={[arcLength, arcLength]}
+                animatedProps={fillProps}
+                testID="tach-fill"
+              />
+            </>
+          ) : null}
+          {Array.from({ length: minor + 1 }, (_, i) => {
+            const deg = TACH_START + (i / minor) * TACH_SWEEP;
+            const major = i % 4 === 0;
+            const lit = target !== null && deg <= target + 0.01;
+            const a = polar(c, rTicks, deg);
+            const b = polar(c, rTicks - (major ? 14 : 8), deg);
+            return (
+              <Line
+                key={`t${i}`}
+                x1={a.x}
+                y1={a.y}
+                x2={b.x}
+                y2={b.y}
+                stroke={lit ? '#FF5A5F' : colors.textSecondary}
+                strokeOpacity={lit ? 1 : 0.45}
+                strokeWidth={major ? 2.4 : 1.4}
+                strokeLinecap="round"
+              />
+            );
+          })}
+          {Array.from({ length: steps + 1 }, (_, i) => {
+            const p = polar(c, rLabels, TACH_START + (i / steps) * TACH_SWEEP);
+            return (
+              <SvgText
+                key={`l${i}`}
+                x={p.x}
+                y={p.y + 4}
+                fontSize={12}
+                fontWeight="600"
+                fontFamily={brandFont}
+                fill={colors.textSecondary}
+                textAnchor="middle"
+              >
+                {String(i)}
+              </SvgText>
+            );
+          })}
+        </Svg>
+        {target !== null ? (
+          // Bolinha branca na ponta do arco, girada em volta do centro.
+          <Animated.View
+            style={[styles.needle, { width: size, height: size }, knobStyle]}
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            testID="tach-needle"
+          >
+            <Svg width={size} height={size}>
+              <Circle cx={c + rArc} cy={c} r={6} fill="#FFFFFF" stroke="#FF5A5F" strokeWidth={3} />
+            </Svg>
+          </Animated.View>
         ) : null}
-        {Array.from({ length: steps * 2 + 1 }, (_, i) => {
-          const deg = TACH_START + (i / (steps * 2)) * TACH_SWEEP;
-          const major = i % 2 === 0;
-          const a = polar(c, rTicks, deg);
-          const b = polar(c, rTicks - (major ? 10 : 5), deg);
-          return (
-            <Line
-              key={`t${i}`}
-              x1={a.x}
-              y1={a.y}
-              x2={b.x}
-              y2={b.y}
-              stroke={major ? colors.text : colors.textSecondary}
-              strokeWidth={major ? 2 : 1}
-              opacity={major ? 0.9 : 0.6}
-            />
-          );
-        })}
-        {Array.from({ length: steps + 1 }, (_, i) => {
-          const p = polar(c, rLabels, TACH_START + (i / steps) * TACH_SWEEP);
-          return (
-            <SvgText
-              key={`l${i}`}
-              x={p.x}
-              y={p.y + 4}
-              fontSize={11}
-              fontWeight="600"
-              fill={colors.textSecondary}
-              textAnchor="middle"
-            >
-              {String(i)}
-            </SvgText>
-          );
-        })}
-      </Svg>
-      {target !== null ? (
-        // Ponteiro desenhado apontando para a direita e girado em volta do centro.
-        <Animated.View
-          style={[styles.needle, { width: size, height: size }, needleStyle]}
-          pointerEvents="none"
-          importantForAccessibility="no-hide-descendants"
-          testID="tach-needle"
-        >
-          <Svg width={size} height={size}>
-            <Line
-              x1={c}
-              y1={c}
-              x2={c + needleLength}
-              y2={c}
-              stroke={colors.accent}
-              strokeWidth={3}
-              strokeLinecap="round"
-            />
-            <Circle cx={c} cy={c} r={6} fill={colors.accent} />
-          </Svg>
-        </Animated.View>
+        <View style={[styles.center, { top: c - 46 }]}>
+          <Ionicons name="pulse" size={22} color="#FF5A5F" importantForAccessibility="no" />
+          <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit>
+            {valueText}
+          </AppText>
+          <AppText variant="caption" color={colors.textSecondary} style={styles.unit}>
+            {unitText ?? caption}
+          </AppText>
+        </View>
+      </View>
+      {footnote ? (
+        <AppText variant="caption" color={colors.textSecondary} style={styles.foot}>
+          {footnote}
+        </AppText>
       ) : null}
-      <View style={[styles.center, { top: c + 6 }]}>
-        <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit>
-          {valueText}
-        </AppText>
-        {unitText ? (
-          <AppText variant="caption" color={colors.textSecondary}>
-            {unitText}
-          </AppText>
-        ) : null}
-      </View>
-      {/* Legendas abaixo do desenho (antes ficavam por cima dos números 0 e 7). */}
-      <View style={styles.bottom}>
-        <AppText variant="label" color={colors.textSecondary} style={styles.upper}>
-          {caption}
-        </AppText>
-        {footnote ? (
-          <AppText variant="caption" color={colors.textSecondary}>
-            {footnote}
-          </AppText>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -219,6 +235,6 @@ const useStyles = makeStyles(() => ({
   stale: { opacity: 0.55 },
   needle: { position: 'absolute', top: 0, left: 0 },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bottom: { alignItems: 'center', marginTop: -spacing.md, gap: 2 },
-  upper: { textTransform: 'uppercase', letterSpacing: 0.6 },
+  unit: { fontSize: 14 },
+  foot: { textAlign: 'center', marginTop: -spacing.sm },
 }));

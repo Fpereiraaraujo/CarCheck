@@ -31,9 +31,9 @@ describe('testar o scanner', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('ajuda → teste → conectar → volta ao teste com o que o carro informa → compartilha', async () => {
-    const router = await renderRouter('./src/app', { initialUrl: '/ajuda' });
-    await fireEvent.press(screen.getByTestId('help-open-scanner-test'));
+  it('ajustes → teste → conectar → volta ao teste com o que o carro informa → compartilha', async () => {
+    const router = await renderRouter('./src/app', { initialUrl: '/ajustes' });
+    await fireEvent.press(screen.getByTestId('settings-scanner-test'));
     expect(router.getPathname()).toBe('/teste-scanner');
     expect(screen.getByTestId('scanner-test-empty')).toHaveTextContent(t.conversationEmpty);
     expect(screen.getByTestId('scanner-test-share')).toBeDisabled();
@@ -66,6 +66,6 @@ describe('testar o scanner', () => {
 
     // Voltar sai do teste sem empilhar outra tela de conexão.
     await fireEvent.press(screen.getAllByRole('button', { name: copy.common.back }).at(-1)!);
-    expect(router.getPathname()).toBe('/ajuda');
+    expect(router.getPathname()).toBe('/ajustes');
   });
 });

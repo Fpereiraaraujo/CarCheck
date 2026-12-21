@@ -14,6 +14,7 @@ import { useVehicle } from '@/vehicle/vehicle';
 
 import { lastCheckPill, VehicleHero } from './VehicleHero';
 import { SettingsButton } from '../settings/SettingsButton';
+import { HeaderIcons } from '../shared/HeaderIcons';
 import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
 
 /** Garagem (guia visual de 17/12): o carro, a visão rápida e tudo o que se faz com ele. */
@@ -30,16 +31,14 @@ export function GarageScreen() {
   const g = copy.garageHub;
   const pill = lastCheckPill(lastResult);
   return (
-    <Screen origin={state.origin} inTabs testID="garage-screen">
-      <View style={styles.header}>
-        <View style={styles.flex}>
-          <AppText variant="title" accessibilityRole="header">
-            {g.title}
-          </AppText>
-          <AppText color={colors.textSecondary}>{g.subtitle}</AppText>
-        </View>
-        <SettingsButton testID="garage-settings" />
-      </View>
+    <Screen
+      title={copy.tabs.garage}
+      origin={state.origin}
+      inTabs
+      testID="garage-screen"
+      headerLeft={<HeaderIcons testID="garage-header-ai" />}
+      headerRight={<SettingsButton testID="garage-settings" />}
+    >
       <Appear index={0}>
         <VehicleHero
           car={vehicle}
@@ -54,7 +53,7 @@ export function GarageScreen() {
       </Appear>
 
       <Appear index={2} style={styles.section}>
-        <AppText variant="subtitle" accessibilityRole="header">
+        <AppText variant="section" accessibilityRole="header">
           {g.overview}
         </AppText>
         <View style={styles.grid}>
@@ -84,7 +83,7 @@ export function GarageScreen() {
       </Appear>
 
       <Appear index={3} style={styles.section}>
-        <AppText variant="subtitle" accessibilityRole="header">
+        <AppText variant="section" accessibilityRole="header">
           {g.sections.care}
         </AppText>
         <NavRow
@@ -125,7 +124,7 @@ export function GarageScreen() {
       </Appear>
 
       <Appear index={4} style={styles.section}>
-        <AppText variant="subtitle" accessibilityRole="header">
+        <AppText variant="section" accessibilityRole="header">
           {g.sections.fuel}
         </AppText>
         <NavRow
@@ -152,7 +151,7 @@ export function GarageScreen() {
       </Appear>
 
       <Appear index={5} style={styles.section}>
-        <AppText variant="subtitle" accessibilityRole="header">
+        <AppText variant="section" accessibilityRole="header">
           {g.sections.buy}
         </AppText>
         <NavRow
@@ -176,8 +175,6 @@ export function GarageScreen() {
 }
 
 const useStyles = makeStyles(() => ({
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
-  flex: { flex: 1 },
   section: { gap: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 }));
