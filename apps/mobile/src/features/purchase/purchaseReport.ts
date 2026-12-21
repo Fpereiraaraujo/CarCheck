@@ -10,6 +10,7 @@ import { SERIOUS_LIGHTS, type LightsAnswer } from '@/dashboard/dashboardLights';
 import { formatDateTime, formatReading, withUnit } from '@/design-system/format';
 import { LIVE_UNITS } from '@/obd/sensorLog';
 import type { FipeReference } from './marketPrice';
+import type { VehicleHistory } from './vehicleHistory';
 
 import { readinessView, type ReadinessView } from '../result/readinessView';
 
@@ -55,6 +56,8 @@ export interface InspectedCar {
   transmission?: string;
   askingPriceMinor?: number | null;
   fipeReference?: FipeReference;
+  /** Histórico documental consultado por placa (a placa em si não entra no laudo). */
+  history?: VehicleHistory;
 }
 
 export interface PurchaseReport {

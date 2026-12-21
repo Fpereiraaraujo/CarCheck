@@ -30,8 +30,13 @@ Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC 
 - `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.
 - `POST /v1/analyze` valida conta, veículo, intenção, contexto, consentimento, tamanho e orçamento. Responde com achados, possíveis causas, verificações sugeridas, limitações, IDs de evidência e metadados da geração.
 - `POST /v1/feedback` registra a avaliação da resposta da própria conta.
-- `POST /v1/vehicle-history/capabilities` informa as categorias disponíveis. O contrato local mantém todas como não consultadas. `POST /v1/vehicle-history/quotes` permanece indisponível até contratação.
+- `POST /v1/vehicle-history/capabilities` informa se o histórico está ligado, o ambiente (`test` ou `live`) e as categorias. `POST /v1/vehicle-history/quotes` permanece indisponível.
+- `POST /v1/vehicle-history/lookup` recebe `{ plate, consent: true }` e devolve as categorias normalizadas (ADR 0022). A placa não é gravada.
 - `POST /v1/market-prices` permite seleção por referência, marca, modelo e ano/combustível através do adaptador FIPE de terceiros. O catálogo depende de habilitação explícita.
+
+### Histórico por placa (ZapCar) — só teste
+
+Ligue com `CARCHECK_HISTORY_ZAPCAR_KEY` = chave de teste da ZapCar (`zc_test_...`, criada em Conta › Integrações no painel). O sandbox responde com placas fictícias e não cobra: `TST0001` limpa, `TST0002` gravame, `TST0003` Renajud, `TST0004` débitos, `TST0005` leilão e sinistro, `TST0404` não encontrada, `TST0503` falha temporária. `CARCHECK_HISTORY_DAILY` limita as consultas por conta (padrão 20 por 24 horas). A chave real (`zc_live_`) só é aceita com `CARCHECK_HISTORY_LIVE_AUTHORIZED=1` e `CARCHECK_HISTORY_MONTHLY_LIVE` maior que 0, que dependem de nova autorização do Fernando. No app, a build precisa de `EXPO_PUBLIC_CARCHECK_HISTORY_ENABLED=1` (veja `apps/mobile/.env.example`).
 
 ### FIPEAPI v2 — modo de desenvolvimento
 

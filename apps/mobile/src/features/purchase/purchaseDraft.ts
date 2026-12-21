@@ -6,6 +6,7 @@ import { HISTORY_SCHEMA, parseStoredResult } from '@/history/HistoryStore';
 
 import { PURCHASE_CHECKS, type CheckAnswer, type PurchaseCheckId } from './purchaseReport';
 import { parseFipeBinding, type FipeBinding } from './marketPrice';
+import { parseVehicleHistory, type VehicleHistory } from './vehicleHistory';
 
 export type PurchaseMode = 'HISTORY' | 'ELECTRONIC' | 'INTEGRATED';
 export const MAX_PURCHASE_CANDIDATES = 20;
@@ -24,6 +25,8 @@ export interface PurchaseDraft {
   askingPrice: string;
   notes: string;
   fipe: FipeBinding | null;
+  /** Histórico por placa (ADR 0022). Guarda só categorias e situação, nunca a placa nem nomes. */
+  history: VehicleHistory | null;
   make: string;
   model: string;
   year: string;
@@ -58,6 +61,7 @@ export function emptyDraft(now: number): PurchaseDraft {
     askingPrice: '',
     notes: '',
     fipe: null,
+    history: null,
     make: '',
     model: '',
     year: '',
@@ -115,6 +119,7 @@ export function parseDraft(json: string | null): PurchaseDraft | null {
       askingPrice: clean(raw.askingPrice).slice(0, 20),
       notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 500) : '',
       fipe: parseFipeBinding(raw.fipe),
+      history: parseVehicleHistory(raw.history),
       make: clean(raw.make),
       model: clean(raw.model),
       year: clean(raw.year),

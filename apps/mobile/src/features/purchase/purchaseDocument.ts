@@ -11,6 +11,7 @@ import {
   type FindingTone,
   type PurchaseReport,
 } from './purchaseReport';
+import { historyReportLines } from './vehicleHistory';
 
 /** Escapa texto para HTML: tudo o que entra no PDF passa por aqui (inclusive o que o usuário digitou). */
 export function escapeHtml(text: string): string {
@@ -29,6 +30,11 @@ const maskIdentifiers = (text: string) =>
     .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/gi, '•••••••••••••••••')
     .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, '•••.•••.•••-••')
     .replace(/\b[\w.+-]+@[\w.-]+\.[A-Z]{2,}\b/gi, '••••');
+
+function historyLines(report: PurchaseReport): string[] {
+  const history = report.car.history;
+  return historyReportLines(history, history ? formatDateTime(history.queriedAt) : '');
+}
 
 function marketLines(report: PurchaseReport, generatedAt: number): string[] {
   const ref = report.car.fipeReference;
@@ -139,7 +145,9 @@ export function buildPurchaseText(report: PurchaseReport, generatedAt: number): 
   if (report.notes) lines.push('', p.notes, maskIdentifiers(report.notes));
   lines.push(
     '',
-    p.historyNotRequested,
+    `${p.historyTitle}:`,
+    ...historyLines(report),
+    '',
     ...marketLines(report, generatedAt),
     p.scope,
     p.disclaimer,
@@ -250,7 +258,9 @@ ${readings ? `<table><tbody>${readings}</tbody></table>` : `<p>${e(p.electronicN
 <p class="hint">${e(p.checksReportHint)}</p>
 <table><tbody>${checks}</tbody></table>
 ${report.notes ? `<h2>${e(p.notes)}</h2><p>${e(maskIdentifiers(report.notes))}</p>` : ''}
-<h2>${e(p.historyTitle)}</h2><p>${e(p.historyNotRequested)}</p>
+<h2>${e(p.historyTitle)}</h2>${historyLines(report)
+    .map((line) => `<p>${e(line)}</p>`)
+    .join('')}
 <h2>${e(p.fipeTitle)}</h2>${marketLines(report, generatedAt)
     .map((line) => `<p>${e(line)}</p>`)
     .join('')}

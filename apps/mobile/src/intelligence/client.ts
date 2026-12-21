@@ -129,3 +129,36 @@ export function queryMarketPrices(
   if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
   return post(url, token, '/v1/market-prices', request, signal);
 }
+
+export function historyLookupEnabled(): boolean {
+  return process.env.EXPO_PUBLIC_CARCHECK_HISTORY_ENABLED === '1' && !!gatewayUrl();
+}
+
+/**
+ * Histórico por placa via servidor CarCheck (ADR 0022). A chave do fornecedor fica no servidor;
+ * o app só manda a placa, com o consentimento dado na tela.
+ */
+export async function lookupVehicleHistory(
+  token: string,
+  plate: string,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const url = gatewayUrl();
+  if (!url || !historyLookupEnabled()) throw new Error('UNAVAILABLE');
+  const response = await fetch(`${url}/v1/vehicle-history/lookup`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plate, consent: true }),
+    signal,
+  });
+  if (response.ok) return response.json();
+  throw new Error(
+    response.status === 429
+      ? 'LIMIT'
+      : response.status === 404
+        ? 'NOT_FOUND'
+        : response.status === 402
+          ? 'NO_BALANCE'
+          : 'UNAVAILABLE',
+  );
+}

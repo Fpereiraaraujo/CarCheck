@@ -16,14 +16,29 @@ if ($listener) {
 }
 
 Write-Host 'CarCheck AI — piloto local' -ForegroundColor Cyan
-Write-Host 'A chave da OpenAI será lida somente neste computador.'
+Write-Host 'As chaves (OpenAI, FIPE, ZapCar) são lidas somente neste computador.'
 & adb reverse tcp:4317 tcp:4317
 if ($LASTEXITCODE -ne 0) {
     throw 'Conecte o Android ao ADB antes de iniciar.'
 }
-$secureKey = Read-Host 'Cole sua chave de API da OpenAI e pressione Enter' -AsSecureString
-if ($secureKey.Length -eq 0) {
-    throw 'Nenhuma chave foi informada.'
+function Read-Secret([string]$Prompt) {
+    $secure = Read-Host $Prompt -AsSecureString
+    if ($secure.Length -eq 0) { $secure.Dispose(); return $null }
+    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try {
+        return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+        $secure.Dispose()
+    }
+}
+
+# Cada chave é opcional: Enter em branco pula. As chaves ficam só nesta janela, nunca em arquivo.
+$openAiKey = if ($env:OPENAI_API_KEY) { $env:OPENAI_API_KEY } else { Read-Secret 'Chave da OpenAI para a CarCheck AI (Enter para pular)' }
+$fipeToken = if ($env:CARCHECK_FIPE_TOKEN) { $env:CARCHECK_FIPE_TOKEN } else { Read-Secret 'Token grátis do fipe.api.br (Enter para usar sem token, 500 consultas/dia)' }
+$zapcarKey = if ($env:CARCHECK_HISTORY_ZAPCAR_KEY) { $env:CARCHECK_HISTORY_ZAPCAR_KEY } else { Read-Secret 'Chave de TESTE da ZapCar, começa com zc_test_ (Enter para pular o histórico)' }
+if ($zapcarKey -and -not $zapcarKey.StartsWith('zc_test_')) {
+    throw 'Use a chave de teste da ZapCar (zc_test_). A chave real cobra e ainda não foi autorizada.'
 }
 
 $random = [Security.Cryptography.RandomNumberGenerator]::Create()
@@ -39,21 +54,23 @@ $env:CARCHECK_AI_ACCOUNTS = ConvertTo-Json -Compress -InputObject @(@{ id = 'and
 $env:CARCHECK_AI_HOST = '127.0.0.1'
 $env:CARCHECK_AI_DB = $DatabasePath
 $env:PORT = '4317'
-$pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureKey)
-try {
-    $env:OPENAI_API_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
-} finally {
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
-    $secureKey.Dispose()
-}
+if ($openAiKey) { $env:OPENAI_API_KEY = $openAiKey }
+# FIPE pelo plano grátis do fipe.api.br (sem cobrança). Cache e vínculo ao laudo liberados no piloto.
+$env:CARCHECK_FIPE_ENABLED = '1'
+$env:CARCHECK_FIPE_CACHE_AUTHORIZED = '1'
+if ($fipeToken) { $env:CARCHECK_FIPE_TOKEN = $fipeToken }
+if ($zapcarKey) { $env:CARCHECK_HISTORY_ZAPCAR_KEY = $zapcarKey }
 
 try {
     Write-Host ''
     Write-Host "Código de acesso no aplicativo: $code" -ForegroundColor Green
+    Write-Host ("FIPE: ligada (plano grátis)  ·  Histórico: " + $(if ($zapcarKey) { 'ZapCar TESTE, sem cobrança' } else { 'desligado' }))
     Write-Host 'Mantenha esta janela aberta durante o teste. Para encerrar, pressione Ctrl+C.'
     & $NodePath $server
 } finally {
     Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
+    Remove-Item Env:CARCHECK_FIPE_TOKEN -ErrorAction SilentlyContinue
+    Remove-Item Env:CARCHECK_HISTORY_ZAPCAR_KEY -ErrorAction SilentlyContinue
     Remove-Item Env:CARCHECK_AI_ACCOUNTS -ErrorAction SilentlyContinue
     & adb reverse --remove tcp:4317
 }

@@ -18,6 +18,24 @@ export const HISTORY_STATUSES = [
   'NOT_REQUESTED',
 ];
 
+/** Tipos de apontamento que podem ser mostrados. Nada de nomes, documentos ou payload bruto. */
+export const HISTORY_CODES = [
+  'FINANCEIRA',
+  'RENAJUD',
+  'JUDICIAL',
+  'ADMINISTRATIVA',
+  'TRIBUTARIA',
+  'GUINCHO',
+  'ROUBO_FURTO',
+  'COMUNICACAO_VENDA',
+  'OUTRA',
+  'IPVA',
+  'LICENCIAMENTO',
+  'DPVAT',
+  'MULTA',
+  'OUTRO',
+];
+
 /** Resultado normalizado por categoria, sem atributos pessoais nem payload bruto. */
 export function normalizeHistoryCategories(items) {
   if (!Array.isArray(items)) throw new Error('INVALID_HISTORY_RESPONSE');
@@ -45,8 +63,19 @@ export function normalizeHistoryCategories(items) {
           status: item.status,
           source: typeof item.source === 'string' ? item.source.slice(0, 100) : null,
           queriedAt: Number.isFinite(item.queriedAt) ? item.queriedAt : null,
+          codes: Array.isArray(item.codes)
+            ? [...new Set(item.codes.filter((code) => HISTORY_CODES.includes(code)))]
+            : [],
+          count: Number.isSafeInteger(item.count) && item.count >= 0 ? item.count : null,
         }
-      : { category, status: 'NOT_REQUESTED', source: null, queriedAt: null };
+      : {
+          category,
+          status: 'NOT_REQUESTED',
+          source: null,
+          queriedAt: null,
+          codes: [],
+          count: null,
+        };
   });
 }
 

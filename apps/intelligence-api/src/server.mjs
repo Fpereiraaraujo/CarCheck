@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { createOpenAIProvider, PROMPT_VERSION, validAnswer } from './provider.mjs';
 import { createFipeProvider, MarketPriceError, requestMarketPrice } from './fipe.mjs';
 import { disabledHistoryProvider } from './vehicleHistory.mjs';
+import { createZapcarHistoryProvider, HistoryError } from './zapcarHistory.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const str = (value, max = 120) => typeof value === 'string' && value.length <= max;
@@ -106,6 +107,7 @@ export function createGateway({
   accounts = [],
   provider,
   marketProvider,
+  historyProvider,
   config = {},
 }) {
   const limits = {
@@ -127,7 +129,18 @@ export function createGateway({
     CREATE TABLE IF NOT EXISTS usage (id TEXT PRIMARY KEY, owner TEXT NOT NULL, month TEXT NOT NULL, at INTEGER NOT NULL, cost INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS feedback (owner TEXT NOT NULL, request_id TEXT NOT NULL, helpful INTEGER NOT NULL, PRIMARY KEY (owner, request_id));
     CREATE TABLE IF NOT EXISTS fipe_calls (at INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS market_attempts (owner TEXT NOT NULL, at INTEGER NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS market_attempts (owner TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS history_lookups (owner TEXT NOT NULL, at INTEGER NOT NULL, environment TEXT NOT NULL);`);
+  const history =
+    historyProvider ??
+    (config.historyKey
+      ? createZapcarHistoryProvider({
+          apiKey: config.historyKey,
+          allowLive: config.historyLiveAuthorized === true,
+        })
+      : null);
+  const historyDaily = int(config.historyDaily, 20);
+  const historyMonthlyLive = int(config.historyMonthlyLive, 0);
   const marketDaily = Math.min(int(config.fipeDaily, 400), config.fipeToken ? 900 : 450);
   const market =
     marketProvider ??
@@ -212,7 +225,48 @@ export function createGateway({
       if (req.method !== 'POST') return send(res, 405, { error: 'METHOD' });
       const body = await readBody(req);
       if (req.url === '/v1/vehicle-history/capabilities')
-        return send(res, 200, disabledHistoryProvider.capabilities());
+        return send(res, 200, (history ?? disabledHistoryProvider).capabilities());
+      if (req.url === '/v1/vehicle-history/lookup') {
+        if (!history) return send(res, 503, { error: 'HISTORY_DISABLED' });
+        if (body?.consent !== true || typeof body.plate !== 'string')
+          return send(res, 400, { error: 'INVALID' });
+        const now = Date.now();
+        db.prepare('DELETE FROM history_lookups WHERE at<=?').run(now - 31 * 86400000);
+        const daily = db
+          .prepare('SELECT COUNT(*) AS count FROM history_lookups WHERE owner=? AND at>?')
+          .get(owner, now - 86400000).count;
+        const live = db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM history_lookups WHERE environment='live' AND at>?",
+          )
+          .get(now - 30 * 86400000).count;
+        if (daily >= historyDaily || (history.environment === 'live' && live >= historyMonthlyLive))
+          return send(res, 429, { error: 'LIMIT' });
+        // A placa só passa por aqui a caminho do fornecedor: não é gravada nem registrada.
+        db.prepare('INSERT INTO history_lookups VALUES (?,?,?)').run(
+          owner,
+          now,
+          history.environment,
+        );
+        try {
+          return send(res, 200, await history.lookup(owner, body.plate));
+        } catch (error) {
+          const code = error instanceof HistoryError ? error.code : 'UNAVAILABLE';
+          return send(
+            res,
+            code === 'INVALID'
+              ? 400
+              : code === 'NOT_FOUND'
+                ? 404
+                : code === 'LIMIT'
+                  ? 429
+                  : code === 'NO_BALANCE'
+                    ? 402
+                    : 503,
+            { error: code },
+          );
+        }
+      }
       if (req.url === '/v1/vehicle-history/quotes')
         return send(res, 503, { error: 'HISTORY_DISABLED' });
       if (req.url === '/v1/market-prices') {
@@ -376,6 +430,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       fipeCacheEnabled: process.env.CARCHECK_FIPE_CACHE_AUTHORIZED === '1',
       fipeToken: process.env.CARCHECK_FIPE_TOKEN,
       fipeDaily: int(process.env.CARCHECK_FIPE_DAILY_QUERIES, 400),
+      historyKey: process.env.CARCHECK_HISTORY_ZAPCAR_KEY,
+      historyLiveAuthorized: process.env.CARCHECK_HISTORY_LIVE_AUTHORIZED === '1',
+      historyDaily: int(process.env.CARCHECK_HISTORY_DAILY, 20),
+      historyMonthlyLive: int(process.env.CARCHECK_HISTORY_MONTHLY_LIVE, 0),
     },
   });
   server.listen(int(process.env.PORT, 4317), process.env.CARCHECK_AI_HOST ?? '127.0.0.1');

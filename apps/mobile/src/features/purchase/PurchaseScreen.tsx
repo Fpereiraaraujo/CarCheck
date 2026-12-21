@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Share, View } from 'react-native';
+import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useLights } from '@/dashboard/dashboardLights';
@@ -54,6 +54,8 @@ import { shareReportPdf } from './sharePdf';
 import { parseBrlMinor } from './marketPrice';
 import { PurchaseCatalogPicker } from './PurchaseCatalogPicker';
 import { PurchaseFipeCard } from './PurchaseFipeCard';
+import { PurchaseHistoryCard } from './PurchaseHistoryCard';
+import { historyReportLines } from './vehicleHistory';
 import { Conversation } from '@/features/ai/AiScreen';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';
 import { forgetCarAnalysis, useAnalysisHistory } from '@/intelligence/history';
@@ -75,6 +77,7 @@ export function toInspectedCar(d: PurchaseDraft, nowYear = new Date().getFullYea
     ...(d.fipe && process.env.EXPO_PUBLIC_CARCHECK_FIPE_EXPORT_AUTHORIZED === '1'
       ? { fipeReference: d.fipe.reference }
       : {}),
+    ...(d.history ? { history: d.history } : {}),
   };
 }
 
@@ -318,7 +321,11 @@ export function PurchaseScreen() {
           value={draft.plate}
           maxLength={8}
           autoCapitalize="characters"
-          onChangeText={(plate) => update({ plate: normalizePlate(plate) })}
+          onChangeText={(plate) => {
+            const next = normalizePlate(plate);
+            // Histórico é da placa consultada: trocou a placa, o resultado antigo sai.
+            update(next === draft.plate ? { plate: next } : { plate: next, history: null });
+          }}
           testID="purchase-plate"
         />
         {plateError ? (
@@ -422,26 +429,11 @@ export function PurchaseScreen() {
       />
 
       {draft.mode !== 'ELECTRONIC' ? (
-        <Card testID="purchase-documentary">
-          <AppText variant="subtitle">{p.historyTitle}</AppText>
-          <AppText>{p.historyUnavailable}</AppText>
-          <Button
-            label={p.officialTheft}
-            variant="secondary"
-            onPress={() =>
-              void Linking.openURL('https://www.gov.br/pt-br/servicos/consultar-veiculo')
-            }
-          />
-          <Button
-            label={p.officialRecall}
-            variant="secondary"
-            onPress={() =>
-              void Linking.openURL(
-                'https://www.gov.br/pt-br/servicos/realizar-consulta-sobre-recall-de-veiculos',
-              )
-            }
-          />
-        </Card>
+        <PurchaseHistoryCard
+          plate={draft.plate}
+          history={draft.history}
+          onResult={(history) => update({ history })}
+        />
       ) : null}
 
       <Card>
@@ -561,7 +553,14 @@ export function PurchaseScreen() {
               </AppText>
             </View>
           ))}
-          <AppText variant="caption">{p.historyNotRequested}</AppText>
+          {historyReportLines(
+            report.car.history,
+            report.car.history ? formatDateTime(report.car.history.queriedAt) : '',
+          ).map((line) => (
+            <AppText key={line} variant="caption">
+              {line}
+            </AppText>
+          ))}
           <AppText variant="caption" color={colors.textSecondary}>
             {p.disclaimer}
           </AppText>

@@ -101,7 +101,11 @@ export function buildPurchaseContext(report: PurchaseReport): VehicleContext {
     evidence: evidence.slice(0, 50),
     limitations: [
       'Avaliação pré-compra. Dados declarados e leituras salvas têm origens distintas.',
-      copy.purchase.historyNotRequested,
+      report.car.history
+        ? report.car.history.environment === 'test'
+          ? copy.purchase.historyTestBadge
+          : copy.purchase.historyScope
+        : copy.purchase.historyNotRequested,
       copy.purchase.notCautelar,
       'Ausência de códigos ou registros não comprova ausência de defeitos.',
     ],
