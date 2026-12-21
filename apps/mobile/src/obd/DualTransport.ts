@@ -1,5 +1,7 @@
 import {
   assertPhysicalObdAllowed,
+  CommandPolicy,
+  type ExperimentalReadAccess,
   TransportError,
   type DeviceCandidate,
   type Transport,
@@ -25,6 +27,7 @@ export class DualTransport implements Transport {
   constructor(
     private readonly ble: Disposable,
     private readonly classic: Disposable,
+    readonly physicalReadAccess?: ExperimentalReadAccess,
   ) {
     this.offChildren = [ble, classic].flatMap((t) => [
       t.onData((chunk) => {
@@ -50,7 +53,7 @@ export class DualTransport implements Transport {
   }
 
   async connect(deviceId: string): Promise<void> {
-    assertPhysicalObdAllowed();
+    assertPhysicalObdAllowed(this.physicalReadAccess);
     const target = ClassicTransport.owns(deviceId) ? this.classic : this.ble;
     if (this.active && this.active !== target) await this.active.disconnect();
     this.active = target;
@@ -63,7 +66,8 @@ export class DualTransport implements Transport {
   }
 
   async write(bytes: Uint8Array): Promise<void> {
-    assertPhysicalObdAllowed();
+    assertPhysicalObdAllowed(this.physicalReadAccess);
+    CommandPolicy.assertWireLine(bytes);
     if (!this.active) throw new TransportError('CONNECTION_LOST');
     return this.active.write(bytes);
   }

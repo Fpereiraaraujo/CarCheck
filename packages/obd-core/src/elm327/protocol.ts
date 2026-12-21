@@ -81,7 +81,9 @@ export class Elm327Protocol {
 
   private noteFault(backoff: boolean): boolean {
     this.consecutiveFaults++;
-    if (this.consecutiveFaults >= MAX_CONSECUTIVE_COMMUNICATION_FAULTS) {
+    if (
+      this.consecutiveFaults >= (this.queue.experimental ? 1 : MAX_CONSECUTIVE_COMMUNICATION_FAULTS)
+    ) {
       this.queue.abort('COMMUNICATION_FAULT');
       return true;
     }

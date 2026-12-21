@@ -1,3 +1,5 @@
+import { CommandPolicy } from '@carcheck/obd-core';
+
 // O Kotlin só compila no build nativo do PC. Esta checagem estática impede que volte uma
 // chamada que exige BLUETOOTH_SCAN sem a verificação (parecer M2–M4, P2; ADR 0008).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -25,6 +27,14 @@ function body(name: string): string {
 }
 
 describe('módulo Bluetooth clássico: permissões', () => {
+  it('piloto experimental aceita somente as linhas exatas da allowlist TypeScript', () => {
+    const list = source.match(/experimentalReadLines = setOf\(([^)]*)\)/)?.[1] ?? '';
+    const nativeLines = [...list.matchAll(/"([A-Z0-9]+)"/g)].map((match) => match[1]);
+    expect(nativeLines.sort()).toEqual([...CommandPolicy.allowedTexts()].sort());
+    expect(source).toMatch(/line !in experimentalReadLines/);
+    expect(source.match(/!BuildConfig\.CERATO_EXPERIMENTAL/g)).toHaveLength(2);
+    expect(nativeLines).not.toContain('04');
+  });
   it('P0: a ponte nativa bloqueia abertura e escrita diretamente', () => {
     expect(body('requireValidatedPhysicalAdapter')).toContain('throw SafetyBlockedException()');
     expect(source).toMatch(

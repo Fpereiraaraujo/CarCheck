@@ -1,4 +1,8 @@
-import { assertPhysicalObdAllowed } from '@carcheck/obd-core';
+import {
+  assertPhysicalObdAllowed,
+  CommandPolicy,
+  type ExperimentalReadAccess,
+} from '@carcheck/obd-core';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo';
 import { PermissionsAndroid, Platform } from 'react-native';
 
@@ -7,8 +11,8 @@ import type { BondedDevice, ClassicAdapterState, ClassicDriver } from './types';
 interface NativeClassicSerial {
   adapterState(): Promise<ClassicAdapterState>;
   bondedDevices(): Promise<BondedDevice[]>;
-  connect(address: string): Promise<void>;
-  write(bytes: number[]): Promise<void>;
+  connectExperimental?(address: string): Promise<void>;
+  writeExperimental?(bytes: number[]): Promise<void>;
   disconnect(): Promise<void>;
   addListener(event: 'onData', listener: (e: { bytes: number[] }) => void): EventSubscription;
   addListener(event: 'onDisconnect', listener: () => void): EventSubscription;
@@ -28,7 +32,7 @@ async function requestConnectPermission(): Promise<boolean> {
  * Driver do módulo nativo local. Devolve null sem o módulo (Jest, iOS, build antigo sem
  * rebuild): o app segue só com BLE.
  */
-export function createClassicSerialDriver(): ClassicDriver | null {
+export function createClassicSerialDriver(access?: ExperimentalReadAccess): ClassicDriver | null {
   if (Platform.OS !== 'android') return null;
   const native = requireOptionalNativeModule<NativeClassicSerial>('CarcheckClassicSerial');
   if (!native) return null;
@@ -36,8 +40,21 @@ export function createClassicSerialDriver(): ClassicDriver | null {
     requestPermissions: requestConnectPermission,
     adapterState: () => native.adapterState(),
     bondedDevices: () => native.bondedDevices(),
-    connect: async () => assertPhysicalObdAllowed(),
-    write: async () => assertPhysicalObdAllowed(),
+    connect: async (address) => {
+      assertPhysicalObdAllowed(access);
+      if (!native.connectExperimental) throw new Error('Native read-only bridge unavailable');
+      return native.connectExperimental(address);
+    },
+    write: async (bytes) => {
+      assertPhysicalObdAllowed(access);
+      if (
+        !native.writeExperimental ||
+        bytes.some((byte) => !Number.isInteger(byte) || byte < 0 || byte > 127)
+      )
+        throw new Error('Native read-only bridge unavailable or invalid bytes');
+      CommandPolicy.assertWireLine(Uint8Array.from(bytes));
+      return native.writeExperimental(bytes);
+    },
     disconnect: () => native.disconnect(),
     onData: (listener) => {
       const sub = native.addListener('onData', (e) => listener(e.bytes));

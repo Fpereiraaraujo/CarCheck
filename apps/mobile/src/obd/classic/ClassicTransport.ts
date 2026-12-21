@@ -1,5 +1,7 @@
 import {
   assertPhysicalObdAllowed,
+  CommandPolicy,
+  type ExperimentalReadAccess,
   TransportError,
   type DeviceCandidate,
   type Transport,
@@ -23,7 +25,10 @@ export class ClassicTransport implements Transport {
   private readonly stateListeners = new Set<(state: TransportState) => void>();
   private readonly offDriver: Unsubscribe[];
 
-  constructor(private readonly driver: ClassicDriver) {
+  constructor(
+    private readonly driver: ClassicDriver,
+    readonly physicalReadAccess?: ExperimentalReadAccess,
+  ) {
     this.offDriver = [
       driver.onData((bytes) => {
         if (!this.connected) return;
@@ -54,7 +59,7 @@ export class ClassicTransport implements Transport {
   }
 
   async connect(deviceId: string): Promise<void> {
-    assertPhysicalObdAllowed();
+    assertPhysicalObdAllowed(this.physicalReadAccess);
     if (!ClassicTransport.owns(deviceId)) throw new TransportError('ADAPTER_INCOMPATIBLE');
     await this.ensureReady();
     this.emit('CONNECTING');
@@ -69,7 +74,8 @@ export class ClassicTransport implements Transport {
   }
 
   async write(bytes: Uint8Array): Promise<void> {
-    assertPhysicalObdAllowed();
+    assertPhysicalObdAllowed(this.physicalReadAccess);
+    CommandPolicy.assertWireLine(bytes);
     if (!this.connected) throw new TransportError('CONNECTION_LOST');
     try {
       await this.driver.write(Array.from(bytes));

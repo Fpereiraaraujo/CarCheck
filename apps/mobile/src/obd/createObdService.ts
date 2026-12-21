@@ -1,6 +1,7 @@
-import { ConversationRecorder, ObdSession } from '@carcheck/obd-core';
+import { ConversationRecorder, ExperimentalReadAccess, ObdSession } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
+import { getGarage } from '@/vehicle/vehicle';
 
 import { createBleManagerDriver } from './ble/bleManagerDriver';
 import { BleTransport } from './ble/BleTransport';
@@ -25,9 +26,9 @@ export const REAL_SCANNER_ID = 'scanner-real';
 
 export interface ObdDependencies {
   /** Devolve null quando o módulo nativo de Bluetooth não existe (Jest, build antigo). */
-  loadBleDriver: () => BleDriver | null;
+  loadBleDriver: (access?: ExperimentalReadAccess) => BleDriver | null;
   /** Devolve null sem o módulo nativo local de Bluetooth clássico (Jest, iOS, build antigo). */
-  loadClassicDriver?: () => ClassicDriver | null;
+  loadClassicDriver?: (access?: ExperimentalReadAccess) => ClassicDriver | null;
 }
 
 const defaultDependencies: ObdDependencies = {
@@ -38,12 +39,15 @@ const defaultDependencies: ObdDependencies = {
 type RealTransport = (BleTransport | ClassicTransport | DualTransport) & { dispose(): void };
 
 /** Transporte real: BLE, clássico ou os dois juntos, conforme os módulos nativos presentes. */
-export function createRealTransport(deps: ObdDependencies): RealTransport | null {
-  const bleDriver = deps.loadBleDriver();
-  const classicDriver = deps.loadClassicDriver?.() ?? null;
-  const ble = bleDriver ? new BleTransport(bleDriver, systemClock) : null;
-  const classic = classicDriver ? new ClassicTransport(classicDriver) : null;
-  if (ble && classic) return new DualTransport(ble, classic);
+export function createRealTransport(
+  deps: ObdDependencies,
+  access?: ExperimentalReadAccess,
+): RealTransport | null {
+  const bleDriver = deps.loadBleDriver(access);
+  const classicDriver = deps.loadClassicDriver?.(access) ?? null;
+  const ble = bleDriver ? new BleTransport(bleDriver, systemClock, access) : null;
+  const classic = classicDriver ? new ClassicTransport(classicDriver, access) : null;
+  if (ble && classic) return new DualTransport(ble, classic, access);
   return ble ?? classic;
 }
 
@@ -80,9 +84,27 @@ export function createObdService(
   return createSimulatedObdService(env, scenarioId);
 }
 
-/** Nenhum adaptador físico está validado para a política P0. */
-export function createLiveObdService(_deps: ObdDependencies = defaultDependencies): ObdService {
-  return new UnavailableObdService('ADAPTER_NOT_VALIDATED');
+/** Piloto pessoal Cerato, opt-in na compilação e limitado ao perfil cadastrado. */
+export function createLiveObdService(deps: ObdDependencies = defaultDependencies): ObdService {
+  if (process.env.EXPO_PUBLIC_CARCHECK_CERATO_EXPERIMENTAL !== '1')
+    return new UnavailableObdService('ADAPTER_NOT_VALIDATED');
+  const access = new ExperimentalReadAccess(() => {
+    const garage = getGarage();
+    const car = garage.cars.find((candidate) => candidate.id === garage.activeId);
+    return (
+      !!car &&
+      car.make.trim().toLowerCase() === 'kia' &&
+      car.model.trim().toLowerCase().includes('cerato') &&
+      car.year === 2011
+    );
+  });
+  const transport = createRealTransport(deps, access);
+  if (!transport) return new UnavailableObdService();
+  const recorder = new ConversationRecorder(transport, systemClock);
+  return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
+    recorder,
+    onDispose: () => transport.dispose(),
+  });
 }
 /** Sessão real do núcleo sobre o ELM327 simulado. Recusa rodar fora do desenvolvimento. */
 export function createSimulatedObdService(env: ObdEnvironment, scenarioId: string): ObdService {

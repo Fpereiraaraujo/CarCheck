@@ -73,7 +73,7 @@ export interface ObdViewState {
 export interface ObdService {
   getState(): ObdViewState;
   subscribe(listener: () => void): () => void;
-  startScan(): void;
+  startScan(experimentalConsent?: boolean): void;
   connect(deviceId: string): void;
   beginPurchaseInspection(requestAt: number, candidateId: string): boolean;
   runDiagnostic(purchaseRequestAt?: number, purchaseCandidateId?: string): void;

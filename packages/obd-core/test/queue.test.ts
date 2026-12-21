@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CancelToken, CommandPolicy, CommandQueue } from '../src';
+import { CancelToken, CommandPolicy, CommandQueue, ExperimentalReadAccess } from '../src';
 import { MAX_PENDING_REQUESTS, MAX_QUEUE_WAIT_MS, TIMEOUT_SETTLE_MS } from '../src/elm327/queue';
 import { mintProbeCommand, mintServiceCommand } from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
@@ -15,6 +15,30 @@ async function settle<T>(clock: TestClock, promise: Promise<T>, ms: number): Pro
 }
 
 describe('CommandQueue', () => {
+  it('piloto Cerato: só transmite leitura autorizada e bloqueia após revogação', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => 'OK\r>');
+    const access = new ExperimentalReadAccess(() => true);
+    Object.defineProperty(transport, 'origin', { value: 'REAL' });
+    Object.defineProperty(transport, 'physicalReadAccess', { value: access });
+    const queue = new CommandQueue(transport, clock);
+    expect(await queue.send(RPM, { timeoutMs: 100 })).toEqual({ status: 'DISCONNECTED' });
+    access.authorize();
+    await expect(
+      queue.send(mintServiceCommand('CLEAR_DTCS'), { timeoutMs: 100 }),
+    ).rejects.toThrow();
+    await expect(
+      queue.send(mintProbeCommand('READ_DTC_UDS'), { timeoutMs: 100 }),
+    ).rejects.toThrow();
+    const read = queue.send(RPM, { timeoutMs: 100 });
+    await clock.advance(50);
+    expect(await read).toMatchObject({ status: 'FRAME' });
+    access.revoke();
+    expect(await queue.send(TEMP, { timeoutMs: 100 })).toEqual({ status: 'DISCONNECTED' });
+    expect(transport.written).toEqual(['010C']);
+    queue.close();
+  });
+
   it('P1: expira pendência por backpressure antes de qualquer transmissão', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => null);

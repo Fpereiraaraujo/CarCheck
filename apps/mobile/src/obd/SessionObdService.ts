@@ -160,9 +160,11 @@ export class SessionObdService implements ObdService {
     return () => this.listeners.delete(listener);
   };
 
-  startScan(): void {
+  startScan(experimentalConsent = false): void {
     if (this.disconnecting || this.openingConnection) return;
     this.openingConnection = true;
+    if (experimentalConsent && this.state.origin === 'REAL')
+      this.session.authorizeExperimentalRead();
     this.token?.cancel();
     void this.session.scan().finally(() => {
       this.openingConnection = false;
@@ -182,6 +184,7 @@ export class SessionObdService implements ObdService {
   }
 
   beginPurchaseInspection(requestAt: number, candidateId: string): boolean {
+    if (this.state.origin === 'REAL') return false;
     const active = this.state.purchaseInspection;
     if (
       !Number.isSafeInteger(requestAt) ||
@@ -272,6 +275,7 @@ export class SessionObdService implements ObdService {
   }
 
   readTripSample(): Promise<TripSampleOutcome | null> {
+    if (this.state.origin === 'REAL') return Promise.resolve(null);
     return this.exclusiveRead((token) => this.session.readTripSample(token));
   }
 
@@ -434,6 +438,11 @@ export class SessionObdService implements ObdService {
       }
       // A regra de parada (velocidade primeiro, conferida na rodada) fica no núcleo. Andando,
       // só a velocidade segue sendo lida, para retomar sozinho quando o carro parar.
+      if (this.state.origin === 'REAL' && out.stop === 'MOVING') {
+        token.cancel();
+        this.disconnect();
+        return;
+      }
       if (out.stop === 'MOVING') {
         paused = true;
         calm = 0;

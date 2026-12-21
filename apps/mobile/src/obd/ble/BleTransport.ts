@@ -1,5 +1,7 @@
 import {
   assertPhysicalObdAllowed,
+  CommandPolicy,
+  type ExperimentalReadAccess,
   TransportError,
   type Clock,
   type DeviceCandidate,
@@ -33,6 +35,7 @@ export class BleTransport implements Transport {
   constructor(
     private readonly driver: BleDriver,
     private readonly clock: Clock,
+    readonly physicalReadAccess?: ExperimentalReadAccess,
   ) {
     this.offDriver = [
       driver.onValue((e) => {
@@ -78,7 +81,7 @@ export class BleTransport implements Transport {
   }
 
   async connect(deviceId: string): Promise<void> {
-    assertPhysicalObdAllowed();
+    assertPhysicalObdAllowed(this.physicalReadAccess);
     await this.ensureReady();
     this.emit('CONNECTING');
     try {
@@ -108,7 +111,8 @@ export class BleTransport implements Transport {
   }
 
   async write(bytes: Uint8Array): Promise<void> {
-    assertPhysicalObdAllowed();
+    assertPhysicalObdAllowed(this.physicalReadAccess);
+    CommandPolicy.assertWireLine(bytes);
     const id = this.peripheralId;
     const serial = this.serial;
     if (!id || !serial) throw new TransportError('CONNECTION_LOST');

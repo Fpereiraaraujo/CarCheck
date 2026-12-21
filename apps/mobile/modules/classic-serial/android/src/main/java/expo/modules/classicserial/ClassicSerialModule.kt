@@ -33,6 +33,20 @@ class ConnectException(cause: Throwable?) :
 class ClassicSerialModule : Module() {
   private val lock = Any()
   private var socket: BluetoothSocket? = null
+  private val experimentalReadLines = setOf(
+    "ATZ", "ATI", "ATE0", "ATL0", "ATS0", "ATH0", "ATH1", "ATSP0",
+    "ATDP", "ATRV", "0100", "0120", "0140", "0101", "0104", "0105",
+    "010C", "010D", "0111", "0142", "0121", "0131", "014E", "010B",
+    "010F", "0110", "010E", "0106", "0107", "0133", "012F", "03",
+    "07", "0A", "020200", "020000", "020400", "020500", "020600", "020700",
+    "020B00", "020C00", "020D00", "020F00", "021100", "0600", "0620", "0640",
+    "0660", "0680", "06A0", "06C0", "06E0", "0601", "0602", "0603",
+    "0604", "0605", "0606", "0607", "0608", "0609", "060A", "060B",
+    "060C", "060D", "060E", "060F", "0610", "0621", "0622", "0623",
+    "0624", "0631", "0632", "0633", "0634", "0635", "0636", "0637",
+    "0638", "0639", "063A", "063B", "063C", "063D", "06A1", "06A2",
+    "06A3", "06A4", "06A5", "06A6", "06A7", "06A8",
+  )
 
   private val context: Context
     get() = appContext.reactContext ?: throw IllegalStateException("sem contexto")
@@ -76,6 +90,29 @@ class ClassicSerialModule : Module() {
     AsyncFunction("write") { _: List<Int> ->
       requireValidatedPhysicalAdapter()
     }
+    // Experimental entry point. The old raw bridge stays blocked.
+    AsyncFunction("connectExperimental") { address: String ->
+      if (!BuildConfig.CERATO_EXPERIMENTAL) throw SafetyBlockedException()
+      if (!hasConnectPermission()) throw PermissionException()
+      open(address)
+    }
+
+    AsyncFunction("writeExperimental") { bytes: List<Int> ->
+      if (!BuildConfig.CERATO_EXPERIMENTAL) throw SafetyBlockedException()
+      if (bytes.size !in 2..16 || bytes.last() != 13 || bytes.any { it !in 0..127 })
+        throw SafetyBlockedException()
+      val line = bytes.dropLast(1).map { it.toChar() }.joinToString("")
+      if (line !in experimentalReadLines) throw SafetyBlockedException()
+      val s = synchronized(lock) { socket } ?: throw NotConnectedException()
+      try {
+        s.outputStream.write(ByteArray(bytes.size) { bytes[it].toByte() })
+        s.outputStream.flush()
+      } catch (e: IOException) {
+        closeIfCurrent(s, notify = true)
+        throw NotConnectedException()
+      }
+    }
+
     AsyncFunction("disconnect") {
       synchronized(lock) { socket }?.let { closeIfCurrent(it, notify = false) }
     }

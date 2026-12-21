@@ -166,7 +166,9 @@ export async function readLiveSnapshot(
       if (read.kind === 'STOP') return read.stop;
       readings.VEHICLE_SPEED = read.reading;
       if (read.reading.status === 'OK') {
-        return read.reading.value > LIVE_MAX_SPEED_KMH ? 'MOVING' : null;
+        return read.reading.value > (ctx.origin === 'REAL' ? 0 : LIVE_MAX_SPEED_KMH)
+          ? 'MOVING'
+          : null;
       }
       // Não suportado não melhora com nova tentativa.
       if (read.reading.status === 'UNSUPPORTED') break;

@@ -8,7 +8,9 @@ version = '0.1.0'
 
 android {
   namespace "expo.modules.classicserial"
+  buildFeatures { buildConfig true }
   defaultConfig {
+    buildConfigField 'boolean', 'CERATO_EXPERIMENTAL', (providers.gradleProperty('carcheckCeratoExperimental').orElse('false').get() == 'true').toString()
     versionCode 1
     versionName "0.1.0"
   }

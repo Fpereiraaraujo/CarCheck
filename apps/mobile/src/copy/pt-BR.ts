@@ -1012,18 +1012,23 @@ export const copy = {
     title: 'Segurança da comunicação',
     offline: 'Simulação ou replay. Nenhuma leitura atual de um veículo real.',
     physicalBlocked: 'Scanner físico bloqueado até a validação de hardware e veículo.',
+    experimental:
+      'Piloto pessoal Cerato 2011. Adaptador sem validação física; somente diagnóstico de leitura com o carro imobilizado, freio de estacionamento e câmbio em P.',
+    experimentalConsent: 'Confirmo carro parado — conectar para leitura',
+    experimentalScope: 'Selecione seu Kia Cerato 2011 na garagem antes de usar o scanner.',
+    experimentalTrip: 'Medições durante o percurso estão suspensas no piloto experimental.',
     compatibilityTitle: 'Compatibilidade',
     phaseTitle: 'Estado da sessão',
     evidenceTitle: 'Evidência',
     evidence: {
       NONE: 'Sem evidência',
       DECLARED: 'Declarada pelo adaptador',
-      OBSERVED: 'Observada no ambiente offline',
+      OBSERVED: 'Observada durante a sessão',
       VALIDATED: 'Revisada no escopo registrado',
     },
     compatibility: {
       NOT_VALIDATED: 'Não validado',
-      LIMITED: 'Limitado ao ambiente offline',
+      LIMITED: 'Uso limitado',
       VALIDATED_IN_SCOPE: 'Validado no escopo registrado',
       INCOMPATIBLE: 'Incompatível',
       BLOCKED: 'Bloqueado',
@@ -2303,6 +2308,11 @@ export const copy = {
       title: 'Você está sem internet',
       body: 'Sem problema: a verificação do carro funciona sem internet.',
       action: 'Continuar',
+    },
+    VEHICLE_NOT_STATIONARY: {
+      title: 'Leitura interrompida',
+      body: 'O carro está em movimento ou não foi possível confirmar velocidade zero. Estacione o veículo e inicie uma nova sessão de leitura.',
+      action: 'Voltar ao início',
     },
     ADAPTER_NOT_VALIDATED: {
       title: 'Scanner não validado — conexão bloqueada',

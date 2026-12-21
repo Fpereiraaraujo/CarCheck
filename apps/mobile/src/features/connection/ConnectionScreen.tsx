@@ -140,7 +140,9 @@ export function ConnectionScreen() {
         </View>
         <AppText>
           {state.origin === 'REAL'
-            ? copy.safety.physicalBlocked
+            ? state.mode === 'LIVE'
+              ? copy.safety.experimental
+              : copy.safety.physicalBlocked
             : copy.connection.instructionsIntro}
         </AppText>
         {state.origin !== 'REAL'
@@ -166,17 +168,23 @@ export function ConnectionScreen() {
           {copy.connection.permissionTitle}
         </AppText>
         <AppText color={colors.textSecondary}>
-          {state.origin === 'REAL' ? copy.safety.physicalBlocked : copy.connection.permissionBody}
+          {state.origin === 'REAL'
+            ? state.mode === 'LIVE'
+              ? copy.safety.experimental
+              : copy.safety.physicalBlocked
+            : copy.connection.permissionBody}
         </AppText>
       </Card>
     );
     footer = (
       <Button
-        label={copy.connection.permissionAction}
+        label={
+          state.mode === 'LIVE' ? copy.safety.experimentalConsent : copy.connection.permissionAction
+        }
         onPress={() => {
           setPhase('flow');
           setConnecting(false);
-          service.startScan();
+          service.startScan(state.mode === 'LIVE');
         }}
       />
     );

@@ -1,4 +1,8 @@
-import { assertPhysicalObdAllowed } from '@carcheck/obd-core';
+import {
+  assertPhysicalObdAllowed,
+  CommandPolicy,
+  type ExperimentalReadAccess,
+} from '@carcheck/obd-core';
 import { PermissionsAndroid, Platform } from 'react-native';
 import type BleManagerDefault from 'react-native-ble-manager';
 
@@ -44,7 +48,7 @@ const STATE: Record<string, BleAdapterState> = {
   unsupported: 'UNSUPPORTED',
 };
 
-export function createBleManagerDriver(): BleDriver | null {
+export function createBleManagerDriver(access?: ExperimentalReadAccess): BleDriver | null {
   const ble = loadBleManager();
   if (!ble) return null;
   return {
@@ -59,7 +63,10 @@ export function createBleManagerDriver(): BleDriver | null {
       );
       return () => sub.remove();
     },
-    connect: async () => assertPhysicalObdAllowed(),
+    connect: async (id) => {
+      assertPhysicalObdAllowed(access);
+      return ble.connect(id);
+    },
     disconnect: (id) => ble.disconnect(id),
     characteristics: async (id) => {
       const info = await ble.retrieveServices(id);
@@ -72,7 +79,15 @@ export function createBleManagerDriver(): BleDriver | null {
     requestMtu: (id, mtu) => ble.requestMTU(id, mtu),
     startNotification: (id, s, c) => ble.startNotification(id, s, c),
     stopNotification: (id, s, c) => ble.stopNotification(id, s, c),
-    write: async () => assertPhysicalObdAllowed(),
+    write: async (id, s, c, bytes, withResponse) => {
+      assertPhysicalObdAllowed(access);
+      if (bytes.some((byte) => !Number.isInteger(byte) || byte < 0 || byte > 127))
+        throw new Error('Invalid wire bytes');
+      CommandPolicy.assertWireLine(Uint8Array.from(bytes));
+      return withResponse
+        ? ble.write(id, s, c, bytes, bytes.length)
+        : ble.writeWithoutResponse(id, s, c, bytes, bytes.length);
+    },
     onValue: (listener) => {
       const sub = ble.onDidUpdateValueForCharacteristic((e) =>
         listener({

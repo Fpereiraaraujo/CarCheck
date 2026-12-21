@@ -1,6 +1,6 @@
 import { CommandPolicy, type AllowedCommand } from '../policy/commands';
 import {
-  isOfflineOrigin,
+  canReadTransport,
   type Cancel,
   type CancelToken,
   type Clock,
@@ -87,7 +87,7 @@ export class CommandQueue {
 
   send(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
     if (options.signal?.cancelled) return Promise.resolve({ status: 'CANCELLED' });
-    if (!this.connected || !isOfflineOrigin(this.transport.origin))
+    if (!this.connected || !canReadTransport(this.transport))
       return Promise.resolve({ status: 'DISCONNECTED' });
 
     // Captura uma vez: objeto mutável não pode alterar o comando depois da aprovação.
@@ -153,6 +153,10 @@ export class CommandQueue {
   /** P0: todas as filas já são somente leitura. */
   restrictToReadOnly(): void {}
 
+  get experimental(): boolean {
+    return this.transport.origin === 'REAL';
+  }
+
   get lostReason(): QueueFault | null {
     return this.closedReason;
   }
@@ -211,8 +215,7 @@ export class CommandQueue {
     await this.draining?.done;
     await this.waitForBackoff();
     if (options.signal?.cancelled) return { status: 'CANCELLED' };
-    if (!this.connected || !isOfflineOrigin(this.transport.origin))
-      return { status: 'DISCONNECTED' };
+    if (!this.connected || !canReadTransport(this.transport)) return { status: 'DISCONNECTED' };
     // O buffer não pode levar bytes sem pedido para a próxima requisição.
     this.framer.reset();
 

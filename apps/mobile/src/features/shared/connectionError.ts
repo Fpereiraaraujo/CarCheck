@@ -17,6 +17,7 @@ export function connectionErrorAction(
       };
     case 'CANCELLED':
     case 'ADAPTER_NOT_VALIDATED':
+    case 'VEHICLE_NOT_STATIONARY':
     case 'TRANSPORT_UNAVAILABLE':
       return () => {
         service.disconnect();

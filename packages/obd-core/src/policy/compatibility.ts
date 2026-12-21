@@ -99,13 +99,15 @@ export function resolveCompatibility(
 export interface SafetySessionStatus {
   phase: SafetyPhase;
   compatibility: CompatibilityResult;
-  physicalBlocked: true;
+  physicalBlocked: boolean;
+  experimental?: boolean;
 }
 
 export function safetySessionStatus(
   connection: ConnectionState,
   origin: DataOrigin,
   stopping = false,
+  experimental = false,
 ): SafetySessionStatus {
   const phases: Record<ConnectionState['step'], SafetyPhase> = {
     IDLE: 'DISCONNECTED',
@@ -120,17 +122,19 @@ export function safetySessionStatus(
   const offline = origin === 'SIMULATED' || origin === 'REPLAY';
   return {
     phase: stopping ? 'STOPPING' : phases[connection.step],
-    compatibility: offline
-      ? {
-          status: 'LIMITED',
-          evidence:
-            connection.step === 'READY' || connection.step === 'ECU_RESPONDING'
-              ? 'OBSERVED'
-              : connection.step === 'ADAPTER_RESPONDING'
-                ? 'DECLARED'
-                : 'NONE',
-        }
-      : resolveCompatibility(null, null),
-    physicalBlocked: true,
+    compatibility:
+      offline || experimental
+        ? {
+            status: 'LIMITED',
+            evidence:
+              connection.step === 'READY' || connection.step === 'ECU_RESPONDING'
+                ? 'OBSERVED'
+                : connection.step === 'ADAPTER_RESPONDING'
+                  ? 'DECLARED'
+                  : 'NONE',
+          }
+        : resolveCompatibility(null, null),
+    physicalBlocked: !experimental,
+    ...(experimental ? { experimental: true } : {}),
   };
 }

@@ -267,6 +267,14 @@ export async function runDiagnostic(
 
     queries.push({ request, status });
     done++;
+    if (origin === 'REAL' && request === 'VEHICLE_SPEED') {
+      const speed = readings.VEHICLE_SPEED;
+      if (speed?.status !== 'OK' || speed.value !== 0) {
+        execution = 'FAILED';
+        error = 'VEHICLE_NOT_STATIONARY';
+        break;
+      }
+    }
   }
   onProgress({ done, total, current: null });
 

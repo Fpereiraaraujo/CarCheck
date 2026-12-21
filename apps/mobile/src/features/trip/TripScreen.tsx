@@ -78,6 +78,7 @@ export function TripScreen() {
   const history = useTrips(carId);
   const trip = useTripState();
   const connected = state.connection.step === 'READY';
+  const experimental = state.mode === 'LIVE';
   const running = trip.status === 'RUNNING';
   useKeepAwake('carcheck-trip', running);
 
@@ -89,6 +90,7 @@ export function TripScreen() {
   const displacementL = car ? parseDisplacement(car.engine) : null;
 
   const start = () => {
+    if (experimental) return;
     void startTrip(service, { carId, fuel, displacementL, now: nowMs });
   };
 
@@ -131,6 +133,12 @@ export function TripScreen() {
       <AppText variant="title" accessibilityRole="header">
         {t.title}
       </AppText>
+
+      {experimental ? (
+        <Card>
+          <AppText>{copy.safety.experimentalTrip}</AppText>
+        </Card>
+      ) : null}
 
       {trip.status === 'DONE' ? (
         <Card testID="trip-done">
@@ -177,7 +185,12 @@ export function TripScreen() {
             </AppText>
           ) : null}
           {connected ? (
-            <Button label={t.start} onPress={start} disabled={diesel} testID="trip-start" />
+            <Button
+              label={t.start}
+              onPress={start}
+              disabled={diesel || experimental}
+              testID="trip-start"
+            />
           ) : (
             <>
               <AppText>{t.notConnected}</AppText>

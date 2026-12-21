@@ -51,6 +51,7 @@ export class ConversationRecorder implements Transport {
     private readonly clock: Clock,
   ) {
     inner.onData((chunk) => {
+      if (this.inner.origin === 'REAL') return;
       const step = this.steps[this.steps.length - 1];
       if (!step) return;
       const used = step.rx.reduce((n, r) => n + r.data.length, 0);
@@ -60,6 +61,10 @@ export class ConversationRecorder implements Transport {
         data: String.fromCharCode(...chunk.subarray(0, MAX_RX_CHARS_PER_STEP - used)),
       });
     });
+  }
+
+  get physicalReadAccess() {
+    return this.inner.physicalReadAccess;
   }
 
   get origin() {
@@ -96,14 +101,15 @@ export class ConversationRecorder implements Transport {
   }
 
   connect(deviceId: string) {
-    if (!isOfflineOrigin(this.origin)) assertPhysicalObdAllowed();
+    if (!isOfflineOrigin(this.origin)) assertPhysicalObdAllowed(this.physicalReadAccess);
     this.reset();
     return this.inner.connect(deviceId);
   }
 
   write(bytes: Uint8Array) {
-    if (!isOfflineOrigin(this.origin)) assertPhysicalObdAllowed();
+    if (!isOfflineOrigin(this.origin)) assertPhysicalObdAllowed(this.physicalReadAccess);
     const text = CommandPolicy.assertWireLine(bytes);
+    if (this.inner.origin === 'REAL') return this.inner.write(bytes);
     this.steps.push({ tx: text, rx: [] });
     if (this.steps.length > MAX_TRACE_STEPS) {
       this.steps.shift();

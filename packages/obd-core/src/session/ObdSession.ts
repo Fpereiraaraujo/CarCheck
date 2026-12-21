@@ -21,6 +21,7 @@ import type {
 import { CommandPolicy, ECU_REQUESTS } from '../policy/commands';
 import { safetySessionStatus, type SafetySessionStatus } from '../policy/compatibility';
 import {
+  canReadTransport,
   errorCodeOf,
   isOfflineOrigin,
   type Cancel,
@@ -50,6 +51,7 @@ interface ReadyContext {
  */
 /** Tempo de inatividade exclusivamente da sessão offline. Perfil físico permanece bloqueado. */
 export const OFFLINE_IDLE_TIMEOUT_MS = 60_000;
+export const EXPERIMENTAL_SESSION_TIMEOUT_MS = 120_000;
 
 export class ObdSession {
   private current: ConnectionState = { step: 'IDLE' };
@@ -65,6 +67,7 @@ export class ObdSession {
   private cleanup: Promise<void> = Promise.resolve();
   private cleanupFailed = false;
   private idleTimer: Cancel | null = null;
+  private experimentalTimer: Cancel | null = null;
   private purchaseReadOnly = false;
   private readonly offTransport: Unsubscribe;
 
@@ -92,7 +95,16 @@ export class ObdSession {
   }
 
   safetyStatus(): SafetySessionStatus {
-    return safetySessionStatus(this.current, this.origin, this.stopping);
+    return safetySessionStatus(
+      this.current,
+      this.origin,
+      this.stopping,
+      this.transport.physicalReadAccess?.available === true,
+    );
+  }
+
+  authorizeExperimentalRead(): boolean {
+    return this.transport.physicalReadAccess?.authorize() ?? false;
   }
 
   restrictToPurchaseReadOnly(): boolean {
@@ -112,7 +124,7 @@ export class ObdSession {
   }
 
   async scan(): Promise<DeviceCandidate[]> {
-    if (!isOfflineOrigin(this.transport.origin)) {
+    if (!canReadTransport(this.transport)) {
       this.fail('ADAPTER_NOT_VALIDATED');
       return [];
     }
@@ -147,7 +159,7 @@ export class ObdSession {
     }
   }
   async connect(deviceId: string, token: CancelToken): Promise<ConnectionState> {
-    if (!isOfflineOrigin(this.transport.origin)) return this.fail('ADAPTER_NOT_VALIDATED');
+    if (!canReadTransport(this.transport)) return this.fail('ADAPTER_NOT_VALIDATED');
     if (this.busy || this.stopping || this.disposed || this.current.step !== 'DEVICE_FOUND')
       return this.current;
     const device = this.devices.find((d) => d.id === deviceId);
@@ -170,6 +182,12 @@ export class ObdSession {
       }
       if (token.cancelled) return this.abortConnect();
       this.set({ step: 'LINK_CONNECTED', device });
+      if (this.origin === 'REAL') {
+        this.experimentalTimer?.();
+        this.experimentalTimer = this.clock.schedule(EXPERIMENTAL_SESSION_TIMEOUT_MS, () => {
+          void this.disconnect().catch(() => this.fail('CONNECTION_LOST'));
+        });
+      }
 
       this.queue?.close();
       this.queue = new CommandQueue(this.transport, this.clock, this.timeouts.commandMs);
@@ -233,6 +251,11 @@ export class ObdSession {
       }
 
       this.ready = { profile, profileReadAt, protocolDescription, supportedPids: supported };
+      if (this.origin === 'REAL' && !(await this.confirmStationary(token))) {
+        if (generation !== this.generation) return this.current;
+        return this.fail('VEHICLE_NOT_STATIONARY');
+      }
+      if (generation !== this.generation) return this.current;
       return this.set({
         step: 'READY',
         device,
@@ -264,6 +287,11 @@ export class ObdSession {
     this.busy = true;
     this.clearIdleTimer();
     try {
+      if (this.origin === 'REAL' && !(await this.confirmStationary(token))) {
+        if (generation === this.generation) this.fail('VEHICLE_NOT_STATIONARY');
+        return null;
+      }
+      if (generation !== this.generation || !this.ready || !this.protocol) return null;
       const outcome = await runDiagnostic(
         {
           protocol: this.protocol,
@@ -310,6 +338,11 @@ export class ObdSession {
       );
       if (generation !== this.generation) return null;
       if (outcome.stop === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
+      else if (
+        this.origin === 'REAL' &&
+        (outcome.stop === 'MOVING' || outcome.stop === 'SPEED_UNAVAILABLE')
+      )
+        this.fail('VEHICLE_NOT_STATIONARY');
       return outcome;
     } finally {
       this.busy = false;
@@ -328,21 +361,23 @@ export class ObdSession {
   }
   /** Foto da falha (modo 02, ADR 0013). Null se não estiver pronto ou ocupado. */
   async readFreezeFrame(token: CancelToken): Promise<FreezeFrameOutcome | null> {
-    return this.exclusive((ctx) => readFreezeFrame(ctx, token));
+    return this.exclusive((ctx) => readFreezeFrame(ctx, token), token);
   }
 
   /** Autotestes da central (modo 06, ADR 0013), só com o carro parado. */
   async readMonitorTests(token: CancelToken): Promise<MonitorTestsOutcome | null> {
-    return this.exclusive((ctx) => readMonitorTests(ctx, token));
+    return this.exclusive((ctx) => readMonitorTests(ctx, token), token);
   }
 
   /** Uma rodada de leituras para o consumo, com o carro andando (ADR 0016). */
   async readTripSample(token: CancelToken): Promise<TripSampleOutcome | null> {
-    return this.exclusive((ctx) => readTripSample(ctx, token));
+    if (this.origin === 'REAL') return null;
+    return this.exclusive((ctx) => readTripSample(ctx, token), token);
   }
 
   private async exclusive<T extends { status: string }>(
     run: (ctx: EngineContext) => Promise<T>,
+    token: CancelToken,
   ): Promise<T | null> {
     if (
       this.current.step !== 'READY' ||
@@ -357,6 +392,11 @@ export class ObdSession {
     this.busy = true;
     this.clearIdleTimer();
     try {
+      if (this.origin === 'REAL' && !(await this.confirmStationary(token))) {
+        if (generation === this.generation) this.fail('VEHICLE_NOT_STATIONARY');
+        return null;
+      }
+      if (generation !== this.generation || !this.ready || !this.protocol) return null;
       const outcome = await run({
         protocol: this.protocol,
         clock: this.clock,
@@ -389,6 +429,11 @@ export class ObdSession {
     this.busy = true;
     this.clearIdleTimer();
     try {
+      if (this.origin === 'REAL' && !(await this.confirmStationary(token))) {
+        if (generation === this.generation) this.fail('VEHICLE_NOT_STATIONARY');
+        return null;
+      }
+      if (generation !== this.generation || !this.protocol) return null;
       const r = await this.protocol.readVoltage(token);
       if (generation !== this.generation) return null;
       const at = this.clock.now();
@@ -411,6 +456,8 @@ export class ObdSession {
     if (this.stopping) return this.cleanup;
     this.generation++;
     this.stopping = true;
+    this.transport.physicalReadAccess?.revoke();
+    this.clearExperimentalTimer();
     this.clearIdleTimer();
     this.queue?.close();
     this.queue = null;
@@ -446,6 +493,8 @@ export class ObdSession {
   }
 
   private abortConnect(): ConnectionState {
+    this.transport.physicalReadAccess?.revoke();
+    this.clearExperimentalTimer();
     this.queue?.close();
     this.queue = null;
     this.protocol = null;
@@ -457,6 +506,8 @@ export class ObdSession {
   }
 
   private fail(code: ConnectionErrorCode): ConnectionState {
+    this.transport.physicalReadAccess?.revoke();
+    this.clearExperimentalTimer();
     this.clearIdleTimer();
     this.ready = null;
     this.protocol = null;
@@ -467,13 +518,35 @@ export class ObdSession {
       code,
       recoverable: code !== 'TRANSPORT_UNAVAILABLE' && code !== 'ADAPTER_NOT_VALIDATED',
     });
-    if (isOfflineOrigin(this.origin))
+    if (isOfflineOrigin(this.origin) || this.origin === 'REAL')
       this.cleanup = this.cleanup
         .then(() => this.transport.disconnect())
         .catch(() => {
           this.cleanupFailed = true;
         });
     return failed;
+  }
+
+  private clearExperimentalTimer(): void {
+    this.experimentalTimer?.();
+    this.experimentalTimer = null;
+  }
+
+  private async confirmStationary(token: CancelToken): Promise<boolean> {
+    if (!this.ready || !this.protocol || token.cancelled || !canReadTransport(this.transport))
+      return false;
+    const outcome = await readLiveSnapshot(
+      {
+        protocol: this.protocol,
+        clock: this.clock,
+        origin: this.origin,
+        ...this.ready,
+      },
+      token,
+      'SPEED_ONLY',
+    );
+    const speed = outcome.snapshot.readings.VEHICLE_SPEED;
+    return !token.cancelled && speed?.status === 'OK' && speed.value === 0;
   }
 
   private clearIdleTimer(): void {
@@ -484,8 +557,9 @@ export class ObdSession {
   private armIdleTimer(): void {
     this.clearIdleTimer();
     if (this.busy || this.stopping || this.disposed || this.current.step !== 'READY') return;
-    if (!isOfflineOrigin(this.origin)) return;
-    this.idleTimer = this.clock.schedule(OFFLINE_IDLE_TIMEOUT_MS, () => {
+    if (!canReadTransport(this.transport)) return;
+    const timeout = this.origin === 'REAL' ? 30_000 : OFFLINE_IDLE_TIMEOUT_MS;
+    this.idleTimer = this.clock.schedule(timeout, () => {
       this.idleTimer = null;
       void this.disconnect().catch(() => this.fail('CONNECTION_LOST'));
     });

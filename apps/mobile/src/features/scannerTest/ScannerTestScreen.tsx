@@ -77,7 +77,11 @@ export function ScannerTestScreen() {
             />
             <Row label={copy.safety.phaseTitle} value={copy.safety.phase[state.safety.phase]} />
             <AppText>
-              {state.origin === 'REAL' ? copy.safety.physicalBlocked : copy.safety.offline}
+              {state.origin === 'REAL'
+                ? state.safety.experimental
+                  ? copy.safety.experimental
+                  : copy.safety.physicalBlocked
+                : copy.safety.offline}
             </AppText>
           </>
         ) : null}

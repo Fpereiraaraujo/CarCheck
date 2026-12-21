@@ -13,9 +13,9 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 
 ## Segurança automotiva (crítico)
 
-- A ADR 0019 (Safety Engine P0) bloqueia toda conexão e transmissão física até validação de adaptador, firmware, protocolo e escopo veicular. A limpeza de códigos (04) e a descoberta de módulos também estão suspensas na execução offline. Modos 01, 02, 03, 06, 07 e 0A permanecem restritos à allowlist no simulador/replay.
+- A ADR 0019 (Safety Engine P0) bloqueia a comunicação física nos builds normais. A ADR 0021 autoriza exclusivamente o piloto experimental pessoal Cerato 2011, com veículo parado, sem homologação de hardware. A limpeza de códigos (04) e a descoberta de módulos também estão suspensas na execução offline. Modos 01, 02, 03, 06, 07 e 0A permanecem restritos à allowlist; no piloto Cerato, apenas leitura e configuração do adaptador são permitidas.
 - Todo comando enviado ao scanner vem de uma allowlist explícita (ADR 0004). Não existe API que aceite texto livre.
-- Proibido: modo 04, modo 08, modo 09/VIN, serviços UDS/KWP e comandos de endereçamento proprietários, ATMA, ATPP, ações vindas da IA ou do usuário e terminal genérico. A retomada física depende de revisão da ADR 0019 e dos gates correspondentes.
+- Proibido: modo 04, modo 08, modo 09/VIN, serviços UDS/KWP e comandos de endereçamento proprietários, ATMA, ATPP, ações vindas da IA ou do usuário e terminal genérico. Fora da exceção experimental da ADR 0021, a retomada física depende de validação dos gates correspondentes.
 - Mudar a allowlist exige ADR, aprovação do Fernando e revisão.
 - Nenhum texto pode dizer que o carro está "100% saudável" ou "seguro para dirigir". Nada de nota de saúde 0–100 sem metodologia validada.
 

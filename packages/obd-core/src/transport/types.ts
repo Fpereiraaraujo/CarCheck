@@ -11,6 +11,7 @@ export type TransportState = 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED';
  */
 export interface Transport {
   readonly origin: DataOrigin;
+  readonly physicalReadAccess?: ExperimentalReadAccess | undefined;
   /** Procura scanners. Rejeita com `TransportError` (ex.: BLUETOOTH_OFF, PERMISSION_DENIED). */
   scan(): Promise<DeviceCandidate[]>;
   /** Conecta ao aparelho escolhido pelo usuário. Rejeita com `TransportError`. */
@@ -35,9 +36,34 @@ export class TransportError extends Error {
   }
 }
 
-/** P0: nenhum perfil físico foi validado. A liberação exige revisão e nova versão. */
-export function assertPhysicalObdAllowed(): void {
-  throw new TransportError('ADAPTER_NOT_VALIDATED');
+/** Permissão experimental local, revogada ao encerrar a sessão. Não valida hardware. */
+export class ExperimentalReadAccess {
+  private armed = false;
+  constructor(private readonly inScope: () => boolean) {}
+  get available(): boolean {
+    return this.inScope();
+  }
+  get allowed(): boolean {
+    return this.armed && this.available;
+  }
+  authorize(): boolean {
+    this.armed = this.available;
+    return this.armed;
+  }
+  revoke(): void {
+    this.armed = false;
+  }
+}
+
+export function assertPhysicalObdAllowed(access?: ExperimentalReadAccess): void {
+  if (!access?.allowed) throw new TransportError('ADAPTER_NOT_VALIDATED');
+}
+
+export function canReadTransport(transport: Transport): boolean {
+  return (
+    isOfflineOrigin(transport.origin) ||
+    (transport.origin === 'REAL' && transport.physicalReadAccess?.allowed === true)
+  );
 }
 
 export function isOfflineOrigin(origin: DataOrigin): boolean {

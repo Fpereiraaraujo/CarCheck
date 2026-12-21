@@ -110,6 +110,8 @@ export {
 } from './transport/recorder';
 export {
   assertPhysicalObdAllowed,
+  ExperimentalReadAccess,
+  canReadTransport,
   isOfflineOrigin,
   CancelToken,
   errorCodeOf,
