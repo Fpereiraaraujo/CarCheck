@@ -36,23 +36,37 @@ function guessFamily(compact: string): ProtocolFamily {
   return 'LEGACY';
 }
 
+export interface ParseOptions {
+  headers: boolean;
+  family: ProtocolFamily | null;
+  /**
+   * Centrais que já mostraram completar os quadros até 8 bytes. Delas, um quadro mais curto é um
+   * quadro que perdeu caracteres no caminho, mesmo que o tamanho pareça fechar.
+   */
+  padded?: ReadonlySet<string>;
+}
+
+/** Bytes de um quadro CAN clássico (PCI + dados), com ou sem preenchimento. */
+const CAN_FRAME_BYTES = 8;
+
 /**
  * Converte as linhas de dados de uma resposta em mensagens por central.
  * Com cabeçalhos ligados (ATH1), separa as respostas de cada central e remonta respostas
  * CAN de vários quadros (ISO-TP). Sem cabeçalhos, aceita o formato "0: / 1:" do ELM327.
  */
-export function parseFrames(
-  lines: string[],
-  options: { headers: boolean; family: ProtocolFamily | null },
-): FrameParse {
+export function parseFrames(lines: string[], options: ParseOptions): FrameParse {
   const compactLines = lines.map((l) => l.replace(/\s+/g, '').toUpperCase());
   if (compactLines.length === 0) return { ok: false, reason: 'vazio' };
   return options.headers
-    ? parseWithHeaders(compactLines, options.family)
+    ? parseWithHeaders(compactLines, options.family, options.padded)
     : parseWithoutHeaders(compactLines, options.family);
 }
 
-function parseWithHeaders(lines: string[], family: ProtocolFamily | null): FrameParse {
+function parseWithHeaders(
+  lines: string[],
+  family: ProtocolFamily | null,
+  padded?: ReadonlySet<string>,
+): FrameParse {
   const fam = family ?? guessFamily(lines[0] ?? '');
   if (fam === 'LEGACY') return parseLegacyWithHeaders(lines);
   const idLength = fam === 'CAN11' ? 3 : 8;
@@ -66,6 +80,11 @@ function parseWithHeaders(lines: string[], family: ProtocolFamily | null): Frame
   const singles: EcuMessage[] = [];
   const assemblies = new Map<string, Assembly>();
 
+  // O ELM327 barato perde caracteres. O valor que sobra pode parecer válido (rotação 0D48 vira
+  // 4800), então o tamanho do quadro precisa fechar: 8 bytes, ou exatamente o que o PCI anuncia.
+  const sizeOk = (ecu: string, bytes: number[], needed: number) =>
+    bytes.length === CAN_FRAME_BYTES || (bytes.length === needed && !padded?.has(ecu));
+
   for (const line of lines) {
     if (line.length <= idLength) return { ok: false, reason: `linha curta: ${line}` };
     const ecu = line.slice(0, idLength);
@@ -75,11 +94,14 @@ function parseWithHeaders(lines: string[], family: ProtocolFamily | null): Frame
     const type = pci >> 4;
     if (type === 0) {
       const length = pci & 0x0f;
-      if (length === 0 || bytes.length < 1 + length) return { ok: false, reason: `SF: ${line}` };
+      if (length === 0 || length > 7 || !sizeOk(ecu, bytes, 1 + length))
+        return { ok: false, reason: `SF: ${line}` };
       singles.push({ ecu, data: bytes.slice(1, 1 + length) });
       if (!order.includes(ecu)) order.push(ecu);
     } else if (type === 1) {
       const expected = ((pci & 0x0f) << 8) | (bytes[1] ?? 0);
+      if (bytes.length !== CAN_FRAME_BYTES || expected <= 7)
+        return { ok: false, reason: `FF: ${line}` };
       assemblies.set(ecu, { expected, data: bytes.slice(2), nextSeq: 1 });
       if (!order.includes(ecu)) order.push(ecu);
     } else if (type === 2) {
@@ -87,6 +109,9 @@ function parseWithHeaders(lines: string[], family: ProtocolFamily | null): Frame
       if (!assembly || (pci & 0x0f) !== assembly.nextSeq % 16) {
         return { ok: false, reason: `CF fora de ordem: ${line}` };
       }
+      const missing = assembly.expected - assembly.data.length;
+      if (missing <= 0 || !sizeOk(ecu, bytes, 1 + Math.min(missing, 7)))
+        return { ok: false, reason: `CF: ${line}` };
       assembly.data.push(...bytes.slice(1));
       assembly.nextSeq++;
     } else {
@@ -123,31 +148,41 @@ function parseLegacyWithHeaders(lines: string[]): FrameParse {
 
 /**
  * Sem cabeçalhos: cada linha é uma mensagem, exceto o formato multi-quadro do ELM327
- * ("00A" seguido de "0:...", "1:..."), que é remontado.
+ * ("00A" seguido de "0:...", "1:..."), que é remontado. Outra central pode responder junto numa
+ * linha só.
  */
 function parseWithoutHeaders(lines: string[], family: ProtocolFamily | null): FrameParse {
-  const first = lines[0] ?? '';
-  if (/^[0-9A-F]{3}$/.test(first) && lines.slice(1).every((l) => /^[0-9A-F]:/.test(l))) {
-    const expected = Number.parseInt(first, 16);
+  const lengths = lines.filter((l) => /^[0-9A-F]{3}$/.test(l));
+  const numbered = lines.filter((l) => /^[0-9A-F]:/.test(l));
+  const singles = lines.filter((l) => !lengths.includes(l) && !numbered.includes(l));
+  const messages: EcuMessage[] = [];
+  if (lengths.length > 0 || numbered.length > 0) {
+    // Duas respostas longas se misturam sem dizer de quem é cada linha: não adivinha.
+    if (lengths.length !== 1) return { ok: false, reason: 'multi-quadro ambíguo' };
+    const expected = Number.parseInt(lengths[0] ?? '', 16);
     const data: number[] = [];
-    for (const line of lines.slice(1)) {
+    for (const [index, line] of numbered.entries()) {
       const bytes = parseHexBytes(line.slice(2));
       if (bytes === null) return { ok: false, reason: `hex: ${line}` };
+      // "0:" traz 6 bytes e as demais 7 (a última pode vir só com o que falta), em ordem.
+      const full = index === 0 ? 6 : 7;
+      const missing = expected - data.length;
+      if (
+        Number.parseInt(line.slice(0, 1), 16) !== index % 16 ||
+        missing <= 0 ||
+        (bytes.length !== full && bytes.length !== Math.min(missing, full))
+      )
+        return { ok: false, reason: `multi-quadro: ${line}` };
       data.push(...bytes);
     }
     if (data.length < expected) return { ok: false, reason: 'multi-quadro incompleto' };
-    // O formato "0: / 1:" só existe em CAN (ISO-TP).
-    return {
-      ok: true,
-      messages: [{ ecu: null, data: data.slice(0, expected) }],
-      family: family ?? 'CAN11',
-    };
+    messages.push({ ecu: null, data: data.slice(0, expected) });
   }
-  const messages: EcuMessage[] = [];
-  for (const line of lines) {
+  for (const line of singles) {
     const bytes = parseHexBytes(line);
     if (bytes === null) return { ok: false, reason: `hex: ${line}` };
     messages.push({ ecu: null, data: bytes });
   }
-  return { ok: true, messages, family };
+  // O formato "0: / 1:" só existe em CAN (ISO-TP).
+  return { ok: true, messages, family: family ?? (numbered.length > 0 ? 'CAN11' : null) };
 }

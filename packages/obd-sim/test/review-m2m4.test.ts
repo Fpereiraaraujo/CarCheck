@@ -223,7 +223,7 @@ describe('P1-03: ao vivo depende da velocidade', () => {
       faults: [
         {
           command: '010D',
-          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 00'] } as SimFault,
+          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 00 00 00 00 00'] } as SimFault,
           times: 1,
         },
         { command: '010D', fault: { kind: 'NO_DATA' } as SimFault },
@@ -241,10 +241,13 @@ describe('P1-03: ao vivo depende da velocidade', () => {
       faults: [
         {
           command: '010D',
-          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 00'] } as SimFault,
+          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 00 00 00 00 00'] } as SimFault,
           times: 1,
         },
-        { command: '010D', fault: { kind: 'RAW', lines: ['7E8 03 41 0D 14'] } as SimFault },
+        {
+          command: '010D',
+          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 14 00 00 00 00'] } as SimFault,
+        },
       ],
     };
     const { out, sent } = await liveOf(scenario);
@@ -256,7 +259,6 @@ describe('P1-03: ao vivo depende da velocidade', () => {
   it('todos os estados de erro da velocidade param a rodada', async () => {
     for (const fault of [
       { kind: 'NO_DATA' },
-      { kind: 'CAN_ERROR' },
       { kind: 'RAW', lines: ['7E8 03 7F 01 22 00 00 00 00'] },
       { kind: 'RAW', lines: ['7E8 02 41 0D'] },
     ] as SimFault[]) {
@@ -267,6 +269,29 @@ describe('P1-03: ao vivo depende da velocidade', () => {
       expect(out?.stop).toBe('SPEED_UNAVAILABLE');
       expect(sent.every((l) => l === '010D')).toBe(true);
     }
+  });
+});
+
+describe('ADR 0024: erro na rede do carro', () => {
+  it('dois CAN ERROR seguidos: para de perguntar, fecha o Bluetooth e diz o motivo', async () => {
+    const clock = new VirtualClock();
+    const transport = new MockTransport(
+      {
+        ...findScenario('sem-falhas'),
+        faults: [{ command: '010D', fault: { kind: 'CAN_ERROR' } }],
+      },
+      clock,
+    );
+    const session = new ObdSession(transport, clock);
+    await clock.drive(session.scan());
+    await clock.drive(session.connect('sim-obdii', new CancelToken()));
+    const before = transport.writtenLines.length;
+    const out = await clock.drive(session.readLive(new CancelToken()));
+    expect(out?.stop).toBe('CONNECTION_LOST');
+    expect(transport.writtenLines.slice(before)).toEqual(['010D', '010D']);
+    expect(session.state()).toMatchObject({ step: 'ERROR', code: 'BUS_FAULT' });
+    expect(await clock.drive(session.readLive(new CancelToken()))).toBeNull();
+    expect(transport.writtenLines.length).toBe(before + 2);
   });
 });
 

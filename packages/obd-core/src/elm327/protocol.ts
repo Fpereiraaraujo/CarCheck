@@ -1,5 +1,6 @@
 import type { AdapterProfile, ConnectionErrorCode } from '../model/types';
 import { CommandPolicy, type AllowedCommand } from '../policy/commands';
+import type { SessionGuard } from './guard';
 import type { CancelToken } from '../transport/types';
 import { parseAdapterVoltage } from '../decoder/obd';
 import type { CommandQueue } from './queue';
@@ -29,11 +30,16 @@ export type RequestOutcome =
 export type InitResult =
   { ok: true; profile: AdapterProfile } | { ok: false; code: ConnectionErrorCode };
 
+/** Resposta que não dá para ler com segurança: quem pediu a trata como inválida. */
+const UNREADABLE: RequestOutcome = { kind: 'REPLY', reply: { kind: 'TEXT', lines: [] } };
+
 /**
  * Conversa com o ELM327 (docs/hardware/elm327-comandos.md). Inicialização tolerante:
  * clones que não entendem ATH1, ATRV ou ATDP seguem funcionando, e o perfil registra a limitação.
  */
 export class Elm327Protocol {
+  private guard: SessionGuard | null = null;
+
   constructor(
     private readonly queue: CommandQueue,
     readonly timeouts: ProtocolTimeouts = DEFAULT_TIMEOUTS,
@@ -44,7 +50,46 @@ export class Elm327Protocol {
     token: CancelToken,
     timeoutMs = this.timeouts.commandMs,
   ): Promise<RequestOutcome> {
+    const outcome = await this.ask(command, token, timeoutMs);
+    if (!this.guard) return outcome;
+    const verdict = this.guard.inspect(command.text, outcome);
+    if (verdict !== 'DAMAGED') return this.enforce(verdict, outcome);
+    // Resposta estragada no caminho: uma leitura pode ser refeita uma vez. Apagar, nunca.
+    if (!CommandPolicy.isAllowedLine(command.text) || token.cancelled) return UNREADABLE;
+    const again = await this.ask(command, token, timeoutMs);
+    const second = this.guard.inspect(command.text, again);
+    if (second !== 'DAMAGED') return this.enforce(second, again);
+    // Igual nas duas vezes não é perda no caminho: é o jeito de esta central responder.
+    return this.guard.acceptRepeated(outcome, again) ? again : UNREADABLE;
+  }
+
+  /** Liga a proteção da sessão (ADR 0024). Só depois de conectar, com o formato conhecido. */
+  protect(guard: SessionGuard): void {
+    this.guard = guard;
+  }
+
+  private enforce(
+    verdict: 'OK' | 'BUS_FAULT' | 'VEHICLE_OFF',
+    outcome: RequestOutcome,
+  ): RequestOutcome {
+    if (verdict === 'OK') return outcome;
+    this.queue.close(verdict);
+    return { kind: 'DISCONNECTED' };
+  }
+
+  private async ask(
+    command: AllowedCommand,
+    token: CancelToken,
+    timeoutMs: number,
+  ): Promise<RequestOutcome> {
+    const toVehicle = !command.text.startsWith('AT');
+    // Depois de um reinício, cabeçalhos e eco voltam ao padrão: nada mais vai para o carro.
+    if (toVehicle && this.queue.adapterReset) this.queue.close('ADAPTER_RESET');
     const result = await this.queue.send(command, { timeoutMs, signal: token });
+    if (toVehicle && this.queue.adapterReset) {
+      this.queue.close('ADAPTER_RESET');
+      return { kind: 'DISCONNECTED' };
+    }
     if (result.status === 'FRAME') return { kind: 'REPLY', reply: classifyReply(result.lines) };
     return { kind: result.status };
   }

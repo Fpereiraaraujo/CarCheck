@@ -249,7 +249,7 @@ describe('códigos de falha', () => {
   });
 
   it('legado com pares ímpares → INVALID', () => {
-    expect(decodeDtcs(msgs(['43 01 71 04 20']), 'STORED', 'LEGACY').status).toBe('OK');
+    expect(decodeDtcs(msgs(['43 01 71 04 20 00 00']), 'STORED', 'LEGACY').status).toBe('OK');
     expect(decodeDtcs(msgs(['43 01 71 04']), 'STORED', 'LEGACY').status).toBe('INVALID');
   });
 
@@ -300,9 +300,23 @@ describe('parseFrames', () => {
     ]);
   });
 
+  it('sem cabeçalhos: resposta longa de uma central junto da curta de outra', () => {
+    const lines = ['00A', '0:430401330134', '1:030104200000', '4300'];
+    const messages = msgs(['00A', '0:430401330134', '1:03010420000000', '4300'], false, 'CAN11');
+    expect(messages.map((m) => m.data.length)).toEqual([10, 2]);
+    // Linha 1 com um byte a menos e duas respostas longas misturadas não são adivinhadas.
+    expect(parseFrames(lines, { headers: false, family: 'CAN11' }).ok).toBe(false);
+    expect(
+      parseFrames(['00A', '0:430401330134', '00A', '0:430401330134'], {
+        headers: false,
+        family: 'CAN11',
+      }).ok,
+    ).toBe(false);
+  });
+
   it('adivinha a família sem ATDP', () => {
     expect(msgs(['7E8 03 41 05 84'], true, null)[0]?.ecu).toBe('7E8');
-    expect(msgs(['18DAF110 03 41 05 84 00 00'], true, null)[0]?.ecu).toBe('18DAF110');
+    expect(msgs(['18DAF110 03 41 05 84 00 00 00 00'], true, null)[0]?.ecu).toBe('18DAF110');
   });
 
   it.each([

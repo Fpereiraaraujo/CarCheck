@@ -90,6 +90,8 @@ export interface SimScenario {
         family: ProtocolFamily;
         description: string;
         ecus: SimEcu[];
+        /** A pessoa desliga o carro tantos ms depois de conectar: as centrais param de responder. */
+        offAfterMs?: number;
         /**
          * Módulos de montadora (ADR 0012): respondem só com o cabeçalho trocado (ATSH) e só à
          * leitura de códigos, em UDS (19 02 FF) ou KWP (18 00 FF 00). Até 1 código por módulo.

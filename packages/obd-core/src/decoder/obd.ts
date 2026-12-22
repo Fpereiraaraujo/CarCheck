@@ -172,20 +172,29 @@ function negativesOf(
   };
 }
 
+/** Endereço da central do motor em cada família de rede. */
+export const ENGINE_ECUS: readonly string[] = ['7E8', '18DAF110', '10'];
+
 /**
  * Escolhe a resposta da central do motor quando várias respondem: 7E8 (CAN 11 bits),
  * 18DAF110 (CAN 29 bits) ou 10 (legado). Senão, a primeira.
  */
 function preferEngine<T extends { ecu: string | null }>(items: T[]): T | undefined {
-  return items.find((i) => i.ecu === '7E8' || i.ecu === '18DAF110' || i.ecu === '10') ?? items[0];
+  return items.find((i) => i.ecu !== null && ENGINE_ECUS.includes(i.ecu)) ?? items[0];
 }
 
 export function decodePid(messages: EcuMessage[], spec: PidSpec): PidReading {
   const positives = messages.filter((m) => m.data[0] === 0x41 && m.data[1] === spec.pid);
   const chosen = preferEngine(positives);
   if (chosen) {
-    if (chosen.data.length < 2 + spec.length) {
-      return { status: 'INVALID', ecu: chosen.ecu, detail: `faltam bytes: ${hex(chosen.data)}` };
+    // Sem cabeçalho não há PCI nem checksum: o tamanho exato é a única conferência possível.
+    const expected = 2 + spec.length;
+    if (chosen.data.length < expected || (chosen.ecu === null && chosen.data.length !== expected)) {
+      return {
+        status: 'INVALID',
+        ecu: chosen.ecu,
+        detail: `tamanho não confere: ${hex(chosen.data)}`,
+      };
     }
     const value = spec.decode(chosen.data.slice(2, 2 + spec.length));
     return { status: 'OK', value, ecu: chosen.ecu, raw: hex(chosen.data) };
@@ -240,7 +249,8 @@ export function decodeMonitorStatus(
     if (kinds.length > 0 && kinds.every((k) => k === 'NOT_SUPPORTED')) return 'UNSUPPORTED';
     return kinds.some((k) => k !== null) ? 'REFUSED' : 'INVALID';
   }
-  if (positives.some((m) => m.data.length < 6)) return 'INVALID';
+  if (positives.some((m) => m.data.length < 6 || (m.ecu === null && m.data.length !== 6)))
+    return 'INVALID';
   // MIL acesa se qualquer central disser que está acesa; códigos somados.
   const milOn = positives.some((m) => ((m.data[2] ?? 0) & 0x80) !== 0);
   const dtcCount = positives.reduce((n, m) => n + ((m.data[2] ?? 0) & 0x7f), 0);
@@ -357,11 +367,18 @@ export function decodeDtcs(
       if (count === undefined || m.data.length < 2 + count * 2) {
         return { status: 'INVALID', detail: `quantidade não confere: ${hex(m.data)}` };
       }
+      // Sobra que não é preenchimento: a quantidade está errada e há código escondido.
+      if (m.data.slice(2 + count * 2).some((b) => b !== 0 && b !== 0x55 && b !== 0xaa)) {
+        return { status: 'INVALID', detail: `sobram bytes: ${hex(m.data)}` };
+      }
       pairs = m.data.slice(2, 2 + count * 2);
     } else {
       pairs = m.data.slice(1);
       if (pairs.length % 2 !== 0)
         return { status: 'INVALID', detail: `pares ímpares: ${hex(m.data)}` };
+      // Sem cabeçalho não há checksum: a SAE J1979 fixa 3 pares por mensagem fora do CAN.
+      if (m.ecu === null && pairs.length !== 6)
+        return { status: 'INVALID', detail: `faltam pares: ${hex(m.data)}` };
     }
     for (let i = 0; i + 1 < pairs.length; i += 2) {
       const high = pairs[i] ?? 0;

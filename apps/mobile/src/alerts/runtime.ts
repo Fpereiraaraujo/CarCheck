@@ -120,6 +120,9 @@ export function onConnectionChange(
     origin: next.origin,
     at: now,
   };
+  // Carro desligado é o fim normal do uso, não uma queda: sem alerta.
+  if (next.connection.step === 'ERROR' && next.connection.code === 'VEHICLE_OFF')
+    return { state, fresh: [] };
   if (prev === 'READY' && step === 'ERROR') {
     return applyObservations(
       state,

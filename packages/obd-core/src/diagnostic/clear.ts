@@ -1,5 +1,5 @@
 import { familyFromDescription, parseFrames } from '../decoder/frames';
-import { decodePid, NEGATIVE_RESPONSE, PID_SPECS } from '../decoder/obd';
+import { decodePid, ENGINE_ECUS, NEGATIVE_RESPONSE, PID_SPECS } from '../decoder/obd';
 import type { DataOrigin } from '../model/types';
 import { CommandPolicy, mintServiceCommand } from '../policy/commands';
 import type { CancelToken } from '../transport/types';
@@ -7,6 +7,9 @@ import type { EngineContext } from './engine';
 
 /** O modo 04 pode demorar: a central apaga a memória antes de responder. */
 export const CLEAR_TIMEOUT_MS = 5000;
+
+/** Negativa 78: a central recebeu o pedido e ainda está trabalhando. */
+const RESPONSE_PENDING = 0x78;
 
 /**
  * Resultado de apagar os códigos (ADR 0011).
@@ -61,9 +64,15 @@ export async function checkEngineOffAndStopped(
     if (outcome.kind === 'DISCONNECTED') return 'CONNECTION_LOST';
     if (outcome.kind !== 'REPLY' || outcome.reply.kind !== 'DATA') return { kind: 'UNREADABLE' };
     const frames = parse(outcome.reply.lines);
-    const decoded = frames.ok ? decodePid(frames.messages, spec) : null;
-    return decoded?.status === 'OK'
-      ? { kind: 'VALUE', value: decoded.value }
+    if (!frames.ok) return { kind: 'UNREADABLE' };
+    // Todas as centrais que informam precisam concordar: vale o maior valor, nunca o do motor só.
+    const values: number[] = [];
+    for (const message of frames.messages) {
+      const decoded = decodePid([message], spec);
+      if (decoded.status === 'OK') values.push(decoded.value);
+    }
+    return values.length > 0
+      ? { kind: 'VALUE', value: Math.max(...values) }
       : { kind: 'UNREADABLE' };
   };
 
@@ -111,12 +120,25 @@ export async function clearTroubleCodes(
   const frames = parse(outcome.reply.lines);
   if (!frames.ok) return { status: 'NO_REPLY', at };
   const positives = frames.messages.filter((m) => m.data[0] === 0x44);
+  const confirmed = new Set(positives.map((m) => m.ecu).filter((ecu) => ecu !== null));
+  // Recusa de qualquer central vale mais que o "ok" de outra: o câmbio pode apagar e o motor
+  // não. 78 é "aguarde", não é recusa.
+  const negative = frames.messages.find(
+    (m) =>
+      m.data[0] === NEGATIVE_RESPONSE &&
+      m.data[1] === 0x04 &&
+      m.data[2] !== RESPONSE_PENDING &&
+      (m.ecu === null || !confirmed.has(m.ecu)),
+  );
+  if (negative) return { status: 'REFUSED', detail: hex(negative.data), at };
+  // Só o câmbio confirmou e o motor ficou calado: não dá para dizer que apagou.
+  if (
+    ENGINE_ECUS.some((ecu) => ctx.ecus.has(ecu) && !confirmed.has(ecu)) ||
+    (!ctx.profile.headersEnabled && positives.length < ctx.responders)
+  )
+    return { status: 'NO_REPLY', at };
   if (positives.length > 0) {
     return { status: 'CLEARED', at, origin: ctx.origin, ecus: positives.map((m) => m.ecu) };
   }
-  const negative = frames.messages.find(
-    (m) => m.data[0] === NEGATIVE_RESPONSE && m.data[1] === 0x04,
-  );
-  if (negative) return { status: 'REFUSED', detail: hex(negative.data), at };
   return { status: 'NO_REPLY', at };
 }

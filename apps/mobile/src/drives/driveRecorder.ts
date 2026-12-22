@@ -29,6 +29,12 @@ export const MIN_SAVE_KM = 0.3;
 /** Pausa entre rodadas: durante a viagem e esperando ela começar. */
 export const RECORD_GAP_MS = 300;
 export const WATCH_GAP_MS = 3_000;
+/**
+ * Ignição ligada com o motor parado: depois de um tempo, pergunta bem menos. Cada pergunta
+ * mantém a central acordada, e aí quem alimenta tudo é só a bateria (ADR 0024).
+ */
+export const ENGINE_OFF_IDLE_MS = 2 * 60_000;
+export const IDLE_WATCH_GAP_MS = 20_000;
 /** Pausa quando outra tela está usando o scanner ou ele não está pronto. */
 export const BUSY_GAP_MS = 1_500;
 
@@ -96,6 +102,8 @@ export class DriveRecorder {
   private active: Active | null = null;
   private wantStart = false;
   private wantStop = false;
+  /** Desde quando nenhuma leitura mostra o motor girando nem o carro andando. */
+  private restingSince: number | null = null;
 
   constructor(
     private readonly service: ObdService,
@@ -145,7 +153,8 @@ export class DriveRecorder {
       }
       const ready = this.service.getState().connection.step === 'READY';
       if (!ready) {
-        if (this.active) this.finish('DISCONNECTED');
+        this.restingSince = null;
+        if (this.active) this.finish(this.lostReason());
         await this.deps.wait(BUSY_GAP_MS);
         continue;
       }
@@ -168,17 +177,38 @@ export class DriveRecorder {
       const out = await this.service.readTripSample();
       if (!this.running) break;
       if (out?.status === 'CONNECTION_LOST') {
-        if (this.active) this.finish('DISCONNECTED');
+        if (this.active) this.finish(this.lostReason());
       } else if (out?.status === 'OK') {
         this.onSample(out.sample);
       }
-      await this.deps.wait(this.active ? RECORD_GAP_MS : WATCH_GAP_MS);
+      await this.gap();
+    }
+  }
+
+  private lostReason(): DriveEnd {
+    const { connection } = this.service.getState();
+    return connection.step === 'ERROR' && connection.code === 'VEHICLE_OFF'
+      ? 'ENGINE_OFF'
+      : 'DISCONNECTED';
+  }
+
+  private async gap(): Promise<void> {
+    if (this.active) return this.deps.wait(RECORD_GAP_MS);
+    const resting =
+      this.restingSince !== null && this.deps.now() - this.restingSince >= ENGINE_OFF_IDLE_MS;
+    if (!resting) return this.deps.wait(WATCH_GAP_MS);
+    // Em passos curtos, para "Começar agora" responder logo.
+    for (let waited = 0; waited < IDLE_WATCH_GAP_MS; waited += WATCH_GAP_MS) {
+      if (!this.running || this.wantStart) return;
+      await this.deps.wait(WATCH_GAP_MS);
     }
   }
 
   private onSample(s: TripSample): void {
     const v = s.values.VEHICLE_SPEED;
     const rpm = s.values.ENGINE_RPM;
+    if ((rpm ?? 0) > 0 || (v ?? 0) > 0) this.restingSince = null;
+    else this.restingSince ??= this.deps.now();
     if (!this.active) {
       if (this.wantStart || (v !== undefined && v >= START_KMH)) this.begin(s);
       return;

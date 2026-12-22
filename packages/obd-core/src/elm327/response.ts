@@ -24,6 +24,18 @@ const BUS_ERRORS = [
   /^LV RESET$/i,
 ];
 
+/** Erros da rede do carro, não de uma resposta só: repetir o pedido piora a situação. */
+const NETWORK_FAULT = /^(?:CAN ERROR|BUS ERROR|BUS BUSY|FB ERROR)$/i;
+
+export function isNetworkFault(reply: AdapterReply): boolean {
+  return reply.kind === 'BUS_ERROR' && NETWORK_FAULT.test(reply.detail);
+}
+
+/** O adaptador se reiniciou ou acusou defeito interno (ERR94 também volta ao padrão). */
+export function showsAdapterReset(raw: string): boolean {
+  return raw.split(/[\r\n]+/).some((l) => /^\s*(?:LV RESET|ERR\d\d|ELM327\b.*)\s*$/i.test(l));
+}
+
 const HEX_LINE = /^[0-9A-F\s:]+$/i;
 
 export function classifyReply(lines: string[]): AdapterReply {

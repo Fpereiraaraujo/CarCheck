@@ -2834,6 +2834,21 @@ export const copy = {
       body: 'O celular perdeu contato com o scanner. Deixe o celular perto do carro e tente de novo.',
       action: 'Conectar de novo',
     },
+    VEHICLE_OFF: {
+      title: 'O carro parece desligado',
+      body: 'Ele parou de responder, então o app desconectou para não gastar a bateria. Ligue a ignição e conecte de novo.',
+      action: 'Conectar de novo',
+    },
+    BUS_FAULT: {
+      title: 'A rede do carro deu erro',
+      body: 'O app parou de perguntar e desconectou, por segurança. Tire o scanner da porta. Se o painel mostrar algo estranho, não insista e procure um mecânico.',
+      action: 'Tentar de novo',
+    },
+    ADAPTER_RESET: {
+      title: 'O scanner reiniciou sozinho',
+      body: 'Isso acontece quando a energia dele oscila, como na partida do motor. O app desconectou para não ler valores errados.',
+      action: 'Conectar de novo',
+    },
     TIMEOUT: {
       title: 'Demorou demais para responder',
       body: 'O scanner ou o carro não responderam a tempo. Tente de novo.',
