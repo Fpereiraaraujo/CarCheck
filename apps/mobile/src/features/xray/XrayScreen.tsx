@@ -1,4 +1,4 @@
-import { partsForDtc, type PartId, type XrayView } from '@carcheck/car-xray';
+import { partsForDtc, XRAY_EXAMPLES, type PartId, type XrayView } from '@carcheck/car-xray';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useContext, useState } from 'react';
@@ -9,14 +9,23 @@ import { copy } from '@/copy/pt-BR';
 import { AppText, Button, SimulatedDataBanner } from '@/design-system/components';
 import { readingParts } from '@/design-system/readingParts';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { radius, spacing, touch } from '@/design-system/tokens';
+import { ctaGradient, radius, spacing, touch } from '@/design-system/tokens';
 import { useGoBack } from '@/features/shared/navigation';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 
+import { useExample } from './useExample';
+import { useScreenActive } from './useScreenActive';
 import { XrayStage } from './XrayStage';
-import { buildXrayState, xrayFaults, xrayReadings, type XrayReadings } from './xrayView';
+import {
+  buildXrayState,
+  exampleReadings,
+  faultsFromCodes,
+  xrayFaults,
+  xrayReadings,
+  type XrayReadings,
+} from './xrayView';
 
 const x = copy.xray;
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -26,8 +35,11 @@ function Toggle({
   on,
   onPress,
   testID,
+  wide = false,
 }: {
   label: string;
+  /** Largura do texto, para listas que rolam de lado. */
+  wide?: boolean;
   on: boolean;
   onPress: () => void;
   testID: string;
@@ -39,7 +51,7 @@ function Toggle({
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={[styles.toggle, on && styles.toggleOn]}
+      style={[styles.toggle, wide && styles.toggleWide, on && styles.toggleOn]}
       testID={testID}
     >
       <AppText variant="label" color={on ? colors.background : colors.text} numberOfLines={1}>
@@ -105,7 +117,9 @@ export function XrayScreen() {
     ? (entries.find((e) => e.id === verificacao)?.result ?? null)
     : state.lastResult;
   const connected = state.connection.step === 'READY';
-  useLiveWhileFocused(service, connected && !past);
+  const active = useScreenActive();
+  const { example, rpm, choose, setRevving } = useExample(active);
+  useLiveWhileFocused(service, connected && !past && !example);
 
   const [part, setPart] = useState<PartId | null>(() =>
     codigo ? (partsForDtc(codigo)[0] ?? null) : null,
@@ -116,21 +130,30 @@ export function XrayScreen() {
 
   const live = state.live;
   const paused =
-    !past && (live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED') ? live : null;
-  const readings = past ? {} : xrayReadings(live);
-  const faults = xrayFaults(result);
+    !past && !example && (live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED')
+      ? live
+      : null;
+  const readings = example ? exampleReadings(example, rpm) : past ? {} : xrayReadings(live);
+  const faults = example ? faultsFromCodes(example.code ? [example.code] : []) : xrayFaults(result);
   const hasRpm = readings.ENGINE_RPM?.status === 'OK';
   const scene = buildXrayState(faults, readings, {
     focus: part,
     view,
     exploded,
     sound: sound && !paused,
+    paused: !active,
   });
 
   const show = (next: XrayView, explode = false) => {
     setPart(null);
     setView(next);
     setExploded(explode);
+  };
+  const pickExample = (id: Parameters<typeof choose>[0]) => {
+    choose(id);
+    const code = XRAY_EXAMPLES.find((e) => e.id === id)?.code;
+    show('car');
+    setPart(code ? (partsForDtc(code)[0] ?? null) : null);
   };
   const partCodes = part ? faults.codes.filter((c) => c.parts.includes(part)) : [];
   const openFault = (code: string) =>
@@ -162,12 +185,18 @@ export function XrayScreen() {
             <AppText variant="bodyStrong" color={statusPalette.attention.foreground}>
               {x.points(code, copy.fault.explain(code)?.title ?? null)}
             </AppText>
-            <Button
-              label={x.openFault(code)}
-              variant="secondary"
-              onPress={() => openFault(code)}
-              testID={`xray-open-${code}`}
-            />
+            {example ? (
+              <AppText>
+                {x.usually((copy.fault.explain(code)?.causes ?? []).slice(0, 2).join('; '))}
+              </AppText>
+            ) : (
+              <Button
+                label={x.openFault(code)}
+                variant="secondary"
+                onPress={() => openFault(code)}
+                testID={`xray-open-${code}`}
+              />
+            )}
           </View>
         ))}
         {partCodes.length ? (
@@ -181,7 +210,13 @@ export function XrayScreen() {
     panel = (
       <>
         <AppText variant="subtitle" accessibilityRole="header">
-          {!result ? x.noCheck : faults.parts.length ? x.pickFault : x.noFaultPart}
+          {example && !example.code
+            ? x.normalTitle
+            : !result && !example
+              ? x.noCheck
+              : faults.parts.length
+                ? x.pickFault
+                : x.noFaultPart}
         </AppText>
         {faults.codes
           .filter((c) => c.parts.length > 0)
@@ -198,6 +233,15 @@ export function XrayScreen() {
           <AppText>{x.unmapped(faults.unmapped.join(', '))}</AppText>
         ) : null}
         <AppText color={colors.textSecondary}>{x.hint}</AppText>
+        {example || past ? null : (
+          <Button
+            label={x.tryExamples}
+            icon="flask-outline"
+            variant="secondary"
+            onPress={() => pickExample('misfire')}
+            testID="xray-examples"
+          />
+        )}
       </>
     );
   }
@@ -207,7 +251,22 @@ export function XrayScreen() {
       style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
       testID="xray-screen"
     >
-      <SimulatedDataBanner origin={past ? (result?.origin ?? state.origin) : state.origin} />
+      {example ? (
+        <View
+          style={[styles.exampleBanner, { backgroundColor: statusPalette.simulated.background }]}
+          testID="xray-example-banner"
+        >
+          <AppText
+            variant="caption"
+            color={statusPalette.simulated.foreground}
+            accessibilityRole="alert"
+          >
+            {x.exampleBanner}
+          </AppText>
+        </View>
+      ) : (
+        <SimulatedDataBanner origin={past ? (result?.origin ?? state.origin) : state.origin} />
+      )}
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
@@ -227,42 +286,84 @@ export function XrayScreen() {
         <XrayStage state={scene} onPart={setPart} />
         <View style={styles.motion} pointerEvents="none">
           <AppText variant="caption" color={colors.textSecondary} testID="xray-motion">
-            {hasRpm ? x.motionLive : x.motionIllustrative}
+            {hasRpm && !example ? x.motionLive : x.motionIllustrative}
           </AppText>
         </View>
-      </View>
-      <View style={styles.tools}>
-        <Toggle
-          label={x.car}
-          on={view === 'car' && !part}
-          onPress={() => show('car')}
-          testID="xray-view-car"
-        />
-        <Toggle
-          label={x.engine}
-          on={view === 'engine' && !exploded && !part}
-          onPress={() => show('engine')}
-          testID="xray-view-engine"
-        />
-        <Toggle
-          label={x.explode}
-          on={exploded}
-          onPress={() => show('engine', !exploded)}
-          testID="xray-explode"
-        />
-        {hasRpm ? (
+        <View style={styles.tools}>
           <Toggle
-            label={x.sound}
-            on={sound}
-            onPress={() => setSound((s) => !s)}
-            testID="xray-sound"
+            label={x.car}
+            on={view === 'car' && !part}
+            onPress={() => show('car')}
+            testID="xray-view-car"
           />
-        ) : null}
+          <Toggle
+            label={x.engine}
+            on={view === 'engine' && !exploded && !part}
+            onPress={() => show('engine')}
+            testID="xray-view-engine"
+          />
+          <Toggle
+            label={x.explode}
+            on={exploded}
+            onPress={() => show('engine', !exploded)}
+            testID="xray-explode"
+          />
+          {hasRpm ? (
+            <Toggle
+              label={x.sound}
+              on={sound}
+              onPress={() => setSound((s) => !s)}
+              testID="xray-sound"
+            />
+          ) : null}
+        </View>
       </View>
       {past ? null : <Readings readings={readings} />}
-      <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
+      <ScrollView
+        style={[styles.panel, example && styles.panelShort]}
+        contentContainerStyle={styles.panelContent}
+      >
         {panel}
       </ScrollView>
+      {example ? (
+        <View style={styles.examples}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chips}
+            accessibilityLabel={x.examplesLabel}
+          >
+            {XRAY_EXAMPLES.map((e) => (
+              <Toggle
+                key={e.id}
+                label={x.examples[e.id]}
+                on={example.id === e.id}
+                onPress={() => pickExample(e.id)}
+                testID={`xray-example-${e.id}`}
+                wide
+              />
+            ))}
+            <Toggle
+              label={x.leaveExamples}
+              on={false}
+              onPress={() => pickExample(null)}
+              testID="xray-example-leave"
+              wide
+            />
+          </ScrollView>
+          <Pressable
+            accessibilityRole="button"
+            onPressIn={() => setRevving(true)}
+            onPressOut={() => setRevving(false)}
+            style={({ pressed }) => [styles.rev, pressed && styles.revOn]}
+            testID="xray-rev"
+          >
+            <AppText variant="subtitle" color={colors.textOnPrimary}>
+              {x.rev}
+            </AppText>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -283,11 +384,14 @@ const useStyles = makeStyles(({ colors }) => ({
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
   },
+  // Por cima do desenho, para sobrar altura em celular pequeno.
   tools: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.sm,
     flexDirection: 'row',
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
   },
   toggle: {
     flex: 1,
@@ -300,10 +404,25 @@ const useStyles = makeStyles(({ colors }) => ({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  toggleWide: { flex: 0, paddingHorizontal: spacing.md },
+  exampleBanner: { padding: spacing.sm, alignItems: 'center' },
+  examples: { gap: spacing.sm, paddingBottom: spacing.sm },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.md },
+  rev: {
+    minHeight: touch.buttonHeight,
+    marginHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+    backgroundImage: ctaGradient,
+  },
+  revOn: { opacity: 0.8 },
   toggleOn: { backgroundColor: colors.text, borderColor: colors.text },
   readings: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   cell: { flex: 1, alignItems: 'center' },
-  panel: { flexGrow: 0, maxHeight: '34%' },
+  panel: { flexGrow: 0, maxHeight: '28%' },
+  panelShort: { maxHeight: '20%' },
   panelContent: { padding: spacing.md, gap: spacing.sm },
   fault: { gap: spacing.sm },
 }));

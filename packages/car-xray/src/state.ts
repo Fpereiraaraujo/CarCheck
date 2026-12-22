@@ -20,6 +20,8 @@ export interface XrayState {
   view: XrayView;
   exploded: boolean;
   sound: boolean;
+  /** Tela coberta ou app em segundo plano: para de desenhar e economiza bateria. */
+  paused: boolean;
 }
 
 export const EMPTY_XRAY_STATE: XrayState = {
@@ -33,6 +35,7 @@ export const EMPTY_XRAY_STATE: XrayState = {
   view: 'car',
   exploded: false,
   sound: false,
+  paused: false,
 };
 
 /** Mensagens da cena para o app. */

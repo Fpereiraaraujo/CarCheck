@@ -1,7 +1,7 @@
 import type { XrayEvent, XrayState } from '@carcheck/car-xray';
 import { isPartId } from '@carcheck/car-xray';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TurboModuleRegistry, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, TurboModuleRegistry, View } from 'react-native';
 import type { WebView, WebViewMessageEvent } from 'react-native-webview';
 
 import { copy } from '@/copy/pt-BR';
@@ -80,29 +80,41 @@ export function XrayStage({
     );
   }
   return (
-    <Page
-      ref={ref}
-      source={{ html }}
-      originWhitelist={['about:blank']}
-      onShouldStartLoadWithRequest={(r) => r.url.startsWith('about:blank')}
-      onMessage={onMessage}
-      onRenderProcessGone={() => setStatus('failed')}
-      javaScriptEnabled
-      domStorageEnabled={false}
-      allowFileAccess={false}
-      mediaPlaybackRequiresUserAction={false}
-      setSupportMultipleWindows={false}
-      scrollEnabled={false}
-      overScrollMode="never"
-      style={styles.web}
-      accessibilityLabel={copy.xray.stageLabel}
-      testID="xray-stage"
-    />
+    <>
+      <Page
+        ref={ref}
+        source={{ html }}
+        originWhitelist={['about:blank']}
+        onShouldStartLoadWithRequest={(r) => r.url.startsWith('about:blank')}
+        onMessage={onMessage}
+        onRenderProcessGone={() => setStatus('failed')}
+        javaScriptEnabled
+        domStorageEnabled={false}
+        allowFileAccess={false}
+        mediaPlaybackRequiresUserAction={false}
+        setSupportMultipleWindows={false}
+        scrollEnabled={false}
+        overScrollMode="never"
+        style={styles.web}
+        accessibilityLabel={copy.xray.stageLabel}
+        testID="xray-stage"
+      />
+      {status === 'loading' ? (
+        <View style={styles.loading} pointerEvents="none">
+          <ActivityIndicator color="#FF7A7C" size="large" />
+        </View>
+      ) : null}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   web: { flex: 1, backgroundColor: '#0E1235' },
+  loading: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   failed: { flex: 1, justifyContent: 'center', padding: spacing.lg },
   center: { textAlign: 'center' },
 });

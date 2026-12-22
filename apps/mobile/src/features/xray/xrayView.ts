@@ -3,9 +3,10 @@ import {
   misfireCylinders,
   partsForDtc,
   type PartId,
+  type XrayExample,
   type XrayState,
 } from '@carcheck/car-xray';
-import type { DiagnosticResult, LiveRequest, Reading } from '@carcheck/obd-core';
+import type { DiagnosticResult, LiveRequest, Reading, Unit } from '@carcheck/obd-core';
 
 import type { LiveState } from '@/obd/ObdService';
 
@@ -27,6 +28,26 @@ export function readingsState(readings: XrayReadings) {
   } satisfies Partial<XrayState>;
 }
 
+/** Leituras de um exemplo, com origem SIMULATED (ADR 0005). */
+export function exampleReadings(example: XrayExample, rpm: number): XrayReadings {
+  const fake = (value: number, unit: Unit): Reading<number> => ({
+    status: 'OK',
+    value,
+    unit,
+    kind: 'ESTIMATED',
+    at: 0,
+    origin: 'SIMULATED',
+    ecu: null,
+    raw: '',
+  });
+  return {
+    ENGINE_RPM: fake(Math.round(rpm / 10) * 10, 'rpm'),
+    COOLANT_TEMP: fake(example.coolantC, 'celsius'),
+    CONTROL_MODULE_VOLTAGE: fake(example.volts, 'volt'),
+    FUEL_LEVEL: fake(example.fuelPct, 'percent'),
+  };
+}
+
 export interface XrayFaults {
   codes: readonly { code: string; parts: readonly PartId[] }[];
   /** Peças a acender, sem repetir, na ordem dos códigos. */
@@ -36,7 +57,11 @@ export interface XrayFaults {
 }
 
 export function xrayFaults(result: DiagnosticResult | null): XrayFaults {
-  const codes = (result?.dtcs ?? []).map((d) => ({ code: d.code, parts: partsForDtc(d.code) }));
+  return faultsFromCodes((result?.dtcs ?? []).map((d) => d.code));
+}
+
+export function faultsFromCodes(list: readonly string[]): XrayFaults {
+  const codes = list.map((code) => ({ code, parts: partsForDtc(code) }));
   return {
     codes,
     parts: [...new Set(codes.flatMap((c) => c.parts))],
@@ -47,7 +72,7 @@ export function xrayFaults(result: DiagnosticResult | null): XrayFaults {
 export function buildXrayState(
   faults: XrayFaults,
   readings: XrayReadings,
-  ui: Pick<XrayState, 'focus' | 'view' | 'exploded' | 'sound'>,
+  ui: Pick<XrayState, 'focus' | 'view' | 'exploded' | 'sound' | 'paused'>,
 ): XrayState {
   return {
     ...EMPTY_XRAY_STATE,

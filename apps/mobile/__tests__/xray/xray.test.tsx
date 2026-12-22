@@ -16,6 +16,7 @@ const mockLive = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (f: () => unknown) => jest.requireActual('react').useEffect(f, [f]),
 }));
 jest.mock('@/obd/ObdProvider', () => ({ useObd: () => ({ state: mockState, service: {} }) }));
 jest.mock('@/obd/useLiveWhileFocused', () => ({
@@ -56,7 +57,7 @@ const show = () =>
       <XrayScreen />
     </ThemeProvider>,
   );
-const ui = { focus: null, view: 'car', exploded: false, sound: false } as const;
+const ui = { focus: null, view: 'car', exploded: false, sound: false, paused: false } as const;
 
 beforeEach(() => {
   mockParams = {};
@@ -132,6 +133,21 @@ describe('Raio-X: tela', () => {
     expect(screen.queryByTestId('xray-rpm')).toBeNull();
     expect(screen.getByTestId('xray-code-P0420')).toBeTruthy();
     expect(screen.queryByTestId('xray-code-P0303')).toBeNull();
+  });
+
+  it('exemplos: faixa própria, não lê o carro e não abre falha de verdade', async () => {
+    mockState = state({ status: 'RUNNING', snapshot }, result('P0420'));
+    await show();
+    await fireEvent.press(screen.getByTestId('xray-examples'));
+    expect(screen.getByTestId('xray-example-banner')).toHaveTextContent(copy.xray.exampleBanner);
+    expect(mockLive).toHaveBeenLastCalledWith(false);
+    expect(screen.getByTestId('xray-part')).toHaveTextContent('Cilindro 3');
+    expect(screen.queryByTestId('xray-open-P0303')).toBeNull();
+    expect(screen.getByTestId('xray-motion')).toHaveTextContent(copy.xray.motionIllustrative);
+    await fireEvent.press(screen.getByTestId('xray-example-leave'));
+    expect(screen.queryByTestId('xray-example-banner')).toBeNull();
+    expect(screen.getByTestId('xray-code-P0420')).toBeTruthy();
+    expect(mockLive).toHaveBeenLastCalledWith(true);
   });
 
   it('build sem o WebView continua útil: aviso no lugar do desenho e lista de peças', async () => {

@@ -1,4 +1,4 @@
-import type { PartId } from '@carcheck/car-xray';
+import type { PartId, XrayExample } from '@carcheck/car-xray';
 
 /** Nome e função de cada peça do Raio-X, em uma frase curta. Ainda não revisado por mecânico. */
 export const XRAY_PARTS: Record<PartId, { name: string; role: string }> = {
@@ -43,4 +43,12 @@ export const XRAY_PARTS: Record<PartId, { name: string; role: string }> = {
   airbag: { name: 'Airbag do volante', role: 'Infla em uma batida forte.' },
   abs: { name: 'Módulo do ABS', role: 'Evita que as rodas travem na freada.' },
   wheels: { name: 'Rodas e freios', role: 'Os sensores daqui medem a velocidade.' },
+};
+
+export const XRAY_EXAMPLE_LABELS: Record<XrayExample['id'], string> = {
+  normal: 'Tudo normal',
+  misfire: 'Cilindro 3 falhando',
+  overheat: 'Motor esquentando',
+  battery: 'Bateria sem carga',
+  catalyst: 'Catalisador',
 };

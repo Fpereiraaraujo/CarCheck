@@ -436,13 +436,35 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
   resizeObserver.observe(host);
   resize();
 
+  // Aparelho que não acompanha perde resolução aos poucos em vez de travar.
+  let ratio = renderer.getPixelRatio();
+  let frames = 0;
+  let since = performance.now();
+  const adapt = (now: number) => {
+    if (now - last > 200) {
+      frames = 0;
+      since = now;
+      return;
+    }
+    if (++frames < 45) return;
+    const mean = (now - since) / frames;
+    frames = 0;
+    since = now;
+    if (mean > 26 && ratio > 1) {
+      ratio = Math.max(1, ratio - 0.35);
+      renderer.setPixelRatio(ratio);
+      resize();
+    }
+  };
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
+    if (!frozen && !state.paused && !document.hidden) {
+      adapt(now);
+      step(dt);
+      render();
+    }
     last = now;
-    if (frozen || document.hidden) return;
-    step(dt);
-    render();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) sound.suspend();
@@ -464,7 +486,7 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
       ) {
         frame();
       }
-      sound.set(state.sound, state.rpm, state.misfire);
+      sound.set(state.sound && !state.paused, state.rpm, state.misfire);
     },
     labels(next) {
       names = next;

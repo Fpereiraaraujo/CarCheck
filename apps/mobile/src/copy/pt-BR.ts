@@ -1,4 +1,4 @@
-import { XRAY_PARTS } from './xrayParts';
+import { XRAY_EXAMPLE_LABELS, XRAY_PARTS } from './xrayParts';
 import type {
   Completeness,
   ConnectionErrorCode,
@@ -2230,6 +2230,14 @@ export const copy = {
     whereNote: 'O código indica onde olhar. Ele não diz qual peça trocar.',
     unavailable: 'O desenho em 3D não abriu neste aparelho.',
     parts: XRAY_PARTS,
+    tryExamples: 'Ver exemplos de defeitos',
+    leaveExamples: 'Voltar ao meu carro',
+    exampleBanner: 'Exemplo com dados inventados. Não é o seu carro.',
+    examplesLabel: 'Escolha um exemplo',
+    examples: XRAY_EXAMPLE_LABELS,
+    normalTitle: 'Nenhuma falha neste exemplo',
+    usually: (causes: string) => `Costuma ser: ${causes}.`,
+    rev: 'Segure para acelerar',
   },
 
   connection: {

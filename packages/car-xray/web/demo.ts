@@ -1,25 +1,12 @@
 import { explainDtc } from '../../../apps/mobile/src/copy/dtcCatalog';
-import { XRAY_PARTS } from '../../../apps/mobile/src/copy/xrayParts';
+import { XRAY_EXAMPLE_LABELS, XRAY_PARTS } from '../../../apps/mobile/src/copy/xrayParts';
+import { nextExampleRpm, XRAY_EXAMPLES, type XrayExample } from '../src/examples';
 import { misfireCylinders, PART_IDS, partsForDtc, type PartId } from '../src/parts';
 import { createXray, type Xray } from './scene';
 
 /** Demonstração no navegador: mesma cena do app, com leituras inventadas e identificadas. */
-interface Scenario {
-  label: string;
-  code: string | null;
-  coolantC: number;
-  volts: number;
-  fuelPct: number;
-}
-
-const SCENARIOS: readonly Scenario[] = [
-  { label: 'Tudo normal', code: null, coolantC: 91, volts: 14.1, fuelPct: 62 },
-  { label: 'Cilindro 3 falhando', code: 'P0303', coolantC: 92, volts: 14.1, fuelPct: 62 },
-  { label: 'Motor esquentando', code: 'P0217', coolantC: 118, volts: 14.0, fuelPct: 48 },
-  { label: 'Bateria sem carga', code: 'P0562', coolantC: 90, volts: 11.7, fuelPct: 55 },
-  { label: 'Catalisador', code: 'P0420', coolantC: 93, volts: 14.2, fuelPct: 34 },
-];
-const IDLE = 780;
+type Scenario = XrayExample;
+const SCENARIOS = XRAY_EXAMPLES;
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const el = (tag: string, text: string) => {
@@ -96,7 +83,7 @@ function start(xray: Xray): void {
   };
 
   SCENARIOS.forEach((s) => {
-    const b = el('button', s.label);
+    const b = el('button', XRAY_EXAMPLE_LABELS[s.id]);
     b.addEventListener('click', () => {
       scenario = s;
       part = s.code ? (partsForDtc(s.code)[0] ?? null) : null;
@@ -156,13 +143,11 @@ function start(xray: Xray): void {
   let tick = 0;
   setInterval(() => {
     tick += 1;
-    const rough = scenario.code === 'P0303' ? 55 : 9;
-    const target = (pressing ? 4300 : IDLE) + Math.sin(tick * 1.7) * rough;
-    rpm += (target - rpm) * (pressing ? 0.16 : 0.12);
+    rpm = nextExampleRpm(rpm, pressing, scenario.id === 'misfire', tick);
     coolant += (scenario.coolantC - coolant) * 0.06;
     volts += (scenario.volts - volts) * 0.1;
     xray.set({ rpm, coolantC: coolant, volts });
-    if (tick % 3) return;
+    if (tick % 2) return;
     const show = (i: number, value: string, unit: string, bad: boolean) => {
       const c = cells[i] as HTMLElement;
       c.replaceChildren(value, el('small', unit));
@@ -172,7 +157,7 @@ function start(xray: Xray): void {
     show(1, fmt(coolant), ' °C', coolant > 112);
     show(2, fmt(volts, 1), ' V', volts < 12.4);
     show(3, fmt(scenario.fuelPct), '%', false);
-  }, 60);
+  }, 100);
   sync();
 }
 
