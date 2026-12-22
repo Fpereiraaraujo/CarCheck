@@ -87,13 +87,6 @@ export function GarageScreen() {
           {g.sections.care}
         </AppText>
         <NavRow
-          icon="create-outline"
-          title={g.rows.vehicle.title}
-          subtitle={g.rows.vehicle.subtitle}
-          onPress={() => router.push('/meu-carro')}
-          testID="garage-edit"
-        />
-        <NavRow
           icon="construct-outline"
           title={g.rows.maintenance.title}
           subtitle={g.rows.maintenance.subtitle}

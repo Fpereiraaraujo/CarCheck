@@ -52,15 +52,35 @@ describe('modo "Vou comprar este carro"', () => {
   });
   afterEach(() => jest.useRealTimers());
 
+  it('consulta FIPE sem criar laudo, compara e não reaproveita preço inválido', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByTestId('home-fipe'));
+    expect(router.getPathname()).toBe('/fipe');
+    expect(screen.getByText(p.officialFipe)).toBeTruthy();
+    expect(screen.queryByTestId('purchase-screen')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('fipe-manual'), '50.000');
+    await fireEvent.changeText(screen.getByTestId('fipe-asking'), '53.500');
+    expect(screen.getByTestId('fipe-difference')).toHaveTextContent(/7,00%/);
+    await fireEvent.changeText(screen.getByTestId('fipe-manual'), '0');
+    expect(screen.queryByTestId('fipe-difference')).toBeNull();
+    await pressBack();
+    expect(router.getPathname()).toBe('/');
+  });
   it('avalia documentalmente sem scanner nem veículo próprio, salva outro candidato e preserva o primeiro', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/boas-vindas' });
     await fireEvent.press(screen.getByTestId('setup-purchase'));
     expect(router.getPathname()).toBe('/comprar');
     await fireEvent.press(screen.getByTestId('purchase-mode-HISTORY'));
     expect(screen.getByTestId('purchase-documentary')).toBeTruthy();
+    expect(screen.queryByTestId('purchase-generate')).toBeNull();
+    expect(screen.queryByTestId('purchase-check-status')).toBeNull();
+    expect(screen.queryByText(p.checks.BULB_CHECK.question)).toBeNull();
+    await fireEvent.press(screen.getByTestId('purchase-edit'));
     await fireEvent.changeText(screen.getByTestId('purchase-nickname'), 'Candidato A');
     await fireEvent.changeText(screen.getByTestId('purchase-plate'), 'ABC1D23');
     await fireEvent.changeText(screen.getByTestId('purchase-price'), '38.000,00');
+    await fireEvent.press(screen.getByTestId('purchase-car-done'));
+    await fireEvent.press(screen.getByTestId('purchase-review'));
     expect(screen.getByTestId('purchase-generate')).toBeEnabled();
     await fireEvent.press(screen.getByTestId('purchase-generate'));
     await act(async () => undefined);
@@ -68,9 +88,15 @@ describe('modo "Vou comprar este carro"', () => {
     expect(text).toContain(p.electronicNotDone);
     expect(text).not.toContain('ABC1D23');
     expect(html).not.toContain('ABC1D23');
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('purchase-manage'));
     await fireEvent.press(screen.getByTestId('purchase-new-candidate'));
     expect(screen.getByTestId('purchase-price').props.value).toBe('');
+    await fireEvent.press(screen.getByTestId('purchase-car-done'));
+    await fireEvent.press(screen.getByTestId('purchase-manage'));
     await fireEvent.press(screen.getByRole('button', { name: 'Candidato A' }));
+    await fireEvent.press(screen.getByTestId('purchase-edit'));
+
     expect(screen.getByTestId('purchase-price').props.value).toBe('38.000,00');
   });
 
@@ -80,10 +106,21 @@ describe('modo "Vou comprar este carro"', () => {
     expect(router.getPathname()).toBe('/comprar');
     expect(screen.getByTestId('purchase-check-status')).toHaveTextContent(p.checkNone);
     // Sem verificação, não dá para gerar o laudo.
-    expect(screen.getByTestId('purchase-generate')).toBeDisabled();
+    expect(screen.queryByTestId('purchase-review')).toBeNull();
 
+    await fireEvent.press(screen.getByTestId('purchase-edit'));
     await fireEvent.changeText(screen.getByTestId('purchase-model'), 'Argo');
+    await fireEvent.press(screen.getByTestId('purchase-car-done'));
+    await fireEvent.press(screen.getByTestId('purchase-manual'));
+    await fireEvent.press(screen.getByTestId('purchase-group-0'));
+    expect(screen.getByText(p.checks.COLD_START.question)).toBeTruthy();
+    expect(screen.queryByText(p.checks.BULB_CHECK.question)).toBeNull();
+    await fireEvent.press(screen.getByTestId('purchase-next'));
     await fireEvent.press(screen.getByTestId('purchase-check-BULB_CHECK-BAD'));
+    await fireEvent.press(screen.getByTestId('purchase-next'));
+    await fireEvent.press(screen.getByTestId('purchase-review'));
+    expect(screen.getByTestId('purchase-pending')).toHaveTextContent(p.pendingCount(12));
+    await pressBack();
 
     await fireEvent.press(screen.getByTestId('purchase-consent'));
     await fireEvent.press(screen.getByTestId('purchase-run-check'));
@@ -99,7 +136,11 @@ describe('modo "Vou comprar este carro"', () => {
     await fireEvent.press(screen.getByTestId('result-back-to-purchase'));
     expect(router.getPathname()).toBe('/comprar');
     // O que foi preenchido antes de verificar continua lá.
+    await fireEvent.press(screen.getByTestId('purchase-edit'));
     expect(screen.getByTestId('purchase-model').props.value).toBe('Argo');
+    await fireEvent.press(screen.getByTestId('purchase-car-done'));
+    await fireEvent.press(screen.getByTestId('purchase-review'));
+
     expect(screen.getByTestId('purchase-summary')).toHaveTextContent(p.summary(1, 0));
 
     await fireEvent.press(screen.getByTestId('purchase-generate'));
@@ -110,6 +151,7 @@ describe('modo "Vou comprar este carro"', () => {
     expect(html).toContain(escapeHtml(p.simulated));
     expect(text).toContain('Argo');
 
+    await pressBack();
     // Um "Voltar" só: o roteiro não ficou repetido na pilha.
     await pressBack();
     expect(router.getPathname()).toBe('/');
@@ -140,7 +182,7 @@ describe('modo "Vou comprar este carro"', () => {
     await fireEvent.press(screen.getByTestId('home-purchase'));
     expect(screen.getByTestId('purchase-check-status')).toHaveTextContent(p.checkNone);
     expect(screen.queryByTestId('purchase-use-check')).toBeNull();
-    expect(screen.getByTestId('purchase-generate')).toBeDisabled();
+    expect(screen.queryByTestId('purchase-review')).toBeNull();
   });
 
   it('verificação pedida pelo roteiro, mas com volta pelo Início: o comprador escolhe usá-la', async () => {
@@ -151,8 +193,9 @@ describe('modo "Vou comprar este carro"', () => {
     await runCheckFromConnection(router);
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
     await fireEvent.press(screen.getByTestId('home-purchase'));
-    expect(screen.getByTestId('purchase-generate')).toBeDisabled();
+    expect(screen.queryByTestId('purchase-review')).toBeNull();
     await fireEvent.press(screen.getByTestId('purchase-use-check'));
+    await fireEvent.press(screen.getByTestId('purchase-review'));
     expect(screen.getByTestId('purchase-generate')).toBeEnabled();
   });
 });

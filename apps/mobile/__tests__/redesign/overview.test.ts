@@ -84,16 +84,15 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
 });
 
 describe('recursos', () => {
-  it('Início tem os 6 atalhos do desenho e Recursos começa pelos 4 grupos de 3', () => {
-    expect(HOME_RESOURCES.map((r) => copy.features.items[r.key])).toEqual([
-      'Diagnóstico',
-      'Ao vivo',
-      'CarCheck AI',
-      'Tabela FIPE',
-      'Histórico',
-      'Comprar usado',
-    ]);
-    expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 3, 3, 3]);
+  it('não duplica as abas no Início e mantém os 23 recursos acessíveis', () => {
+    expect(HOME_RESOURCES.map((r) => r.key)).toEqual(['fipe', 'history', 'purchase']);
+    expect(HOME_RESOURCES.map((r) => r.href)).toEqual(['/fipe', '/historico', '/comprar']);
+    const all = RESOURCE_GROUPS.flatMap((g) => g.items);
+    expect(new Set(all.map((r) => r.key)).size).toBe(23);
+    expect(all.find((r) => r.key === 'fuelup')?.href).toBe('/abastecimentos/novo');
+    expect(all.filter((r) => matchesResource(r, 'diagnostico')).map((r) => r.key)).toContain(
+      'diagnostic',
+    );
   });
 
   it('busca ignora acento e maiúsculas', () => {

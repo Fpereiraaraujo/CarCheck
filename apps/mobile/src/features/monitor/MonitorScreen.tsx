@@ -44,6 +44,7 @@ export function MonitorScreen() {
   const monitor = useMonitorState();
   const [permission, setPermission] = useState<PermissionState>('UNAVAILABLE');
   const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState(false);
   const [starting, setStarting] = useState(false);
   const native = monitorNative();
   const ready = state.connection.step === 'READY' && state.mode !== 'UNAVAILABLE';
@@ -140,9 +141,16 @@ export function MonitorScreen() {
           <Button label={m.batterySettings} variant="secondary" onPress={openBatterySettings} />
         </Card>
       ) : null}
-      <Card>
-        <AppText color={colors.textSecondary}>{m.readsWhat}</AppText>
-      </Card>
+      <Button
+        label={more ? copy.purchase.collapse : copy.purchase.guide}
+        variant="ghost"
+        onPress={() => setMore(!more)}
+      />
+      {more ? (
+        <Card>
+          <AppText color={colors.textSecondary}>{m.readsWhat}</AppText>
+        </Card>
+      ) : null}
     </Screen>
   );
 }
