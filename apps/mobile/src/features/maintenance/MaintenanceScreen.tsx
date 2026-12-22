@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import { AppText, Button, Card, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
 import { nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
@@ -52,7 +52,7 @@ export function MaintenanceScreen() {
   return (
     <Screen title={m.title} onBack={goBack} testID="maintenance-screen">
       <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
-      <AppText color={colors.textSecondary}>{m.intro}</AppText>
+      <MoreInfo text={m.intro} />
       <Card>
         <AppText variant="caption" testID="maintenance-generic-warning">
           {m.genericWarning}

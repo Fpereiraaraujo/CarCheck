@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { activeAlerts, useAlertsState } from '@/alerts/store';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button } from '@/design-system/components';
+import { AppText, Button, MoreInfo } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 
@@ -24,9 +24,12 @@ export function HomeAlertsCard({ carId }: { carId: string | null }) {
   const list = carId ? all.filter((a) => a.carId === carId || a.carId === 'demo') : all;
   if (!list.length)
     return (
-      <AppText variant="caption" color={colors.textSecondary} testID="home-alerts-none">
-        {h.none}
-      </AppText>
+      <View testID="home-alerts-none">
+        <AppText variant="caption" color={colors.textSecondary}>
+          {h.none}
+        </AppText>
+        <MoreInfo text={h.noneNote} />
+      </View>
     );
   return (
     <View style={styles.wrap} testID="home-alerts">

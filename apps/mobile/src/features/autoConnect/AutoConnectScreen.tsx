@@ -3,7 +3,15 @@ import { useRouter } from 'expo-router';
 import { setAutoSettings, savedScanner, useAutoSettings } from '@/autoConnect/autoConnect';
 import { useAutoConnect } from '@/autoConnect/AutoConnectProvider';
 import { copy } from '@/copy/pt-BR';
-import { AppText, BulletList, Button, Card, Screen, SwitchRow } from '@/design-system/components';
+import {
+  AppText,
+  BulletList,
+  Button,
+  Card,
+  MoreInfo,
+  Screen,
+  SwitchRow,
+} from '@/design-system/components';
 import { useTheme } from '@/design-system/theme';
 
 import { useGoBack } from '../shared/navigation';
@@ -22,7 +30,7 @@ export function AutoConnectScreen() {
   const text = statusText(status);
   return (
     <Screen title={a.title} onBack={goBack} testID="auto-connect-screen">
-      <AppText color={colors.textSecondary}>{a.intro}</AppText>
+      <MoreInfo text={a.intro} />
       <Card>
         <SwitchRow
           label={a.enabled}

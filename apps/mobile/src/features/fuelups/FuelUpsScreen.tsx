@@ -4,7 +4,15 @@ import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, MetricTile, Screen, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  MetricTile,
+  MoreInfo,
+  Screen,
+  TextField,
+} from '@/design-system/components';
 import { formatDate, formatThousands } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -66,7 +74,7 @@ export function FuelUpsScreen() {
       }
     >
       <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
-      <AppText color={colors.textSecondary}>{f.intro}</AppText>
+      <MoreInfo text={f.intro} />
 
       <Card testID="fuelups-summary">
         <AppText variant="subtitle" accessibilityRole="header">

@@ -28,3 +28,4 @@ export { TextField } from './TextField';
 export { Starfield } from './Starfield';
 export { RoundIconButton } from './RoundIconButton';
 export { StatTile } from './StatTile';
+export { MoreInfo } from './MoreInfo';

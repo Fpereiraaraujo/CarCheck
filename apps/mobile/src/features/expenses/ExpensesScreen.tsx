@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
+import { AppText, Button, Card, ChoiceChips, MoreInfo, Screen } from '@/design-system/components';
 import { formatDate, formatThousands, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -71,7 +71,7 @@ export function ExpensesScreen() {
       }
     >
       <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
-      <AppText color={colors.textSecondary}>{e.intro}</AppText>
+      <MoreInfo text={e.intro} />
       <ChoiceChips<Period>
         label={e.period}
         options={[

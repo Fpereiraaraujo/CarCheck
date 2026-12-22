@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   IconBadge,
+  MoreInfo,
   Screen,
   StatusPill,
   TextField,
@@ -114,9 +115,7 @@ export function AiScreen() {
           </AppText>
         ) : null}
         <AppText variant="bodyStrong">{analysis?.summary ?? a.noCar}</AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {a.stoppedOnly}
-        </AppText>
+        <MoreInfo text={a.stoppedOnly} />
         {analysis?.findings.map((finding) => (
           <AppText key={finding}>{finding}</AppText>
         ))}
@@ -145,11 +144,9 @@ export function AiScreen() {
                 </AppText>
               </View>
             ))}
-            {context.limitations.map((limitation) => (
-              <AppText key={limitation} variant="caption" color={colors.textSecondary}>
-                {limitation}
-              </AppText>
-            ))}
+            {context.limitations.length ? (
+              <MoreInfo label={copy.ai.limitations} text={context.limitations} />
+            ) : null}
             <Button
               label={a.report}
               variant="secondary"
@@ -265,9 +262,7 @@ export function AiScreen() {
           />
         </Card>
       ) : null}
-      <AppText variant="caption" color={colors.textSecondary}>
-        {a.scope}
-      </AppText>
+      <MoreInfo text={a.scope} />
     </Screen>
   );
 }

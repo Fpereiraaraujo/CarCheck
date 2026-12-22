@@ -15,6 +15,7 @@ import {
   AppText,
   Button,
   Card,
+  MoreInfo,
   Screen,
   SectionTitle,
   StatusBadge,
@@ -180,7 +181,7 @@ export function BatteryScreen() {
       testID="battery-screen"
       footer={footer}
     >
-      <AppText color={colors.textSecondary}>{b.intro}</AppText>
+      <MoreInfo text={b.intro} />
       {!ready ? (
         <Card>
           <AppText>{b.needConnection}</AppText>

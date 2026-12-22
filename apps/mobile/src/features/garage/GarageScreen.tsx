@@ -1,12 +1,12 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, MetricTile, NavRow, Screen } from '@/design-system/components';
+import { ActionTile, AppText, Button, MetricTile, Screen } from '@/design-system/components';
 import { formatShortWhen, formatThousands, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing } from '@/design-system/tokens';
+import { spacing, type IconName } from '@/design-system/tokens';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
@@ -82,86 +82,27 @@ export function GarageScreen() {
         ) : null}
       </Appear>
 
-      <Appear index={3} style={styles.section}>
-        <AppText variant="section" accessibilityRole="header">
-          {g.sections.care}
-        </AppText>
-        <NavRow
-          icon="create-outline"
-          title={g.rows.vehicle.title}
-          subtitle={g.rows.vehicle.subtitle}
-          onPress={() => router.push('/meu-carro')}
-          testID="garage-edit"
-        />
-        <NavRow
-          icon="construct-outline"
-          title={g.rows.maintenance.title}
-          subtitle={g.rows.maintenance.subtitle}
-          onPress={() => router.push('/manutencao')}
-          testID="garage-maintenance"
-        />
-        <NavRow
-          icon="wallet-outline"
-          title={g.rows.expenses.title}
-          subtitle={g.rows.expenses.subtitle}
-          onPress={() => router.push('/gastos')}
-          testID="garage-expenses"
-        />
-        <NavRow
-          icon="battery-half-outline"
-          title={g.rows.battery.title}
-          subtitle={g.rows.battery.subtitle}
-          onPress={() => router.push('/bateria')}
-          testID="garage-battery"
-        />
-        <NavRow
-          icon="time-outline"
-          title={g.rows.history.title}
-          subtitle={g.rows.history.subtitle}
-          onPress={() => router.push('/historico')}
-          testID="garage-history"
-        />
-      </Appear>
-
-      <Appear index={4} style={styles.section}>
-        <AppText variant="section" accessibilityRole="header">
-          {g.sections.fuel}
-        </AppText>
-        <NavRow
-          icon="water-outline"
-          title={g.rows.fuelups.title}
-          subtitle={g.rows.fuelups.subtitle}
-          onPress={() => router.push('/abastecimentos')}
-          testID="garage-fuelups"
-        />
-        <NavRow
-          icon="speedometer-outline"
-          title={g.rows.fuel.title}
-          subtitle={g.rows.fuel.subtitle}
-          onPress={() => router.push('/consumo')}
-          testID="garage-fuel"
-        />
-        <NavRow
-          icon="map-outline"
-          title={g.rows.drives.title}
-          subtitle={g.rows.drives.subtitle}
-          onPress={() => router.push('/viagens')}
-          testID="garage-drives"
-        />
-      </Appear>
-
-      <Appear index={5} style={styles.section}>
-        <AppText variant="section" accessibilityRole="header">
-          {g.sections.buy}
-        </AppText>
-        <NavRow
-          icon="pricetag-outline"
-          title={g.rows.purchase.title}
-          subtitle={g.rows.purchase.subtitle}
-          onPress={() => router.push('/comprar')}
-          testID="garage-purchase"
-        />
-      </Appear>
+      {GROUPS.map((group, k) => (
+        <Appear key={group.title} index={3 + k} style={styles.section}>
+          <AppText variant="section" accessibilityRole="header">
+            {g.sections[group.title]}
+          </AppText>
+          <View style={styles.grid}>
+            {group.items.map((item) => (
+              <ActionTile
+                key={item.testID}
+                icon={item.icon}
+                label={item.label}
+                onPress={() => router.push(item.href)}
+                testID={item.testID}
+              />
+            ))}
+            {Array.from({ length: (3 - (group.items.length % 3)) % 3 }, (_, n) => (
+              <View key={`pad${n}`} style={styles.pad} />
+            ))}
+          </View>
+        </Appear>
+      ))}
       {!vehicle ? (
         <Button
           label={copy.vehicle.add}
@@ -174,7 +115,56 @@ export function GarageScreen() {
   );
 }
 
+const f = copy.features.items;
+
+/** Atalhos do Meu carro em blocos de 3 (estilo de 21/12, menos texto que a lista antiga). */
+const GROUPS: readonly {
+  title: 'care' | 'fuel' | 'buy';
+  items: readonly { icon: IconName; label: string; href: Href; testID: string }[];
+}[] = [
+  {
+    title: 'care',
+    items: [
+      {
+        icon: 'create-outline',
+        label: copy.garageHub.tiles.vehicle,
+        href: '/meu-carro',
+        testID: 'garage-edit',
+      },
+      {
+        icon: 'construct-outline',
+        label: f.maintenance,
+        href: '/manutencao',
+        testID: 'garage-maintenance',
+      },
+      { icon: 'wallet-outline', label: f.expenses, href: '/gastos', testID: 'garage-expenses' },
+      {
+        icon: 'battery-half-outline',
+        label: f.battery,
+        href: '/bateria',
+        testID: 'garage-battery',
+      },
+      { icon: 'time-outline', label: f.history, href: '/historico', testID: 'garage-history' },
+    ],
+  },
+  {
+    title: 'fuel',
+    items: [
+      { icon: 'water-outline', label: f.fuelup, href: '/abastecimentos', testID: 'garage-fuelups' },
+      { icon: 'leaf-outline', label: f.consumption, href: '/consumo', testID: 'garage-fuel' },
+      { icon: 'map-outline', label: f.drives, href: '/viagens', testID: 'garage-drives' },
+    ],
+  },
+  {
+    title: 'buy',
+    items: [
+      { icon: 'pricetag-outline', label: f.purchase, href: '/comprar', testID: 'garage-purchase' },
+    ],
+  },
+];
+
 const useStyles = makeStyles(() => ({
   section: { gap: spacing.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + 2 },
+  pad: { flexGrow: 1, flexBasis: '30%' },
 }));

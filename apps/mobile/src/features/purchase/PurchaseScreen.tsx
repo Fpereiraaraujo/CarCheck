@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   ChoiceChips,
+  MoreInfo,
   Screen,
   StatusBadge,
   TextField,
@@ -238,10 +239,10 @@ export function PurchaseScreen() {
       }
     >
       <Card>
-        <AppText>{p.intro}</AppText>
         <AppText variant="caption" color={colors.textSecondary}>
           {p.notCautelar}
         </AppText>
+        <MoreInfo text={p.intro} />
       </Card>
 
       <Card testID="purchase-candidates">
@@ -306,9 +307,7 @@ export function PurchaseScreen() {
         <AppText variant="subtitle" accessibilityRole="header">
           {p.carTitle}
         </AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {p.carHint}
-        </AppText>
+        <MoreInfo text={p.carHint} />
         <TextField
           label={p.nickname}
           value={draft.nickname}
@@ -440,9 +439,7 @@ export function PurchaseScreen() {
         <AppText variant="subtitle" accessibilityRole="header">
           {p.checksTitle}
         </AppText>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {p.checksHint}
-        </AppText>
+        <MoreInfo text={p.checksHint} />
         {PURCHASE_CHECKS.map((id) => (
           <ChoiceChips<CheckAnswer>
             key={id}
@@ -521,7 +518,7 @@ export function PurchaseScreen() {
           <AppText variant="subtitle" accessibilityRole="header">
             {p.localAiTitle}
           </AppText>
-          <AppText variant="caption">{p.localAiHint}</AppText>
+          <MoreInfo text={p.localAiHint} />
           <AppText variant="bodyStrong">{p.electronicState[report.electronic]}</AppText>
           <AppText variant="bodyStrong" testID="purchase-summary">
             {purchaseSummary(report)}
@@ -564,6 +561,7 @@ export function PurchaseScreen() {
           <AppText variant="caption" color={colors.textSecondary}>
             {p.disclaimer}
           </AppText>
+          <MoreInfo text={p.historyNotRequested} />
         </Card>
       ) : null}
       {report &&
