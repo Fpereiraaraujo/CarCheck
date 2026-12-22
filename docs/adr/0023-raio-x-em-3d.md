@@ -22,7 +22,7 @@ O código de falha diz pouco para quem não entende de mecânica. A tese do prod
 - **Carro em avaliação de compra** nunca usa as falhas, os alertas nem a IA do carro da pessoa, e o contrário também vale. As leituras ao vivo ficam guardadas por carro: trocar de carro com o scanner ligado zera o registro.
 - **Formato genérico:** cinco carrocerias, 3 ou 4 cilindros em linha e turbo, escolhidos pela pessoa e guardados por carro. V6, V8, híbridos e elétricos ainda não têm desenho.
 - **CarCheck AI por peça:** as perguntas rápidas são respondidas no celular, com o catálogo e os dados da tela, sem custo. A IA só é chamada no toque, recebe apenas a peça, os códigos e as leituras ligadas a ela, e nunca recebe simulação. O servidor aceita limite por conta e informa o consumo do mês.
-- **Som** calculado no aparelho, sem gravação de terceiros: cada queima varia e o timbre do escapamento não muda com a rotação.
+- **Som** de gravações reais em domínio público (CC0), com origem em `packages/car-xray/assets/README.md`. Duas versões sintetizadas foram reprovadas pelo Fernando por soarem robóticas. Seis trechos por rotação se misturam; o cilindro falhando abaixa a vez dele na própria gravação.
 - **Qualidade** baixa, média ou alta, animações desligáveis e desenho simples em 2D, que também entra sozinho se o 3D falhar.
 - O desenho para com a tela coberta ou o app em segundo plano, e perde resolução em aparelho lento.
 - O texto repete que o código indica onde olhar, não o que trocar.
@@ -34,4 +34,4 @@ O código de falha diz pouco para quem não entende de mecânica. A tese do prod
 
 ## Consequências
 
-Exige build nativo novo (`react-native-webview`). Em build antigo ou aparelho sem WebGL, a tela mostra o texto e as peças sem o desenho. Cerca de 640 KB a mais no app. Pendente: revisão das faixas e das frases das peças por um mecânico e teste de desempenho no S24 FE.
+Exige build nativo novo (`react-native-webview`). Em build antigo ou aparelho sem WebGL, a tela mostra o texto e as peças sem o desenho. Cerca de 870 KB a mais no app. Pendente: revisão das faixas e das frases das peças por um mecânico e teste de desempenho no S24 FE.

@@ -13,7 +13,7 @@ Data: 2026-12-22 · Commit: 5400619 · Autor: Claude · Branch: `claude/project-
    - Desenho simples em 2D e lista de peças com as mesmas informações.
    - Perguntas rápidas respondidas no celular e "Analisar com CarCheck AI" por peça.
    - Alerta abre a região no Raio-X. O laudo de compra ganhou o mapa dos sistemas (tela, texto e PDF) e abre o carro avaliado no Raio-X.
-   - Som do motor refeito.
+   - Som do motor com gravações reais em domínio público, no lugar da síntese.
 
 3. **Arquivos criados.** `packages/car-xray/src/{systems,dtcMap,vehicle,simulation}.ts`, `packages/car-xray/web/{kit,bodies,chassis}.ts`, `apps/mobile/src/features/xray/{model,answers,settings,controls,useSimulation,XrayFlat,PartPanel,SettingsPanel}`, `apps/mobile/__tests__/xray/model.test.ts`.
 
@@ -45,7 +45,7 @@ Data: 2026-12-22 · Commit: 5400619 · Autor: Claude · Branch: `claude/project-
     - Teste com scanner no Cerato parado.
     - Parecer do ChatGPT.
 
-14. **Possíveis débitos técnicos.** O HTML gerado (636 KB) fica versionado; um teste acusa se estiver velho.
+14. **Possíveis débitos técnicos.** O HTML gerado (867 KB) fica versionado; um teste acusa se estiver velho.
 
 15. **Instruções de execução.** `npm run build -w @carcheck/car-xray` depois de mudar o desenho; no app, Início → Raio-X do carro.
 

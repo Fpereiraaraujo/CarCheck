@@ -31,7 +31,8 @@ import {
 import { BODIES } from '../web/bodies';
 import { disposeTree } from '../web/kit';
 import { buildMachine } from '../web/machine';
-import { airNoise, exhaustPulses, pipeResponse, valveTicks } from '../web/sound';
+import { ENGINE_LOOPS } from '../web/engineLoops.generated';
+import { loopWeights, muteFirings } from '../web/sound';
 
 describe('código → peça', () => {
   it.each([
@@ -110,39 +111,40 @@ describe('ciclo do motor', () => {
 });
 
 describe('som', () => {
-  const rate = 8000;
-  const cycle = Math.round((rate * 120) / 1500);
-  const energy = (s: Float32Array, turn: number) => {
-    let sum = 0;
-    for (let c = 0; c < 8; c++) {
-      const from = Math.round((c + turn / 4) * cycle);
-      for (const v of s.subarray(from, from + cycle / 4)) sum += v * v;
-    }
-    return sum;
-  };
-  const all = [exhaustPulses(rate, []), valveTicks(rate), airNoise(rate), pipeResponse(rate)];
+  const anchors = ENGINE_LOOPS.map((l) => l.rpm);
 
-  it('o cilindro sem queima deixa um buraco no ritmo', () => {
-    const ok = exhaustPulses(rate, []);
-    const bad = exhaustPulses(rate, [3]);
-    const turn = FIRING_ORDERS[4].indexOf(3);
-    expect(energy(bad, turn)).toBeLessThan(energy(ok, turn) * 0.35);
-    expect(energy(bad, 0) / energy(ok, 0)).toBeCloseTo(1, 1);
+  it('mistura só os dois trechos vizinhos, sem buraco de volume', () => {
+    for (let rpm = 300; rpm < 7000; rpm += 37) {
+      const w = loopWeights(rpm, anchors);
+      expect(w.filter((v) => v > 1e-9).length).toBeLessThanOrEqual(2);
+      expect(w.reduce((sum, v) => sum + v * v, 0)).toBeCloseTo(1, 5);
+    }
+    expect(loopWeights(anchors[2] ?? 0, anchors)[2]).toBeCloseTo(1, 5);
   });
 
-  it('nenhum ciclo é cópia do anterior: é o que tirava a naturalidade', () => {
-    const s = exhaustPulses(rate, []);
-    for (let c = 0; c < 31; c++) {
-      let diff = 0;
-      for (let i = 0; i < cycle; i++)
-        diff += Math.abs((s[c * cycle + i] ?? 0) - (s[(c + 1) * cycle + i] ?? 0));
-      expect(diff / cycle).toBeGreaterThan(0.01);
+  it('os trechos servem para 3 e 4 cilindros e têm ciclos inteiros', () => {
+    for (const l of ENGINE_LOOPS) {
+      expect(l.cycles % 3).toBe(0);
+      expect(l.seconds).toBeCloseTo((l.cycles * 120) / l.rpm, 2);
     }
   });
 
-  it('valores finitos, sem estouro, e iguais em todo aparelho', () => {
-    for (const s of all) for (const v of s) expect(Math.abs(v)).toBeLessThan(2.5);
-    expect(exhaustPulses(rate, [2], 3)).toEqual(exhaustPulses(rate, [2], 3));
+  it.each([3, 4] as const)('com %i cilindros, só a vez do cilindro falhando abaixa', (count) => {
+    const cycles = 6;
+    const per = 100;
+    const data = new Float32Array(cycles * 4 * per).fill(1);
+    muteFirings(data, 0, data.length, cycles, [3], count);
+    const turn = FIRING_ORDERS[count].indexOf(3);
+    for (let n = 0; n < cycles * 4; n++) {
+      if (n % count === turn) expect(data[n * per]).toBeLessThan(0.3);
+      else expect(data[n * per]).toBe(1);
+    }
+  });
+
+  it('sem falha a gravação fica intacta', () => {
+    const data = new Float32Array(400).fill(0.5);
+    muteFirings(data, 0, 400, 3, [], 4);
+    expect(data.every((v) => v === 0.5)).toBe(true);
   });
 });
 
