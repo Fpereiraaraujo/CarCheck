@@ -16,11 +16,13 @@ interface Shot {
   pitch: number;
   /** Raio do que precisa caber na tela, em metros. */
   size: number;
+  /** Largura em relação à altura: o carro é comprido e gira, então precisa de mais folga. */
+  wide?: number;
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-const CAR: Shot = { target: v(0.12, 0.6, 0), yaw: 0.62, pitch: 0.34, size: 2.06 };
+const CAR: Shot = { target: v(0.12, 0.6, 0), yaw: 0.62, pitch: 0.34, size: 2.0, wide: 1.36 };
 const ENGINE: Shot = { target: v(1.5, 0.57, 0.0), yaw: 0.5, pitch: 0.5, size: 0.5 };
 const EXPLODED: Shot = { target: v(1.52, 0.68, 0.0), yaw: 0.7, pitch: 0.3, size: 0.88 };
 
@@ -153,8 +155,14 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
   }));
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
-  const orbit = { target: CAR.target.clone(), yaw: CAR.yaw + 1.1, pitch: 0.42, size: 2.5 };
-  const goal = { ...CAR, target: CAR.target.clone() };
+  const orbit = {
+    target: CAR.target.clone(),
+    yaw: CAR.yaw + 1.1,
+    pitch: 0.42,
+    size: 2.5,
+    wide: 1.36,
+  };
+  const goal = { ...CAR, wide: CAR.wide ?? 1, target: CAR.target.clone() };
   let touched = 0;
   let state: XrayState = { ...EMPTY_XRAY_STATE };
   let names: Partial<Record<PartId, string>> = {};
@@ -186,6 +194,7 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
     }
     goal.target.copy(shot.target);
     goal.size = shot.size;
+    goal.wide = shot.wide ?? 1;
     goal.pitch = shot.pitch;
     // Gira pelo caminho mais curto.
     const turn = Math.PI * 2;
@@ -341,9 +350,10 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
     orbit.yaw += (goal.yaw - orbit.yaw) * ease(fingers.size ? 18 : 3.4);
     orbit.pitch += (goal.pitch - orbit.pitch) * ease(fingers.size ? 18 : 3.4);
     orbit.size += (goal.size - orbit.size) * ease(fingers.size ? 18 : 3.4);
+    orbit.wide += (goal.wide - orbit.wide) * c;
     // A distância cresce em tela estreita para o carro caber na largura.
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const dist = orbit.size / tan / Math.min(1, camera.aspect * 1.02);
+    const dist = orbit.size / tan / Math.min(1, camera.aspect / orbit.wide);
     // Motor falhando treme meia volta sim, meia volta não.
     const shake = state.misfire.length && turns > 0 ? Math.sin(crank / 2) * 0.0035 : 0;
     machine.root.rotation.x = shake;

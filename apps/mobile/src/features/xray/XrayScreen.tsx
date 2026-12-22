@@ -320,6 +320,8 @@ export function XrayScreen() {
       </View>
       {past ? null : <Readings readings={readings} />}
       <ScrollView
+        // Conteúdo novo começa do topo, sem herdar a rolagem do anterior.
+        key={`${example?.id ?? 'car'}-${part ?? 'none'}`}
         style={[styles.panel, example && styles.panelShort]}
         contentContainerStyle={styles.panelContent}
       >
@@ -422,7 +424,7 @@ const useStyles = makeStyles(({ colors }) => ({
   readings: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   cell: { flex: 1, alignItems: 'center' },
   panel: { flexGrow: 0, maxHeight: '28%' },
-  panelShort: { maxHeight: '20%' },
+  panelShort: { maxHeight: '26%' },
   panelContent: { padding: spacing.md, gap: spacing.sm },
   fault: { gap: spacing.sm },
 }));
