@@ -530,64 +530,70 @@ export function XrayScreen() {
                 {hasRpm && mode === 'live' ? x.motionLive : x.motionIllustrative}
               </AppText>
             </View>
-            {busy ? null : (
-              <View style={styles.tools}>
-                <ToolButton
-                  icon="scan-outline"
-                  label={x.tools.recenter}
-                  onPress={() => setRecenter((n) => n + 1)}
-                  testID="xray-recenter"
-                />
-                <ToolButton
-                  icon="cog-outline"
-                  label={x.tools.engine}
-                  on={engineView && !exploded}
-                  onPress={() => {
-                    setPart(null);
-                    setSystem(null);
-                    setExploded(false);
-                    setEngineView(!engineView || exploded);
-                  }}
-                  testID="xray-view-engine"
-                />
-                <ToolButton
-                  icon="git-branch-outline"
-                  label={x.tools.explode}
-                  on={exploded}
-                  onPress={() => {
-                    setPart(null);
-                    setSystem(null);
-                    setEngineView(!exploded);
-                    setExploded(!exploded);
-                  }}
-                  testID="xray-explode"
-                />
-                <ToolButton
-                  icon="car-outline"
-                  label={`${x.tools.shell}: ${x.tools.shellLevels[shell]}`}
-                  on={shell !== 'full'}
-                  onPress={() =>
-                    setShell(
-                      SHELL_LEVELS[(SHELL_LEVELS.indexOf(shell) + 1) % SHELL_LEVELS.length] ??
-                        'full',
-                    )
-                  }
-                  testID="xray-shell"
-                />
-                {hasRpm ? (
-                  <ToolButton
-                    icon={sound ? 'volume-high-outline' : 'volume-mute-outline'}
-                    label={x.tools.sound}
-                    on={sound}
-                    onPress={() => setSound((s) => !s)}
-                    testID="xray-sound"
-                  />
-                ) : null}
-              </View>
-            )}
           </>
         )}
       </View>
+      {busy || flat ? null : (
+        <View style={styles.tools}>
+          <ToolButton
+            icon="scan-outline"
+            label={x.tools.recenter}
+            onPress={() => {
+              // Volta ao carro inteiro: solta a peça, o sistema e a vista do motor.
+              choose(null);
+              setSystem(null);
+              setExploded(false);
+              setEngineView(false);
+              setRecenter((n) => n + 1);
+            }}
+            testID="xray-recenter"
+          />
+          <ToolButton
+            icon="cog-outline"
+            label={x.tools.engine}
+            on={engineView && !exploded}
+            onPress={() => {
+              setPart(null);
+              setSystem(null);
+              setExploded(false);
+              setEngineView(!engineView || exploded);
+            }}
+            testID="xray-view-engine"
+          />
+          <ToolButton
+            icon="git-branch-outline"
+            label={x.tools.explode}
+            on={exploded}
+            onPress={() => {
+              setPart(null);
+              setSystem(null);
+              setEngineView(!exploded);
+              setExploded(!exploded);
+            }}
+            testID="xray-explode"
+          />
+          <ToolButton
+            icon="car-outline"
+            label={`${x.tools.shell}: ${x.tools.shellLevels[shell]}`}
+            on={shell !== 'full'}
+            onPress={() =>
+              setShell(
+                SHELL_LEVELS[(SHELL_LEVELS.indexOf(shell) + 1) % SHELL_LEVELS.length] ?? 'full',
+              )
+            }
+            testID="xray-shell"
+          />
+          {hasRpm ? (
+            <ToolButton
+              icon={sound ? 'volume-high-outline' : 'volume-mute-outline'}
+              label={x.tools.sound}
+              on={sound}
+              onPress={() => setSound((s) => !s)}
+              testID="xray-sound"
+            />
+          ) : null}
+        </View>
+      )}
       {busy ? null : mode === 'simulate' ? (
         <ScrollView
           horizontal
@@ -606,7 +612,7 @@ export function XrayScreen() {
             />
           ))}
         </ScrollView>
-      ) : flat ? null : (
+      ) : flat || part ? null : (
         <SystemChips
           system={system}
           states={mode === 'diagnostic' && source ? stateMap : null}
@@ -692,7 +698,13 @@ const useStyles = makeStyles(({ colors }) => ({
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
   },
-  tools: { position: 'absolute', right: spacing.sm, top: spacing.sm, gap: spacing.xs },
+  // Faixa própria: por cima do desenho, os botões tapavam o carro e o último sumia.
+  tools: {
+    flexDirection: 'row',
+    justifyContent: 'space-evenly',
+    paddingVertical: spacing.xs,
+    backgroundColor: '#0E1235',
+  },
   fixed: { flexGrow: 0 },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   simulated: { gap: spacing.sm, paddingBottom: spacing.xs },
