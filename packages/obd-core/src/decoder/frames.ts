@@ -45,17 +45,20 @@ export function parseFrames(
   lines: string[],
   options: { headers: boolean; family: ProtocolFamily | null },
 ): FrameParse {
-  const compactLines = lines.map((l) => l.replace(/\s+/g, '').toUpperCase());
-  if (compactLines.length === 0) return { ok: false, reason: 'vazio' };
+  const normalized = lines.map((line) => line.trim().toUpperCase());
+  if (normalized.length === 0) return { ok: false, reason: 'vazio' };
+  if (normalized.some((line) => /[\r\n]/.test(line)))
+    return { ok: false, reason: 'linha quebrada' };
   return options.headers
-    ? parseWithHeaders(compactLines, options.family)
-    : parseWithoutHeaders(compactLines, options.family);
+    ? parseWithHeaders(normalized, options.family)
+    : parseWithoutHeaders(normalized, options.family);
 }
 
 function parseWithHeaders(lines: string[], family: ProtocolFamily | null): FrameParse {
-  const fam = family ?? guessFamily(lines[0] ?? '');
+  const fam = family ?? guessFamily((lines[0] ?? '').replace(/[ \t]+/g, ''));
   if (fam === 'LEGACY') return parseLegacyWithHeaders(lines);
-  const idLength = fam === 'CAN11' ? 3 : 8;
+  // O identificador de 11 bits tem três dígitos. Em CAN29 são quatro bytes.
+  const header = fam === 'CAN11' ? /^[0-9A-F]{3}/ : /^(?:[0-9A-F]{2}[ \t]*){4}/;
 
   interface Assembly {
     expected: number;
@@ -67,10 +70,11 @@ function parseWithHeaders(lines: string[], family: ProtocolFamily | null): Frame
   const assemblies = new Map<string, Assembly>();
 
   for (const line of lines) {
-    if (line.length <= idLength) return { ok: false, reason: `linha curta: ${line}` };
-    const ecu = line.slice(0, idLength);
-    const bytes = parseHexBytes(line.slice(idLength));
-    if (!/^[0-9A-F]+$/.test(ecu) || bytes === null) return { ok: false, reason: `hex: ${line}` };
+    const prefix = header.exec(line)?.[0];
+    if (!prefix) return { ok: false, reason: `linha curta: ${line}` };
+    const ecu = prefix.replace(/[ \t]+/g, '');
+    const bytes = parseHexBytes(line.slice(prefix.length));
+    if (bytes === null) return { ok: false, reason: `hex: ${line}` };
     const pci = bytes[0] ?? 0;
     const type = pci >> 4;
     if (type === 0) {
