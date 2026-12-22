@@ -1,0 +1,4 @@
+# Chaves inventadas ("fixture1234") do teste do adaptador ZapCar. Só estas três linhas.
+eda782c0f6a6805b4e69259348c64d9834de9dcb:apps/intelligence-api/test/zapcarHistory.test.mjs:generic-api-key:8
+eda782c0f6a6805b4e69259348c64d9834de9dcb:apps/intelligence-api/test/zapcarHistory.test.mjs:generic-api-key:73
+eda782c0f6a6805b4e69259348c64d9834de9dcb:apps/intelligence-api/test/zapcarHistory.test.mjs:generic-api-key:77

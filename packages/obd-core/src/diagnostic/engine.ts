@@ -3,10 +3,16 @@ import {
   decodeMonitorStatus,
   decodePid,
   dtcFamilyFromShape,
+  ENGINE_ECUS,
   mergeDtcs,
   PID_SPECS,
 } from '../decoder/obd';
-import { familyFromDescription, parseFrames, type ProtocolFamily } from '../decoder/frames';
+import {
+  familyFromDescription,
+  parseFrames,
+  type FrameParse,
+  type ProtocolFamily,
+} from '../decoder/frames';
 import type { Elm327Protocol } from '../elm327/protocol';
 import type {
   AdapterProfile,
@@ -23,7 +29,7 @@ import type {
 } from '../model/types';
 import { CommandPolicy } from '../policy/commands';
 import type { CancelToken, Clock } from '../transport/types';
-import { assessDiagnostic, permanentSilentlyUnsupported } from './assessment';
+import { assessDiagnostic, FAULT_QUERIES, permanentSilentlyUnsupported } from './assessment';
 
 export const RULES_VERSION = 'm4-2';
 
@@ -80,6 +86,10 @@ export interface EngineContext {
   profile: AdapterProfile;
   protocolDescription: string | null;
   supportedPids: ReadonlySet<number>;
+  /** Centrais que responderam ao conectar (vazio sem cabeçalhos). */
+  ecus: ReadonlySet<string>;
+  /** Quantas mensagens vieram ao conectar: sem cabeçalhos, é o que há para contar centrais. */
+  responders: number;
   profileReadAt: number;
 }
 
@@ -87,6 +97,56 @@ export interface EngineOutcome {
   result: DiagnosticResult;
   /** Preenchido quando a execução falhou (ex.: CONNECTION_LOST). */
   error: ConnectionErrorCode | null;
+}
+
+/**
+ * Uma central que respondeu ao conectar e ficou de fora de uma consulta de falhas pode ter tido
+ * o quadro perdido, e o silêncio dela pareceria "sem códigos". Pergunta mais uma vez e junta as
+ * respostas. Se ela continuar calada, é assim mesmo (nem toda central responde a todo modo).
+ */
+async function askMissingEcus(
+  ctx: EngineContext,
+  token: CancelToken,
+  request: EcuRequestId,
+  first: Extract<FrameParse, { ok: true }>,
+): Promise<FrameParse> {
+  const heard = new Set(first.messages.map((m) => m.ecu));
+  if (first.family === null || [...ctx.ecus].every((ecu) => heard.has(ecu))) return first;
+  const outcome = await ctx.protocol.request(CommandPolicy.ecu(request), token);
+  if (outcome.kind !== 'REPLY' || outcome.reply.kind !== 'DATA') return first;
+  const again = parseFrames(outcome.reply.lines, {
+    headers: ctx.profile.headersEnabled,
+    family: first.family,
+  });
+  if (!again.ok) return first;
+  const late = again.messages.filter((m) => !heard.has(m.ecu));
+  return { ...first, messages: [...first.messages, ...late] };
+}
+
+/**
+ * Sem cabeçalhos não há como conferir a resposta (nem central, nem tamanho anunciado, nem
+ * checksum): `47 01 03 00` que perde dois caracteres vira `47 00`, "nenhum código". Por isso
+ * cada consulta de falhas é feita duas vezes e só vale como concluída se as duas baterem.
+ */
+async function confirmWithoutHeaders(
+  ctx: EngineContext,
+  token: CancelToken,
+  request: EcuRequestId,
+  first: Extract<FrameParse, { ok: true }>,
+): Promise<{ messages: FrameParse; same: boolean }> {
+  const key = (p: Extract<FrameParse, { ok: true }>) =>
+    p.messages
+      .map((m) => m.data.join(' '))
+      .sort()
+      .join('|');
+  const outcome = await ctx.protocol.request(CommandPolicy.ecu(request), token);
+  const again =
+    outcome.kind === 'REPLY' && outcome.reply.kind === 'DATA'
+      ? parseFrames(outcome.reply.lines, { headers: false, family: first.family })
+      : null;
+  if (!again?.ok) return { messages: first, same: false };
+  const same = key(first) === key(again) && first.messages.length >= ctx.responders;
+  return { messages: key(again).length > key(first).length ? again : first, same };
 }
 
 /**
@@ -161,7 +221,8 @@ export async function runDiagnostic(
     }
 
     let status: QueryStatus;
-    let messages: ReturnType<typeof parseFrames> | null = null;
+    let messages: FrameParse | null = null;
+    let unconfirmed = false;
     if (outcome.kind === 'TIMEOUT') status = 'TIMEOUT';
     else {
       const reply = outcome.reply;
@@ -176,6 +237,14 @@ export async function runDiagnostic(
         case 'DATA':
           messages = parseFrames(reply.lines, { headers, family });
           status = messages.ok ? 'ANSWERED' : 'INVALID';
+          if (messages.ok && FAULT_QUERIES.some((q) => q === request)) {
+            if (headers) messages = await askMissingEcus(ctx, token, request, messages);
+            else if (request !== 'PERMANENT_DTCS') {
+              const confirmed = await confirmWithoutHeaders(ctx, token, request, messages);
+              messages = confirmed.messages;
+              unconfirmed = !confirmed.same;
+            }
+          }
           break;
         default:
           status = 'INVALID';
@@ -265,10 +334,41 @@ export async function runDiagnostic(
       }
     }
 
+    if (status === 'ANSWERED' && unconfirmed) {
+      status = 'PARTIAL';
+      if (request === 'MONITOR_STATUS' && mil.status === 'OK' && !mil.value.on)
+        mil = unavailable('PARTIAL', at);
+    }
+
+    // A central do motor é obrigada a responder a estas três (SAE J1979). Se só as outras
+    // responderam, mesmo perguntando de novo, não dá para dizer que o motor não tem código.
+    if (
+      status === 'ANSWERED' &&
+      messages?.ok &&
+      (request === 'MONITOR_STATUS' || request === 'STORED_DTCS' || request === 'PENDING_DTCS')
+    ) {
+      const heard = new Set(messages.messages.map((m) => m.ecu));
+      if (ENGINE_ECUS.some((ecu) => ctx.ecus.has(ecu) && !heard.has(ecu))) {
+        status = 'PARTIAL';
+        if (request === 'MONITOR_STATUS' && mil.status === 'OK' && !mil.value.on)
+          mil = unavailable('PARTIAL', at);
+      }
+    }
+
     queries.push({ request, status });
     done++;
   }
   onProgress({ done, total, current: null });
+
+  // A central diz no PID 01 quantos códigos confirmados tem. Se a lista veio menor, algum se
+  // perdeu no caminho: mostra os que vieram, mas não dá a consulta por concluída.
+  const storedQuery = queries.find((q) => q.request === 'STORED_DTCS');
+  if (
+    storedQuery?.status === 'ANSWERED' &&
+    mil.status === 'OK' &&
+    mil.value.dtcCount > (dtcsByState.STORED?.length ?? 0)
+  )
+    storedQuery.status = 'PARTIAL';
 
   // Consultas planejadas que não chegaram a ser feitas.
   for (const request of DIAGNOSTIC_PLAN) {

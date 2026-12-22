@@ -1,6 +1,7 @@
 import { CommandPolicy, type AllowedCommand } from '../policy/commands';
 import type { Cancel, CancelToken, Clock, Transport, Unsubscribe } from '../transport/types';
 import { cleanFrame, ResponseFramer } from './framer';
+import { showsAdapterReset } from './response';
 
 export type QueueResult =
   | { status: 'FRAME'; lines: string[] }
@@ -17,6 +18,16 @@ interface InFlight {
   command: AllowedCommand;
   finish: (result: QueueResult) => void;
 }
+
+/** Motivo do encerramento da fila. Os três últimos são da proteção da sessão (ADR 0024). */
+export type LostReason =
+  | 'DISCONNECTED'
+  | 'LOST_SYNC'
+  | 'WRITE_FAILED'
+  | 'CLOSED'
+  | 'ADAPTER_RESET'
+  | 'BUS_FAULT'
+  | 'VEHICLE_OFF';
 
 /** Folga depois do prazo, para eventos de dados que já chegaram e ainda não foram tratados. */
 export const TIMEOUT_SETTLE_MS = 50;
@@ -49,7 +60,8 @@ export class CommandQueue {
   private connected = true;
   private readOnly = false;
   /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
-  private closedReason: 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null = null;
+  private closedReason: LostReason | null = null;
+  private resetSeen = false;
   private readonly unsubscribe: Unsubscribe[];
 
   constructor(
@@ -76,15 +88,23 @@ export class CommandQueue {
     this.readOnly = true;
   }
 
-  close(): void {
+  close(reason: LostReason = 'CLOSED'): void {
     for (const off of this.unsubscribe) off();
-    this.closedReason ??= 'CLOSED';
+    this.closedReason ??= reason;
     this.onDisconnected();
   }
 
   /** Por que a fila deixou de aceitar comandos (null = ainda aceita). */
-  get lostReason(): 'DISCONNECTED' | 'LOST_SYNC' | 'WRITE_FAILED' | 'CLOSED' | null {
+  get lostReason(): LostReason | null {
     return this.closedReason;
+  }
+
+  /**
+   * O adaptador se reiniciou sozinho (LV RESET, ou o nome dele sem ninguém pedir): voltou à
+   * configuração de fábrica, e as respostas seguintes não têm o formato que a sessão espera.
+   */
+  get adapterReset(): boolean {
+    return this.resetSeen;
   }
 
   private async execute(command: AllowedCommand, options: SendOptions): Promise<QueueResult> {
@@ -132,6 +152,7 @@ export class CommandQueue {
 
   private onData(chunk: Uint8Array): void {
     for (const raw of this.framer.push(chunk)) {
+      this.noteReset(raw);
       if (this.draining) {
         this.endDrain();
         continue;
@@ -140,6 +161,13 @@ export class CommandQueue {
       if (!current) continue; // resposta sem pedido: descartada
       current.finish({ status: 'FRAME', lines: cleanFrame(raw, current.command.text) });
     }
+  }
+
+  private noteReset(raw: string): void {
+    const sent = this.inFlight?.command.text;
+    if (sent === 'ATZ') this.resetSeen = false;
+    // Resposta atrasada de um ATZ ou ATI pode chegar durante o dreno: não é reinício.
+    else if (sent !== 'ATI' && !this.draining && showsAdapterReset(raw)) this.resetSeen = true;
   }
 
   private startDrain(): void {

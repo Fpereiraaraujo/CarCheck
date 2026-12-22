@@ -583,6 +583,24 @@ export const SCENARIOS: SimScenario[] = [
     expected: { connection: 'VEHICLE_NOT_RESPONDING' },
   },
   {
+    id: 'carro-desliga',
+    label: 'Carro desligado com o app aberto',
+    description: 'A central para de responder 60 s depois de conectar; o scanner continua ligado.',
+    adapter: ADAPTER,
+    vehicle: {
+      ...CAN,
+      ecus: [engine({ values: { ...ENGINE_VALUES, 0x0c: 0 } })],
+      offAfterMs: 60_000,
+    },
+    transport: TIMING,
+    expected: {
+      connection: 'READY',
+      severity: 'NO_CODES_DETECTED',
+      completeness: 'COMPLETE',
+      execution: 'COMPLETED',
+    },
+  },
+  {
     id: 'can-error',
     label: 'Erro no barramento',
     description: 'CAN ERROR intermitente no modo 07.',

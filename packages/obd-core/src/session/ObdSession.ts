@@ -1,6 +1,7 @@
 import { decodeSupportedPids } from '../decoder/obd';
 import { familyFromDescription, parseFrames } from '../decoder/frames';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
+import { SessionGuard } from '../elm327/guard';
 import { CommandQueue } from '../elm327/queue';
 import { clearTroubleCodes, type ClearOutcome } from '../diagnostic/clear';
 import {
@@ -53,6 +54,9 @@ interface ReadyContext {
   profileReadAt: number;
   protocolDescription: string | null;
   supportedPids: Set<number>;
+  /** Centrais que responderam ao conectar. */
+  ecus: ReadonlySet<string>;
+  responders: number;
 }
 
 /**
@@ -68,6 +72,8 @@ export class ObdSession {
   private ready: ReadyContext | null = null;
   private busy = false;
   private purchaseReadOnly = false;
+  /** Fechamento do Bluetooth depois de um erro: a próxima conexão espera ele terminar. */
+  private closing: Promise<void> = Promise.resolve();
   private readonly offTransport: Unsubscribe;
 
   constructor(
@@ -125,6 +131,7 @@ export class ObdSession {
     if (!device) return this.fail('NO_DEVICE_FOUND');
     this.busy = true;
     try {
+      await this.closing;
       try {
         await this.transport.connect(deviceId);
       } catch (error) {
@@ -184,7 +191,19 @@ export class ObdSession {
         for (const pid of more) supported.add(pid);
       }
 
-      this.ready = { profile, profileReadAt, protocolDescription, supportedPids: supported };
+      const guard = new SessionGuard(this.clock, { headers: profile.headersEnabled, family });
+      const ecus = new Set<string>();
+      const answers = guard.learn(first.reply.lines);
+      for (const m of answers) if (m.ecu !== null) ecus.add(m.ecu);
+      this.protocol.protect(guard);
+      this.ready = {
+        profile,
+        profileReadAt,
+        protocolDescription,
+        supportedPids: supported,
+        ecus,
+        responders: answers.length,
+      };
       return this.set({
         step: 'READY',
         device,
@@ -215,8 +234,9 @@ export class ObdSession {
         token,
         onProgress,
       );
-      if (outcome.error) this.fail(outcome.error);
-      return outcome;
+      if (!outcome.error) return outcome;
+      const state = this.fail(outcome.error);
+      return { ...outcome, error: state.step === 'ERROR' ? state.code : outcome.error };
     } finally {
       this.busy = false;
     }
@@ -454,9 +474,30 @@ export class ObdSession {
     return this.set({ step: 'IDLE' });
   }
 
-  private fail(code: ConnectionErrorCode): ConnectionState {
+  /**
+   * Termina em erro e fecha o Bluetooth: sem sessão, ninguém mais pergunta nada ao carro, e um
+   * link aberto só gastaria bateria e impediria reconectar (ADR 0024).
+   */
+  private fail(reported: ConnectionErrorCode): ConnectionState {
+    const lost = this.queue?.lostReason;
+    const code =
+      reported === 'CONNECTION_LOST' &&
+      (lost === 'VEHICLE_OFF' || lost === 'BUS_FAULT' || lost === 'ADAPTER_RESET')
+        ? lost
+        : reported;
     this.ready = null;
-    return this.set({ step: 'ERROR', code, recoverable: code !== 'TRANSPORT_UNAVAILABLE' });
+    const queue = this.queue;
+    this.queue = null;
+    const state = this.set({
+      step: 'ERROR',
+      code,
+      recoverable: code !== 'TRANSPORT_UNAVAILABLE',
+    });
+    if (queue) {
+      queue.close();
+      this.closing = this.transport.disconnect().catch(() => undefined);
+    }
+    return state;
   }
 
   private set(state: ConnectionState): ConnectionState {

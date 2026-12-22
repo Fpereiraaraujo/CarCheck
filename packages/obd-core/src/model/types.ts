@@ -153,6 +153,10 @@ export type ConnectionErrorCode =
   | 'ADAPTER_NOT_RESPONDING'
   | 'VEHICLE_NOT_RESPONDING'
   | 'CONNECTION_LOST'
+  /** Proteção da sessão (ADR 0024): o app parou de perguntar e fechou o Bluetooth. */
+  | 'VEHICLE_OFF'
+  | 'BUS_FAULT'
+  | 'ADAPTER_RESET'
   | 'TIMEOUT'
   | 'CANCELLED'
   /** Esta versão do app não tem transporte de scanner (ex.: build sem Bluetooth e sem demonstração). */

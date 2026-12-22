@@ -193,6 +193,7 @@ export class Elm327Emulator {
     if (!/^[0-9A-F]+$/.test(cmd) || cmd.length % 2 !== 0) return ['?'];
     const v = this.scenario.vehicle;
     if (!v.reachable) return [v.reply];
+    if (v.offAfterMs !== undefined && this.elapsed() >= v.offAfterMs) return ['NO DATA'];
     const service = Number.parseInt(cmd.slice(0, 2), 16);
     if (this.kMode) return this.kLineRequest(cmd);
     if (this.header !== null) return this.moduleRequest(cmd, v.family);

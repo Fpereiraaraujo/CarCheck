@@ -16,6 +16,7 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 - O app executa **somente leitura** na central do veículo. Única exceção: apagar os códigos do motor (modo 04), só por `ObdSession.clearTroubleCodes`, com as conferências da ADR 0011. A descoberta de módulos (ADR 0012, CAN e linha K) só lê e sempre volta o cabeçalho e o protocolo ao padrão. Apagar airbag/ABS/câmbio só por `ObdSession.clearModuleCodes` (ADR 0018), com as conferências da ADR 0011. Modos 02 (só quadro 00) e 06 (lista fechada de MIDs, carro parado) são leitura, pela ADR 0013. Com o carro andando, só a medição de consumo (ADR 0016), o diário de viagens e o medidor de desempenho (ADR 0017) e o monitoramento em segundo plano (ADR 0019, só notificações) leem sensores, e a tela não mostra números enquanto o carro anda.
 - Todo comando enviado ao scanner vem de uma allowlist explícita (ADR 0004). Não existe API que aceite texto livre.
 - Proibido: modo 04 fora do caminho da ADR 0011, modo 08, modo 09/VIN sem avaliação, serviços UDS/KWP e `ATSH` fora da descoberta da ADR 0012, `ATMA`, `ATPP`, comandos vindos da IA ou do usuário, terminal genérico.
+- Toda resposta passa pelo `SessionGuard` (ADR 0024). Mudança no núcleo OBD precisa passar na campanha do carro virtual (`npm run campaign` em `packages/obd-sim`).
 - Mudar a allowlist exige ADR, aprovação do Fernando e revisão.
 - Nenhum texto pode dizer que o carro está "100% saudável" ou "seguro para dirigir". Nada de nota de saúde 0–100 sem metodologia validada.
 

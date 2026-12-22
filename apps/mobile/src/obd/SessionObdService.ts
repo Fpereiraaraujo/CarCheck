@@ -470,7 +470,10 @@ export class SessionObdService implements ObdService {
       }
       busy = 0;
       if (out.stop === 'CONNECTION_LOST') {
-        this.update({ live: { status: 'FAILED', code: 'CONNECTION_LOST' } });
+        // O motivo (carro desligado, erro na rede...) fica na conexão, que já está em erro.
+        const { connection } = this.state;
+        const code = connection.step === 'ERROR' ? connection.code : 'CONNECTION_LOST';
+        this.update({ live: { status: 'FAILED', code } });
         return;
       }
       this.countExtraFailures(out.snapshot);

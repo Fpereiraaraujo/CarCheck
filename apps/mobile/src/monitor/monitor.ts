@@ -99,6 +99,14 @@ function busy(service: ObdService): boolean {
   );
 }
 
+/** A sessão encerrou sozinha: carro desligado tem aviso próprio, o resto é queda. */
+function endOf(service: ObdService): MonitorEnd {
+  const { connection } = service.getState();
+  return connection.step === 'ERROR' && connection.code === 'VEHICLE_OFF'
+    ? 'NO_DATA'
+    : 'DISCONNECTED';
+}
+
 function hasValidReading(o: WatchOutcome): boolean {
   return Object.values(o.snapshot.readings).some((r) => r?.status === 'OK') || o.mil !== null;
 }
@@ -170,7 +178,7 @@ export async function startMonitoring(
     while (running) {
       const s = service.getState();
       if (s.connection.step !== 'READY') {
-        stop('DISCONNECTED');
+        stop(endOf(service));
         break;
       }
       if (s.purchaseInspection) {
@@ -194,7 +202,7 @@ export async function startMonitoring(
       if (!running) break;
       const now = deps.now();
       if (out?.stop === 'CONNECTION_LOST') {
-        stop('DISCONNECTED');
+        stop(endOf(service));
         break;
       }
       if (out && out.stop === null) {

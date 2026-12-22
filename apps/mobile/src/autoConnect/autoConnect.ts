@@ -29,6 +29,9 @@ export const CHECK_DELAY_MS = 300;
 
 export const RETRY_DELAYS_MS = [20_000, 60_000, 180_000] as const;
 
+/** Carro desligado: pula a tentativa de 20 s e vai direto às de 60 s e 180 s. */
+const VEHICLE_OFF_FIRST_ATTEMPT = 2;
+
 export type AutoStatus =
   | { status: 'OFF' }
   | { status: 'IDLE' }
@@ -142,6 +145,8 @@ export class AutoConnectController {
   private readonly deps: AutoConnectDeps;
   private targetName = '';
   private inspecting = false;
+  /** App fora da tela: nenhuma tentativa nova começa. */
+  private asleep = false;
   /**
    * Depois de uma pré-compra, o scanner ainda pode estar no carro avaliado: não conecta nem
    * verifica sozinho até a pessoa conectar de novo (senão o resultado iria para o carro dela).
@@ -165,6 +170,7 @@ export class AutoConnectController {
 
   /** O app abriu ou voltou para a frente: começa do zero as tentativas. */
   wake(): void {
+    this.asleep = false;
     this.attempt = 0;
     this.clearTimer();
     this.tryNow();
@@ -178,6 +184,7 @@ export class AutoConnectController {
 
   /** O app foi para o fundo: para de tentar (a conexão já feita continua). */
   sleep(): void {
+    this.asleep = true;
     this.clearTimer();
     if (this.status.status === 'WAITING') this.set({ status: 'IDLE' });
   }
@@ -222,8 +229,14 @@ export class AutoConnectController {
     if (this.phase === 'scanning') this.afterScan(connection);
     else if (this.phase === 'connecting') this.afterConnect(state, connection);
     else if (this.phase === 'checking') this.afterCheck(state);
-    else if (this.status.status === 'CONNECTED' && connection.step !== 'READY')
-      this.set({ status: 'IDLE' }); // a conexão caiu depois: espera o próximo "abrir o app"
+    else if (this.status.status === 'CONNECTED' && connection.step !== 'READY') {
+      // Carro desligado com o app aberto (posto, padaria): tenta de novo só mais duas vezes,
+      // espaçadas. Qualquer outra queda espera o próximo "abrir o app".
+      if (!this.asleep && connection.step === 'ERROR' && connection.code === 'VEHICLE_OFF') {
+        this.attempt = VEHICLE_OFF_FIRST_ATTEMPT;
+        this.retryLater();
+      } else this.set({ status: 'IDLE' });
+    }
   };
 
   private afterScan(connection: ConnectionState): void {
