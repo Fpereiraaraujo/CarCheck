@@ -9,6 +9,7 @@ Aplicativo mobile que conversa com um scanner OBD2 (ELM327) por Bluetooth e expl
 ```
 apps/mobile          App Expo (SDK 58) + Expo Router — Android primeiro
 apps/backend         Backend mínimo Spring Boot (tokens de notificação e avisos FCM), só local (ADR 0019)
+apps/site            Site de vendas (Next.js): carro 3D, planos e compra do scanner por Pix
 packages/obd-core    Núcleo OBD em TypeScript puro (sem React, React Native ou Expo)
 docs/adr             Decisões arquiteturais
 docs/reviews         Relatórios de cada marco para revisão
@@ -76,6 +77,8 @@ A pasta `apps/mobile/android/` é gerada pelo build e **não** é versionada.
 O `typecheck` do app primeiro regenera os tipos de rota do Expo Router (`expo customize tsconfig.json`, sem rede) e só depois roda o `tsc`. Assim, local e CI conferem as rotas contra o que existe em `src/app`, e tipos velhos de outra branch nunca são usados. O arquivo `src/app-routes.typecheck.ts` garante isso: uma rota inexistente precisa dar erro de compilação.
 
 ## Dependências diretas
+
+As do site ficam em [`apps/site/README.md`](apps/site/README.md#dependências).
 
 | Pacote                                                                             | Versão                  | Onde         | Motivo                                                                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------------- | ----------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

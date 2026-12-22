@@ -13,3 +13,6 @@ apps/mobile/assets/catalog/catalog.json
 
 # Gerado por packages/car-xray (npm run build)
 apps/mobile/src/features/xray/xrayHtml.generated.ts
+
+.next/
+next-env.d.ts

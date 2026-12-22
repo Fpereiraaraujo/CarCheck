@@ -1,0 +1,233 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-night: #0e1235;
+  --color-deep: #11154a;
+  --color-card: #20266b;
+  --color-line: #3b429b;
+  --color-ink: #f3f4ff;
+  --color-soft: #b3b9ec;
+  --color-coral: #ff7a7c;
+  --color-amber: #ffb52e;
+  --color-mint: #4be3a4;
+  --font-sans: var(--font-exo), system-ui, sans-serif;
+  --font-title: var(--font-michroma), var(--font-exo), sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 80px;
+}
+body {
+  background: var(--color-night);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.55;
+  overflow-x: clip;
+}
+:focus-visible {
+  outline: 3px solid var(--color-coral);
+  outline-offset: 3px;
+}
+button,
+summary {
+  cursor: pointer;
+}
+
+@utility wrap {
+  width: min(1200px, 100% - 40px);
+  margin-inline: auto;
+}
+@utility title {
+  font-family: var(--font-title);
+  font-size: clamp(1.55rem, 3.1vw, 2.6rem);
+  line-height: 1.22;
+  text-wrap: balance;
+}
+/* Branco sobre o degradê coral só passa no contraste com letra grande e negrito. */
+@utility cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 12px 30px;
+  border-radius: 99px;
+  background: linear-gradient(95deg, #f2475c, #f0603f);
+  box-shadow: 0 10px 34px #f2475c59;
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transition: filter 0.2s;
+  &:hover {
+    filter: brightness(1.08);
+  }
+  &:disabled {
+    filter: saturate(0.5);
+    cursor: default;
+  }
+}
+@utility chip {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--color-line);
+  border-radius: 99px;
+  background: #11154acc;
+  font-weight: 600;
+  &[aria-pressed='true'] {
+    border-color: var(--color-coral);
+    background: #4a2350;
+  }
+}
+
+/* ---- Carro em 3D: fica preso na tela enquanto os textos passam ---- */
+.story {
+  position: relative;
+}
+.stage {
+  position: sticky;
+  z-index: 2;
+  top: 64px;
+  height: 44svh;
+  background: var(--color-night);
+}
+.stage-view {
+  position: absolute;
+  inset: 0;
+  background: url('/carro.webp') center / cover no-repeat;
+  mask-image: linear-gradient(#000 82%, transparent);
+}
+.stage canvas {
+  /* O dedo gira o carro para os lados e continua rolando a página. */
+  touch-action: pan-y !important;
+  cursor: grab;
+}
+.chapter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  min-height: 74svh;
+  padding: 26px 20px 12svh;
+}
+.chapter:first-of-type {
+  min-height: auto;
+  padding-bottom: 16svh;
+}
+
+@media (min-width: 900px) {
+  .stage {
+    top: 0;
+    height: 100svh;
+    background: none;
+    z-index: 0;
+  }
+  .stage-view {
+    inset: 0 0 0 30%;
+    mask-image:
+      linear-gradient(90deg, transparent, #000 26%), linear-gradient(#000 80%, transparent);
+    mask-composite: intersect;
+  }
+  .chapters {
+    position: relative;
+    z-index: 1;
+    margin-top: -100svh;
+    pointer-events: none;
+  }
+  .chapter,
+  .chapter:first-of-type {
+    width: min(1200px, 100% - 40px);
+    min-height: 100svh;
+    margin-inline: auto;
+    padding: 90px 0 40px;
+    justify-content: center;
+  }
+  .chapter > * {
+    max-width: 430px;
+    pointer-events: auto;
+  }
+  .chapter:first-of-type > h1 {
+    max-width: 640px;
+  }
+}
+
+.xray-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.xray-labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 10px;
+  border: 1px solid #4a55b8;
+  border-radius: 99px;
+  background: #11154ad9;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 19px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.xray-labels .fault {
+  border-color: var(--color-amber);
+  background: #4a3a2ee6;
+}
+
+.phones {
+  display: flex;
+  gap: 28px;
+  justify-content: safe center;
+  overflow-x: auto;
+  padding: 10px max(20px, (100% - 1200px) / 2) 24px;
+  scroll-snap-type: x proximity;
+}
+.phones figure {
+  flex: 1 0 min(280px, 74vw);
+  max-width: 340px;
+  scroll-snap-align: center;
+}
+.phones img {
+  width: 100%;
+  border: 6px solid #060820;
+  border-radius: 46px;
+  outline: 1px solid var(--color-line);
+}
+
+.field {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.field > span {
+  font-weight: 600;
+}
+.field input,
+.field select {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 15px;
+  border: 1px solid #6f78cf;
+  border-radius: 14px;
+  background: var(--color-deep);
+  color: var(--color-ink);
+  font-size: 17px;
+}
+.field [aria-invalid='true'] {
+  border-color: var(--color-amber);
+}
+.field small {
+  color: var(--color-amber);
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

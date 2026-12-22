@@ -9,6 +9,8 @@ module.exports = defineConfig([
       '**/coverage/**',
       '**/.expo/**',
       '**/dist/**',
+      '**/.next/**',
+      '**/next-env.d.ts',
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
       'apps/mobile/expo-env.d.ts',

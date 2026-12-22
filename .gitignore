@@ -52,3 +52,8 @@ service-account*.json
 /apps/backend/data/
 /apps/backend/build/
 /apps/backend/.gradle/
+
+# Site (Next.js)
+.next/
+next-env.d.ts
+.vercel/
