@@ -10,10 +10,20 @@ O código de falha diz pouco para quem não entende de mecânica. A tese do prod
 
 - **Pacote `packages/car-xray`**: `src/` é TypeScript puro (peças, código → peça, ciclo do motor) e é o que o app importa; `web/` desenha com three.js. `npm run build` gera um HTML único, versionado em `apps/mobile/src/features/xray/xrayHtml.generated.ts`. O teste do pacote falha se ele estiver velho.
 - **WebView, e não `expo-gl`**: a mesma cena roda no app e no navegador, então dá para testar e demonstrar sem aparelho. A página não acessa a internet (CSP `default-src 'none'`), não navega e só troca mensagens com a tela: recebe números e listas fechadas, devolve a peça tocada.
-- **Nenhum comando novo no carro.** Usa o Ao vivo que já existe, com a mesma parada quando o carro anda. A verificação antiga mostra só os códigos dela.
+- **Nenhum comando novo no carro.** Usa o Ao vivo que já existe, com a mesma parada quando o carro anda. Pressão do combustível, sonda lambda e tempo de motor ligado não estão na allowlist; para lê-los é preciso outra ADR.
 - **Honestidade do desenho:** carro e posições são ilustrativos. Sem leitura de rotação, a tela diz "Movimento ilustrativo"; com leitura, o motor gira na rotação lida, 20 vezes mais lento. Valor ausente aparece como "—" e em cor neutra, nunca zero.
 - **Código → peça:** só faixas genéricas (SAE J2012). Código de montadora, de outro sistema ou de peça que o desenho não tem fica sem peça, e a tela diz isso. O P0300 acende os quatro cilindros, porque a central não disse qual. A letra da bobina (P0351 a P0354) não vira número de cilindro.
-- **Exemplos no app instalado (exceção à ADR 0007):** sem scanner, a tela oferece cinco defeitos de exemplo. Eles só movem o desenho: não passam pelo `ObdService`, não criam resultado, não entram no histórico e mostram a faixa "Exemplo com dados inventados. Não é o seu carro." o tempo todo. O simulador continua fora do build.
+- **Quatro modos separados (versão 2.0, pedida pelo Fernando em 22/12/2026):**
+  - _Diagnóstico_ mostra a última verificação do carro em uso, ou a escolhida no histórico ou na compra. Não lê o carro.
+  - _Ao vivo_ é o único que pede leituras, pela mesma sessão e fila das outras telas (`useLiveWhileFocused`). Sensores extras só entram para a peça aberta ou com o painel expandido. Com o carro andando, somem os números e a troca de modo.
+  - _Explorar_ funciona sem scanner e sem internet, e não mostra estado de peça.
+  - _Simulação_ mostra a faixa "SIMULAÇÃO — DADOS FICTÍCIOS" o tempo todo (exceção à ADR 0007). `useSimulation` não conhece o `ObdService`, não cria resultado, não gera alerta, não abre a CarCheck AI e não é guardada.
+- **Estados de cada região, sempre com texto:** verde só com verificação completa, de até 30 dias, sem luz acesa sem código, e em peça que a central do motor vigia. Câmbio e rodagem nunca ficam verdes. Código é amarelo, porque sozinho não diz a gravidade (ADR 0006). **Vermelho só** com um alerta crítico, ativo e do mesmo carro na central de alertas. O resto é cinza.
+- **Carro em avaliação de compra** nunca usa as falhas, os alertas nem a IA do carro da pessoa, e o contrário também vale. As leituras ao vivo ficam guardadas por carro: trocar de carro com o scanner ligado zera o registro.
+- **Formato genérico:** cinco carrocerias, 3 ou 4 cilindros em linha e turbo, escolhidos pela pessoa e guardados por carro. V6, V8, híbridos e elétricos ainda não têm desenho.
+- **CarCheck AI por peça:** as perguntas rápidas são respondidas no celular, com o catálogo e os dados da tela, sem custo. A IA só é chamada no toque, recebe apenas a peça, os códigos e as leituras ligadas a ela, e nunca recebe simulação. O servidor aceita limite por conta e informa o consumo do mês.
+- **Som** calculado no aparelho, sem gravação de terceiros: cada queima varia e o timbre do escapamento não muda com a rotação.
+- **Qualidade** baixa, média ou alta, animações desligáveis e desenho simples em 2D, que também entra sozinho se o 3D falhar.
 - O desenho para com a tela coberta ou o app em segundo plano, e perde resolução em aparelho lento.
 - O texto repete que o código indica onde olhar, não o que trocar.
 
@@ -24,4 +34,4 @@ O código de falha diz pouco para quem não entende de mecânica. A tese do prod
 
 ## Consequências
 
-Exige build nativo novo (`react-native-webview`). Em build antigo ou aparelho sem WebGL, a tela mostra o texto e as peças sem o desenho. Cerca de 620 KB a mais no app. Pendente: revisão das faixas e das frases das peças por um mecânico e teste de desempenho no S24 FE.
+Exige build nativo novo (`react-native-webview`). Em build antigo ou aparelho sem WebGL, a tela mostra o texto e as peças sem o desenho. Cerca de 640 KB a mais no app. Pendente: revisão das faixas e das frases das peças por um mecânico e teste de desempenho no S24 FE.
