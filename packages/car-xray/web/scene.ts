@@ -666,7 +666,13 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
       ) {
         frame();
       }
-      sound.set(state.sound && !state.paused, state.rpm, state.misfire, shape.cylinders);
+      sound.set(
+        state.sound && !state.paused,
+        state.rpm,
+        state.throttlePct,
+        state.misfire,
+        shape.cylinders,
+      );
     },
     labels(next) {
       names = next;
@@ -681,7 +687,7 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
       renderer.setAnimationLoop(null);
       resizeObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      sound.suspend();
+      sound.dispose();
       disposeTree(body.root);
       disposeTree(machine.root);
       disposeTree(ground);

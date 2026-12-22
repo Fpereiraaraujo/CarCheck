@@ -158,7 +158,7 @@ describe('alertas', () => {
     expect(partsForAlert(alert({ code: 'P0303' }))[0]).toBe('cyl3');
     expect(partsForAlert(alert({ ruleId: 'electrical.charging' }))[0]).toBe('alternator');
     expect(partsForAlert(alert({ ruleId: 'fuel.low' }))).toEqual(['fuelTank']);
-    expect(partsForAlert(alert({ ruleId: 'maintenance.due' as Alert['ruleId'] }))).toEqual([]);
+    expect(partsForAlert(alert({ ruleId: 'maintenance.due' }))).toEqual([]);
   });
 });
 

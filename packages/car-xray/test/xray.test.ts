@@ -31,7 +31,7 @@ import {
 import { BODIES } from '../web/bodies';
 import { disposeTree } from '../web/kit';
 import { buildMachine } from '../web/machine';
-import { engineSamples } from '../web/sound';
+import { airNoise, exhaustPulses, pipeResponse, valveTicks } from '../web/sound';
 
 describe('código → peça', () => {
   it.each([
@@ -111,17 +111,38 @@ describe('ciclo do motor', () => {
 
 describe('som', () => {
   const rate = 8000;
-  const length = 1200;
-  const energy = (s: Float32Array, turn: number) =>
-    s.slice(turn * 300, turn * 300 + 150).reduce((sum, v) => sum + v * v, 0);
+  const cycle = Math.round((rate * 120) / 1500);
+  const energy = (s: Float32Array, turn: number) => {
+    let sum = 0;
+    for (let c = 0; c < 8; c++) {
+      const from = Math.round((c + turn / 4) * cycle);
+      for (const v of s.subarray(from, from + cycle / 4)) sum += v * v;
+    }
+    return sum;
+  };
+  const all = [exhaustPulses(rate, []), valveTicks(rate), airNoise(rate), pipeResponse(rate)];
 
-  it('o cilindro sem queima deixa um buraco no ritmo e nada estoura', () => {
-    const ok = engineSamples(length, rate, []);
-    const bad = engineSamples(length, rate, [3]);
+  it('o cilindro sem queima deixa um buraco no ritmo', () => {
+    const ok = exhaustPulses(rate, []);
+    const bad = exhaustPulses(rate, [3]);
     const turn = FIRING_ORDERS[4].indexOf(3);
     expect(energy(bad, turn)).toBeLessThan(energy(ok, turn) * 0.35);
-    expect(energy(bad, 0)).toBeCloseTo(energy(ok, 0), 0);
-    expect(Math.max(...ok.map(Math.abs))).toBeLessThan(1.6);
+    expect(energy(bad, 0) / energy(ok, 0)).toBeCloseTo(1, 1);
+  });
+
+  it('nenhum ciclo é cópia do anterior: é o que tirava a naturalidade', () => {
+    const s = exhaustPulses(rate, []);
+    for (let c = 0; c < 31; c++) {
+      let diff = 0;
+      for (let i = 0; i < cycle; i++)
+        diff += Math.abs((s[c * cycle + i] ?? 0) - (s[(c + 1) * cycle + i] ?? 0));
+      expect(diff / cycle).toBeGreaterThan(0.01);
+    }
+  });
+
+  it('valores finitos, sem estouro, e iguais em todo aparelho', () => {
+    for (const s of all) for (const v of s) expect(Math.abs(v)).toBeLessThan(2.5);
+    expect(exhaustPulses(rate, [2], 3)).toEqual(exhaustPulses(rate, [2], 3));
   });
 });
 
