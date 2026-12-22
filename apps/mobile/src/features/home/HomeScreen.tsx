@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, StatTile, Screen } from '@/design-system/components';
+import { AppText, Button, Card, NavRow, StatTile, Screen } from '@/design-system/components';
 import { formatShortWhen, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
 import { readingParts } from '@/design-system/readingParts';
@@ -193,6 +193,13 @@ export function HomeScreen() {
           </Pressable>
         </View>
         <ResourceGrid items={HOME_RESOURCES} testIDPrefix="home" />
+        <NavRow
+          icon="cube-outline"
+          title={copy.xray.entry}
+          subtitle={copy.xray.entryHint}
+          onPress={() => router.push('/raio-x')}
+          testID="home-xray"
+        />
       </Appear>
 
       <Appear index={4}>

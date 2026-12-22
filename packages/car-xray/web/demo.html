@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>CarCheck Raio-X</title>
+    <meta
+      name="claude:search"
+      content="Demonstração interativa em 3D: um carro transparente com o motor de quatro cilindros funcionando por dentro. A pessoa gira o carro, toca nas peças, desmonta o motor, acelera, ouve o som e escolhe um defeito simulado para ver onde ele fica. Visual azul-marinho com coral, dados simulados."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700&family=Michroma&display=swap"
+    />
+    <style>
+      /*CSS*/
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Raio-X</h1>
+        <p id="sim">Dados simulados</p>
+      </header>
+      <section id="stage" aria-label="Carro em 3D. Arraste para girar.">
+        <p id="slow">Movimento 20× mais lento</p>
+        <div class="tools">
+          <button id="car" aria-pressed="true">Carro</button>
+          <button id="engine" aria-pressed="false">Motor</button>
+          <button id="explode" aria-pressed="false">Desmontar</button>
+          <button id="sound" aria-pressed="false">Som</button>
+        </div>
+      </section>
+      <section class="panel">
+        <dl id="readings"></dl>
+        <article id="card" aria-live="polite"></article>
+        <div class="row">
+          <div id="scenarios" role="group" aria-label="Escolha um defeito simulado"></div>
+          <button id="rev">Segure para acelerar</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      /*JS*/
+    </script>
+  </body>
+</html>

@@ -1,3 +1,4 @@
+import { partsForDtc } from '@carcheck/car-xray';
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -205,6 +206,7 @@ export function ResultScreen() {
         trend={coolantTrend(entries, result)}
         comparison={compareWithPrevious(result, entries)}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
+        onXray={() => router.push('/raio-x')}
         onClearCodes={
           state.lastResult?.id === result.id &&
           !state.purchaseInspection &&
@@ -269,11 +271,14 @@ export function ResultBody({
   comparison = null,
   onClearCodes,
   onCentralTests,
+  onXray,
   carName = null,
   trend = [],
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
+  /** Abre o Raio-X com as peças destes códigos acesas. */
+  onXray?: () => void;
   /** Nome do carro na linha de data do cartão de cima. */
   carName?: string | null;
   /** Temperatura do motor nas últimas verificações (mais antiga primeiro). */
@@ -408,6 +413,15 @@ export function ResultBody({
           {result.dtcs.length > 0 ? (
             <Card>
               <SectionTitle icon="warning-outline">{r.faultsTitle}</SectionTitle>
+              {onXray && result.dtcs.some((d) => partsForDtc(d.code).length > 0) ? (
+                <NavRow
+                  icon="cube-outline"
+                  title={copy.xray.entry}
+                  subtitle={copy.xray.entryFaultHint}
+                  onPress={onXray}
+                  testID="result-xray"
+                />
+              ) : null}
               {result.dtcs.map((dtc) => (
                 <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
                   <AppText variant="bodyStrong">{r.faultCode(dtc.code)}</AppText>

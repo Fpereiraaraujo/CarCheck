@@ -1,3 +1,4 @@
+import { partsForDtc } from '@carcheck/car-xray';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -87,6 +88,19 @@ export function FaultScreen() {
             </AppText>
           ) : null}
         </View>
+        {partsForDtc(dtc.code).length ? (
+          <Button
+            label={copy.xray.seeInCar}
+            icon="cube-outline"
+            onPress={() =>
+              router.push({
+                pathname: '/raio-x',
+                params: verificacao ? { codigo: dtc.code, verificacao } : { codigo: dtc.code },
+              })
+            }
+            testID="fault-xray"
+          />
+        ) : null}
       </Card>
 
       <Card>

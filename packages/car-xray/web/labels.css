@@ -1,0 +1,26 @@
+.xray-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.xray-labels span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 9px;
+  border: 1px solid #4a55b8;
+  border-radius: 99px;
+  background: #11154ad9;
+  color: #f3f4ff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.xray-labels .fault {
+  border-color: #ff4e63;
+  background: #5a1d48e6;
+}

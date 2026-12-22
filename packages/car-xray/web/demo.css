@@ -1,0 +1,234 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --ink: #f3f4ff;
+  --soft: #a9b0e4;
+  --card: #20266b;
+  --edge: #353d92;
+  --coral: #f2475c;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #0e1235;
+  color: var(--ink);
+  font:
+    400 16px/1.45 'Exo 2',
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+}
+main {
+  height: 100dvh;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+header {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+h1 {
+  margin: 0;
+  font:
+    400 20px/1.2 Michroma,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+header p {
+  margin: 0;
+  padding: 3px 11px;
+  border-radius: 99px;
+  background: #33307f;
+  color: #cbb9ff;
+  font-size: 13px;
+  font-weight: 600;
+}
+#stage {
+  grid-row: 1 / 3;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#slow {
+  position: absolute;
+  z-index: 1;
+  top: 50px;
+  left: 18px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--soft);
+  pointer-events: none;
+}
+.tools {
+  position: absolute;
+  z-index: 1;
+  inset: auto 12px 10px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  background: #1a1f5ee0;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #171c5c;
+}
+button:focus-visible {
+  outline: 3px solid #ff8a65;
+  outline-offset: 2px;
+}
+.panel {
+  padding: 10px 14px 14px;
+  display: grid;
+  gap: 10px;
+  background: #11154a;
+  border-top: 1px solid var(--edge);
+}
+dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  text-align: center;
+}
+dl div + div {
+  border-left: 1px solid var(--edge);
+}
+dt {
+  font-size: 13px;
+  color: var(--soft);
+}
+dd {
+  margin: 0;
+  white-space: nowrap;
+  font-size: clamp(17px, 5vw, 20px);
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+dd small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soft);
+}
+dd.bad {
+  color: #ff8a8f;
+}
+article {
+  height: 142px;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--card);
+}
+article h2 {
+  margin: 0 0 3px;
+  font-size: 18px;
+  line-height: 1.25;
+}
+article h2 b {
+  margin-right: 8px;
+  padding: 1px 9px;
+  border-radius: 99px;
+  background: var(--coral);
+  font-size: 15px;
+  vertical-align: 1px;
+}
+article p {
+  margin: 0;
+  font-size: 15px;
+  color: #ccd1f5;
+}
+article p + p {
+  margin-top: 6px;
+}
+article strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.row {
+  display: grid;
+  gap: 10px;
+}
+#scenarios {
+  display: flex;
+  gap: 8px;
+  margin-inline: -14px;
+  padding-inline: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#scenarios button {
+  flex: none;
+}
+#rev {
+  min-height: 54px;
+  border: 0;
+  background: linear-gradient(90deg, #ff4e63, #ff8a5b);
+  font-size: 19px;
+  font-weight: 700;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+#rev.on {
+  filter: brightness(1.15);
+}
+@media (min-width: 900px) {
+  main {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) 400px;
+  }
+  header {
+    right: 400px;
+  }
+  #stage {
+    grid-row: 1;
+  }
+  .panel {
+    align-content: center;
+    gap: 22px;
+    padding: 24px;
+    border-top: 0;
+    border-left: 1px solid var(--edge);
+  }
+  article {
+    height: 230px;
+  }
+  #scenarios {
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 640px) and (max-width: 899px) {
+  article {
+    height: 92px;
+  }
+}

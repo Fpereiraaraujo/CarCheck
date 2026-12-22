@@ -39,6 +39,7 @@ const R: Record<ResourceKey, Resource> = {
   recordings: { key: 'recordings', icon: 'recording-outline', href: '/sessoes' },
   centralTests: { key: 'centralTests', icon: 'flask-outline', href: '/testes-central' },
   monitor: { key: 'monitor', icon: 'eye-outline', href: '/monitoramento' },
+  xray: { key: 'xray', icon: 'cube-outline', href: '/raio-x' },
   help: { key: 'help', icon: 'help-circle-outline', href: '/ajuda' },
 };
 
@@ -61,6 +62,7 @@ export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly R
   {
     group: 'more',
     items: [
+      R.xray,
       R.ai,
       R.consumption,
       R.expenses,

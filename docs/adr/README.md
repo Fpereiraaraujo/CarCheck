@@ -24,5 +24,6 @@
 | [0020](0020-pre-compra-isolada-somente-leitura.md)     | Inspeção pré-compra e isolamento de candidatos        | Aprovada para MVP local       |
 | [0021](0021-referencia-fipe-e-historico-documental.md) | Referência FIPE e histórico documental                | Operação externa desabilitada |
 | [0022](0022-historico-por-placa-em-teste.md)           | Histórico por placa e FIPE ligados em modo de teste   | Aprovada, só teste            |
+| [0023](0023-raio-x-em-3d.md)                           | Raio-X: carro em 3D ligado às leituras e aos códigos  | Proposta, aguarda revisão     |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

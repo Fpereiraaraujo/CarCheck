@@ -1,0 +1,22 @@
+{
+  "name": "@carcheck/car-xray",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Raio-X: carro ilustrativo em 3D, ligado às leituras e aos códigos de falha.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && node scripts/build.mjs --check"
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "three": "0.188.0",
+    "typescript": "~6.0.3",
+    "vitest": "~5.1.2"
+  }
+}

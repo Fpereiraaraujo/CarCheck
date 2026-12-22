@@ -53,6 +53,7 @@ export function HistoryDetailScreen() {
         onOpenFault={(codigo) =>
           router.push({ pathname: '/falha/[codigo]', params: { codigo, verificacao: entry.id } })
         }
+        onXray={() => router.push({ pathname: '/raio-x', params: { verificacao: entry.id } })}
       />
     </Screen>
   );

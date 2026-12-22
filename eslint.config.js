@@ -12,6 +12,7 @@ module.exports = defineConfig([
       'apps/mobile/android/**',
       'apps/mobile/ios/**',
       'apps/mobile/expo-env.d.ts',
+      'apps/mobile/src/features/xray/xrayHtml.generated.ts',
     ],
   },
   expoConfig,

@@ -10,3 +10,6 @@ apps/mobile/modules/*/android/.cxx/
 
 # Gerado por apps/mobile/scripts/catalog/build_pack.py (ADR 0015)
 apps/mobile/assets/catalog/catalog.json
+
+# Gerado por packages/car-xray (npm run build)
+apps/mobile/src/features/xray/xrayHtml.generated.ts

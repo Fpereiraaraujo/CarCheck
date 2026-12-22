@@ -1,3 +1,4 @@
+import { XRAY_PARTS } from './xrayParts';
 import type {
   Completeness,
   ConnectionErrorCode,
@@ -2196,7 +2197,39 @@ export const copy = {
       centralTests: 'Testes da central',
       monitor: 'Monitorar',
       help: 'Ajuda',
+      xray: 'Raio-X',
     },
+  },
+
+  /** Carro em 3D ligado às leituras e aos códigos (ADR 0023). */
+  xray: {
+    title: 'Raio-X',
+    entry: 'Raio-X do carro',
+    entryHint: 'Veja o motor funcionando por dentro',
+    entryFaultHint: 'Veja no carro onde fica cada falha',
+    seeInCar: 'Ver no carro',
+    car: 'Carro',
+    engine: 'Motor',
+    explode: 'Desmontar',
+    sound: 'Som',
+    rpm: 'Rotação',
+    coolant: 'Motor',
+    volts: 'Bateria',
+    fuel: 'Tanque',
+    motionLive: 'Na rotação do seu motor, 20× mais lento',
+    motionIllustrative: 'Movimento ilustrativo',
+    stageLabel: 'Carro em 3D. Arraste para girar e toque em uma peça.',
+    hint: 'Toque em uma peça para saber o que ela faz. O desenho é ilustrativo.',
+    noCheck: 'Conheça seu carro por dentro',
+    pickFault: 'As peças acesas são onde olhar',
+    noFaultPart: 'Nenhuma peça para destacar na última verificação',
+    unmapped: (codes: string) => `Sem peça no desenho para: ${codes}.`,
+    showCode: (code: string, part: string) => `${code}: ${part}`,
+    points: (code: string, title: string | null) => (title ? `${code}: ${title}` : code),
+    openFault: (code: string) => `Entender a ${code}`,
+    whereNote: 'O código indica onde olhar. Ele não diz qual peça trocar.',
+    unavailable: 'O desenho em 3D não abriu neste aparelho.',
+    parts: XRAY_PARTS,
   },
 
   connection: {
