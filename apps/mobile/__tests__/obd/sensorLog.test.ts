@@ -1,13 +1,17 @@
 import type { LiveSnapshot, Reading } from '@carcheck/obd-core';
+import { act, renderHook } from '@testing-library/react-native';
 
 import {
   chartPoints,
   chartSamples,
   EMPTY_SENSOR_LOG,
   observedInterval,
+  recordLiveSnapshot,
   recordSnapshot,
+  resetSensorLog,
   SENSOR_GAP_MS,
   sensorStats,
+  useSensorLog,
   windowSamples,
   type SensorSample,
 } from '@/obd/sensorLog';
@@ -149,4 +153,15 @@ describe('registro das leituras ao vivo da sessão', () => {
     );
     expect(chartSamples(spike, 4)).toContainEqual({ at: 500, value: 3000 });
   });
+});
+
+it('trocar de carro com o scanner ligado não leva as leituras do anterior', async () => {
+  resetSensorLog();
+  const { result } = await renderHook(() => useSensorLog());
+  await act(async () => recordLiveSnapshot(snap(1000, { ENGINE_RPM: ok(800, 1000) }), 'a'));
+  expect(result.current).toMatchObject({ carId: 'a', samples: { ENGINE_RPM: [{ value: 800 }] } });
+  await act(async () => recordLiveSnapshot(snap(2000, { COOLANT_TEMP: ok(90, 2000) }), 'b'));
+  expect(result.current.carId).toBe('b');
+  expect(result.current.samples.ENGINE_RPM).toBeUndefined();
+  await act(async () => resetSensorLog());
 });

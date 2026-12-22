@@ -1,3 +1,4 @@
+import { DEFAULT_SHAPE } from '@carcheck/car-xray';
 import {
   FREEZE_FRAME_PIDS,
   type DataOrigin,
@@ -6,6 +7,7 @@ import {
 } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
+import { faultsFrom, STATE_TONE, systemStates, type PartState } from '@/features/xray/model';
 import { SERIOUS_LIGHTS, type LightsAnswer } from '@/dashboard/dashboardLights';
 import { formatDateTime, formatReading, withUnit } from '@/design-system/format';
 import { LIVE_UNITS } from '@/obd/sensorLog';
@@ -75,6 +77,8 @@ export interface PurchaseReport {
   attention: number;
   codes: TroubleCode[];
   readiness: ReadinessView | null;
+  /** Mapa do Raio-X: o que foi consultado em cada sistema do carro. */
+  systems: SystemLine[];
   /** Leituras no momento da verificação, já formatadas (ausente nunca vira zero). */
   readings: {
     label: string;
@@ -85,6 +89,30 @@ export interface PurchaseReport {
     source: 'ECU' | 'SCANNER';
   }[];
   answers: Partial<Record<PurchaseCheckId, CheckAnswer>>;
+}
+
+export interface SystemLine {
+  name: string;
+  state: PartState;
+  label: string;
+  /** O que conferir pessoalmente, nos sistemas com falha ou que o scanner não lê. */
+  check: string | null;
+}
+
+function systemLines(result: DiagnosticResult): SystemLine[] {
+  const x = copy.xray;
+  return systemStates({
+    faults: faultsFrom(result.dtcs, DEFAULT_SHAPE),
+    serious: [],
+    result,
+    // O laudo fala do dia da verificação, que já vai impresso nele.
+    now: result.finishedAt,
+  }).map(({ id, state }) => ({
+    name: x.systems[id].name,
+    state,
+    label: x.states[state],
+    check: STATE_TONE[state] === 'attention' || state === 'otherModule' ? x.checks[id] : null,
+  }));
 }
 
 /** Tom de uma resposta "BAD" de cada conferência. */
@@ -166,6 +194,7 @@ export function buildPurchaseReport(
       codes: [],
       codeQueries: [],
       readiness: null,
+      systems: [],
       readings: [],
       answers,
       freezeFrame: null,
@@ -266,6 +295,7 @@ export function buildPurchaseReport(
       };
     }),
     readiness,
+    systems: systemLines(result),
     readings: reportReadings(result),
     answers,
     freezeFrame: freezeFrameSummary(result.purchaseFreezeFrame),

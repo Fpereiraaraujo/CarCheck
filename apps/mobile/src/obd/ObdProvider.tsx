@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { nowMs } from '@/design-system/format';
+import { getGarage } from '@/vehicle/vehicle';
 
 import {
   createObdService,
@@ -58,14 +59,14 @@ export function ObdProvider({
     resetSensorLog();
     let wasReady = service.getState().connection.step === 'READY';
     const record = () => {
-      const { live, connection } = service.getState();
+      const { live, connection, purchaseInspection } = service.getState();
       const ready = connection.step === 'READY';
       if (ready && !wasReady) resetSensorLog();
       // Gravação de sessão: a conexão caiu, guarda o que já foi gravado.
       if (!ready && wasReady) stopRecording('DISCONNECTED', nowMs());
       wasReady = ready;
       if ((live.status === 'RUNNING' || live.status === 'PAUSED_MOVING') && live.snapshot) {
-        recordLiveSnapshot(live.snapshot);
+        recordLiveSnapshot(live.snapshot, purchaseInspection ? null : getGarage().activeId);
         feedRecording(live.snapshot);
       }
     };

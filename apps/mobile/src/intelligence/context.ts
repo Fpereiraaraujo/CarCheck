@@ -1,4 +1,12 @@
-import type { DiagnosticResult, EcuRequestId, Reading } from '@carcheck/obd-core';
+import {
+  coverageOf,
+  isPartId,
+  partsForDtc,
+  readingsForPart,
+  systemOf,
+  type PartId,
+} from '@carcheck/car-xray';
+import type { DiagnosticResult, EcuRequestId, LiveRequest, Reading } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
 import { resolveSelection } from '@/catalog/catalog';
@@ -7,11 +15,20 @@ import type { HistoryEntry } from '@/history/HistoryStore';
 import type { Car } from '@/vehicle/vehicle';
 import type { Alert } from '@/alerts/types';
 import type { ItemStatus } from '@/maintenance/maintenance';
+import { LIVE_UNITS, type SensorLog } from '@/obd/sensorLog';
 import type { TripRecord } from '@/trip/tripRecorder';
 
 export const CONTEXT_VERSION = 1;
 export type Intent =
-  'analysis' | 'question' | 'dtc' | 'sensor' | 'report' | 'alert' | 'trip' | 'purchase';
+  | 'analysis'
+  | 'question'
+  | 'dtc'
+  | 'sensor'
+  | 'report'
+  | 'alert'
+  | 'trip'
+  | 'purchase'
+  | 'component';
 
 export interface Evidence {
   id: string;
@@ -78,6 +95,12 @@ function readingEvidence(
   };
 }
 
+/** Peça do Raio-X em foco (`part:o2Front`). */
+export function focusedPart(focus: string | undefined): PartId | null {
+  const id = focus?.startsWith('part:') ? focus.slice(5) : null;
+  return isPartId(id) ? id : null;
+}
+
 /** Contexto explícito e limitado. Não inclui endereço Bluetooth, raw, placa, VIN ou ids locais. */
 export function buildVehicleContext(
   car: Car,
@@ -93,6 +116,47 @@ export function buildVehicleContext(
       : null;
   const evidence: Evidence[] = [];
   const a = copy.ai.intelligence;
+  const part = focusedPart(focus);
+  if (part) {
+    const x = copy.xray;
+    evidence.push({
+      id: `part:${part}`,
+      label: x.parts[part].name,
+      status: 'REFERENCE',
+      at: null,
+      source: 'CATALOG',
+      value: [
+        x.parts[part].role,
+        `${x.systems[systemOf(part)].name}.`,
+        a.partCoverage[coverageOf(part)],
+      ].join(' '),
+      unit: null,
+      kind: null,
+    });
+    // O que o carro não respondeu ou ninguém pediu também vai: a IA precisa saber o que falta.
+    for (const request of readingsForPart(part)) {
+      const reading = valid?.readings[request];
+      evidence.push(
+        reading
+          ? readingEvidence(
+              `sensor:${request}`,
+              copy.result.readings[request] ?? request,
+              reading,
+              'ECU',
+            )
+          : {
+              id: `sensor:${request}`,
+              label: copy.result.readings[request] ?? copy.xray.readings[request],
+              status: 'NOT_REQUESTED',
+              at: null,
+              source: 'ECU',
+              value: null,
+              unit: null,
+              kind: null,
+            },
+      );
+    }
+  }
   if (
     car.catalog &&
     car.year !== null &&
@@ -143,6 +207,7 @@ export function buildVehicleContext(
     (!focus ||
       focus === 'analysis' ||
       focus === 'codes' ||
+      part !== null ||
       focus.startsWith('sensor:') ||
       focus.startsWith('dtc:'))
   ) {
@@ -153,6 +218,7 @@ export function buildVehicleContext(
       if (
         !reading ||
         focus === 'codes' ||
+        part !== null ||
         focus?.startsWith('dtc:') ||
         (focus?.startsWith('sensor:') && focus !== `sensor:${request}`)
       )
@@ -188,6 +254,7 @@ export function buildVehicleContext(
       });
       for (const dtc of valid.dtcs.slice(0, 24)) {
         if (focus?.startsWith('dtc:') && focus !== `dtc:${dtc.code}`) continue;
+        if (part && !partsForDtc(dtc.code).includes(part)) continue;
         evidence.push({
           id: `dtc:${dtc.code}:${dtc.ecu ?? 'unknown'}`,
           label: dtc.code,
@@ -373,5 +440,40 @@ export function analyzeLocally(context: VehicleContext): LocalAnalysis {
     findings,
     available,
     missing: context.evidence.filter((e) => e.status !== 'OK' && e.status !== 'REFERENCE'),
+  };
+}
+
+/** Leitura ao vivo mais velha que isto não é mais "agora" e fica fora do contexto. */
+export const LIVE_CONTEXT_MS = 10 * 60_000;
+
+/**
+ * Troca as leituras da peça em foco pelas do Ao vivo desta conexão, quando são mais novas.
+ * Só de um scanner real e do mesmo carro; a simulação do Raio-X nunca passa por aqui.
+ */
+export function withLiveReadings(
+  context: VehicleContext,
+  carId: string,
+  log: SensorLog,
+  origin: DiagnosticResult['origin'],
+  now: number,
+): VehicleContext {
+  if (origin !== 'REAL' || log.carId !== carId) return context;
+  return {
+    ...context,
+    evidence: context.evidence.map((e) => {
+      if (!e.id.startsWith('sensor:')) return e;
+      const request = e.id.slice(7) as LiveRequest;
+      const last = log.samples[request]?.findLast((s) => s.value !== null);
+      if (!last || last.value === null || now - last.at > LIVE_CONTEXT_MS) return e;
+      if (e.status === 'OK' && e.at !== null && e.at >= last.at) return e;
+      return {
+        ...e,
+        status: 'OK',
+        at: last.at,
+        value: last.value,
+        unit: LIVE_UNITS[request],
+        kind: 'MEASURED',
+      };
+    }),
   };
 }

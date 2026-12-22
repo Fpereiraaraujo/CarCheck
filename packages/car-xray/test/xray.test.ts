@@ -1,17 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
+import * as THREE from 'three';
+
 import {
+  BODY_TYPES,
+  coverageOf,
   CYCLE,
   cylinderAngle,
-  FIRING_ORDER,
+  FIRING_ORDERS,
+  hasPart,
   misfireCylinders,
+  parseShape,
   PART_IDS,
   partsForDtc,
   pistonHeight,
   shownTurnsPerSecond,
+  SIM_IDLE_RPM,
+  SIM_REV_RPM,
+  SIMULATIONS,
+  startSimulation,
+  stepSimulation,
   strokeOf,
+  SYSTEM_IDS,
+  SYSTEM_PARTS,
+  systemOf,
+  systemsForDtc,
   valveLift,
+  type VehicleShape,
 } from '../src';
+import { BODIES } from '../web/bodies';
+import { disposeTree } from '../web/kit';
+import { buildMachine } from '../web/machine';
 import { engineSamples } from '../web/sound';
 
 describe('código → peça', () => {
@@ -21,6 +40,12 @@ describe('código → peça', () => {
     ['P0135', 'o2Front'],
     ['P0141', 'o2Rear'],
     ['P0202', 'inj2'],
+    ['P0118', 'coolantSensor'],
+    ['P0101', 'mafSensor'],
+    ['P0106', 'mapSensor'],
+    ['P0480', 'fan'],
+    ['P0299', 'turbo'],
+    ['P0627', 'fuelPump'],
     ['P0562', 'battery'],
     ['P0217', 'radiator'],
     ['P0741', 'gearbox'],
@@ -58,7 +83,7 @@ describe('ciclo do motor', () => {
     const order = [0, 1, 2, 3].map((k) =>
       [1, 2, 3, 4].filter((n) => strokeOf(cylinderAngle(n, k * Math.PI + 0.1)) === 'POWER'),
     );
-    expect(order).toEqual(FIRING_ORDER.map((n) => [n]));
+    expect(order).toEqual(FIRING_ORDERS[4].map((n) => [n]));
   });
 
   it('o pistão sobe e desce o curso real do motor', () => {
@@ -93,9 +118,93 @@ describe('som', () => {
   it('o cilindro sem queima deixa um buraco no ritmo e nada estoura', () => {
     const ok = engineSamples(length, rate, []);
     const bad = engineSamples(length, rate, [3]);
-    const turn = FIRING_ORDER.indexOf(3);
+    const turn = FIRING_ORDERS[4].indexOf(3);
     expect(energy(bad, turn)).toBeLessThan(energy(ok, turn) * 0.35);
     expect(energy(bad, 0)).toBeCloseTo(energy(ok, 0), 0);
     expect(Math.max(...ok.map(Math.abs))).toBeLessThan(1.6);
+  });
+});
+
+describe('catálogo de sistemas', () => {
+  it('cada peça está em um sistema, e só em um', () => {
+    const all = SYSTEM_IDS.flatMap((s) => SYSTEM_PARTS[s]);
+    expect([...all].sort()).toEqual([...PART_IDS].sort());
+    for (const id of SYSTEM_IDS) for (const p of SYSTEM_PARTS[id]) expect(systemOf(p)).toBe(id);
+  });
+
+  it('um código pode tocar vários sistemas; um não mapeado, nenhum', () => {
+    expect(systemsForDtc('P0171').length).toBeGreaterThan(1);
+    expect(systemsForDtc('P1326')).toEqual([]);
+  });
+
+  it('freio, airbag e suspensão não são cobertos pela verificação do motor', () => {
+    for (const p of ['abs', 'airbag', 'brakes', 'suspension', 'wheels'] as const)
+      expect(coverageOf(p)).not.toBe('codes');
+  });
+});
+
+const SHAPES: VehicleShape[] = BODY_TYPES.flatMap((body) =>
+  ([3, 4] as const).flatMap((cylinders) =>
+    [false, true].map((turbo) => ({ body, cylinders, turbo })),
+  ),
+);
+
+describe('configurações do carro', () => {
+  it.each(SHAPES)('$body, $cylinders cilindros, turbo $turbo: desenha todas as peças', (shape) => {
+    const { parts } = buildMachine(shape, BODIES[shape.body]);
+    expect([...parts.keys()].sort()).toEqual(PART_IDS.filter((p) => hasPart(shape, p)).sort());
+    for (const { group } of parts.values()) {
+      const box = new THREE.Box3().setFromObject(group);
+      expect(Number.isFinite(box.min.length() + box.max.length())).toBe(true);
+    }
+  });
+
+  it('formato guardado inválido volta ao padrão', () => {
+    expect(parseShape({ body: 'tank', cylinders: 12, turbo: 'sim' })).toEqual({
+      body: 'sedan',
+      cylinders: 4,
+      turbo: false,
+    });
+    expect(parseShape(null).body).toBe('sedan');
+  });
+
+  it('trocar o carro libera a memória do desenho anterior', () => {
+    const { root } = buildMachine({ body: 'suv', cylinders: 4, turbo: true }, BODIES.suv);
+    const pending = new Set<THREE.EventDispatcher<{ dispose: object }>>();
+    root.traverse((o) => {
+      const { geometry, material } = o as THREE.Mesh;
+      for (const r of [geometry, ...[material].flat()]) if (r) pending.add(r);
+    });
+    expect(pending.size).toBeGreaterThan(50);
+    for (const r of pending) r.addEventListener('dispose', () => pending.delete(r));
+    disposeTree(root);
+    expect(pending.size).toBe(0);
+  });
+
+  it('com três cilindros a ordem é 1-2-3, igualmente espaçada', () => {
+    const order = [0, 1, 2].map((k) =>
+      [1, 2, 3].filter((n) => {
+        const a = cylinderAngle(n, (k * CYCLE) / 3 + 0.1, 3);
+        return strokeOf(a) === 'POWER';
+      }),
+    );
+    expect(order).toEqual(FIRING_ORDERS[3].map((n) => [n]));
+  });
+});
+
+describe('simulação', () => {
+  it.each(SIMULATIONS)('$id fica em valores plausíveis acelerando e soltando', (sim) => {
+    let now = startSimulation(sim);
+    let top = 0;
+    for (let i = 0; i < 400; i++) {
+      now = stepSimulation(sim, now, i >= 100 && i < 200);
+      top = Math.max(top, now.rpm);
+      for (const v of Object.values(now.values)) expect(Number.isFinite(v)).toBe(true);
+      expect(now.values.FUEL_LEVEL).toBeGreaterThan(0);
+    }
+    expect(top).toBeGreaterThan(SIM_REV_RPM * 0.9);
+    expect(top).toBeLessThan(SIM_REV_RPM * 1.1);
+    expect(Math.abs(now.rpm - SIM_IDLE_RPM)).toBeLessThan(80);
+    if (sim.code) expect(partsForDtc(sim.code).length).toBeGreaterThan(0);
   });
 });

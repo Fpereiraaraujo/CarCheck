@@ -5,7 +5,7 @@ Gateway HTTP isolado do Bluetooth e do núcleo OBD. Usa Node 24, SQLite e a API 
 ## Configuração de desenvolvimento
 
 - Node 24 e as dependências do monorepo instaladas por `npm ci`.
-- `CARCHECK_AI_ACCOUNTS` — JSON de contas, por exemplo `[{"id":"piloto","tokenHash":"HASH_SHA256_DO_CODIGO"}]`. Gere um código longo e aleatório por conta, e configure seu hash no servidor. O código de acesso é informado no app.
+- `CARCHECK_AI_ACCOUNTS` — JSON de contas, por exemplo `[{"id":"piloto","tokenHash":"HASH_SHA256_DO_CODIGO"}]`. Gere um código longo e aleatório por conta, e configure seu hash no servidor. O código de acesso é informado no app. Cada conta aceita `limits` opcional (`{"monthly":30,"microUsd":50000}`) para o limite de consultas e de custo do plano dela.
 - `OPENAI_API_KEY` — credencial exclusivamente do servidor, provisionada por variável de ambiente ou gestor de segredos. Não inclua em arquivos versionados nem no app.
 - `CARCHECK_AI_DB` — caminho para a base SQLite, em volume privado. Padrão `carcheck-ai.sqlite`.
 - `CARCHECK_AI_MODEL` — padrão `gpt-6-luna`.
@@ -29,6 +29,7 @@ Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC 
 
 - `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.
 - `POST /v1/analyze` valida conta, veículo, intenção, contexto, consentimento, tamanho e orçamento. Responde com achados, possíveis causas, verificações sugeridas, limitações, IDs de evidência e metadados da geração.
+- `POST /v1/usage` devolve o consumo do mês da própria conta: consultas, tokens, custo em milionésimos de dólar e os limites do plano.
 - `POST /v1/feedback` registra a avaliação da resposta da própria conta.
 - `POST /v1/vehicle-history/capabilities` informa se o histórico está ligado, o ambiente (`test` ou `live`) e as categorias. `POST /v1/vehicle-history/quotes` permanece indisponível.
 - `POST /v1/vehicle-history/lookup` recebe `{ plate, consent: true }` e devolve as categorias normalizadas (ADR 0022). A placa não é gravada.

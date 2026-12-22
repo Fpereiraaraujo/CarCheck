@@ -1,28 +1,44 @@
 import type { DiagnosticResult, LiveSnapshot, Reading } from '@carcheck/obd-core';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
 import { XrayScreen } from '@/features/xray/XrayScreen';
-import { parseXrayEvent } from '@/features/xray/XrayStage';
-import { buildXrayState, xrayFaults, xrayReadings } from '@/features/xray/xrayView';
 import type { LiveState } from '@/obd/ObdService';
+import { MemoryPreferences, preferences, setPreferencesForTests } from '@/preferences/preferences';
 
-let mockState: unknown;
+/** Tela do Raio-X sem o WebView nativo: é também o caminho do desenho simples em 2D. */
+
+let mockState: Record<string, unknown>;
 let mockParams: Record<string, string> = {};
 let mockEntries: unknown[] = [];
+let mockAlerts: unknown[] = [];
+let mockGarage: unknown;
 const mockPush = jest.fn();
+const mockNavigate = jest.fn();
 const mockLive = jest.fn();
+const mockExtras = jest.fn();
+/** Qualquer chamada direta ao serviço do scanner por esta tela é um erro. */
+const mockService = new Proxy({}, { get: (_, key) => mockTouch(String(key)) });
+const mockTouch = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, navigate: mockNavigate }),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (f: () => unknown) => jest.requireActual('react').useEffect(f, [f]),
 }));
-jest.mock('@/obd/ObdProvider', () => ({ useObd: () => ({ state: mockState, service: {} }) }));
+jest.mock('@/obd/ObdProvider', () => ({
+  useObd: () => ({ state: mockState, service: mockService }),
+}));
 jest.mock('@/obd/useLiveWhileFocused', () => ({
   useLiveWhileFocused: (_: unknown, on: boolean) => mockLive(on),
+  useLiveExtrasWhileFocused: (_: unknown, list: unknown) => mockExtras(list),
 }));
 jest.mock('@/history/HistoryProvider', () => ({ useHistory: () => ({ entries: mockEntries }) }));
+jest.mock('@/alerts/store', () => ({ useAlertsState: () => ({ alerts: mockAlerts }) }));
+jest.mock('@/vehicle/vehicle', () => ({
+  ...jest.requireActual('@/vehicle/vehicle'),
+  useGarage: () => mockGarage,
+}));
 jest.mock('@/features/shared/navigation', () => ({ useGoBack: () => jest.fn() }));
 
 const ok = (value: number, unit: 'rpm' | 'celsius' = 'rpm'): Reading<number> => ({
@@ -31,7 +47,7 @@ const ok = (value: number, unit: 'rpm' | 'celsius' = 'rpm'): Reading<number> => 
   unit,
   kind: 'MEASURED',
   at: 1,
-  origin: 'SIMULATED',
+  origin: 'REAL',
   ecu: '7E8',
   raw: '',
 });
@@ -39,17 +55,23 @@ const snapshot: LiveSnapshot = {
   at: 1,
   readings: { ENGINE_RPM: ok(812), COOLANT_TEMP: ok(91, 'celsius') },
 };
-const result = (...codes: string[]) =>
+const result = (codes: string[], over: object = {}) =>
   ({
     id: 'r1',
-    origin: 'SIMULATED',
+    origin: 'REAL',
+    finishedAt: Date.now(),
+    readings: {},
+    assessment: { completeness: 'COMPLETE', milOnWithoutCodes: false },
+    context: { vehicleId: 'car' },
     dtcs: codes.map((code) => ({ code, system: 'P', states: ['STORED'], ecu: null })),
+    ...over,
   }) as unknown as DiagnosticResult;
-const state = (live: LiveState, lastResult: DiagnosticResult | null = null) => ({
-  connection: { step: 'READY' },
-  origin: 'SIMULATED',
+const state = (live: LiveState, lastResult: DiagnosticResult | null = null, step = 'READY') => ({
+  connection: { step, capabilities: { supportedRequests: ['MAF_FLOW', 'INTAKE_AIR_TEMP'] } },
+  origin: 'REAL',
   live,
   lastResult,
+  purchaseInspection: null,
 });
 const show = () =>
   render(
@@ -57,104 +79,232 @@ const show = () =>
       <XrayScreen />
     </ThemeProvider>,
   );
-const ui = { focus: null, view: 'car', exploded: false, sound: false, paused: false } as const;
+const tap = (id: string) => fireEvent.press(screen.getByTestId(id));
+const x = copy.xray;
 
 beforeEach(() => {
+  setPreferencesForTests(new MemoryPreferences());
   mockParams = {};
   mockEntries = [];
+  mockAlerts = [];
+  mockGarage = {
+    activeId: 'car',
+    cars: [{ id: 'car', make: 'Kia', model: 'Cerato', year: 2011, nickname: '' }],
+  };
   jest.clearAllMocks();
 });
-
-describe('Raio-X: estado da cena', () => {
-  it('leitura ausente ou antiga chega como null, nunca zero', () => {
-    const stale = { status: 'STALE', lastValue: 90, unit: 'celsius' } as Reading<number>;
-    const s = buildXrayState(xrayFaults(null), { COOLANT_TEMP: stale }, ui);
-    expect([s.rpm, s.coolantC, s.volts, s.fuelPct]).toEqual([null, null, null, null]);
-  });
-
-  it('com o carro andando não usa leitura nenhuma', () => {
-    expect(xrayReadings({ status: 'PAUSED_MOVING', snapshot, resuming: true })).toEqual({});
-    expect(xrayReadings({ status: 'RUNNING', snapshot })).toBe(snapshot.readings);
-  });
-
-  it('junta as peças dos códigos e separa os que não têm peça', () => {
-    const f = xrayFaults(result('P0303', 'P0420', 'P1326'));
-    expect(f.parts).toEqual(['cyl3', 'catalyst', 'o2Rear']);
-    expect(f.unmapped).toEqual(['P1326']);
-    expect(buildXrayState(f, {}, ui).misfire).toEqual([3]);
-  });
-
-  it('só aceita mensagens conhecidas do desenho', () => {
-    expect(parseXrayEvent('{"type":"part","part":"cyl3"}')).toEqual({ type: 'part', part: 'cyl3' });
-    expect(parseXrayEvent('{"type":"part","part":"xyz"}')).toBeNull();
-    expect(parseXrayEvent('{"type":"outra"}')).toBeNull();
-    expect(parseXrayEvent('não é json')).toBeNull();
-  });
+afterEach(() => {
+  // Nenhum modo fala com o scanner fora da leitura compartilhada do Ao vivo.
+  expect(mockTouch).not.toHaveBeenCalled();
 });
 
-describe('Raio-X: tela', () => {
-  it('lê ao vivo, mostra os números e diz que o movimento segue o motor', async () => {
-    mockState = state({ status: 'RUNNING', snapshot });
+describe('Diagnóstico', () => {
+  it('lista falhas, estados e o que não está no desenho, sem ler o carro', async () => {
+    mockState = state({ status: 'IDLE' }, result(['P0303', 'P1326']));
     await show();
-    expect(mockLive).toHaveBeenCalledWith(true);
-    expect(screen.getByTestId('xray-rpm')).toHaveTextContent(/812/);
-    expect(screen.getByTestId('xray-volts')).toHaveTextContent(/—/);
-    expect(screen.getByTestId('xray-motion')).toHaveTextContent(copy.xray.motionLive);
-    expect(screen.getByTestId('simulated-banner')).toBeTruthy();
-  });
-
-  it('andando: pausa, sem números', async () => {
-    mockState = state({ status: 'PAUSED_MOVING', snapshot, resuming: true });
-    await show();
-    expect(screen.getByText(copy.live.pausedTitle)).toBeTruthy();
-    expect(screen.getByTestId('xray-rpm')).toHaveTextContent(/—/);
-    expect(screen.getByTestId('xray-motion')).toHaveTextContent(copy.xray.motionIllustrative);
-  });
-
-  it('aberta por um código, já mostra a peça e leva à explicação', async () => {
-    mockParams = { codigo: 'P0303' };
-    mockState = state({ status: 'IDLE' }, result('P0303'));
-    await show();
-    expect(screen.getByTestId('xray-part')).toHaveTextContent('Cilindro 3');
-    expect(screen.getByText(copy.xray.whereNote)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('xray-open-P0303'));
+    expect(mockLive).toHaveBeenLastCalledWith(false);
+    expect(screen.getByTestId('xray-car')).toHaveTextContent(/Cerato/);
+    expect(screen.getByTestId('xray-unmapped')).toHaveTextContent(/P1326/);
+    expect(screen.getByTestId('xray-state-engine')).toHaveTextContent(new RegExp(x.states.attention)); // prettier-ignore
+    expect(screen.getByTestId('xray-state-chassis')).toHaveTextContent(new RegExp(x.states.otherModule)); // prettier-ignore
+    await tap('xray-code-P0303');
+    expect(screen.getByTestId('xray-part')).toHaveTextContent(x.parts.cyl3.name);
+    await tap('xray-open-P0303');
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/falha/[codigo]',
       params: { codigo: 'P0303' },
     });
   });
 
-  it('verificação do histórico não liga a leitura nem mistura números de agora', async () => {
-    mockParams = { verificacao: 'v1' };
-    mockEntries = [{ id: 'v1', result: result('P0420') }];
-    mockState = state({ status: 'RUNNING', snapshot }, result('P0303'));
+  it('pergunta rápida responde no celular; a IA só abre no toque', async () => {
+    mockParams = { codigo: 'P0303' };
+    mockState = state({ status: 'IDLE' }, result(['P0303']));
     await show();
-    expect(mockLive).toHaveBeenCalledWith(false);
-    expect(screen.queryByTestId('xray-rpm')).toBeNull();
+    await tap('xray-ask-cost');
+    expect(screen.getByTestId('xray-answer')).toHaveTextContent(x.ask.cost);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    await tap('xray-ask-ai');
+    expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/ia', params: { foco: 'part:cyl3' } });
+  });
+
+  it('verificação do histórico não liga a leitura nem mistura a de agora', async () => {
+    mockParams = { verificacao: 'v1' };
+    mockEntries = [{ id: 'v1', result: result(['P0420'], { id: 'v1' }) }];
+    mockState = state({ status: 'RUNNING', snapshot }, result(['P0303']));
+    await show();
+    expect(mockLive).toHaveBeenLastCalledWith(false);
     expect(screen.getByTestId('xray-code-P0420')).toBeTruthy();
     expect(screen.queryByTestId('xray-code-P0303')).toBeNull();
   });
 
-  it('exemplos: faixa própria, não lê o carro e não abre falha de verdade', async () => {
-    mockState = state({ status: 'RUNNING', snapshot }, result('P0420'));
+  it('carro em avaliação: outro nome, sem IA e sem os avisos do carro da pessoa', async () => {
+    mockParams = { verificacao: 'v1', peca: 'radiator' };
+    mockEntries = [
+      { id: 'v1', result: result([], { id: 'v1', context: { purchaseRequestAt: 9 } }) },
+    ];
+    mockAlerts = [
+      { carId: 'car', status: 'active', severity: 'critical', ruleId: 'temperature.high' },
+    ];
+    mockState = state({ status: 'IDLE' });
     await show();
-    await fireEvent.press(screen.getByTestId('xray-examples'));
-    expect(screen.getByTestId('xray-example-banner')).toHaveTextContent(copy.xray.exampleBanner);
-    expect(mockLive).toHaveBeenLastCalledWith(false);
-    expect(screen.getByTestId('xray-part')).toHaveTextContent('Cilindro 3');
-    expect(screen.queryByTestId('xray-open-P0303')).toBeNull();
-    expect(screen.getByTestId('xray-motion')).toHaveTextContent(copy.xray.motionIllustrative);
-    await fireEvent.press(screen.getByTestId('xray-example-leave'));
-    expect(screen.queryByTestId('xray-example-banner')).toBeNull();
-    expect(screen.getByTestId('xray-code-P0420')).toBeTruthy();
-    expect(mockLive).toHaveBeenLastCalledWith(true);
+    expect(screen.getByTestId('xray-car')).toHaveTextContent(new RegExp(x.purchaseCar));
+    expect(screen.getByTestId('xray-part-state')).toHaveTextContent(x.states.clear);
+    expect(screen.queryByTestId('xray-ask-ai')).toBeNull();
   });
 
-  it('build sem o WebView continua útil: aviso no lugar do desenho e lista de peças', async () => {
-    mockState = state({ status: 'IDLE' }, result('P0303', 'P1326'));
+  it('aviso crítico do carro em uso deixa a região vermelha, com texto', async () => {
+    mockParams = { peca: 'radiator' };
+    mockAlerts = [
+      { carId: 'car', status: 'active', severity: 'critical', ruleId: 'temperature.high' },
+    ];
+    mockState = state({ status: 'IDLE' }, result([]));
     await show();
-    expect(screen.getByTestId('xray-unavailable')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('xray-code-P0303'));
-    expect(screen.getByTestId('xray-part')).toHaveTextContent('Cilindro 3');
+    expect(screen.getByTestId('xray-part-state')).toHaveTextContent(x.states.serious);
+  });
+
+  it('sem verificação leva a verificar, sem afirmar nada', async () => {
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    mockParams = { modo: 'diagnostic' };
+    await show();
+    expect(screen.queryByTestId('xray-state-engine')).toBeNull();
+    await tap('xray-check');
+    expect(mockPush).toHaveBeenCalledWith('/conexao');
+  });
+});
+
+describe('Ao vivo', () => {
+  beforeEach(() => {
+    mockParams = { modo: 'live' };
+  });
+
+  it('lê pela sessão do app e só pede os extras da peça aberta', async () => {
+    mockState = state({ status: 'RUNNING', snapshot });
+    await show();
+    expect(mockLive).toHaveBeenLastCalledWith(true);
+    expect(mockExtras).toHaveBeenLastCalledWith([]);
+    expect(screen.getByTestId('xray-reading-ENGINE_RPM')).toHaveTextContent(/812/);
+    expect(screen.getByTestId('xray-reading-CONTROL_MODULE_VOLTAGE')).not.toHaveTextContent(/\d/);
+    await tap('xray-list-toggle');
+    await tap('xray-item-mafSensor');
+    expect(mockExtras).toHaveBeenLastCalledWith(['MAF_FLOW', 'INTAKE_AIR_TEMP']);
+  });
+
+  it('andando: sem números, sem trocar de modo e sem abrir peças', async () => {
+    mockState = state({ status: 'PAUSED_MOVING', snapshot, resuming: true });
+    await show();
+    expect(screen.getByText(copy.live.pausedTitle)).toBeTruthy();
+    expect(screen.queryByText(/812/)).toBeNull();
+    expect(screen.queryByTestId('xray-list-toggle')).toBeNull();
+    await tap('xray-mode-simulate');
+    expect(screen.queryByTestId('xray-simulation-banner')).toBeNull();
+  });
+
+  it('sem scanner não lê nem repete valor antigo; reconectando, volta a ler', async () => {
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    const { rerender } = await show();
+    expect(mockLive).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByTestId('xray-reading-ENGINE_RPM')).toBeNull();
+    expect(screen.getByTestId('xray-connect')).toBeTruthy();
+    mockState = state({ status: 'RUNNING', snapshot });
+    await rerender(
+      <ThemeProvider>
+        <XrayScreen />
+      </ThemeProvider>,
+    );
+    expect(mockLive).toHaveBeenLastCalledWith(true);
+    expect(screen.getByTestId('xray-reading-ENGINE_RPM')).toHaveTextContent(/812/);
+  });
+
+  it('scanner em carro avaliado não usa as falhas do carro da pessoa', async () => {
+    mockState = {
+      ...state({ status: 'RUNNING', snapshot }, result(['P0420'])),
+      purchaseInspection: { requestAt: 1 },
+    };
+    await show();
+    await tap('xray-list-toggle');
+    await tap('xray-item-catalyst');
+    expect(screen.getByTestId('xray-part-state')).toHaveTextContent(x.states.notChecked);
+    expect(screen.queryByTestId('xray-ask-ai')).toBeNull();
+  });
+});
+
+describe('Explorar e Simulação', () => {
+  it('sem scanner nem verificação abre no Explorar, sem estado nem leitura', async () => {
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    expect(screen.getByText(x.exploreTitle)).toBeTruthy();
+    await tap('xray-list-toggle');
+    await tap('xray-item-catalyst');
+    expect(screen.getByTestId('xray-part')).toHaveTextContent(x.parts.catalyst.name);
+    expect(screen.queryByTestId('xray-part-state')).toBeNull();
+    expect(screen.queryByTestId('xray-ask-ai')).toBeNull();
+    expect(mockLive).toHaveBeenLastCalledWith(false);
+  });
+
+  it('simulação: faixa fixa, não lê o carro, não abre falha, IA nem alerta', async () => {
+    jest.useFakeTimers();
+    try {
+      mockState = state({ status: 'RUNNING', snapshot }, result(['P0420']));
+      mockAlerts = [
+        { carId: 'car', status: 'active', severity: 'critical', ruleId: 'temperature.high' },
+      ];
+      await show();
+      await tap('xray-mode-simulate');
+      expect(screen.getByTestId('xray-simulation-banner')).toHaveTextContent(
+        'SIMULAÇÃO — DADOS FICTÍCIOS',
+      );
+      expect(mockLive).toHaveBeenLastCalledWith(false);
+      expect(mockExtras).toHaveBeenLastCalledWith([]);
+      expect(screen.queryByText(/812/)).toBeNull();
+      await tap('xray-sim-misfire');
+      expect(screen.getByTestId('xray-part')).toHaveTextContent(x.parts.cyl3.name);
+      expect(screen.queryByTestId('xray-open-P0303')).toBeNull();
+      expect(screen.queryByTestId('xray-ask-ai')).toBeNull();
+      await fireEvent(screen.getByTestId('xray-rev'), 'pressIn');
+      await act(async () => jest.advanceTimersByTime(3000));
+      expect(screen.getAllByTestId('xray-reading-ENGINE_RPM')[0]).toHaveTextContent(/4[.,]?[0-9]{3}/); // prettier-ignore
+      expect(screen.getByTestId('xray-simulation-banner')).toBeTruthy();
+      await tap('xray-mode-diagnostic');
+      expect(screen.queryByTestId('xray-simulation-banner')).toBeNull();
+      expect(screen.getByTestId('xray-code-P0420')).toBeTruthy();
+      expect(screen.queryByTestId('xray-code-P0303')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('não guarda nada da simulação no celular', async () => {
+    const saved = new MemoryPreferences();
+    const set = jest.spyOn(saved, 'set');
+    setPreferencesForTests(saved);
+    mockParams = { modo: 'simulate' };
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    await tap('xray-sim-overheat');
+    expect(set).not.toHaveBeenCalled();
+  });
+});
+
+describe('ajustes e desenho simples', () => {
+  it('sem o 3D continua útil: sistemas em 2D com estado em texto', async () => {
+    mockState = state({ status: 'IDLE' }, result(['P0303']));
+    await show();
+    expect(screen.queryByTestId('xray-stage')).toBeNull();
+    await tap('xray-flat-engine');
+    await tap('xray-item-cyl3');
+    expect(screen.getByTestId('xray-part-state')).toHaveTextContent(x.states.attention);
+  });
+
+  it('guarda o formato por carro', async () => {
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    await tap('xray-settings');
+    await fireEvent.press(screen.getByText(x.settings.cylinderOptions.three));
+    expect(JSON.parse(preferences().get('xray.settings') ?? '{}').shapes).toEqual({
+      car: { body: 'sedan', cylinders: 3, turbo: false },
+    });
+    await tap('xray-settings-done');
+    await tap('xray-list-toggle');
+    expect(screen.queryByTestId('xray-item-cyl4')).toBeNull();
   });
 });

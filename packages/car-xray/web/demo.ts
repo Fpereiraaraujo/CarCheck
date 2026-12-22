@@ -1,12 +1,13 @@
 import { explainDtc } from '../../../apps/mobile/src/copy/dtcCatalog';
-import { XRAY_EXAMPLE_LABELS, XRAY_PARTS } from '../../../apps/mobile/src/copy/xrayParts';
-import { nextExampleRpm, XRAY_EXAMPLES, type XrayExample } from '../src/examples';
-import { misfireCylinders, PART_IDS, partsForDtc, type PartId } from '../src/parts';
+import { XRAY_PARTS, XRAY_SIMULATIONS } from '../../../apps/mobile/src/copy/xrayParts';
+import { misfireCylinders, partsForDtc } from '../src/dtcMap';
+import { PART_IDS, type PartId } from '../src/parts';
+import { SIMULATIONS, startSimulation, stepSimulation, type Simulation } from '../src/simulation';
 import { createXray, type Xray } from './scene';
 
 /** Demonstração no navegador: mesma cena do app, com leituras inventadas e identificadas. */
-type Scenario = XrayExample;
-const SCENARIOS = XRAY_EXAMPLES;
+type Scenario = Simulation;
+const SCENARIOS = SIMULATIONS;
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 const el = (tag: string, text: string) => {
@@ -22,9 +23,7 @@ function start(xray: Xray): void {
   let exploded = false;
   let sound = false;
   let pressing = false;
-  let rpm = 0;
-  let coolant = scenario.coolantC;
-  let volts = scenario.volts;
+  let now = startSimulation(scenario);
 
   xray.labels(Object.fromEntries(PART_IDS.map((id) => [id, XRAY_PARTS[id].name])));
 
@@ -40,8 +39,11 @@ function start(xray: Xray): void {
     const info = scenario.code ? explainDtc(scenario.code) : null;
     if (!scenario.code || !info) {
       box.append(
-        el('h2', 'Nenhuma falha neste exemplo'),
-        el('p', 'Arraste para girar e toque em uma peça para saber o que ela faz.'),
+        el('h2', XRAY_SIMULATIONS[scenario.id].name),
+        el(
+          'p',
+          `${XRAY_SIMULATIONS[scenario.id].what} Toque em uma peça para saber o que ela faz.`,
+        ),
       );
       return;
     }
@@ -66,7 +68,6 @@ function start(xray: Xray): void {
     xray.set({
       faults: codes.flatMap((c) => partsForDtc(c)),
       misfire: misfireCylinders(codes),
-      fuelPct: scenario.fuelPct,
       focus: part,
       view,
       exploded,
@@ -83,7 +84,7 @@ function start(xray: Xray): void {
   };
 
   SCENARIOS.forEach((s) => {
-    const b = el('button', XRAY_EXAMPLE_LABELS[s.id]);
+    const b = el('button', XRAY_SIMULATIONS[s.id].name);
     b.addEventListener('click', () => {
       scenario = s;
       part = s.code ? (partsForDtc(s.code)[0] ?? null) : null;
@@ -140,23 +141,27 @@ function start(xray: Xray): void {
   });
   const fmt = (n: number, digits = 0) =>
     n.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  let tick = 0;
   setInterval(() => {
-    tick += 1;
-    rpm = nextExampleRpm(rpm, pressing, scenario.id === 'misfire', tick);
-    coolant += (scenario.coolantC - coolant) * 0.06;
-    volts += (scenario.volts - volts) * 0.1;
-    xray.set({ rpm, coolantC: coolant, volts });
-    if (tick % 2) return;
+    now = stepSimulation(scenario, now, pressing);
+    const { COOLANT_TEMP: coolant, CONTROL_MODULE_VOLTAGE: volts, FUEL_LEVEL: fuel } = now.values;
+    const lost = scenario.invalid === 'COOLANT_TEMP';
+    xray.set({
+      rpm: now.rpm,
+      coolantC: lost ? null : coolant,
+      volts,
+      fuelPct: fuel,
+      throttlePct: now.values.THROTTLE_POS,
+    });
+    if (now.tick % 2) return;
     const show = (i: number, value: string, unit: string, bad: boolean) => {
       const c = cells[i] as HTMLElement;
       c.replaceChildren(value, el('small', unit));
       c.className = bad ? 'bad' : '';
     };
-    show(0, fmt(Math.round(rpm / 10) * 10), ' rpm', false);
-    show(1, fmt(coolant), ' °C', coolant > 112);
+    show(0, fmt(Math.round(now.rpm / 10) * 10), ' rpm', false);
+    show(1, lost ? '—' : fmt(coolant), lost ? '' : ' °C', !lost && coolant > 112);
     show(2, fmt(volts, 1), ' V', volts < 12.4);
-    show(3, fmt(scenario.fuelPct), '%', false);
+    show(3, fmt(fuel), '%', fuel < 10);
   }, 100);
   sync();
 }

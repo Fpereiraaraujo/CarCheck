@@ -21,6 +21,10 @@
   transition: opacity 0.2s;
 }
 .xray-labels .fault {
+  border-color: #ffb52e;
+  background: #4a3a2ee6;
+}
+.xray-labels .serious {
   border-color: #ff4e63;
   background: #5a1d48e6;
 }

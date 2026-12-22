@@ -1,9 +1,16 @@
+import type { CylinderCount } from './vehicle';
+
 /**
- * Matemática de um motor 4 tempos com 4 cilindros em linha (a configuração do Cerato 1.6).
+ * Matemática de um motor 4 tempos com 3 ou 4 cilindros em linha.
  * Um ciclo são duas voltas do virabrequim (720°); cada cilindro queima uma vez por ciclo.
  */
 export const CYCLE = 4 * Math.PI;
-export const FIRING_ORDER = [1, 3, 4, 2] as const;
+
+/** Ordens de queima mais comuns: 1-3-4-2 em quatro cilindros, 1-2-3 em três. */
+export const FIRING_ORDERS: Record<CylinderCount, readonly number[]> = {
+  3: [1, 2, 3],
+  4: [1, 3, 4, 2],
+};
 
 /** Medidas reais de um 1.6 desta família, em metros: curso de 85,4 mm. */
 export const CRANK_RADIUS = 0.0427;
@@ -19,9 +26,13 @@ export type Stroke = 'POWER' | 'EXHAUST' | 'INTAKE' | 'COMPRESSION';
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /** Ângulo dentro do ciclo do cilindro: 0 = ponto morto superior no início da queima. */
-export function cylinderAngle(cylinder: number, crank: number): number {
-  const turn = FIRING_ORDER.indexOf(cylinder as 1 | 2 | 3 | 4);
-  return mod(crank - turn * Math.PI, CYCLE);
+export function cylinderAngle(cylinder: number, crank: number, count: CylinderCount = 4): number {
+  return mod(crank - firingAngle(cylinder, count), CYCLE);
+}
+
+/** Quanto o virabrequim gira, desde a queima do cilindro 1, até a deste. */
+export function firingAngle(cylinder: number, count: CylinderCount): number {
+  return (FIRING_ORDERS[count].indexOf(cylinder) * CYCLE) / count;
 }
 
 export function strokeOf(angle: number): Stroke {

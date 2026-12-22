@@ -14,7 +14,12 @@ export const C = {
   ember: 0xff9a6b,
   fuel: 0xffc266,
   ok: 0x3ee0a8,
+  /** Região a investigar (código registrado). */
+  attention: 0xffb52e,
+  /** Aviso crítico confirmado. */
   fault: 0xff4e63,
+  /** Peça escolhida. */
+  select: 0x62d6ff,
 } as const;
 
 const VERT = /* glsl */ `
@@ -30,7 +35,12 @@ const VERT = /* glsl */ `
   }`;
 
 /** Lataria de raio-X: some de frente e brilha na borda. Abre as caixas de roda no shader. */
-export function shellMaterial(color: number, strength: number, wheels: THREE.Vector2[] = []) {
+export function shellMaterial(
+  color: number,
+  strength: number,
+  wheels: THREE.Vector2[] = [],
+  arch = 0.365,
+) {
   return new THREE.ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: /* glsl */ `
@@ -50,7 +60,7 @@ export function shellMaterial(color: number, strength: number, wheels: THREE.Vec
       uColor: { value: new THREE.Color(color) },
       uAlpha: { value: strength },
       uScan: { value: 99 },
-      uArch: { value: wheels.length ? 0.365 : 0 },
+      uArch: { value: wheels.length ? arch : 0 },
       uWheels: { value: wheels.length ? wheels : [new THREE.Vector2(), new THREE.Vector2()] },
     },
     transparent: true,

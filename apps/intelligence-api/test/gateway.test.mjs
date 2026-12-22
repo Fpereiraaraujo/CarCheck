@@ -133,3 +133,48 @@ test('falhas do provedor e respostas inválidas degradam para indisponível e ab
   }
   assert.equal(calls, 3);
 });
+
+test('limite do plano da conta, consumo por conta e pergunta sobre uma peça', async (t) => {
+  const seen = [];
+  const server = createGateway({
+    accounts: [
+      { id: 'a', tokenHash: tokenHash('alpha'), limits: { monthly: 1 } },
+      { id: 'b', tokenHash: tokenHash('beta') },
+    ],
+    provider: {
+      async analyze(request) {
+        seen.push(request.intent);
+        return { answer, usage: { input: 100, output: 50 } };
+      },
+    },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const post = (path, body, token = 'alpha') =>
+    fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const { id } = await (await post('/v1/vehicles', { localId: 'car-1' })).json();
+  const input = {
+    vehicleId: id,
+    intent: 'component',
+    question: 'O que os dados dizem desta peça?',
+    context: fixture,
+    consent: true,
+  };
+  assert.equal((await post('/v1/analyze', input)).status, 200);
+  // Repetir a mesma pergunta usa o cache e não gasta a cota.
+  assert.equal((await post('/v1/analyze', input)).status, 200);
+  assert.deepEqual(seen, ['component']);
+  assert.equal((await post('/v1/analyze', { ...input, question: 'Outra' })).status, 429);
+  const mine = await (await post('/v1/usage', {})).json();
+  assert.equal(mine.count, 1);
+  assert.equal(mine.input, 100);
+  assert.ok(mine.cost > 0);
+  assert.equal(mine.limits.monthly, 1);
+  const other = await (await post('/v1/usage', {}, 'beta')).json();
+  assert.equal(other.count, 0);
+  assert.equal(other.limits.monthly, 100);
+});

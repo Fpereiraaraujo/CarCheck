@@ -48,6 +48,8 @@ export const SENSOR_LOG_CAP = 4000;
 export const SENSOR_GAP_MS = 10_000;
 
 export interface SensorLog {
+  /** Carro em uso durante a leitura; null quando é um carro em avaliação ou sem cadastro. */
+  carId?: string | null;
   samples: Partial<Record<LiveRequest, SensorSample[]>>;
 }
 
@@ -85,7 +87,7 @@ export function recordSnapshot(
     samples[request] = [...list, sample].slice(-cap);
     changed = true;
   }
-  return changed ? { samples } : log;
+  return changed ? { ...log, samples } : log;
 }
 
 /** Leituras do período, contado a partir da leitura mais recente (não do relógio). */
@@ -185,10 +187,12 @@ let current: SensorLog = EMPTY_SENSOR_LOG;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function recordLiveSnapshot(snapshot: LiveSnapshot): void {
-  const next = recordSnapshot(current, snapshot);
+export function recordLiveSnapshot(snapshot: LiveSnapshot, carId: string | null = null): void {
+  // Trocou de carro com o scanner ligado: as leituras do anterior não valem para o novo.
+  const log = (current.carId ?? null) === carId ? current : EMPTY_SENSOR_LOG;
+  const next = recordSnapshot(log, snapshot);
   if (next === current) return;
-  current = next;
+  current = { ...next, carId };
   emit();
 }
 

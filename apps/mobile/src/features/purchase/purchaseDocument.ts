@@ -133,6 +133,12 @@ export function buildPurchaseText(report: PurchaseReport, generatedAt: number): 
   }
   if (report.freezeFrame) lines.push(report.freezeFrame);
 
+  if (report.systems.length) {
+    lines.push('', `${p.systemsTitle}:`);
+    for (const s of report.systems)
+      lines.push(`- ${s.name}: ${s.label}${s.check ? `. ${s.check}` : ''}`);
+  }
+
   lines.push('', `${p.readingsTitle}:`);
   for (const r of report.readings)
     lines.push(`- ${r.label}: ${r.text} · ${purchaseReadingDetails(r)}`);
@@ -192,6 +198,14 @@ export function buildPurchaseHtml(report: PurchaseReport, generatedAt: number): 
             return `<tr><td class="code">${e(d.code)}${d.ecu ? `<p class="hint">${e(copy.fault.technicalEcu)} ${e(d.ecu)}</p>` : ''}</td><td>${e(title ?? '')}</td><td>${e(dtcStates(d.states))}</td></tr>`;
           })
           .join('')}</tbody></table>`;
+  const systems = report.systems.length
+    ? `<h2>${e(p.systemsTitle)}</h2><p class="hint">${e(p.systemsHint)}</p><table><tbody>${report.systems
+        .map(
+          (s) =>
+            `<tr><td>${e(s.name)}</td><td>${e(s.label)}${s.check ? `<p class="hint">${e(s.check)}</p>` : ''}</td></tr>`,
+        )
+        .join('')}</tbody></table>`
+    : '';
   const readiness =
     report.readiness && report.readiness.total > 0
       ? `<h2>${e(p.readinessTitle)}</h2><p>${e(copy.readiness.summary(report.readiness.done, report.readiness.total))}</p><table><tbody>${report.readiness.monitors
@@ -252,6 +266,7 @@ ${queryRows}
 ${codes}
 ${readiness}
 ${report.freezeFrame ? `<p>${e(report.freezeFrame)}</p>` : ''}
+${systems}
 <h2>${e(p.readingsTitle)}</h2>
 ${readings ? `<table><tbody>${readings}</tbody></table>` : `<p>${e(p.electronicNotDone)}</p>`}
 <h2>${e(p.checksReportTitle)}</h2>

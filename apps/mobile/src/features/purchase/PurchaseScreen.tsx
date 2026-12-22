@@ -13,6 +13,7 @@ import {
   MoreInfo,
   Screen,
   StatusBadge,
+  StatusPill,
   TextField,
 } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
@@ -24,6 +25,7 @@ import { claimScanner, releaseScanner } from '@/obd/scannerLoops';
 import { useTripState } from '@/trip/tripRecorder';
 import { MIN_YEAR, validYear } from '@/vehicle/vehicle';
 
+import { STATE_TONE } from '@/features/xray/model';
 import { useGoBack } from '../shared/navigation';
 import {
   attachResult,
@@ -539,6 +541,36 @@ export function PurchaseScreen() {
               {copy.readiness.summary(report.readiness.done, report.readiness.total)}
             </AppText>
           ) : null}
+          {report.systems.length ? (
+            <View style={styles.finding} testID="purchase-systems">
+              <AppText variant="bodyStrong" accessibilityRole="header">
+                {p.systemsTitle}
+              </AppText>
+              {report.systems.map((s) => (
+                <View key={s.name} style={styles.system}>
+                  <AppText style={styles.systemName}>{s.name}</AppText>
+                  <StatusPill tone={STATE_TONE[s.state]} label={s.label} />
+                </View>
+              ))}
+              <AppText variant="caption" color={colors.textSecondary}>
+                {p.systemsHint}
+              </AppText>
+              {report.resultId ? (
+                <Button
+                  label={p.openXray}
+                  icon="cube-outline"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/raio-x',
+                      params: { verificacao: report.resultId ?? '' },
+                    })
+                  }
+                  testID="purchase-xray"
+                />
+              ) : null}
+            </View>
+          ) : null}
           {report.freezeFrame ? <AppText>{report.freezeFrame}</AppText> : null}
           {report.readings.map((item) => (
             <View key={item.label}>
@@ -617,4 +649,6 @@ export function PurchaseScreen() {
 const useStyles = makeStyles(() => ({
   footer: { gap: spacing.sm },
   finding: { gap: spacing.xs, paddingVertical: spacing.xs },
+  system: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },
+  systemName: { flex: 1 },
 }));

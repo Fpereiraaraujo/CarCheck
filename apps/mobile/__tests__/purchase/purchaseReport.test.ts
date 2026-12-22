@@ -77,6 +77,23 @@ describe('laudo de compra', () => {
     ).toBe(true);
   });
 
+  it('mapa dos sistemas: diz o que não foi consultado e o que conferir pessoalmente', async () => {
+    const report = buildPurchaseReport(await resultOf('permanente'), CAR, {});
+    const line = (name: string) => report.systems.find((s) => s.name === name);
+    expect(report.systems).toHaveLength(8);
+    expect(line(copy.xray.systems.exhaust.name)).toMatchObject({
+      label: copy.xray.states.attention,
+      check: copy.xray.checks.exhaust,
+    });
+    expect(line(copy.xray.systems.chassis.name)?.label).toBe(copy.xray.states.otherModule);
+    for (const doc of [buildPurchaseText(report, 0), buildPurchaseHtml(report, 0)]) {
+      expect(doc).toContain(p.systemsTitle);
+      expect(doc).toContain(copy.xray.states.otherModule);
+      expect(doc).not.toMatch(FORBIDDEN);
+    }
+    expect(buildPurchaseReport(null, CAR, {}).systems).toEqual([]);
+  });
+
   it('combina prontidão pendente e contadores como observações distintas', async () => {
     const report = buildPurchaseReport(await resultOf('codigos-apagados'), CAR, {});
     const texts = report.findings.map((f) => f.text);

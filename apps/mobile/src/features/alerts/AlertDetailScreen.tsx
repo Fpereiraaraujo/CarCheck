@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
-import { DEMO_CAR } from '@/alerts/runtime';
+import { DEMO_CAR, NO_CAR } from '@/alerts/runtime';
 import { archiveAlert, markAlertUnread, markAlertsRead, useAlert } from '@/alerts/store';
 import { explainDtc } from '@/copy/dtcCatalog';
 import { copy } from '@/copy/pt-BR';
@@ -10,6 +10,7 @@ import { AppText, BulletList, Button, Card, Screen, StatusPill } from '@/design-
 import { formatDateTime, nowMs, unitLabel, formatNumber } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
+import { partsForAlert } from '@/features/xray/model';
 import { useGarage, vehicleName } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
@@ -55,6 +56,9 @@ export function AlertDetailScreen() {
         })();
   const causes = alert.code ? (explainDtc(alert.code)?.causes ?? []) : [];
   const tone = SEVERITY_TONE[alert.severity];
+  const region = partsForAlert(alert)[0];
+  // O Raio-X mostra o carro em uso: aviso de outro carro não abre nele.
+  const sameCar = alert.carId === DEMO_CAR || alert.carId === (garage.activeId ?? NO_CAR);
 
   return (
     <Screen title={d.title} onBack={goBack} origin={alert.origin} testID="alert-detail">
@@ -135,6 +139,15 @@ export function AlertDetailScreen() {
           icon="arrow-forward"
           onPress={() => router.push(alert.route as never)}
           testID="alert-open"
+        />
+      ) : null}
+      {region && sameCar ? (
+        <Button
+          label={copy.xray.seeInCar}
+          icon="cube-outline"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/raio-x', params: { peca: region } })}
+          testID="alert-xray"
         />
       ) : null}
       {alert.category !== 'maintenance' && alert.category !== 'connection' ? (

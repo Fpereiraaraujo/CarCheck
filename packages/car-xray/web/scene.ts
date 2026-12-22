@@ -3,9 +3,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import { shownTurnsPerSecond } from '../src/cycle';
 import type { PartId } from '../src/parts';
-import { EMPTY_XRAY_STATE, type XrayEvent, type XrayState } from '../src/state';
-import { buildBody } from './body';
-import { buildMachine, type Part } from './machine';
+import { EMPTY_XRAY_STATE, type Quality, type XrayEvent, type XrayState } from '../src/state';
+import { SYSTEM_PARTS, systemOf, type SystemId } from '../src/systems';
+import type { VehicleShape } from '../src/vehicle';
+import { BODIES, type BodySpec } from './bodies';
+import { buildBody, type Body } from './body';
+import { disposeTree, type Part } from './kit';
+import { buildMachine, type Machine } from './machine';
 import { C, haloTexture } from './materials';
 import { EngineSound } from './sound';
 
@@ -22,7 +26,13 @@ interface Shot {
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-const CAR: Shot = { target: v(0.12, 0.6, 0), yaw: 0.62, pitch: 0.34, size: 2.0, wide: 1.36 };
+const carShot = ({ view }: BodySpec): Shot => ({
+  target: v(view.x, view.y, 0),
+  yaw: 0.62,
+  pitch: 0.34,
+  size: view.size,
+  wide: view.wide,
+});
 const ENGINE: Shot = { target: v(1.5, 0.57, 0.0), yaw: 0.5, pitch: 0.5, size: 0.5 };
 const EXPLODED: Shot = { target: v(1.52, 0.68, 0.0), yaw: 0.7, pitch: 0.3, size: 0.88 };
 
@@ -44,6 +54,21 @@ const PART_YAW: Partial<Record<PartId, number>> = {
   crankSensor: -2.4,
   airFilter: -0.55,
   throttle: -0.45,
+  mafSensor: -0.45,
+  turbo: 2.6,
+  exhaustPipe: 2.3,
+  fuelPump: 2.1,
+  fuelFilter: 2.0,
+  fuelLine: 1.9,
+  clutch: -0.75,
+  differential: -0.9,
+  halfShafts: 0.35,
+  starter: -0.5,
+  harness: -0.9,
+  wheels: 0.9,
+  brakes: 0.75,
+  wheelSensors: 2.4,
+  suspension: 0.8,
 };
 const PART_SIZE: Partial<Record<PartId, number>> = {
   engine: 0.42,
@@ -52,9 +77,39 @@ const PART_SIZE: Partial<Record<PartId, number>> = {
   radiator: 0.62,
   fuelTank: 0.8,
   muffler: 0.55,
-  wheels: 1.7,
+  wheels: 0.6,
   intake: 0.42,
   exhaust: 0.4,
+  head: 0.36,
+  pistons: 0.34,
+  rods: 0.36,
+  crankshaft: 0.38,
+  valves: 0.28,
+  oilPan: 0.36,
+  exhaustPipe: 1.5,
+  fuelLine: 1.3,
+  hoses: 0.5,
+  harness: 0.6,
+  halfShafts: 0.7,
+  suspension: 0.42,
+};
+/** Peças em vários lugares do carro: o enquadramento usa a âncora, não o meio delas. */
+const SYSTEM_VIEW: Record<SystemId, { yaw: number; pitch: number }> = {
+  engine: { yaw: 0.5, pitch: 0.35 },
+  air: { yaw: -0.35, pitch: 0.45 },
+  fuel: { yaw: 1.25, pitch: 0.5 },
+  cooling: { yaw: 0.45, pitch: 0.4 },
+  exhaust: { yaw: 2.2, pitch: 0.4 },
+  electrical: { yaw: -0.9, pitch: 0.45 },
+  transmission: { yaw: -0.6, pitch: 0.4 },
+  chassis: { yaw: 0.7, pitch: 0.4 },
+};
+
+/** Resolução máxima, quadros por segundo e brilhos de cada nível. */
+const QUALITY: Record<Quality, { ratio: number; fps: number }> = {
+  low: { ratio: 1, fps: 30 },
+  medium: { ratio: 1.75, fps: 60 },
+  high: { ratio: 2.5, fps: 60 },
 };
 
 const ENGINE_LABELS: readonly PartId[] = [
@@ -67,24 +122,58 @@ const ENGINE_LABELS: readonly PartId[] = [
   'battery',
   'catalyst',
 ];
-const IN_FRONT: ReadonlySet<PartId> = new Set(['radiator', 'intake', 'airbag', 'wheels']);
+const IN_FRONT: ReadonlySet<PartId> = new Set([
+  'radiator',
+  'fan',
+  'reservoir',
+  'intake',
+  'airbag',
+  'wheels',
+  'brakes',
+  'suspension',
+]);
+/** Peças grandes e translúcidas: a que está dentro ou atrás ganha o toque. */
+const GHOSTS: ReadonlySet<PartId> = new Set(['engine', 'head', 'oilPan', 'wheels', 'hoses']);
 const CAR_LABELS: readonly PartId[] = ['engine', 'battery', 'fuelTank', 'catalyst'];
+
+/** Enquadra as âncoras de um sistema. */
+function systemShot(system: SystemId, parts: ReadonlyMap<PartId, Part>, body: BodySpec): Shot {
+  const box = new THREE.Box3();
+  for (const id of SYSTEM_PARTS[system]) {
+    const p = parts.get(id);
+    if (p) box.expandByPoint(p.anchor);
+  }
+  // As rodas de trás são a mesma peça que as da frente.
+  if (system === 'chassis') box.expandByPoint(v(body.wheel.rear, body.wheel.y, -body.wheel.z));
+  const size = box.getSize(v(0, 0, 0)).length() / 2 + 0.2;
+  return {
+    target: box.getCenter(v(0, 0, 0)),
+    ...SYSTEM_VIEW[system],
+    size: Math.max(0.55, size),
+    wide: 1.15,
+  };
+}
 
 export interface Xray {
   set(patch: Partial<XrayState>): void;
   labels(names: Partial<Record<PartId, string>>): void;
   /** Congela o tempo e desenha um quadro (prints e testes). */
   still(seconds: number): void;
-  parts: ReadonlyMap<PartId, Part>;
+  readonly parts: ReadonlyMap<PartId, Part>;
+  /** Objetos na memória da placa de vídeo (testes de vazamento). */
+  memory(): { geometries: number; textures: number };
+  dispose(): void;
 }
 
 export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xray {
+  const started = performance.now();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  let ratio = Math.min(QUALITY[EMPTY_XRAY_STATE.quality].ratio, devicePixelRatio);
+  renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const canvas = renderer.domElement;
@@ -106,28 +195,25 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
   warm.position.set(-3, 1.5, -4);
   scene.add(key, warm);
 
-  const body = buildBody();
-  const machine = buildMachine();
-  scene.add(body.root, body.wheels, machine.root, floor());
-  // As rodas também são uma peça (sensor de velocidade).
-  body.wheels.userData.part = 'wheels';
-  const wheelMaterials = new Set<THREE.Material>();
-  body.wheels.traverse((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-    if (m) wheelMaterials.add(m);
-  });
-  machine.parts.set('wheels', {
-    id: 'wheels',
-    group: body.wheels,
-    anchor: v(1.36, 0.315, 0.8),
-    explode: v(0, 0, 0),
-    materials: [...wheelMaterials].map((material) => ({
-      material,
-      opacity: 1,
-      transparent: false,
-    })),
-    shown: 1,
-  });
+  const ground = floor();
+  scene.add(ground);
+  const shade = (ground.getObjectByName('shade') as THREE.Mesh).material as THREE.Material;
+  let spec!: BodySpec;
+  let body!: Body;
+  let machine!: Machine;
+  let built!: VehicleShape;
+  /** Troca de carroceria ou de motor: monta de novo e libera o anterior. */
+  const build = (shape: VehicleShape) => {
+    if (body) disposeTree(body.root);
+    if (machine) disposeTree(machine.root);
+    built = shape;
+    spec = BODIES[shape.body];
+    body = buildBody(spec);
+    machine = buildMachine(shape, spec);
+    ground.position.y = spec.wheel.y - spec.wheel.radius - 0.002;
+    scene.add(body.root, machine.root);
+  };
+  build(EMPTY_XRAY_STATE.shape);
 
   // Aro e brilho que marcam a falha por cima de tudo.
   const glowTex = haloTexture(false);
@@ -153,16 +239,18 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
     glow: sprite(glowTex, C.fault),
     ring: sprite(ringTex, C.ember),
   }));
+  const chosen = sprite(ringTex, C.select);
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 60);
+  const first = carShot(spec);
   const orbit = {
-    target: CAR.target.clone(),
-    yaw: CAR.yaw + 1.1,
+    target: first.target.clone(),
+    yaw: first.yaw + 1.1,
     pitch: 0.42,
     size: 2.5,
     wide: 1.36,
   };
-  const goal = { ...CAR, wide: CAR.wide ?? 1, target: CAR.target.clone() };
+  const goal = { ...first, wide: first.wide ?? 1, target: first.target.clone() };
   let touched = 0;
   let state: XrayState = { ...EMPTY_XRAY_STATE };
   let names: Partial<Record<PartId, string>> = {};
@@ -170,6 +258,7 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
   let turns = 0;
   let explode = 0;
   let shell = 1;
+  let paint = 1;
   let time = 0;
   let frozen = false;
   let heat: number | null = null;
@@ -180,7 +269,13 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
 
   const frame = () => {
     const f = state.focus ? machine.parts.get(state.focus) : null;
-    let shot = state.exploded ? EXPLODED : state.view === 'engine' ? ENGINE : CAR;
+    let shot = state.system
+      ? systemShot(state.system, machine.parts, spec)
+      : state.exploded
+        ? EXPLODED
+        : state.view === 'engine'
+          ? ENGINE
+          : carShot(spec);
     if (f) {
       const at = f.anchor.clone();
       if (state.exploded) at.add(f.explode);
@@ -254,6 +349,10 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
     { passive: false },
   );
 
+  /** Fora do sistema isolado: não aparece nem recebe toque. */
+  const hidden = (id: PartId) =>
+    state.system !== null && state.focus !== id && systemOf(id) !== state.system;
+
   const ray = new THREE.Raycaster();
   const pick = (e: PointerEvent): PartId | null => {
     const box = canvas.getBoundingClientRect();
@@ -263,7 +362,7 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
     if (shell < 0.6) {
       let best: { id: PartId; d: number } | null = null;
       for (const p of machine.parts.values()) {
-        if (p.id === 'engine' || p.id === 'camshaft' || p.id === 'wheels') continue;
+        if (GHOSTS.has(p.id) || p.id === 'camshaft' || hidden(p.id)) continue;
         const at = partAt(p).project(camera);
         const d = Math.hypot(((at.x + 1) / 2) * box.width - px, ((1 - at.y) / 2) * box.height - py);
         if (d < 20 && (!best || d < best.d)) best = { id: p.id, d };
@@ -275,13 +374,13 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
       camera,
     );
     let ghost: PartId | null = null;
-    for (const hit of ray.intersectObjects([machine.root, body.wheels], true)) {
+    for (const hit of ray.intersectObject(machine.root, true)) {
       let o: THREE.Object3D | null = hit.object;
       while (o && !o.userData.part) o = o.parent;
       if (!o) continue;
       const id = o.userData.part as PartId;
-      // Bloco e cabeçote são translúcidos: a peça de dentro ganha.
-      if (id !== 'engine' && id !== 'camshaft') return id;
+      if (hidden(id)) continue;
+      if (!GHOSTS.has(id)) return id;
       ghost ??= id;
     }
     return ghost;
@@ -289,12 +388,18 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
 
   // ---- Nomes sobre as peças ----------------------------------------------------------------------
   const tags = new Map<PartId, HTMLElement>();
+  /** Peças destacadas, as críticas primeiro. */
+  const marked = () => [...new Set([...state.serious, ...state.faults])];
   const drawLabels = (w: number, h: number) => {
     const want: PartId[] = state.focus
       ? [state.focus]
       : [
-          ...state.faults.slice(0, 1),
-          ...(state.view === 'engine' || state.exploded ? ENGINE_LABELS : CAR_LABELS),
+          ...marked().slice(0, 2),
+          ...(state.system
+            ? SYSTEM_PARTS[state.system]
+            : state.view === 'engine' || state.exploded
+              ? ENGINE_LABELS
+              : CAR_LABELS),
         ];
     for (const [id, el] of tags) if (!want.includes(id)) el.style.opacity = '0';
     const taken: { x0: number; x1: number; y: number }[] = [];
@@ -309,7 +414,11 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
         tags.set(id, el);
       }
       if (el.textContent !== text) el.textContent = text;
-      el.className = state.faults.includes(id) ? 'fault' : '';
+      el.className = state.serious.includes(id)
+        ? 'serious'
+        : state.faults.includes(id)
+          ? 'fault'
+          : '';
       const at = partAt(p).project(camera);
       const x = ((at.x + 1) / 2) * w;
       const y = ((1 - at.y) / 2) * h - (state.focus ? 62 : 20);
@@ -331,18 +440,23 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
   const step = (dt: number) => {
     time += dt;
     const ease = (rate: number) => 1 - Math.exp(-dt * rate);
-    const inEngine = state.view === 'engine' || state.exploded || state.focus !== null;
+    const isolated = state.system !== null;
+    const inEngine = state.view === 'engine' || state.exploded || isolated || state.focus !== null;
     turns += (shownTurnsPerSecond(state.rpm) - turns) * ease(3);
     if (turns < 0.004) turns = 0;
     crank += dt * turns * Math.PI * 2;
     explode += ((state.exploded ? 1 : 0) - explode) * ease(4.5);
     shell += ((inEngine ? 0.13 : 1) - shell) * ease(4);
+    const wantPaint = { full: 1, faint: 0.3, off: 0 }[state.shell];
+    paint += (wantPaint - paint) * ease(5);
+    const visible = shell * paint;
     const wantHeat =
       state.coolantC === null ? null : THREE.MathUtils.clamp((state.coolantC - 55) / 60, 0, 1);
     heat =
       wantHeat === null ? null : (heat ?? wantHeat) + (wantHeat - (heat ?? wantHeat)) * ease(2);
 
-    if (!reduced && !frozen && fingers.size === 0 && !state.focus && time - touched > 2.5) {
+    const moving = state.effects && !reduced;
+    if (moving && !frozen && fingers.size === 0 && !state.focus && time - touched > 2.5) {
       goal.yaw += dt * (inEngine ? 0.07 : 0.13);
     }
     const c = ease(3.4);
@@ -374,21 +488,30 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
       charge:
         state.volts === null ? null : THREE.MathUtils.clamp((state.volts - 11.2) / 1.6, 0.05, 1),
       fuel: state.fuelPct === null ? null : THREE.MathUtils.clamp(state.fuelPct / 100, 0, 1),
+      throttle:
+        state.throttlePct === null ? null : THREE.MathUtils.clamp(state.throttlePct / 100, 0, 1),
       misfire: state.misfire,
       explode,
       spotlight: spot ? Number(spot[1]) : null,
     });
 
-    const beat = 0.5 + 0.5 * Math.sin(time * 4.2);
+    const beat = moving ? 0.5 + 0.5 * Math.sin(time * 4.2) : 0.7;
     for (const p of machine.parts.values()) {
+      const out = hidden(p.id);
       const lit = !state.focus || state.focus === p.id;
       // De perto, o que fica na frente dos pistões vira transparente.
-      const veil = inEngine && !state.focus && !state.exploded && IN_FRONT.has(p.id);
+      const veil = inEngine && !isolated && !state.focus && !state.exploded && IN_FRONT.has(p.id);
       // O motor continua visível em volta do cilindro em destaque.
       const rest = spot && p.id === 'engine' ? 0.5 : 0.16;
-      p.shown += ((lit ? (veil ? 0.3 : 1) : rest) - p.shown) * ease(5);
-      if (p.id !== 'wheels') p.group.position.copy(p.explode).multiplyScalar(explode);
-      const bad = state.faults.includes(p.id);
+      // Desmontado, rodas e suspensão ficariam na frente do motor.
+      const away = state.exploded && !isolated && !state.focus && systemOf(p.id) === 'chassis';
+      p.shown += ((out || away ? 0 : lit ? (veil ? 0.3 : 1) : rest) - p.shown) * ease(5);
+      p.group.visible = p.shown > 0.015;
+      p.group.position.copy(p.explode).multiplyScalar(explode);
+      const level = state.serious.includes(p.id) ? 2 : state.faults.includes(p.id) ? 1 : 0;
+      for (const m of p.flows)
+        (m.uniforms.uAlpha as { value: number }).value =
+          (1 - explode) * (level ? 1.6 : 1) * p.shown;
       for (const { material: m, opacity, transparent } of p.materials) {
         const faded = p.shown < 0.985;
         m.opacity = opacity * p.shown;
@@ -398,35 +521,48 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
         }
         m.depthWrite = !transparent && p.shown > 0.6;
         // Só peças inteiras acendem; no motor, o aro já mostra o lugar.
-        if (m instanceof THREE.MeshStandardMaterial && p.id !== 'engine') tintFault(m, bad, beat);
+        if (m instanceof THREE.MeshStandardMaterial && p.id !== 'engine') tintFault(m, level, beat);
       }
     }
     for (const m of body.shells)
-      (m.uniforms.uAlpha as { value: number }).value = baseAlpha(m) * shell;
-    for (const { material, opacity } of body.lines) material.opacity = opacity * shell ** 1.6;
-    const linkAlpha = (1 - explode) * (state.focus ? 0.22 : 1);
-    for (const m of machine.links) (m.uniforms.uAlpha as { value: number }).value = linkAlpha;
+      (m.uniforms.uAlpha as { value: number }).value = baseAlpha(m) * visible;
+    for (const { material, opacity } of body.lines)
+      material.opacity = opacity * paint * shell ** 1.6;
+    body.root.visible = visible > 0.01;
+    shade.opacity = 0.75 * shell;
 
     // Faixa de varredura na entrada.
-    const scan = reduced ? 99 : 2.7 - time * 2.1;
+    const scan = !moving ? 99 : 2.7 - time * 2.1;
     for (const m of body.shells)
       (m.uniforms.uScan as { value: number }).value = scan > -3 ? scan : 99;
 
+    const list = marked();
     marks.forEach(({ glow, ring }, i) => {
-      const id = state.faults[i];
+      const id = list[i];
       const p = id ? machine.parts.get(id) : undefined;
-      const on = p !== undefined && (!state.focus || state.focus === id);
+      const on = p !== undefined && !hidden(p.id) && (!state.focus || state.focus === id);
       glow.visible = ring.visible = on;
       if (!p || !on) return;
       partAt(p, glow.position);
+      const tone = state.serious.includes(p.id) ? C.fault : C.attention;
+      glow.material.color.set(tone);
+      ring.material.color.set(tone);
       ring.position.copy(glow.position);
       const s = 0.075 + beat * 0.02;
       glow.scale.setScalar(s * (state.focus ? 2.1 : 1.5));
       glow.material.opacity = state.focus ? 0.16 + beat * 0.12 : 0.4 + beat * 0.3;
-      const wave = (time * 0.7) % 1;
+      const wave = moving ? (time * 0.7) % 1 : 0.5;
       ring.scale.setScalar(0.03 + wave * (state.focus ? 0.17 : 0.1));
       ring.material.opacity = (1 - wave) * 0.9;
     });
+    // Peça escolhida sem falha: aro azul parado, só para dizer qual é.
+    const picked = state.focus ? machine.parts.get(state.focus) : undefined;
+    chosen.visible = picked !== undefined && !list.includes(picked.id);
+    if (picked) {
+      partAt(picked, chosen.position);
+      chosen.scale.setScalar(0.12);
+      chosen.material.opacity = 0.35;
+    }
   };
   const render = () => {
     renderer.render(scene, camera);
@@ -447,56 +583,90 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
   resize();
 
   // Aparelho que não acompanha perde resolução aos poucos em vez de travar.
-  let ratio = renderer.getPixelRatio();
   let frames = 0;
   let since = performance.now();
-  const adapt = (now: number) => {
-    if (now - last > 200) {
+  let last = since;
+  let drawn = 0;
+  let reported = 0;
+  let loadMs = 0;
+  const applyQuality = () => {
+    ratio = Math.min(QUALITY[state.quality].ratio, devicePixelRatio);
+    renderer.setPixelRatio(ratio);
+    resize();
+  };
+  const measure = (now: number) => {
+    // Voltou de uma pausa: a conta recomeça.
+    if (now - drawn > 200) {
       frames = 0;
       since = now;
-      return;
     }
+    drawn = now;
     if (++frames < 45) return;
     const mean = (now - since) / frames;
     frames = 0;
     since = now;
-    if (mean > 26 && ratio > 1) {
+    const limit = 1000 / QUALITY[state.quality].fps;
+    if (mean > limit * 1.6 && ratio > 1) {
       ratio = Math.max(1, ratio - 0.35);
       renderer.setPixelRatio(ratio);
       resize();
     }
+    if (now - reported > 4000) {
+      reported = now;
+      emit({
+        type: 'stats',
+        fps: Math.round(1000 / mean),
+        loadMs: Math.round(loadMs),
+        pixelRatio: Math.round(ratio * 100) / 100,
+      });
+    }
   };
-  let last = performance.now();
   renderer.setAnimationLoop((now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const elapsed = now - last;
+    // Nível baixo desenha metade dos quadros; a folga evita perder um por arredondamento.
+    if (elapsed < 1000 / QUALITY[state.quality].fps - 5) return;
     if (!frozen && !state.paused && !document.hidden) {
-      adapt(now);
-      step(dt);
+      measure(now);
+      step(Math.min(0.05, elapsed / 1000));
       render();
+      loadMs ||= performance.now() - started;
     }
     last = now;
   });
-  document.addEventListener('visibilitychange', () => {
+  const onVisibility = () => {
     if (document.hidden) sound.suspend();
     else if (state.sound) sound.resume();
-  });
+  };
+  document.addEventListener('visibilitychange', onVisibility);
   canvas.addEventListener('webglcontextlost', () =>
     emit({ type: 'error', message: 'webglcontextlost' }),
   );
 
   return {
-    parts: machine.parts,
+    get parts() {
+      return machine.parts;
+    },
     set(patch) {
       const before = state;
       state = { ...state, ...patch };
+      const { shape } = state;
+      const rebuilt =
+        shape.body !== built.body ||
+        shape.cylinders !== built.cylinders ||
+        shape.turbo !== built.turbo;
+      if (rebuilt) build(shape);
+      if (before.quality !== state.quality) applyQuality();
       if (
+        rebuilt ||
+        before.recenter !== state.recenter ||
+        before.system !== state.system ||
         before.focus !== state.focus ||
         before.view !== state.view ||
         before.exploded !== state.exploded
       ) {
         frame();
       }
-      sound.set(state.sound && !state.paused, state.rpm, state.misfire);
+      sound.set(state.sound && !state.paused, state.rpm, state.misfire, shape.cylinders);
     },
     labels(next) {
       names = next;
@@ -505,6 +675,21 @@ export function createXray(host: HTMLElement, emit: (e: XrayEvent) => void): Xra
       frozen = true;
       for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30);
       render();
+    },
+    memory: () => ({ ...renderer.info.memory }),
+    dispose() {
+      renderer.setAnimationLoop(null);
+      resizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      sound.suspend();
+      disposeTree(body.root);
+      disposeTree(machine.root);
+      disposeTree(ground);
+      for (const t of [glowTex, ringTex, scene.background, scene.environment])
+        if (t instanceof THREE.Texture) t.dispose();
+      renderer.dispose();
+      overlay.remove();
+      canvas.remove();
     },
   };
 }
@@ -518,13 +703,13 @@ function baseAlpha(m: THREE.ShaderMaterial): number {
   return value;
 }
 
-const faultColor = new THREE.Color(C.fault);
+const LEVEL_COLOR = [new THREE.Color(), new THREE.Color(C.attention), new THREE.Color(C.fault)];
 const originals = new WeakMap<THREE.MeshStandardMaterial, THREE.Color>();
-function tintFault(m: THREE.MeshStandardMaterial, bad: boolean, beat: number): void {
+function tintFault(m: THREE.MeshStandardMaterial, level: 0 | 1 | 2, beat: number): void {
   const original = originals.get(m);
-  if (bad) {
+  if (level) {
     if (!original) originals.set(m, m.emissive.clone());
-    m.emissive.copy(faultColor).multiplyScalar(0.45 + beat * 0.5);
+    m.emissive.copy(LEVEL_COLOR[level] as THREE.Color).multiplyScalar(0.4 + beat * 0.45);
   } else if (original) {
     m.emissive.copy(original);
     originals.delete(m);
@@ -561,6 +746,20 @@ function floor(): THREE.Object3D {
     });
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 4.6), mat(0.34, haloTexture(false)));
   g.add(pool);
+  const shade = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.4, 2.7),
+    new THREE.MeshBasicMaterial({
+      color: 0x060820,
+      map: haloTexture(false),
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+    }),
+  );
+  shade.position.z = 0.001;
+  shade.renderOrder = 1;
+  shade.name = 'shade';
+  g.add(shade);
   for (const [r, o] of [
     [2.55, 0.4],
     [2.9, 0.18],

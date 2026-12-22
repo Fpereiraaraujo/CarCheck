@@ -20,6 +20,7 @@ const INTENTS = new Set([
   'alert',
   'trip',
   'purchase',
+  'component',
 ]);
 const SOURCES = new Set(['ECU', 'SCANNER', 'USER', 'CATALOG', 'RULE', 'TRIP']);
 const privateText =
@@ -177,13 +178,24 @@ export function createGateway({
   const month = (now) => new Date(now).toISOString().slice(0, 7);
   const rate = (input, output) =>
     Math.ceil(input * limits.inputPrice + output * limits.outputPrice);
+  /** Limites do plano da conta (opcionais); sem eles valem os do servidor. */
+  const planOf = (owner) => {
+    const plan = accounts.find((a) => a.id === owner)?.limits;
+    return {
+      monthly: int(plan?.monthly, limits.monthly),
+      microUsd: int(plan?.microUsd, limits.userMicroUsd),
+    };
+  };
+  const usageOf = (owner, now) =>
+    db
+      .prepare(
+        'SELECT COUNT(*) AS count, COALESCE(SUM(cost),0) AS cost, COALESCE(SUM(input),0) AS input, COALESCE(SUM(output),0) AS output FROM usage WHERE owner=? AND month=?',
+      )
+      .get(owner, month(now));
   const reserve = (owner, now) => {
     const current = month(now);
-    const user = db
-      .prepare(
-        'SELECT COUNT(*) AS count, COALESCE(SUM(cost),0) AS cost FROM usage WHERE owner=? AND month=?',
-      )
-      .get(owner, current);
+    const user = usageOf(owner, now);
+    const plan = planOf(owner);
     const minute = db
       .prepare('SELECT COUNT(*) AS count FROM usage WHERE owner=? AND at>?')
       .get(owner, now - 60000).count;
@@ -192,9 +204,9 @@ export function createGateway({
       .get(current).cost;
     const cost = rate(limits.inputTokens, limits.outputTokens);
     if (
-      user.count >= limits.monthly ||
+      user.count >= plan.monthly ||
       minute >= limits.perMinute ||
-      user.cost + cost > limits.userMicroUsd ||
+      user.cost + cost > plan.microUsd ||
       total + cost > limits.globalMicroUsd
     )
       return null;
@@ -291,6 +303,11 @@ export function createGateway({
             { error: code },
           );
         }
+      }
+      if (req.url === '/v1/usage') {
+        const now = Date.now();
+        const used = usageOf(owner, now);
+        return send(res, 200, { month: month(now), ...used, limits: planOf(owner) });
       }
       if (req.url === '/v1/vehicles') {
         if (!str(body?.localId, 80) || !body.localId) return send(res, 400, { error: 'INVALID' });

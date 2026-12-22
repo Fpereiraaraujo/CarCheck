@@ -1,5 +1,11 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
-import { analyzeLocally, buildVehicleContext, selectVehicleResults } from '@/intelligence/context';
+import {
+  analyzeLocally,
+  buildVehicleContext,
+  LIVE_CONTEXT_MS,
+  selectVehicleResults,
+  withLiveReadings,
+} from '@/intelligence/context';
 import { canAttach, emptyDraft } from '@/features/purchase/purchaseDraft';
 import { forgetCarAnalysis, saveAnalysis } from '@/intelligence/history';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
@@ -128,4 +134,29 @@ test('histórico local só guarda relatório solicitado, deduplica e remove por 
   expect(JSON.parse(storage.get('ai.history') ?? '[]')).toEqual([
     { ...report, vehicleId: 'car-b' },
   ]);
+});
+
+describe('pergunta sobre uma peça do Raio-X', () => {
+  const context = (part: string) => buildVehicleContext(car, result(), true, `part:${part}`);
+
+  it('leva só a peça e os códigos ligados a ela', () => {
+    const ids = (part: string) => context(part).evidence.map((e) => e.id);
+    expect(ids('cyl1')).toContain('part:cyl1');
+    expect(ids('cyl1').some((id) => id.includes('P0301'))).toBe(true);
+    expect(ids('radiator').some((id) => id.includes('P0301'))).toBe(false);
+    expect(ids('inventada').some((id) => id.startsWith('part:'))).toBe(false);
+  });
+
+  it('usa a leitura ao vivo recente, real e do mesmo carro; nunca outra', () => {
+    const at = 1_000_000;
+    const log = { carId: car.id, samples: { ENGINE_RPM: [{ at, value: 812 }] } };
+    const rpm = (l: typeof log, origin: 'REAL' | 'SIMULATED', now = at) =>
+      withLiveReadings(context('cyl1'), car.id, l, origin, now).evidence.find(
+        (e) => e.id === 'sensor:ENGINE_RPM',
+      )?.value;
+    expect(rpm(log, 'REAL')).toBe(812);
+    expect(rpm(log, 'SIMULATED')).toBeNull();
+    expect(rpm({ ...log, carId: 'car-b' }, 'REAL')).toBeNull();
+    expect(rpm(log, 'REAL', at + LIVE_CONTEXT_MS + 1)).toBeNull();
+  });
 });

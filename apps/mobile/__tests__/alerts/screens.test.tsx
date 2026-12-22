@@ -7,15 +7,21 @@ import { EMPTY_STATE, type Observation } from '@/alerts/types';
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
 import { AlertBanner } from '@/features/alerts/AlertBanner';
+import { AlertDetailScreen } from '@/features/alerts/AlertDetailScreen';
 import { AlertSettingsScreen } from '@/features/alerts/AlertSettingsScreen';
 import { HomeAlertsCard } from '@/features/alerts/HomeAlertsCard';
 import { NotificationCenterScreen } from '@/features/alerts/NotificationCenterScreen';
 import { getAlertSettings } from '@/alerts/settings';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
+import { addCar } from '@/vehicle/vehicle';
 
 const mockPush = jest.fn();
 let mockLive = 'IDLE';
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockId = '';
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => ({ id: mockId }),
+}));
 jest.mock('@/features/shared/navigation', () => ({ useGoBack: () => jest.fn() }));
 jest.mock('@/obd/ObdProvider', () => ({
   useObd: () => ({ state: { live: { status: mockLive } } }),
@@ -91,6 +97,30 @@ describe('telas da central', () => {
       .getAllByText(/Combustível baixo|Temperatura muito alta/)
       .map((n) => n.props.children);
     expect(titles[0]).toBe('Temperatura muito alta');
+  });
+
+  it('o alerta abre a região dele no Raio-X, só para o carro em uso', async () => {
+    const carId =
+      addCar({
+        make: 'Kia',
+        model: 'Cerato',
+        engine: '1.6',
+        year: 2011,
+        fuel: 'GASOLINE',
+        transmission: 'AUTOMATIC',
+      }) ?? '';
+    const mine = { ...obs('a', 'warning', 'Combustível baixo'), carId };
+    const other = obs('b', 'warning', 'Do outro carro');
+    commitAlertsState(applyObservations(EMPTY_STATE, [mine, other], Date.now()).state, true);
+    const idOf = (car: string) => getAlertsState().alerts.find((a) => a.carId === car)?.id ?? '';
+    mockId = idOf(carId);
+    const view = await wrap(<AlertDetailScreen />);
+    await fireEvent.press(screen.getByTestId('alert-xray'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/raio-x', params: { peca: 'fuelTank' } });
+    await view.unmount();
+    mockId = idOf('car-1');
+    await wrap(<AlertDetailScreen />);
+    expect(screen.queryByTestId('alert-xray')).toBeNull();
   });
 
   it('resumo vazio é discreto', async () => {

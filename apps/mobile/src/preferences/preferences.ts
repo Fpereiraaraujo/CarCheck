@@ -42,7 +42,8 @@ export type PreferenceKey =
   | 'widget.snapshot'
   | 'ai.history'
   | 'push.installation'
-  | 'push.registration';
+  | 'push.registration'
+  | 'xray.settings';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();
