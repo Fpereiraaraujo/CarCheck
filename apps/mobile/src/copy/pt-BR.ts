@@ -46,6 +46,82 @@ export type ProblemSituation =
   | 'DATA_UNAVAILABLE';
 
 export const copy = {
+  benchmark: {
+    beforeAfter: 'Comparar com diagnóstico anterior',
+    beforeAfterNote:
+      'Somente diagnósticos do mesmo veículo, origem e com leitura de códigos comparável. Códigos que não reaparecem não comprovam que o reparo resolveu a causa.',
+    quoteTitle: 'Comparar orçamentos de oficinas',
+    quoteExplain:
+      'Informe os valores totais recebidos de duas oficinas, incluindo peças e mão de obra, para calcular a diferença.',
+    quoteFirst: 'Orçamento A (R$)',
+    quoteSecond: 'Orçamento B (R$)',
+    quoteInvalid: 'Informe um valor válido em reais, por exemplo 350,00.',
+    quoteDifference: (value: string) => `Diferença entre os orçamentos: ${value}`,
+    quoteCaveat:
+      'Compare serviços, peças e garantias equivalentes. Os valores são informados por você, não são estimativas de mercado e não ficam salvos.',
+    batteryTitle: 'Histórico real da tensão em repouso',
+    batteryFirst: (date: string, volts: string) => `Primeira medição: ${volts} · ${date}`,
+    batteryLast: (date: string, volts: string) => `Última medição: ${volts} · ${date}`,
+    batteryChange: (delta: string, count: number) => `Variação: ${delta} V em ${count} medições`,
+    batteryNeed:
+      'São necessárias pelo menos três medições reais em repouso vinculadas ao mesmo carro.',
+    batteryCaveat:
+      'Compare medições em condições semelhantes. Temperatura, carga e precisão do scanner influenciam a tensão. Esta evolução não prevê falhas nem substitui um teste profissional.',
+    sensorCompare: 'Comparar sensores na sessão',
+    sensorFirst: 'Primeiro sensor',
+    sensorSecond: 'Segundo sensor',
+    sensorSelect: 'Selecione dois sensores distintos com leituras válidas.',
+    sensorScale:
+      'Mesmo eixo de tempo, escalas verticais independentes. Compare a variação temporal, não a altura das linhas. Lacunas são períodos sem dados válidos.',
+    candidateCompare: 'Comparar carros avaliados',
+    candidateChoose: 'Escolha outro candidato',
+    candidateFields: [
+      'Veículo',
+      'Preço anunciado',
+      'Km declarado',
+      'Checklist manual',
+      'Códigos observados',
+      'Histórico documental',
+    ],
+    candidateCaveat:
+      'A comparação não classifica a segurança nem comprova a condição do veículo. Dados declarados ou de teste não equivalem a leituras reais. Uma lista vazia de códigos não descarta falhas.',
+    notInformed: 'Não informado ou não avaliado',
+    noObservedCodes: 'Nenhum código observado',
+    checklistCount: (bad: number, total: number) => `${bad} apontamento(s) em ${total} resposta(s)`,
+    origins: { REAL: 'Real', SIMULATED: 'Simulação', REPLAY: 'Reprodução' },
+    testHistory: 'Consulta fictícia (sandbox)',
+    liveHistory: 'Consulta real registrada (ver detalhes)',
+    historyFindings: (count: number) => `${count} categoria(s) com apontamento`,
+    completeness: {
+      COMPLETE: 'Consultas planejadas concluídas',
+      PARTIAL: 'Leitura parcial',
+      INCONCLUSIVE: 'Leitura inconclusiva',
+    },
+    diagnosticPdf: 'Compartilhar relatório PDF',
+    exportBusy: 'Preparando arquivo...',
+    exportFailed: 'Não foi possível compartilhar o arquivo. Tente novamente.',
+    exportFallback: 'PDF indisponível neste aparelho; foi oferecido o relatório em texto.',
+    expenseExport: 'Exportar gastos do período (CSV)',
+    expenseFileTitle: 'Gastos registrados no CarCheck',
+    expenseColumns: ['Data', 'Categoria', 'Valor (R$)', 'Quilometragem (km)', 'Litros'],
+    expenseExportNote:
+      'Exporta somente os gastos lançados no período e carro selecionados, sem observações ou identificadores pessoais.',
+    driveExport: 'Exportar diário de viagens (CSV)',
+    driveExportNote:
+      'Inclui os registros do carro selecionado, com a origem de cada viagem e estimativas identificadas. Não inclui coordenadas GPS.',
+    driveColumns: [
+      'Início',
+      'Fim',
+      'Origem',
+      'Distância (km)',
+      'Tempo em movimento (min)',
+      'Tempo parado com motor ligado (min)',
+      'Vel. máxima (km/h)',
+      'Combustível estimado (L)',
+      'Consumo estimado (km/L)',
+      'Encerramento',
+    ],
+  },
   common: {
     appName: 'CarCheck',
     back: 'Voltar',

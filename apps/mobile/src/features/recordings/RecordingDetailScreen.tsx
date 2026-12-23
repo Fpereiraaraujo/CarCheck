@@ -15,6 +15,7 @@ import { chartSamples, LIVE_UNITS, observedInterval, sensorStats } from '@/obd/s
 import { shareConversation } from '../scannerTest/shareConversation';
 import { useGoBack } from '../shared/navigation';
 import { recordingDuration } from './RecordingsScreen';
+import { RecordingComparisonCard } from './RecordingComparisonCard';
 
 /** Uma sessão gravada: duração, como terminou e, por sensor, gráfico e mín/méd/máx. */
 export function RecordingDetailScreen() {
@@ -75,6 +76,8 @@ export function RecordingDetailScreen() {
           {copy.recording.ends[rec.end]}
         </AppText>
       </Card>
+
+      <RecordingComparisonCard recording={rec} key={rec.id} />
 
       <AppText variant="subtitle" accessibilityRole="header">
         {copy.recording.sensorsTitle}

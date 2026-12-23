@@ -24,6 +24,8 @@ import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
 import { formatDecimal, formatLiters } from './expenseForm';
+import { expenseCsv } from './expenseCsv';
+import { shareConversation } from '../scannerTest/shareConversation';
 
 const e = copy.expenses;
 type Period = 'MONTH' | 'YEAR';
@@ -39,6 +41,8 @@ export function ExpensesScreen() {
   const all = useExpenses();
   const [period, setPeriod] = useState<Period>('MONTH');
   const [now] = useState(nowMs);
+  const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
 
   if (!car)
     return (
@@ -121,6 +125,34 @@ export function ExpensesScreen() {
         <AppText variant="subtitle" accessibilityRole="header">
           {e.listTitle}
         </AppText>
+        {list.length > 0 ? (
+          <>
+            <Button
+              variant="secondary"
+              label={exporting ? copy.benchmark.exportBusy : copy.benchmark.expenseExport}
+              icon="download-outline"
+              disabled={exporting}
+              onPress={() => {
+                setExporting(true);
+                setExportFailed(false);
+                void shareConversation(
+                  expenseCsv(list),
+                  `carcheck-gastos-${from}.csv`,
+                  copy.benchmark.expenseFileTitle,
+                  'text/csv',
+                )
+                  .then((outcome) => setExportFailed(outcome === 'FAILED'))
+                  .catch(() => setExportFailed(true))
+                  .finally(() => setExporting(false));
+              }}
+              testID="expenses-export-csv"
+            />
+            <AppText variant="caption" color={colors.textSecondary}>
+              {copy.benchmark.expenseExportNote}
+            </AppText>
+            {exportFailed ? <AppText>{copy.benchmark.exportFailed}</AppText> : null}
+          </>
+        ) : null}
         {list.length === 0 ? (
           <AppText color={colors.textSecondary} testID="expenses-empty">
             {e.empty}

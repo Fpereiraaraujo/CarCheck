@@ -27,6 +27,8 @@ import { useVehicle } from '@/vehicle/vehicle';
 
 import { formatDecimal } from '../expenses/expenseForm';
 import { useGoBack } from '../shared/navigation';
+import { driveCsv } from './driveCsv';
+import { shareConversation } from '../scannerTest/shareConversation';
 
 const d = copy.drives;
 
@@ -44,6 +46,8 @@ export function DrivesScreen() {
   const settings = useDriveSettings();
   const drives = useDrives(car?.id ?? null);
   const [gpsMsg, setGpsMsg] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
   const [now] = useState(nowMs);
 
   if (!car)
@@ -156,6 +160,34 @@ export function DrivesScreen() {
             <AppText variant="subtitle" accessibilityRole="header">
               {d.listTitle}
             </AppText>
+            {drives.length > 0 ? (
+              <>
+                <Button
+                  label={exporting ? copy.benchmark.exportBusy : copy.benchmark.driveExport}
+                  variant="secondary"
+                  icon="download-outline"
+                  disabled={exporting}
+                  testID="drives-export"
+                  onPress={() => {
+                    setExporting(true);
+                    setExportFailed(false);
+                    void shareConversation(
+                      driveCsv(drives, car.id),
+                      'carcheck-viagens.csv',
+                      copy.benchmark.driveExport,
+                      'text/csv',
+                    )
+                      .then((outcome) => setExportFailed(outcome === 'FAILED'))
+                      .catch(() => setExportFailed(true))
+                      .finally(() => setExporting(false));
+                  }}
+                />
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {copy.benchmark.driveExportNote}
+                </AppText>
+                {exportFailed ? <AppText>{copy.benchmark.exportFailed}</AppText> : null}
+              </>
+            ) : null}
             {drives.length === 0 ? (
               <AppText color={colors.textSecondary} testID="drives-empty">
                 {d.empty}

@@ -24,7 +24,9 @@ import { formatDateTime, nowMs } from '@/design-system/format';
 import { spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useObd } from '@/obd/ObdProvider';
-import { getGarage } from '@/vehicle/vehicle';
+import { getGarage, useVehicle } from '@/vehicle/vehicle';
+
+import { BatteryTrendCard } from './BatteryTrendCard';
 
 import { useGoBack } from '../shared/navigation';
 
@@ -77,9 +79,12 @@ export function BatteryScreen() {
   const goBack = useGoBack();
   const { state, service } = useObd();
   const history = useBatteryTests();
+  const vehicle = useVehicle();
   const [phase, setPhase] = useState<Phase>({ step: 'INTRO' });
   const alive = useRef(true);
-  const origin = useRef<DataOrigin>(state.origin);
+  const origin = useRef<DataOrigin | null>(null);
+  const testCar = useRef<string | null>(null);
+  const validTest = useRef(true);
   const b = copy.battery;
   const ready = state.connection.step === 'READY';
 
@@ -107,6 +112,13 @@ export function BatteryScreen() {
     const r = await service.readVoltage();
     if (!r) return null;
     if (r.status === 'OK') {
+      if (
+        getGarage().activeId !== testCar.current ||
+        (origin.current !== null && origin.current !== r.origin)
+      ) {
+        validTest.current = false;
+        return 'STOP';
+      }
       origin.current = r.origin;
       return r.volts;
     }
@@ -114,6 +126,9 @@ export function BatteryScreen() {
   };
 
   const measureResting = async () => {
+    testCar.current = getGarage().activeId;
+    origin.current = null;
+    validTest.current = true;
     setPhase({ step: 'RESTING' });
     const samples: number[] = [];
     for (let i = 0; i < RESTING_SAMPLES && alive.current; i++) {
@@ -130,6 +145,10 @@ export function BatteryScreen() {
   };
 
   const measureCrank = async (resting: number[]) => {
+    if (!validTest.current || getGarage().activeId !== testCar.current) {
+      setPhase({ step: 'UNAVAILABLE' });
+      return;
+    }
     setPhase({ step: 'CRANKING', resting });
     const samples: number[] = [];
     const end = nowMs() + CRANK_WINDOW_MS;
@@ -140,12 +159,16 @@ export function BatteryScreen() {
       else await wait(100);
     }
     if (!alive.current) return;
+    if (!validTest.current || getGarage().activeId !== testCar.current || origin.current === null) {
+      setPhase({ step: 'UNAVAILABLE' });
+      return;
+    }
     const evaluation = evaluateBattery(resting, samples);
     saveBatteryTest({
       ...evaluation,
       at: nowMs(),
       origin: origin.current,
-      carId: getGarage().activeId,
+      carId: testCar.current,
     });
     setPhase({ step: 'DONE', evaluation });
   };
@@ -234,6 +257,8 @@ export function BatteryScreen() {
           </AppText>
         </Card>
       ) : null}
+
+      <BatteryTrendCard records={history} carId={vehicle?.id ?? null} />
 
       {history.length > 0 && phase.step !== 'DONE' ? (
         <Card>
