@@ -13,9 +13,10 @@ import type { Xray } from '@carcheck/car-xray/web/scene';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { XRAY_PARTS } from '../../../mobile/src/copy/xrayParts';
+import type { Scanner } from '@/lib/scanner3d';
 import { brl, SCANNER } from '@/lib/store';
 
-type Chapter = 'intro' | 'plug' | 'fault' | 'engine' | 'live';
+type Chapter = 'intro' | 'inside' | 'plug' | 'fault' | 'engine' | 'live';
 
 const FAULTS: { id: SimulationId; name: string; text: string }[] = [
   {
@@ -49,18 +50,35 @@ const sim = (id: SimulationId) => {
 const number = (n: number, digits = 0) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-/** O mesmo carro 3D do app, preso na tela enquanto a pessoa rola a história. */
+const SCANNER_LABELS = {
+  plug: 'Encaixe OBD2',
+  chip: 'Chip que fala com o carro',
+  radio: 'Bluetooth',
+  led: 'Luz de ligado',
+};
+
+/**
+ * O scanner abre, encaixa e "acorda" o mesmo carro 3D do app. Os dois ficam presos na tela
+ * enquanto a pessoa rola a história.
+ */
 export function CarStory() {
   const root = useRef<HTMLElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const xray = useRef<Xray | null>(null);
+  const device = useRef<HTMLDivElement>(null);
   const revving = useRef(false);
   const [ready, setReady] = useState(false);
+  const [scanner, setScanner] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [docked, setDocked] = useState(false);
+  const [onScreen, setOnScreen] = useState(true);
   const [chapter, setChapter] = useState<Chapter>('intro');
   const [fault, setFault] = useState<SimulationId>('misfire');
   const [part, setPart] = useState<PartId | null>(null);
   const [now, setNow] = useState(() => startSimulation(sim('normal')));
   const running = chapter === 'fault' ? fault : 'normal';
+  const before = chapter === 'intro' || chapter === 'inside';
+  // Sem o scanner em 3D, o carro acorda pelo capítulo.
+  const awake = scanner === 'ready' ? docked : !before;
 
   // three.js só é baixado depois da página pronta; até lá (ou sem WebGL) aparece a foto do carro.
   useEffect(() => {
@@ -90,6 +108,71 @@ export function CarStory() {
     };
   }, []);
 
+  // Scanner em 3D: a rolagem abre e encaixa.
+  useEffect(() => {
+    const host = device.current;
+    const story = root.current;
+    if (!host || !story) return;
+    let gone = false;
+    let made: Scanner | null = null;
+    const steps = [...story.querySelectorAll('[data-chapter]')].slice(1, 4);
+    const follow = () => {
+      const h = innerHeight;
+      const end = innerWidth < 900 ? 0.58 : 0.3;
+      let p = 0;
+      for (const s of steps) {
+        const top = s.getBoundingClientRect().top / h;
+        p += Math.min(1, Math.max(0, (0.95 - top) / (0.95 - end)));
+      }
+      made?.progress(p);
+    };
+    const visible = new IntersectionObserver(([e]) => {
+      made?.pause(!e?.isIntersecting);
+      setOnScreen(!!e?.isIntersecting);
+    });
+    import('@/lib/scanner3d')
+      .then(({ createScanner }) => {
+        if (gone) return;
+        made = createScanner(host, { labels: SCANNER_LABELS, onDock: setDocked });
+        follow();
+        visible.observe(host);
+        setScanner('ready');
+      })
+      .catch(() => setScanner('failed'));
+    addEventListener('scroll', follow, { passive: true });
+    addEventListener('resize', follow);
+    return () => {
+      gone = true;
+      removeEventListener('scroll', follow);
+      removeEventListener('resize', follow);
+      visible.disconnect();
+      made?.dispose();
+    };
+  }, []);
+
+  // Um desenho por vez: o carro dorme parado enquanto o scanner está em cena.
+  useEffect(() => {
+    if (!ready) return;
+    const sleeping = before && !awake;
+    if (onScreen && !sleeping) {
+      xray.current?.set({ paused: false });
+      return;
+    }
+    const timer = setTimeout(() => xray.current?.set({ paused: true }), onScreen ? 1500 : 0);
+    return () => clearTimeout(timer);
+  }, [ready, onScreen, before, awake]);
+
+  // Encaixou: o motor pega com uma acelerada curta.
+  useEffect(() => {
+    if (!awake) return;
+    revving.current = true;
+    const timer = setTimeout(() => (revving.current = false), 700);
+    return () => {
+      clearTimeout(timer);
+      revving.current = false;
+    };
+  }, [awake]);
+
   // Capítulo que está no meio da tela.
   useEffect(() => {
     const seen = new IntersectionObserver(
@@ -103,14 +186,7 @@ export function CarStory() {
       { rootMargin: '-62% 0px -37% 0px' },
     );
     root.current?.querySelectorAll('[data-chapter]').forEach((c) => seen.observe(c));
-    const onScreen = new IntersectionObserver(([e]) =>
-      xray.current?.set({ paused: !e?.isIntersecting }),
-    );
-    if (view.current) onScreen.observe(view.current);
-    return () => {
-      seen.disconnect();
-      onScreen.disconnect();
-    };
+    return () => seen.disconnect();
   }, []);
 
   useEffect(() => {
@@ -119,6 +195,7 @@ export function CarStory() {
     const faults = code ? partsForDtc(code) : [];
     const scene: Record<Chapter, Partial<XrayState>> = {
       intro: { view: 'car', focus: null },
+      inside: { view: 'car', focus: null },
       plug: { view: 'car', focus: 'obdPort' },
       fault: { view: 'car', focus: faults[0] ?? null },
       engine: { view: 'engine', exploded: true, focus: null },
@@ -135,6 +212,10 @@ export function CarStory() {
 
   useEffect(() => {
     if (!ready) return;
+    if (!awake) {
+      xray.current?.set({ rpm: 0 });
+      return;
+    }
     let state = startSimulation(sim(running));
     const timer = setInterval(() => {
       if (document.hidden) return;
@@ -150,21 +231,33 @@ export function CarStory() {
       if (chapter === 'live' && state.tick % 2 === 0) setNow(state);
     }, 100);
     return () => {
-      revving.current = false;
       clearInterval(timer);
     };
-  }, [ready, chapter, running]);
+  }, [ready, chapter, running, awake]);
 
   const picked = part ? XRAY_PARTS[part] : null;
 
   return (
     <section className="story" ref={root} aria-label="Como funciona">
-      <div className="stage">
+      <div className="stage" data-awake={awake}>
         <div
           className="stage-view"
           ref={view}
           role="img"
           aria-label="Carro transparente em 3D com o motor funcionando. Arraste para girar."
+        />
+        <div className="sleep" aria-hidden />
+        <div className="wave" aria-hidden />
+        <div
+          className="stage-view scanner-view"
+          ref={device}
+          role="img"
+          aria-label="Scanner CarCheck em 3D. Com a rolagem, ele abre e encaixa no carro."
+          style={
+            scanner === 'ready'
+              ? undefined
+              : { backgroundImage: before ? 'url(/scanner.webp)' : 'none' }
+          }
         />
         {picked ? (
           <aside
@@ -188,11 +281,11 @@ export function CarStory() {
       </div>
       <div className="chapters">
         <Block id="intro">
-          <h1 className="title text-[clamp(1.35rem,6.4vw,1.75rem)] md:text-[clamp(1.75rem,3vw,2.7rem)]">
+          <h1 className="title text-[clamp(1.35rem,6.4vw,1.75rem)] md:text-[clamp(1.6rem,2.6vw,2.5rem)]">
             <span className="block">Seu carro fala.</span> Agora você entende.
           </h1>
           <p className="text-lg text-soft md:text-xl">
-            Encaixe o scanner, abra o app e veja dentro do carro onde está o problema.
+            O scanner CarCheck encaixa no carro, e o app mostra em 3D onde está o problema.
           </p>
           <a className="cta" href="#comprar">
             Comprar por {brl(SCANNER.priceCents)}
@@ -200,8 +293,17 @@ export function CarStory() {
           <p className="text-soft">Pague com Pix. O app é grátis, para Android.</p>
         </Block>
 
+        <Block id="inside">
+          <h2 className="title">Por dentro do scanner</h2>
+          <p className="text-lg text-soft">
+            Ele pergunta à central do motor o que ela registrou e manda a resposta para o app, que
+            explica em português.
+          </p>
+          <p className="text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
+        </Block>
+
         <Block id="plug">
-          <h2 className="title">Encaixe e pronto</h2>
+          <h2 className="title">Encaixou, o carro acorda</h2>
           <p className="text-lg text-soft">
             O scanner entra na tomada de diagnóstico, que costuma ficar embaixo do volante. Ele
             conversa com o celular por Bluetooth, sem fio e sem ferramenta.

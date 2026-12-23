@@ -2,6 +2,7 @@
 
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 
+import { ScannerView } from '@/components/ScannerView';
 import { parseOrder, STATES, type Order, type OrderErrors } from '@/lib/order';
 import type { PaymentStatus, PixCharge } from '@/lib/pix';
 import { brl, SCANNER, SETTINGS, type StoreMode, totalCents } from '@/lib/store';
@@ -124,15 +125,10 @@ export function Checkout({ mode }: { mode: StoreMode }) {
     <div className="wrap grid items-start gap-12 lg:grid-cols-[1fr_1.15fr]">
       <div className="lg:sticky lg:top-24">
         <h2 className="title">Leve o seu</h2>
-        <img
-          src="/scanner.webp"
-          alt="Scanner CarCheck, um aparelho pequeno que encaixa na tomada de diagnóstico"
-          loading="lazy"
-          className="mx-auto my-8 w-full max-w-90"
-        />
+        <ScannerView />
         <p className="text-5xl font-bold">{brl(SCANNER.priceCents)}</p>
         <p className="mt-1 text-lg text-soft">Pagamento único, com o app grátis.</p>
-        <p className="mt-4 text-soft">Imagem ilustrativa. O aparelho pode ser diferente.</p>
+        <p className="mt-4 text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
       </div>
 
       <div className="rounded-3xl border border-line bg-night p-6 md:p-9">

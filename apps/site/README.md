@@ -1,6 +1,6 @@
 # Site de vendas do CarCheck
 
-Uma página: o carro 3D do app (`packages/car-xray`) acompanha a rolagem, depois vêm telas, planos, laudo, compra por Pix e dúvidas.
+Uma página: o scanner em 3D abre, encaixa e acorda o carro 3D do app (`packages/car-xray`) conforme a rolagem. Depois vêm a comparação com o scanner genérico, telas, planos, laudo, compra por Pix e dúvidas.
 
 ## Rodar
 
@@ -14,7 +14,8 @@ npm run build -w @carcheck/site   # versão de produção
 
 - **Preços, frete, prazo, CNPJ, contato e homologação do scanner:** `src/lib/store.ts`.
 - **Textos, planos e dúvidas:** `src/app/page.tsx`. **Capítulos do carro 3D:** `src/components/CarStory.tsx`.
-- **Foto do scanner:** `public/scanner.webp`. Hoje é um desenho ilustrativo.
+- **Scanner em 3D:** `src/lib/scanner3d.ts`. É uma representação, não o projeto do aparelho. `public/scanner.webp` aparece enquanto o 3D carrega ou sem WebGL.
+- **Comparação com o genérico:** `COMPARE` em `src/app/page.tsx`. Só entra o que o app já faz.
 
 ## Pagamento
 
@@ -34,12 +35,13 @@ Prefira uma chave restrita (`rk_`) com permissão só para PaymentIntents. O Pix
 ## Dependências
 
 - `next`: site e a rota de pagamento no mesmo projeto. `tailwindcss`: estilo. As duas já estavam previstas no plano para a web.
+- `three`: scanner em 3D, na mesma versão do `packages/car-xray`.
 - `stripe`: biblioteca oficial, só no servidor.
 - CEP: `viacep.com.br`, direto do navegador. Se falhar, a pessoa digita o endereço.
 
 ## Falta antes de vender
 
 - Testar o Pix no ambiente de teste da Stripe com uma chave de verdade.
-- Preencher `store.ts` e trocar a imagem do scanner pela foto do aparelho vendido.
+- Preencher `store.ts` e trocar o scanner ilustrativo pelo aparelho vendido.
 - Link do app para baixar.
 - Assinatura da CarCheck AI: depende do servidor da IA publicado e de conta de usuário.

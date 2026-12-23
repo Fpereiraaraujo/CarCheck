@@ -92,6 +92,7 @@ summary {
   top: 64px;
   height: 44svh;
   background: var(--color-night);
+  overflow: hidden;
 }
 .stage-view {
   position: absolute;
@@ -104,6 +105,125 @@ summary {
   touch-action: pan-y !important;
   cursor: grab;
 }
+/* O carro dorme no escuro até o scanner encaixar; a luz abre a partir da tomada, no centro. */
+@property --hole {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: -120px;
+}
+.sleep {
+  position: absolute;
+  inset: 0;
+  background: var(--color-night);
+  opacity: 0.76;
+  pointer-events: none;
+  mask-image: radial-gradient(
+    circle at 50% 50%,
+    transparent var(--hole),
+    #000 calc(var(--hole) + 120px)
+  );
+  transition: --hole 0.5s ease-out;
+}
+[data-awake='true'] .sleep {
+  --hole: 1400px;
+  transition: --hole 1.7s cubic-bezier(0.3, 0, 0.5, 1);
+}
+.wave {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  &::before,
+  &::after {
+    content: '';
+    grid-area: 1 / 1;
+    width: 110px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, transparent 76%, #ff5a6e 93%, transparent);
+    opacity: 0;
+  }
+  &::after {
+    background: radial-gradient(closest-side, #fff, #ff7a7c66 40%, transparent);
+  }
+}
+[data-awake='true'] .wave::before {
+  animation: wave 1.5s cubic-bezier(0.2, 0.4, 0.5, 1);
+}
+[data-awake='true'] .wave::after {
+  animation: flash 0.7s ease-out;
+}
+@keyframes wave {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(16);
+    opacity: 0;
+  }
+}
+@keyframes flash {
+  from {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  to {
+    transform: scale(4.5);
+    opacity: 0;
+  }
+}
+
+[data-awake='false'] .xray-labels {
+  display: none;
+}
+
+.scanner-view {
+  background: center / contain no-repeat;
+  canvas {
+    touch-action: pan-y;
+    cursor: grab;
+  }
+}
+.stage-view.scanner-view {
+  mask-image: none;
+  pointer-events: none;
+}
+.scanner-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--color-ink);
+  color: var(--color-night);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 44px));
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 2px;
+    height: 40px;
+    background: linear-gradient(var(--color-ink), #f3f4ff40);
+  }
+  &.below {
+    transform: translate(-50%, 44px);
+    &::after {
+      top: auto;
+      bottom: 100%;
+      rotate: 180deg;
+    }
+  }
+}
+
 .chapter {
   display: flex;
   flex-direction: column;
@@ -124,8 +244,12 @@ summary {
     background: none;
     z-index: 0;
   }
+  .stage-view,
+  .sleep,
+  .wave {
+    left: 30%;
+  }
   .stage-view {
-    inset: 0 0 0 30%;
     mask-image:
       linear-gradient(90deg, transparent, #000 26%), linear-gradient(#000 80%, transparent);
     mask-composite: intersect;
@@ -229,5 +353,84 @@ summary {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .sleep,
+  [data-awake='true'] .sleep {
+    transition: none;
+  }
+  .stage .wave::before,
+  .stage .wave::after {
+    animation: none;
+  }
+}
+
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 1.12rem;
+  line-height: 1.4;
+  th,
+  td {
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--color-line);
+  }
+  tbody th {
+    width: 27%;
+    padding-left: 0;
+    font-weight: 600;
+  }
+  tr > :nth-child(2) {
+    width: 31%;
+    color: var(--color-soft);
+  }
+  tr > :nth-child(3) {
+    background: var(--color-card);
+    font-weight: 600;
+  }
+  thead :nth-child(3) {
+    border-radius: 20px 20px 0 0;
+    font-size: 1.3rem;
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  tbody tr:last-child > :nth-child(3) {
+    border-radius: 0 0 20px 20px;
+  }
+  td svg {
+    display: inline;
+    margin: -3px 10px 0 0;
+  }
+  @media (max-width: 760px) {
+    font-size: 1rem;
+    tr {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+    }
+    thead td {
+      display: none;
+    }
+    tbody th {
+      grid-column: 1 / -1;
+      width: auto;
+      padding: 16px 0 4px;
+      border: 0;
+      background: none;
+    }
+    th,
+    td {
+      padding: 10px 14px;
+    }
+    tr > :nth-child(2) {
+      width: auto;
+      padding-left: 0;
+    }
+    tr > :nth-child(3),
+    thead :nth-child(3),
+    tbody tr:last-child > :nth-child(3) {
+      border-radius: 14px;
+      border-bottom: 0;
+    }
   }
 }

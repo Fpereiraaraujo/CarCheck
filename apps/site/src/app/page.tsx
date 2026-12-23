@@ -43,6 +43,39 @@ const PLANS = [
   },
 ];
 
+const COMPARE = [
+  {
+    topic: 'A luz acendeu',
+    generic: 'Mostra um código, muitas vezes em inglês',
+    ours: 'Explica em português o que é e o que costuma causar',
+  },
+  {
+    topic: 'Onde está o problema',
+    generic: 'Você procura na internet',
+    ours: 'A peça acende no carro em 3D',
+  },
+  {
+    topic: 'Apagar a luz da injeção',
+    generic: 'Costuma apagar na hora, sem conferir',
+    ours: 'Confere se o motor está desligado e registra o que foi apagado',
+  },
+  {
+    topic: 'O que pode ser enviado ao carro',
+    generic: 'Aceita qualquer comando do aplicativo',
+    ours: 'O app só envia comandos de uma lista fechada',
+  },
+  {
+    topic: 'Comprar um usado',
+    generic: 'Só a lista de códigos',
+    ours: 'Laudo em PDF para levar na negociação',
+  },
+  {
+    topic: 'No dia a dia',
+    generic: 'Fica esquecido no porta-luvas',
+    ours: 'Viagens, consumo, teste de bateria e avisos',
+  },
+];
+
 const SCREENS = [
   { src: '/tela-inicio.webp', text: 'O carro inteiro em uma tela' },
   { src: '/tela-diagnostico.webp', text: 'Cada sistema, com o que pede atenção' },
@@ -97,6 +130,9 @@ export default function Home() {
           <a href="#topo" className="mr-auto font-title text-lg">
             CARCHECK
           </a>
+          <a className="hidden py-2 font-semibold hover:text-coral md:block" href="#diferenca">
+            Por que o CarCheck
+          </a>
           <a className="hidden py-2 font-semibold hover:text-coral md:block" href="#recursos">
             O que vem em cada um
           </a>
@@ -111,6 +147,66 @@ export default function Home() {
 
       <main id="topo">
         <CarStory />
+
+        <section id="diferenca" className="wrap relative z-3 pt-16 pb-24">
+          <h2 className="title mb-10 max-w-3xl">A mesma falha em dois scanners</h2>
+          <div className="grid gap-5 md:grid-cols-[1fr_1.7fr]">
+            <figure className="flex min-h-64 flex-col justify-between rounded-3xl bg-[#c6c8d2] p-7 text-[#23252f]">
+              <figcaption className="text-lg font-bold">Scanner genérico</figcaption>
+              <p className="font-mono text-xl leading-snug">
+                <span className="block text-6xl font-bold tracking-tight">P0303</span>
+                Cylinder 3 Misfire Detected
+              </p>
+              <p>E agora?</p>
+            </figure>
+            <figure className="relative flex min-h-96 flex-col justify-between overflow-hidden rounded-3xl border border-coral bg-deep p-7">
+              <img
+                src="/falha-3d.webp"
+                alt="Motor em 3D com a bobina e a vela de um cilindro acesas em amarelo."
+                width={1200}
+                height={800}
+                loading="lazy"
+                className="absolute inset-0 size-full object-cover"
+              />
+              <figcaption className="relative text-lg font-bold">
+                Scanner CarCheck com o app
+              </figcaption>
+              <p className="relative -mx-7 -mb-7 bg-linear-to-t from-deep from-55% to-transparent px-7 pt-16 pb-7 text-lg">
+                <strong className="block text-2xl">O cilindro 3 está falhando</strong>
+                Vale começar pela vela e pela bobina dele.
+              </p>
+            </figure>
+          </div>
+          <table className="compare mt-12">
+            <thead>
+              <tr>
+                <td />
+                <th scope="col">Genérico</th>
+                <th scope="col">CarCheck</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE.map((c) => (
+                <tr key={c.topic}>
+                  <th scope="row">{c.topic}</th>
+                  <td>{c.generic}</td>
+                  <td>
+                    <Tick />
+                    {c.ours}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-6 max-w-3xl text-soft">
+            Comparação do scanner CarCheck com o nosso app e de um adaptador OBD2 genérico com um
+            aplicativo simples de leitura de códigos. Existem aplicativos mais completos. Exemplo
+            com dados simulados.
+          </p>
+          <a className="cta mt-8" href="#comprar">
+            Quero o CarCheck por {brl(SCANNER.priceCents)}
+          </a>
+        </section>
 
         <section className="relative z-3 bg-deep pt-20 pb-14">
           <h2 className="title wrap mb-10">Feito para quem não é mecânico</h2>
