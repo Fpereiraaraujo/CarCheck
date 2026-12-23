@@ -17,6 +17,29 @@ function codesRead(result: DiagnosticResult): boolean {
   return answered('STORED_DTCS') && answered('PENDING_DTCS');
 }
 
+/** Baselines selecionáveis: só vínculo explícito com o mesmo veículo e origem. */
+export function eligibleComparisonEntries(
+  result: DiagnosticResult,
+  entries: readonly HistoryEntry[],
+): HistoryEntry[] {
+  const context = result.context;
+  if (!context || context.purchaseRequestAt !== null || !context.vehicleId || !codesRead(result))
+    return [];
+  return entries
+    .filter((entry) => {
+      const before = entry.result;
+      return (
+        entry.id !== result.id &&
+        before.finishedAt < result.finishedAt &&
+        before.origin === result.origin &&
+        before.context?.purchaseRequestAt === null &&
+        before.context.vehicleId === context.vehicleId &&
+        codesRead(before)
+      );
+    })
+    .sort((a, b) => b.result.finishedAt - a.result.finishedAt);
+}
+
 /**
  * Compara com a verificação anterior de mesma origem (simulado nunca se compara com real).
  * Se alguma das duas não leu os códigos por completo, não compara: ausência de resposta
