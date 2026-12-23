@@ -24,6 +24,14 @@ node ferramentas/render.mjs filme.mp4 prontos
 node ferramentas/render.mjs filme-sem-voz.mp4 prontos semvoz
 ```
 
+Peças derivadas:
+
+```bash
+LENTE=34 node ferramentas/quadros.mjs capa 1080 48 t=4.7 && python ferramentas/capa.py capa/0141.jpg capa.png
+python ferramentas/extras.py filme.mp4 pasta      # legenda SRT e corte de 15 s
+node ferramentas/modelos.mjs pasta                # modelos 3D em GLB
+```
+
 ## Trocar a voz
 
 1. Ponha a gravação nova em `public/voz/narracao-bruta.mp3`.

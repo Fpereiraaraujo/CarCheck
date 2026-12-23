@@ -8,7 +8,7 @@ film, out = Path(sys.argv[1]), Path(sys.argv[2]); out.mkdir(parents=True, exist_
 F = json.loads((ROOT / "src/audio/marcadores.json").read_text())["frases"]
 
 # ---------- legendas ----------
-BREAK = {1: [5], 6: [4], 7: [4], 8: [], 10: [4], 11: [5, 8]}  # em que palavra cada frase vira outra linha
+BREAK = {1: [5], 6: [4], 7: [3], 8: [], 10: [4], 11: [5, 8]}  # em que palavra cada frase vira outra linha
 stamp = lambda t: f"{int(t // 3600):02d}:{int(t // 60) % 60:02d}:{int(t) % 60:02d},{round(t % 1 * 1000) % 1000:03d}"
 cues = []
 for i, f in enumerate(F):
