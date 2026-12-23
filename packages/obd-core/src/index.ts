@@ -92,7 +92,6 @@ export {
   LIVE_MAX_SPEED_KMH,
   LIVE_READINGS,
   LIVE_SLOW_READINGS,
-  LIVE_SPEED_RECHECK_EVERY,
   readLiveSnapshot,
   type LiveOutcome,
   type LiveBaseRequest,

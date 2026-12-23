@@ -179,7 +179,7 @@ function MetricCard({
 
 /**
  * CarCheck Live (guia visual de 17/12): conta-giros com escala, grade de indicadores e três
- * modos. Só com o carro parado; a leitura começa ao abrir a aba e para ao sair dela.
+ * modos. Lê com o carro parado ou andando (ADR 0025); começa ao abrir a aba e para ao sair dela.
  * Valor ausente nunca vira zero; valor antigo aparece apagado e marcado.
  */
 export function LiveScreen() {
@@ -201,8 +201,7 @@ export function LiveScreen() {
   // Aba: lê só enquanto está na tela (sair da aba para a leitura e libera o scanner).
   useLiveWhileFocused(service);
 
-  const current =
-    live.status === 'RUNNING' || live.status === 'PAUSED_MOVING' ? live.snapshot : null;
+  const current = live.status === 'RUNNING' ? live.snapshot : null;
   const [frozen, setFrozen] = useState(current);
   if (current && current !== frozen) setFrozen(current);
   const stopped = live.status === 'IDLE';
@@ -225,7 +224,6 @@ export function LiveScreen() {
   // leitura isolada).
 
   const running = live.status === 'RUNNING';
-  const paused = live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED';
 
   const tachSize = Math.min(280, Math.floor(Math.min(width, 640) - 6 * spacing.md));
   const rpm = snapshot?.readings.ENGINE_RPM;
@@ -326,7 +324,7 @@ export function LiveScreen() {
       />
     ) : null;
 
-  const canStop = connected && (running || (live.status === 'PAUSED_MOVING' && live.resuming));
+  const canStop = connected && running;
   const canResume = connected && !canStop && live.status !== 'FAILED';
   const scannerText = connected
     ? copy.live.scannerState(connection.device.name, state.mode === 'DEMO')
@@ -378,7 +376,7 @@ export function LiveScreen() {
   let body;
   if (live.status === 'FAILED') {
     body = <ErrorState situation={live.code} onAction={() => router.push('/conexao')} />;
-  } else if (!connected && !paused) {
+  } else if (!connected) {
     body = (
       <Card>
         <AppText>{copy.live.notConnected}</AppText>
@@ -406,27 +404,6 @@ export function LiveScreen() {
             <AppText>{alertBody(a)}</AppText>
           </Card>
         ))}
-        {live.status === 'PAUSED_NO_SPEED' ? (
-          <Card testID="live-no-speed" style={styles.warn}>
-            <AppText variant="subtitle" accessibilityRole="header" color={colors.text}>
-              {copy.live.noSpeedTitle}
-            </AppText>
-            <AppText>{copy.live.noSpeedBody}</AppText>
-          </Card>
-        ) : null}
-        {live.status === 'PAUSED_MOVING' ? (
-          <Card testID="live-paused" style={styles.warn}>
-            <AppText variant="subtitle" accessibilityRole="header">
-              {copy.live.pausedTitle}
-            </AppText>
-            <AppText>{live.resuming ? copy.live.pausedBody : copy.live.pausedManualBody}</AppText>
-            {snapshot ? (
-              <AppText variant="caption" color={colors.textSecondary}>
-                {`${copy.live.lastValid} · ${clockTime(snapshot.at)}`}
-              </AppText>
-            ) : null}
-          </Card>
-        ) : null}
         {snapshot ? (
           <>
             {mode === 'ESSENTIAL' ? (
@@ -451,9 +428,6 @@ export function LiveScreen() {
                   {card('VEHICLE_SPEED', true)}
                   {sportTiles.map((r) => card(r))}
                 </View>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {copy.live.sportNote}
-                </AppText>
                 <AppText variant="caption" color={colors.textSecondary}>
                   {copy.live.sportPick}
                 </AppText>

@@ -14,7 +14,7 @@ export interface Resource {
   tab?: boolean;
 }
 
-const R: Record<ResourceKey, Resource> = {
+export const R: Record<ResourceKey, Resource> = {
   diagnostic: { key: 'diagnostic', icon: 'scan-outline', href: '/resultado', tab: true },
   clear: { key: 'clear', icon: 'trash-outline', href: '/apagar-codigos' },
   // A procura de airbag e ABS (ADR 0012, só leitura) fica no teste do scanner.
@@ -42,16 +42,6 @@ const R: Record<ResourceKey, Resource> = {
   xray: { key: 'xray', icon: 'cube-outline', href: '/raio-x' },
   help: { key: 'help', icon: 'help-circle-outline', href: '/ajuda' },
 };
-
-/** Os 6 atalhos do Início (estilo de 21/12). */
-export const HOME_RESOURCES: readonly Resource[] = [
-  R.diagnostic,
-  R.liveShort,
-  R.ai,
-  R.fipe,
-  R.history,
-  R.purchase,
-];
 
 /** Tudo que o app faz, por grupo (tela Recursos). Os 4 primeiros grupos seguem o desenho. */
 export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly Resource[] }[] = [

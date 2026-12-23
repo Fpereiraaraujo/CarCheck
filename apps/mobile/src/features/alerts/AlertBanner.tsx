@@ -9,7 +9,7 @@ import { copy } from '@/copy/pt-BR';
 import { AppText } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
-import { useObd } from '@/obd/ObdProvider';
+import { useMoving } from '@/obd/useMoving';
 
 import { CATEGORY_ICON, SEVERITY_TONE } from './alertVisual';
 
@@ -25,12 +25,11 @@ export const MOVING_BANNER_MS = 8_000;
  */
 export function AlertBanner() {
   const queue = useBannerQueue();
-  const { state } = useObd();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { statusPalette, colors } = useTheme();
   const styles = useStyles();
-  const moving = state.live.status === 'PAUSED_MOVING';
+  const moving = useMoving();
   const current = moving ? queue.find((a) => a.severity === 'critical') : queue[0];
 
   const id = current?.id;

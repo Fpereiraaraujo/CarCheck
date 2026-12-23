@@ -1,6 +1,7 @@
 import { CommandPolicy, ObdSession, type Reading } from '@carcheck/obd-core';
 import { MockTransport, VirtualClock, findScenario, type SimScenario } from '@carcheck/obd-sim';
 
+import { liveMotion } from '@/obd/motion';
 import type { ObdViewState } from '@/obd/ObdService';
 import { mergeLiveSnapshot, SessionObdService } from '@/obd/SessionObdService';
 
@@ -257,7 +258,7 @@ describe('SessionObdService sobre o simulador', () => {
       h.service.stopLive();
     });
 
-    it('carro andando: pausa, só confere a velocidade e retoma sozinho ao parar', async () => {
+    it('carro andando: segue lendo e lembra que andava ao fechar (ADR 0025)', async () => {
       const base = findScenario('sem-falhas');
       if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');
       let speed = 40;
@@ -275,46 +276,28 @@ describe('SessionObdService sobre o simulador', () => {
       const h = build(moving);
       await connect(h);
       h.service.startLive();
-      const s = await h.until((st) => st.live.status === 'PAUSED_MOVING');
-      expect(s.live).toMatchObject({ status: 'PAUSED_MOVING', resuming: true });
-      // Pausado: só a velocidade, uma vez por segundo, e nada de rotação.
+      const moving40 = (st: ObdViewState) =>
+        st.live.status === 'RUNNING' &&
+        st.live.snapshot?.readings.VEHICLE_SPEED?.status === 'OK' &&
+        st.live.snapshot.readings.VEHICLE_SPEED.value === 40;
+      const s = await h.until(moving40);
+      expect(liveMotion(s.live)).toBe('MOVING');
+      // Andando, segue lendo rotação e temperatura.
       const before = h.transport.writtenLines.length;
-      await h.clock.advance(5000);
-      const paused = h.transport.writtenLines.slice(before);
-      expect(paused.length).toBeGreaterThan(0);
-      expect(paused.length).toBeLessThanOrEqual(6);
-      expect(paused.every((l) => l === '010D')).toBe(true);
-      // Parou: volta a ler sozinho, sem tocar em nada.
+      await h.clock.advance(6000);
+      const sent = h.transport.writtenLines.slice(before);
+      expect(sent).toEqual(expect.arrayContaining(['010D', '010C', '0105']));
+      expect(h.service.getState().live.status).toBe('RUNNING');
+      // Fechado andando: o app lembra, para não pedir atenção de quem dirige.
+      h.service.stopLive();
+      expect(h.service.getState().live).toEqual({ status: 'IDLE', movingAt: h.clock.now() });
+      // Parou: a leitura seguinte já diz que está parado, e fechar não deixa lembrança.
       speed = 0;
-      const back = await h.until((st) => st.live.status === 'RUNNING', 10_000);
-      expect(back.live.status).toBe('RUNNING');
-      const resumedAt = h.transport.writtenLines.length;
-      await h.until(() => h.transport.writtenLines.slice(resumedAt).includes('010C'), 10_000);
-      h.service.stopLive();
-      expect(h.service.getState().live.status).toBe('IDLE');
-      expect(h.transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
-    });
-
-    it('parar durante a pausa encerra a conferência da velocidade', async () => {
-      const base = findScenario('sem-falhas');
-      if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');
-      const moving: SimScenario = {
-        ...base,
-        id: 'andando',
-        vehicle: {
-          ...base.vehicle,
-          ecus: base.vehicle.ecus.map((e) => ({ ...e, values: { ...e.values, 0x0d: 40 } })),
-        },
-      };
-      const h = build(moving);
-      await connect(h);
       h.service.startLive();
-      await h.until((st) => st.live.status === 'PAUSED_MOVING');
+      await h.until((st) => liveMotion(st.live) === 'STOPPED', 10_000);
       h.service.stopLive();
-      expect(h.service.getState().live).toMatchObject({ status: 'PAUSED_MOVING', resuming: false });
-      const writes = h.transport.writtenLines.length;
-      await h.clock.advance(5000);
-      expect(h.transport.writtenLines.length).toBeLessThanOrEqual(writes + 1);
+      expect(h.service.getState().live).toEqual({ status: 'IDLE' });
+      expect(h.transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
     });
 
     it('rodadas curtas: rotação sempre, uma leitura lenta por vez, últimos valores mantidos', async () => {
@@ -336,7 +319,7 @@ describe('SessionObdService sobre o simulador', () => {
       h.service.stopLive();
     });
 
-    it('carro sem velocidade (PID 0D): o ao vivo não roda e não lê rotação (P1-03)', async () => {
+    it('carro sem velocidade (PID 0D): o ao vivo roda sem dizer que está parado (ADR 0025)', async () => {
       const base = findScenario('sem-falhas');
       if (!('ecus' in base.vehicle)) throw new Error('cenário sem ECU');
       const noSpeed: SimScenario = {
@@ -354,10 +337,12 @@ describe('SessionObdService sobre o simulador', () => {
       await connect(h);
       const before = h.transport.writtenLines.length;
       h.service.startLive();
-      const s = await h.until((st) => st.live.status === 'PAUSED_NO_SPEED');
-      expect(s.live.status).toBe('PAUSED_NO_SPEED');
-      await h.clock.advance(5000);
-      expect(h.transport.writtenLines.slice(before)).not.toContain('010C');
+      const s = await h.until((st) => st.live.status === 'RUNNING' && st.live.snapshot !== null);
+      expect(liveMotion(s.live)).toBe('UNKNOWN');
+      const sent = h.transport.writtenLines.slice(before);
+      expect(sent).toContain('010C');
+      expect(sent).not.toContain('010D');
+      h.service.stopLive();
     });
 
     it('não começa a verificação enquanto o ao vivo roda', async () => {

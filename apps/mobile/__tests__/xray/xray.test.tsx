@@ -41,7 +41,7 @@ jest.mock('@/vehicle/vehicle', () => ({
 }));
 jest.mock('@/features/shared/navigation', () => ({ useGoBack: () => jest.fn() }));
 
-const ok = (value: number, unit: 'rpm' | 'celsius' = 'rpm'): Reading<number> => ({
+const ok = (value: number, unit: 'rpm' | 'celsius' | 'km/h' = 'rpm'): Reading<number> => ({
   status: 'OK',
   value,
   unit,
@@ -53,7 +53,11 @@ const ok = (value: number, unit: 'rpm' | 'celsius' = 'rpm'): Reading<number> => 
 });
 const snapshot: LiveSnapshot = {
   at: 1,
-  readings: { ENGINE_RPM: ok(812), COOLANT_TEMP: ok(91, 'celsius') },
+  readings: { ENGINE_RPM: ok(812), COOLANT_TEMP: ok(91, 'celsius'), VEHICLE_SPEED: ok(0, 'km/h') },
+};
+const withSpeed = (kmh: number | null): LiveSnapshot => {
+  const { VEHICLE_SPEED: _, ...rest } = snapshot.readings;
+  return { at: 1, readings: kmh === null ? rest : { ...rest, VEHICLE_SPEED: ok(kmh, 'km/h') } };
 };
 const result = (codes: string[], over: object = {}) =>
   ({
@@ -189,14 +193,22 @@ describe('Ao vivo', () => {
     expect(mockExtras).toHaveBeenLastCalledWith(['MAF_FLOW', 'INTAKE_AIR_TEMP']);
   });
 
-  it('andando: sem números, sem trocar de modo e sem abrir peças', async () => {
-    mockState = state({ status: 'PAUSED_MOVING', snapshot, resuming: true });
+  it('andando: números seguem, sem trocar de modo e sem abrir peças', async () => {
+    mockState = state({ status: 'RUNNING', snapshot: withSpeed(40) });
     await show();
-    expect(screen.getByText(copy.live.pausedTitle)).toBeTruthy();
-    expect(screen.queryByText(/812/)).toBeNull();
+    expect(screen.getByText(x.moving.title)).toBeTruthy();
+    expect(screen.getByTestId('xray-reading-ENGINE_RPM')).toHaveTextContent(/812/);
     expect(screen.queryByTestId('xray-list-toggle')).toBeNull();
     await tap('xray-mode-simulate');
     expect(screen.queryByTestId('xray-simulation-banner')).toBeNull();
+  });
+
+  it('sem velocidade não assume que está parado: números sim, peças não', async () => {
+    mockState = state({ status: 'RUNNING', snapshot: withSpeed(null) });
+    await show();
+    expect(screen.getByText(x.moving.noSpeedTitle)).toBeTruthy();
+    expect(screen.getByTestId('xray-reading-ENGINE_RPM')).toHaveTextContent(/812/);
+    expect(screen.queryByTestId('xray-list-toggle')).toBeNull();
   });
 
   it('sem scanner não lê nem repete valor antigo; reconectando, volta a ler', async () => {

@@ -32,10 +32,61 @@ export interface SystemCard {
   tone: StatusTone;
 }
 
+/** Tensão da verificação: a do conector ou, sem ela, a informada pela central. */
+export function voltageOf(result: DiagnosticResult): Reading<number> | undefined {
+  return value(result.batteryVoltage) !== null
+    ? result.batteryVoltage
+    : result.readings.CONTROL_MODULE_VOLTAGE;
+}
+
 function value(r: Reading<number> | undefined): number | null {
   if (r?.status === 'OK') return r.value;
   if (r?.status === 'STALE') return r.lastValue;
   return null;
+}
+
+/** Temperatura do motor com a referência genérica. */
+export function coolingCard(r: Reading<number> | undefined): SystemCard {
+  const temp = value(r);
+  return temp === null
+    ? {
+        key: 'cooling',
+        icon: 'thermometer-outline',
+        title: o.cooling,
+        detail: o.notRead,
+        chip: o.chips.unread,
+        tone: 'neutral',
+      }
+    : {
+        key: 'cooling',
+        icon: 'thermometer-outline',
+        title: o.cooling,
+        detail: `${formatNumber(temp, 'celsius')} °C`,
+        chip: temp >= COOLANT_HIGH ? o.chips.high : o.chips.normal,
+        tone: temp >= COOLANT_HIGH ? 'attention' : 'ok',
+      };
+}
+
+/** Tensão com a referência genérica de um sistema de 12 V. */
+export function batteryCard(r: Reading<number> | undefined): SystemCard {
+  const volts = value(r);
+  return volts === null
+    ? {
+        key: 'battery',
+        icon: 'battery-half-outline',
+        title: o.battery,
+        detail: o.notRead,
+        chip: o.chips.unread,
+        tone: 'neutral',
+      }
+    : {
+        key: 'battery',
+        icon: 'battery-half-outline',
+        title: o.battery,
+        detail: `${formatNumber(volts, 'volt')} V`,
+        chip: volts < VOLT_LOW ? o.chips.low : volts > VOLT_HIGH ? o.chips.high : o.chips.normal,
+        tone: volts < VOLT_LOW || volts > VOLT_HIGH ? 'attention' : 'ok',
+      };
 }
 
 /**
@@ -87,45 +138,8 @@ export function systemCards(result: DiagnosticResult): SystemCard[] {
               tone: 'neutral',
             };
 
-  const temp = value(result.readings.COOLANT_TEMP);
-  const cooling: SystemCard =
-    temp === null
-      ? {
-          key: 'cooling',
-          icon: 'thermometer-outline',
-          title: o.cooling,
-          detail: o.notRead,
-          chip: o.chips.unread,
-          tone: 'neutral',
-        }
-      : {
-          key: 'cooling',
-          icon: 'thermometer-outline',
-          title: o.cooling,
-          detail: `${formatNumber(temp, 'celsius')} °C`,
-          chip: temp >= COOLANT_HIGH ? o.chips.high : o.chips.normal,
-          tone: temp >= COOLANT_HIGH ? 'attention' : 'ok',
-        };
-
-  const volts = value(result.batteryVoltage) ?? value(result.readings.CONTROL_MODULE_VOLTAGE);
-  const battery: SystemCard =
-    volts === null
-      ? {
-          key: 'battery',
-          icon: 'battery-half-outline',
-          title: o.battery,
-          detail: o.notRead,
-          chip: o.chips.unread,
-          tone: 'neutral',
-        }
-      : {
-          key: 'battery',
-          icon: 'battery-half-outline',
-          title: o.battery,
-          detail: `${formatNumber(volts, 'volt')} V`,
-          chip: volts < VOLT_LOW ? o.chips.low : volts > VOLT_HIGH ? o.chips.high : o.chips.normal,
-          tone: volts < VOLT_LOW || volts > VOLT_HIGH ? 'attention' : 'ok',
-        };
+  const cooling = coolingCard(result.readings.COOLANT_TEMP);
+  const battery = batteryCard(voltageOf(result));
 
   const r = readinessView(result.readiness);
   const emissions: SystemCard =

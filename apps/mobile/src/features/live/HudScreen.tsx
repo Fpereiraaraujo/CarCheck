@@ -20,8 +20,8 @@ import { alertTitle } from './liveAlertText';
 
 /**
  * Modo HUD: fundo preto e números grandes espelhados, para o reflexo no para-brisa ler direito.
- * Segue a regra do Ao vivo: com o carro andando só a velocidade é lida; rpm e temperatura
- * aparecem com o carro parado. Valor ausente vira "—", nunca zero.
+ * Os três números seguem com o carro parado ou andando (ADR 0025). Valor ausente vira "—",
+ * nunca zero.
  */
 export function HudScreen() {
   const goBack = useGoBack();
@@ -47,26 +47,18 @@ export function HudScreen() {
 
   const live = state.live;
   const running = live.status === 'RUNNING';
-  const moving = live.status === 'PAUSED_MOVING';
-  const snapshot = running || moving ? live.snapshot : null;
+  const snapshot = running ? live.snapshot : null;
   const ok = (key: 'VEHICLE_SPEED' | 'ENGINE_RPM' | 'COOLANT_TEMP') => {
     const r = snapshot?.readings[key];
     return r?.status === 'OK' ? r.value : null;
   };
   const speed = ok('VEHICLE_SPEED');
-  // Andando, rpm e temperatura não são lidos: mostrar o último valor enganaria.
-  const rpm = running ? ok('ENGINE_RPM') : null;
-  const coolant = running ? ok('COOLANT_TEMP') : null;
+  const rpm = ok('ENGINE_RPM');
+  const coolant = ok('COOLANT_TEMP');
   const alerts = running ? liveAlerts(snapshot, rules) : [];
   const alert = alerts[0];
 
-  const status = !connected
-    ? copy.hud.notConnected
-    : moving
-      ? copy.hud.enginePaused
-      : !running
-        ? copy.hud.offHint
-        : null;
+  const status = !connected ? copy.hud.notConnected : !running ? copy.hud.offHint : null;
 
   return (
     <View style={styles.root} testID="hud-screen">

@@ -81,7 +81,7 @@ export const copy = {
       },
       {
         icon: 'shield-checkmark',
-        title: 'Use com o carro parado',
+        title: 'Faça a verificação com o carro parado',
         body: 'Freio de mão puxado e câmbio em P (ou ponto morto). Motor ligado só em lugar aberto. Nunca use o celular dirigindo.',
       },
     ],
@@ -127,7 +127,6 @@ export const copy = {
     modes: { ESSENTIAL: 'Essencial', SPORT: 'Esportivo', ADVANCED: 'Avançado' },
     modesLabel: 'Modo de visualização',
     statusLive: 'Ao vivo',
-    statusPaused: 'Pausado',
     statusStopped: 'Parado',
     statusOffline: 'Desconectado',
     rpmCaption: 'Rotação do motor',
@@ -148,7 +147,6 @@ export const copy = {
     droppedExtra: 'Parou de responder; volta a ser lido na próxima conexão',
     chartHint: 'Últimos segundos · toque num sensor para ver o gráfico',
     unsupported: 'Não informado por este carro',
-    sportNote: 'Visualização com o carro parado. Não use para testar aceleração nem velocidade.',
     sportPick:
       'Para escolher os indicadores daqui, fixe até 4 sensores com a estrela no modo Avançado.',
     tiles: {
@@ -167,21 +165,12 @@ export const copy = {
       BARO_PRESSURE: 'Pressão atmosférica',
       FUEL_LEVEL: 'Combustível',
     },
-    introShort: 'Use só com o carro parado.',
+    introShort: 'Dirigindo, deixe o celular com o passageiro.',
     intro:
-      'Use só com o carro parado. A rotação e a velocidade atualizam a cada segundo; as outras leituras, a cada poucos segundos.',
+      'Funciona com o carro parado ou andando. A rotação e a velocidade atualizam a cada segundo; as outras leituras, a cada poucos segundos.',
     starting: 'Lendo os primeiros valores…',
     stop: 'Parar',
     resume: 'Continuar',
-    pausedTitle: 'Leitura pausada: o carro está andando',
-    noSpeedTitle: 'Leitura pausada: não conseguimos confirmar que o carro está parado',
-    noSpeedBody:
-      'O carro não informou a velocidade agora. Os dados ao vivo só funcionam com o carro parado e a velocidade confirmada. Tente de novo; se continuar, este carro não permite o ao vivo.',
-    pausedBody:
-      'Os dados ao vivo só funcionam com o carro parado. Não use o celular dirigindo. A leitura volta sozinha quando o carro parar.',
-    pausedManualBody:
-      'Os dados ao vivo só funcionam com o carro parado. Não use o celular dirigindo. Pare em local seguro e toque em Continuar.',
-    lastValues: 'Últimos valores lidos antes da pausa.',
     chartsTitle: 'Últimos segundos',
     stoppedBody: 'Leitura parada.',
     notConnected: 'Conecte o scanner para ver os dados ao vivo.',
@@ -267,7 +256,6 @@ export const copy = {
     interval: (seconds: string) => `1 leitura a cada ${seconds} s (medido)`,
     intervalUnknown: 'Frequência ainda não medida',
     sessionOnly: 'As leituras ficam só no celular e somem na próxima conexão.',
-    parkedOnly: 'Use só com o carro parado.',
     compareLabel: 'Comparar com',
     compareNote:
       'Cada sensor tem a sua escala: os números da esquerda são deste sensor e os da direita, do outro, na cor da linha.',
@@ -276,7 +264,7 @@ export const copy = {
       ENGINE_RPM:
         'Quantas voltas por minuto o motor está dando. Com o motor quente e sem acelerar, costuma ficar estável; logo após a partida a frio, é normal ficar um pouco mais alta.',
       VEHICLE_SPEED:
-        'Velocidade calculada pela central do motor. Aqui ela serve para confirmar que o carro está parado: a leitura ao vivo pausa quando ele anda.',
+        'Velocidade calculada pela central do motor. Pode diferir um pouco do painel, que costuma marcar a mais.',
       COOLANT_TEMP:
         'Temperatura do líquido de arrefecimento do motor. Sobe nos primeiros minutos com o motor ligado e depois se estabiliza. Se a luz de temperatura acender no painel, procure um mecânico.',
       ENGINE_LOAD:
@@ -453,14 +441,6 @@ export const copy = {
       notFound: 'Este alerta não existe mais.',
       readNotResolved:
         'Ler a notificação não resolve o problema: a situação acima vem das leituras.',
-    },
-    home: {
-      title: 'Atenção ao seu veículo',
-      count: (n: number) => `${n} ${n === 1 ? 'alerta' : 'alertas'}`,
-      seeAll: 'Ver todos os alertas',
-      none: 'Nenhum alerta ativo agora.',
-      noneNote:
-        'Isso não garante que o carro está sem problemas: o app só avisa o que consegue ler.',
     },
     banner: {
       see: 'Ver',
@@ -1333,6 +1313,37 @@ export const copy = {
     seeResult: 'Ver resultado',
     tryNow: 'Tentar agora',
   },
+  analysis: {
+    title: 'Análise do carro',
+    tabsLabel: 'Parte do carro',
+    tabs: { all: 'Geral', engine: 'Motor', battery: 'Bateria', faults: 'Falhas' },
+    now: 'Agora, ao vivo',
+    checkedAt: (when: string) => `Última verificação · ${when}`,
+    never: 'Ainda não lido',
+    emptyTitle: 'Nenhuma leitura deste carro ainda',
+    emptyBody: 'Conecte o scanner e faça uma verificação para ver a análise aqui.',
+    trendTitle: 'Nas últimas verificações',
+    trendOne: 'Com mais uma verificação, o gráfico aparece aqui.',
+    trendLabel: (n: number) => `Gráfico com ${n} verificações`,
+    reference: 'Referência genérica, não é a do fabricante.',
+    more: 'Outros dados',
+    noMore: 'O carro não informou outros dados.',
+    systems: 'Situação por sistema',
+    live: 'Acompanhar ao vivo',
+    liveHint: 'Gráfico em tempo real',
+    xray: 'Ver no Raio-X',
+    xrayHint: 'Onde fica no carro',
+    batteryTest: 'Testar bateria e partida',
+    batteryTestHint: 'Repouso, partida e carga',
+    lastBatteryTest: (when: string) => `Último teste · ${when}`,
+    faultsTitle: (n: number) => (n === 1 ? '1 código encontrado' : `${n} códigos encontrados`),
+    noFaults: 'Nenhum código na última verificação',
+    noFaultsNote: 'Isso não garante que o carro esteja sem defeito.',
+    faultsUnknown: 'A última verificação não leu os códigos por completo',
+    fullResult: 'Abrir o diagnóstico completo',
+    fullResultHint: 'Códigos, luz da injeção e emissões',
+    unknownCode: 'Código sem explicação no catálogo',
+  },
   hud: {
     open: 'Modo HUD (para-brisa)',
     openHint: 'Números grandes e espelhados para refletir no vidro, à noite',
@@ -1341,7 +1352,6 @@ export const copy = {
     rpm: 'rpm',
     coolant: '°C motor',
     noSpeed: 'Sem velocidade',
-    enginePaused: 'Andando: só a velocidade é lida',
     notConnected: 'Conecte o scanner para usar o HUD.',
     offHint: 'Leitura parada. Toque para ver as opções.',
     mirror: 'Espelhar',
@@ -2181,6 +2191,24 @@ export const copy = {
       history: 'Histórico',
     },
     whatYouCanDo: 'O que dá pra fazer',
+    openXray: 'Abrir Raio-X',
+    openXrayLabel: 'Abrir o Raio-X do carro em 3D',
+    xray: {
+      title: 'Raio-X',
+      body: 'Veja o motor funcionando por dentro',
+      go: 'Explorar em 3D',
+    },
+    featureHints: {
+      diagnostic: 'Descubra o que a luz do painel quer dizer',
+      live: 'Rotação, temperatura e mais na hora',
+      ai: 'Tire dúvidas sobre o seu carro',
+      purchase: 'Confira o carro antes de fechar',
+      battery: 'Teste a bateria e a partida',
+      drives: 'Distância, consumo e estilo',
+      maintenance: 'Trocas e revisões em dia',
+      history: 'Todas as verificações',
+    },
+    faultsChip: { none: 'Sem códigos', some: 'Ver quais', unknown: 'Não lido' },
     seeAll: 'Ver tudo',
     seeAllLabel: 'Ver tudo que o app faz',
     askAi: 'Conversar com a CarCheck AI',
@@ -2256,6 +2284,12 @@ export const copy = {
     simulationBanner: 'SIMULAÇÃO — DADOS FICTÍCIOS',
     stageLabel:
       'Carro em 3D. Arraste para girar e toque em uma peça. A lista mostra as mesmas peças.',
+    moving: {
+      title: 'Carro andando',
+      noSpeedTitle: 'Sem a velocidade do carro',
+      liveBody: 'Os números seguem ao vivo. Para girar e abrir peças, pare o carro.',
+      body: 'Pare o carro para girar e abrir peças.',
+    },
     motionLive: 'Na rotação do seu motor, 20× mais lento',
     motionIllustrative: 'Movimento ilustrativo',
     tools: {

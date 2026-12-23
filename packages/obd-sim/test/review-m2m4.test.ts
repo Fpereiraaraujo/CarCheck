@@ -1,4 +1,4 @@
-import { CancelToken, ObdSession } from '@carcheck/obd-core';
+import { CancelToken, CommandPolicy, ObdSession } from '@carcheck/obd-core';
 import { describe, expect, it } from 'vitest';
 
 import { findScenario } from '../scenarios';
@@ -164,8 +164,8 @@ describe('P1-02: respostas negativas', () => {
   });
 });
 
-/** P1-03: o ao vivo só segue com velocidade válida, recente e de carro parado. */
-describe('P1-03: ao vivo depende da velocidade', () => {
+/** ADR 0025 (substitui o P1-03): o ao vivo segue com o carro andando ou sem velocidade. */
+describe('ADR 0025: ao vivo não para com o carro andando', () => {
   async function liveOf(scenario: SimScenario) {
     const clock = new VirtualClock();
     const transport = new MockTransport(scenario, clock);
@@ -189,74 +189,15 @@ describe('P1-03: ao vivo depende da velocidade', () => {
     return { ...base, vehicle: { ...base.vehicle, ecus: [next] } };
   }
 
-  it('carro sem PID 0D: para antes de qualquer outra leitura', async () => {
+  it('carro sem PID 0D: não pergunta a velocidade e lê o resto', async () => {
     const { out, sent } = await liveOf(withSpeed('UNSUPPORTED'));
-    expect(out?.stop).toBe('SPEED_UNAVAILABLE');
-    expect(sent).toEqual([]);
-    expect(out?.snapshot.readings.ENGINE_RPM).toBeUndefined();
-  });
-
-  it('velocidade sem resposta duas vezes: para, sem ler rotação', async () => {
-    const scenario = {
-      ...findScenario('sem-falhas'),
-      faults: [{ command: '010D', fault: { kind: 'NO_DATA' } as SimFault }],
-    };
-    const { out, sent } = await liveOf(scenario);
-    expect(out?.stop).toBe('SPEED_UNAVAILABLE');
-    expect(sent).toEqual(['010D', '010D']);
-  });
-
-  it('uma falha isolada da velocidade: nova tentativa só dela e segue', async () => {
-    const scenario = {
-      ...findScenario('sem-falhas'),
-      faults: [{ command: '010D', fault: { kind: 'NO_DATA' } as SimFault, times: 1 }],
-    };
-    const { out, sent } = await liveOf(scenario);
     expect(out?.stop).toBeNull();
-    expect(sent.slice(0, 3)).toEqual(['010D', '010D', '010C']);
+    expect(sent).not.toContain('010D');
+    expect(out?.snapshot.readings.VEHICLE_SPEED?.status).toBe('UNSUPPORTED');
     expect(out?.snapshot.readings.ENGINE_RPM?.status).toBe('OK');
   });
 
-  it('velocidade some depois de uma leitura válida: para na conferência seguinte', async () => {
-    const scenario = {
-      ...findScenario('sem-falhas'),
-      faults: [
-        {
-          command: '010D',
-          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 00 00 00 00 00'] } as SimFault,
-          times: 1,
-        },
-        { command: '010D', fault: { kind: 'NO_DATA' } as SimFault },
-      ],
-    };
-    const { out, sent } = await liveOf(scenario);
-    expect(out?.stop).toBe('SPEED_UNAVAILABLE');
-    // 0D, duas leituras, 0D + nova tentativa; nada depois.
-    expect(sent).toEqual(['010D', '010C', '0105', '010D', '010D']);
-  });
-
-  it('carro começa a andar no meio da rodada: para e não lê o resto', async () => {
-    const scenario = {
-      ...findScenario('sem-falhas'),
-      faults: [
-        {
-          command: '010D',
-          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 00 00 00 00 00'] } as SimFault,
-          times: 1,
-        },
-        {
-          command: '010D',
-          fault: { kind: 'RAW', lines: ['7E8 03 41 0D 14 00 00 00 00'] } as SimFault,
-        },
-      ],
-    };
-    const { out, sent } = await liveOf(scenario);
-    expect(out?.stop).toBe('MOVING');
-    expect(out?.snapshot.readings.VEHICLE_SPEED).toMatchObject({ status: 'OK', value: 20 });
-    expect(sent).toEqual(['010D', '010C', '0105', '010D']);
-  });
-
-  it('todos os estados de erro da velocidade param a rodada', async () => {
+  it('velocidade com erro: vira status, sem insistir, e o resto segue', async () => {
     for (const fault of [
       { kind: 'NO_DATA' },
       { kind: 'RAW', lines: ['7E8 03 7F 01 22 00 00 00 00'] },
@@ -266,9 +207,22 @@ describe('P1-03: ao vivo depende da velocidade', () => {
         ...findScenario('sem-falhas'),
         faults: [{ command: '010D', fault }],
       });
-      expect(out?.stop).toBe('SPEED_UNAVAILABLE');
-      expect(sent.every((l) => l === '010D')).toBe(true);
+      expect(out?.stop).toBeNull();
+      // No máximo a nova tentativa que a sessão já faz para resposta cortada (ADR 0024).
+      expect(sent.filter((l) => l === '010D').length).toBeLessThanOrEqual(2);
+      expect(out?.snapshot.readings.VEHICLE_SPEED?.status).not.toBe('OK');
+      expect(out?.snapshot.readings.ENGINE_RPM?.status).toBe('OK');
     }
+  });
+
+  it('carro andando: lê todos os sensores, só com comandos da lista', async () => {
+    const { out, sent, transport } = await liveOf(withSpeed(20));
+    expect(out?.stop).toBeNull();
+    expect(out?.snapshot.readings.VEHICLE_SPEED).toMatchObject({ status: 'OK', value: 20 });
+    expect(out?.snapshot.readings.ENGINE_RPM?.status).toBe('OK');
+    expect(out?.snapshot.readings.COOLANT_TEMP?.status).toBe('OK');
+    expect(sent.every((l) => l.startsWith('01'))).toBe(true);
+    expect(transport.writtenLines.every((l) => CommandPolicy.isAllowedLine(l))).toBe(true);
   });
 });
 
@@ -278,7 +232,10 @@ describe('ADR 0024: erro na rede do carro', () => {
     const transport = new MockTransport(
       {
         ...findScenario('sem-falhas'),
-        faults: [{ command: '010D', fault: { kind: 'CAN_ERROR' } }],
+        faults: ['010D', '010C'].map((command) => ({
+          command,
+          fault: { kind: 'CAN_ERROR' as const },
+        })),
       },
       clock,
     );
@@ -288,7 +245,7 @@ describe('ADR 0024: erro na rede do carro', () => {
     const before = transport.writtenLines.length;
     const out = await clock.drive(session.readLive(new CancelToken()));
     expect(out?.stop).toBe('CONNECTION_LOST');
-    expect(transport.writtenLines.slice(before)).toEqual(['010D', '010D']);
+    expect(transport.writtenLines.slice(before)).toEqual(['010D', '010C']);
     expect(session.state()).toMatchObject({ step: 'ERROR', code: 'BUS_FAULT' });
     expect(await clock.drive(session.readLive(new CancelToken()))).toBeNull();
     expect(transport.writtenLines.length).toBe(before + 2);

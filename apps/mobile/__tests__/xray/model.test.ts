@@ -74,9 +74,9 @@ describe('leituras do desenho', () => {
     });
   });
 
-  it('andando, desligado ou com erro não usa o último valor', () => {
+  it('desligado ou com erro não usa o último valor', () => {
     const snapshot: LiveSnapshot = { at: 1, readings: { ENGINE_RPM: ok(812) } };
-    expect(liveReadings({ status: 'PAUSED_MOVING', snapshot, resuming: true })).toEqual({});
+    expect(liveReadings({ status: 'IDLE', movingAt: 1 })).toEqual({});
     expect(liveReadings({ status: 'IDLE' })).toEqual({});
     expect(liveReadings({ status: 'RUNNING', snapshot })).toBe(snapshot.readings);
   });

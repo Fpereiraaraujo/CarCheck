@@ -31,6 +31,7 @@ import {
   type Intent,
 } from '@/intelligence/context';
 import { useObd } from '@/obd/ObdProvider';
+import { useMoving } from '@/obd/useMoving';
 import { useSensorLog } from '@/obd/sensorLog';
 import { useVehicle } from '@/vehicle/vehicle';
 import { useTripState, useTrips } from '@/trip/tripRecorder';
@@ -77,6 +78,7 @@ export function AiScreen() {
       )
     : null;
   const analysis = context ? analyzeLocally(context) : null;
+  const moving = useMoving();
   const localReport =
     context && analysis
       ? [
@@ -92,10 +94,7 @@ export function AiScreen() {
           ...context.limitations,
         ].join('\n')
       : '';
-  const restricted =
-    trip.status === 'RUNNING' ||
-    state.live.status === 'PAUSED_MOVING' ||
-    state.live.status === 'PAUSED_NO_SPEED';
+  const restricted = trip.status === 'RUNNING' || moving;
   return (
     <Screen
       title={copy.ai.title}

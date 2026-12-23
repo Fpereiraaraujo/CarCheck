@@ -33,7 +33,7 @@ export type XrayMode = (typeof XRAY_MODES)[number];
 
 export type XrayReadings = Partial<Record<LiveRequest, Reading<number>>>;
 
-/** Só leitura atual: com o carro andando, parado de ler ou desconectado, nada de valor antigo. */
+/** Só leitura atual: parado de ler ou desconectado, nada de valor antigo. */
 export function liveReadings(live: LiveState): XrayReadings {
   return live.status === 'RUNNING' ? (live.snapshot?.readings ?? {}) : {};
 }

@@ -28,7 +28,9 @@ import { usePurchaseCandidates } from '@/features/purchase/purchaseDraft';
 import { useGoBack } from '@/features/shared/navigation';
 import { useHistory } from '@/history/HistoryProvider';
 import { shownLiveSensors } from '@/obd/liveSupport';
+import { liveMotion } from '@/obd/motion';
 import { useObd } from '@/obd/ObdProvider';
+import { useMoving } from '@/obd/useMoving';
 import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import { useTripState } from '@/trip/tripRecorder';
 import { useGarage, vehicleName } from '@/vehicle/vehicle';
@@ -146,8 +148,16 @@ export function XrayScreen() {
     (mode === 'diagnostic' && source !== null && isPurchase(source));
   const carKey = purchase ? PURCHASE_SHAPE : (vehicle?.id ?? NO_CAR_SHAPE);
   const shape = settings.shapes[carKey] ?? DEFAULT_SHAPE;
-  const moving = state.live.status === 'PAUSED_MOVING' || trip.status === 'RUNNING';
-  const noSpeed = mode === 'live' && state.live.status === 'PAUSED_NO_SPEED';
+  // Andando (ou sem velocidade para saber), os números seguem, mas girar, abrir peças, trocar de
+  // modo e som esperam o carro parar (ADR 0025).
+  const driving = useMoving();
+  const moving = driving || trip.status === 'RUNNING';
+  const noSpeed =
+    mode === 'live' &&
+    state.live.status === 'RUNNING' &&
+    state.live.snapshot !== null &&
+    liveMotion(state.live) === 'UNKNOWN';
+  const busy = moving || noSpeed;
 
   const faults =
     mode === 'explore'
@@ -169,7 +179,7 @@ export function XrayScreen() {
   const readings: XrayReadings =
     mode === 'simulate'
       ? simulatedReadings(simulation.sim, simulation.now)
-      : mode === 'live' && !moving
+      : mode === 'live'
         ? liveReadings(state.live)
         : {};
   const withStates = mode === 'diagnostic' || mode === 'live' || mode === 'simulate';
@@ -190,7 +200,7 @@ export function XrayScreen() {
     exploded,
     shell,
     recenter,
-    sound: sound && hasRpm && !moving,
+    sound: sound && hasRpm && !busy,
     paused: !active,
   });
 
@@ -242,13 +252,16 @@ export function XrayScreen() {
   const checkTime = mode === 'simulate' ? null : (source?.finishedAt ?? null);
 
   let content;
-  if (moving || noSpeed) {
+  if (busy) {
     content = (
       <>
         <AppText variant="subtitle" accessibilityRole="alert">
-          {moving ? copy.live.pausedTitle : copy.live.noSpeedTitle}
+          {moving ? x.moving.title : x.moving.noSpeedTitle}
         </AppText>
-        <AppText>{moving ? copy.live.pausedBody : copy.live.noSpeedBody}</AppText>
+        <AppText>{mode === 'live' ? x.moving.liveBody : x.moving.body}</AppText>
+        {mode === 'live' && connected ? (
+          <ReadingGrid requests={LIVE_READINGS.slice(0, 7)} readings={readings} />
+        ) : null}
       </>
     );
   } else if (panel === 'settings') {
@@ -437,7 +450,6 @@ export function XrayScreen() {
 
   const name = purchase ? x.purchaseCar : vehicle ? vehicleName(vehicle) : x.genericCar;
   const origin = mode === 'diagnostic' ? (source?.origin ?? state.origin) : state.origin;
-  const busy = moving || noSpeed;
   return (
     <View
       style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}

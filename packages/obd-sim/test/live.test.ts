@@ -27,15 +27,6 @@ describe('dados ao vivo', () => {
     assertAllWritesAllowed(transport.writtenLines);
   });
 
-  it('rodada SPEED_ONLY lê só a velocidade', async () => {
-    const { clock, transport, session } = await ready('sem-falhas');
-    const before = transport.writtenLines.length;
-    const out = await clock.drive(session.readLive(new CancelToken(), 'SPEED_ONLY'));
-    expect(out?.stop).toBeNull();
-    expect(transport.writtenLines.slice(before)).toEqual(['010D']);
-    expect(Object.keys(out?.snapshot.readings ?? {})).toEqual(['VEHICLE_SPEED']);
-  });
-
   it('rodada curta: velocidade, rotação e uma leitura lenta em rodízio', async () => {
     const { clock, transport, session } = await ready('sem-falhas');
     const seen: string[][] = [];
@@ -80,13 +71,17 @@ describe('dados ao vivo', () => {
     assertAllWritesAllowed(transport.writtenLines);
   });
 
-  it('cenário sem-velocidade: para antes de ler qualquer outro PID', async () => {
+  it('cenário sem-velocidade: lê os outros sensores e não pergunta a velocidade (ADR 0025)', async () => {
     const { clock, transport, session } = await ready('sem-velocidade');
     const before = transport.writtenLines.length;
     const out = await clock.drive(session.readLive(new CancelToken()));
-    expect(out?.stop).toBe('SPEED_UNAVAILABLE');
-    expect(transport.writtenLines.slice(before)).toEqual([]); // 0D não suportado: nem pergunta
+    expect(out?.stop).toBeNull();
+    const sent = transport.writtenLines.slice(before);
+    expect(sent).not.toContain('010D');
+    expect(sent).toContain('010C');
+    expect(out?.snapshot.readings.VEHICLE_SPEED?.status).toBe('UNSUPPORTED');
     expect(session.state().step).toBe('READY');
+    assertAllWritesAllowed(transport.writtenLines);
   });
 
   it('sensor que não responde vira status, nunca zero', async () => {

@@ -23,16 +23,13 @@ import {
 } from '@carcheck/obd-core';
 
 import type { ConversationStore } from './conversationStore';
-import type { ObdService, ObdServiceMode, ObdViewState } from './ObdService';
+import { liveMotion } from './motion';
+import type { LiveState, ObdService, ObdServiceMode, ObdViewState } from './ObdService';
 import { systemClock } from './systemClock';
 import { getGarage } from '@/vehicle/vehicle';
 
 /** Intervalo entre rodadas de dados ao vivo. */
 export const LIVE_INTERVAL_MS = 100;
-/** Com o carro andando: de quanto em quanto tempo olhar a velocidade para retomar. */
-export const LIVE_PAUSED_POLL_MS = 1000;
-/** Quantas leituras seguidas com o carro parado antes de retomar sozinho. */
-export const LIVE_RESUME_AFTER_STOPPED = 2;
 /** Sensor extra (ADR 0010) que falha tantas vezes seguidas sai do rodízio até reconectar. */
 export const LIVE_EXTRA_MAX_FAILURES = 3;
 /** Rodadas seguidas com a sessão ocupada antes de o Ao vivo desistir (~1 s). */
@@ -387,9 +384,15 @@ export class SessionObdService implements ObdService {
   stopLive(): void {
     this.liveToken?.cancel();
     this.liveToken = null;
-    if (this.state.live.status === 'RUNNING') this.update({ live: { status: 'IDLE' } });
-    else if (this.state.live.status === 'PAUSED_MOVING')
-      this.update({ live: { ...this.state.live, resuming: false } });
+    if (this.state.live.status === 'RUNNING') this.update({ live: this.idleLive() });
+  }
+
+  /** Ao vivo encerrado. Guarda se o carro andava, para as telas seguirem sem pedir atenção. */
+  private idleLive(): LiveState {
+    const { live } = this.state;
+    return liveMotion(live) === 'MOVING'
+      ? { status: 'IDLE', movingAt: this.clock.now() }
+      : { status: 'IDLE' };
   }
 
   cancel(): void {
@@ -445,13 +448,10 @@ export class SessionObdService implements ObdService {
   private async liveLoop(token: CancelToken): Promise<void> {
     let round = 0;
     let current: LiveSnapshot | null = null;
-    let paused = false;
-    let calm = 0;
     let busy = 0;
     while (!token.cancelled) {
-      const plan: LiveRoundPlan = paused
-        ? 'SPEED_ONLY'
-        : round === 0
+      const plan: LiveRoundPlan =
+        round === 0
           ? 'FULL'
           : {
               slow: round - 1,
@@ -478,38 +478,12 @@ export class SessionObdService implements ObdService {
       }
       this.countExtraFailures(out.snapshot);
       current = mergeLiveSnapshot(current, out.snapshot);
-      // Sem velocidade não dá para confirmar que o carro está parado: para de vez.
-      if (out.stop === 'SPEED_UNAVAILABLE') {
-        token.cancel();
-        this.update({ live: { status: 'PAUSED_NO_SPEED', snapshot: current } });
-        return;
-      }
-      // A regra de parada (velocidade primeiro, conferida na rodada) fica no núcleo. Andando,
-      // só a velocidade segue sendo lida, para retomar sozinho quando o carro parar.
-      if (out.stop === 'MOVING') {
-        paused = true;
-        calm = 0;
-      } else if (paused && ++calm >= LIVE_RESUME_AFTER_STOPPED) {
-        // Parou de novo: retoma com uma rodada completa na próxima volta.
-        paused = false;
-        round = 0;
-        this.update({ live: { status: 'RUNNING', snapshot: current } });
-        await this.wait(token, LIVE_INTERVAL_MS);
-        continue;
-      }
-      if (paused) {
-        this.update({ live: { status: 'PAUSED_MOVING', snapshot: current, resuming: true } });
-        await this.wait(token, LIVE_PAUSED_POLL_MS);
-        continue;
-      }
       if (out.stop === null) round++;
       this.update({ live: { status: 'RUNNING', snapshot: current } });
       await this.wait(token, LIVE_INTERVAL_MS);
     }
     if (this.liveToken !== token) return;
-    if (this.state.live.status === 'RUNNING') this.update({ live: { status: 'IDLE' } });
-    else if (this.state.live.status === 'PAUSED_MOVING')
-      this.update({ live: { ...this.state.live, resuming: false } });
+    if (this.state.live.status === 'RUNNING') this.update({ live: this.idleLive() });
   }
 
   /** Extras que não respondem 3 vezes seguidas saem do rodízio (limite de tentativas, ADR 0010). */

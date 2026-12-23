@@ -7,7 +7,7 @@ import { spacing } from '@/design-system/tokens';
 
 import { resourceLabel, type Resource } from './resources';
 
-/** Grade de 3 colunas de recursos (Início e Recursos). */
+/** Grade de 3 colunas de recursos (tela Recursos). */
 export function ResourceGrid({
   items,
   testIDPrefix,

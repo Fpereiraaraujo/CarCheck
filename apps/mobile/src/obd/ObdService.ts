@@ -19,16 +19,12 @@ import type {
 } from '@carcheck/obd-core';
 
 /**
- * Dados ao vivo. PAUSED_MOVING: o carro andou e a leitura parou sozinha (uso só com o carro
- * parado; ninguém deve olhar o celular dirigindo). PAUSED_NO_SPEED: o carro não informou a
- * velocidade, então não dá para confirmar que está parado; a leitura também para.
+ * Dados ao vivo. Seguem lendo com o carro andando (ADR 0025); se ele anda, sai da velocidade
+ * lida (`liveMotion`). `movingAt`: o Ao vivo foi fechado com o carro andando, e quando.
  */
 export type LiveState =
-  | { status: 'IDLE' }
+  | { status: 'IDLE'; movingAt?: number }
   | { status: 'RUNNING'; snapshot: LiveSnapshot | null }
-  /** `resuming`: o app segue olhando só a velocidade e volta sozinho quando o carro parar. */
-  | { status: 'PAUSED_MOVING'; snapshot: LiveSnapshot; resuming: boolean }
-  | { status: 'PAUSED_NO_SPEED'; snapshot: LiveSnapshot }
   | { status: 'FAILED'; code: ConnectionErrorCode };
 
 export type DiagnosticRunState =

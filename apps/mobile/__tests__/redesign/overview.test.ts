@@ -5,7 +5,7 @@ import { copy } from '@/copy/pt-BR';
 import { faultCount } from '@/features/home/HomeScreen';
 import { systemCards } from '@/features/result/DiagnosticOverview';
 import { coolantTrend } from '@/features/result/ResultScreen';
-import { HOME_RESOURCES, matchesResource, RESOURCE_GROUPS } from '@/features/resources/resources';
+import { matchesResource, RESOURCE_GROUPS } from '@/features/resources/resources';
 
 async function resultOf(id: string) {
   const clock = new VirtualClock();
@@ -84,15 +84,7 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
 });
 
 describe('recursos', () => {
-  it('Início tem os 6 atalhos do desenho e Recursos começa pelos 4 grupos de 3', () => {
-    expect(HOME_RESOURCES.map((r) => copy.features.items[r.key])).toEqual([
-      'Diagnóstico',
-      'Ao vivo',
-      'CarCheck AI',
-      'Tabela FIPE',
-      'Histórico',
-      'Comprar usado',
-    ]);
+  it('Recursos começa pelos 4 grupos de 3', () => {
     expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 3, 3, 3]);
   });
 

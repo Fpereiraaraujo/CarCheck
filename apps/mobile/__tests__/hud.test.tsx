@@ -56,17 +56,16 @@ describe('modo HUD', () => {
     expect(screen.getByTestId('hud-normal')).toBeTruthy();
   });
 
-  it('andando: só a velocidade, sem repetir rpm e temperatura antigos', async () => {
+  it('andando: velocidade, rpm e temperatura seguem na tela (ADR 0025)', async () => {
     mockState = state({
-      status: 'PAUSED_MOVING',
-      resuming: true,
+      status: 'RUNNING',
       snapshot: snap({ VEHICLE_SPEED: okR(62), ENGINE_RPM: okR(2100), COOLANT_TEMP: okR(91) }),
     });
     await show();
     expect(screen.getByTestId('hud-speed')).toHaveTextContent('62');
-    expect(screen.getByTestId('hud-rpm')).toHaveTextContent('—');
-    expect(screen.getByTestId('hud-coolant')).toHaveTextContent('—');
-    expect(screen.getByTestId('hud-status')).toBeTruthy();
+    expect(screen.getByTestId('hud-rpm')).toHaveTextContent('2100');
+    expect(screen.getByTestId('hud-coolant')).toHaveTextContent('91');
+    expect(screen.queryByTestId('hud-status')).toBeNull();
   });
 
   it('sem velocidade mostra traço, nunca zero', async () => {

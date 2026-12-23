@@ -41,5 +41,7 @@ module.exports = (() => {
     withSpring: identity,
     withDelay: (_ms, v) => v,
     withRepeat: identity,
+    withSequence: (...steps) => steps.at(-1),
+    cancelAnimation: () => undefined,
   };
 })();

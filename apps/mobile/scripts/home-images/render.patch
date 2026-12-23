@@ -1,0 +1,115 @@
+--- a/web/body.ts
++++ b/web/body.ts
+@@ -66,18 +66,47 @@
+   const arch = wheel.radius + 0.05;
+   const paint = shellMaterial(C.shell, 0.95, arches, arch);
+   const glassShell = shellMaterial(C.cold, 0.6);
+-  root.add(
++  const solid = (window as any).__solid;
++  const phys = (glass: boolean) => {
++    const m = new THREE.MeshPhysicalMaterial({ color: 0xaab2e6, metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide, envMapIntensity: 1.5 });
++    m.defines = { ...m.defines, USE_UV: '' };
++    m.onBeforeCompile = (sh) => {
++      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix*vec4(position,1.)).xyz; vQ = uv;');
++      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; varying vec2 vQ; float seg(float a,float b,float c,float d,float x){return mix(b,d,clamp((x-a)/(c-a),0.,1.));}')
++      .replace('#include <color_fragment>', glass ? `#include <color_fragment>
++        float av = abs(vQ.y*2.-1.); float x = vWp.x; float g = 0.;
++        float vt = x>0.48 ? seg(.48,.66,.86,.96,x) : x>.1 ? seg(.1,.56,.48,.66,x) : x>-.6 ? .56 : x>-1.05 ? seg(-1.05,.66,-.6,.56,x) : seg(-1.32,.95,-1.05,.66,x);
++        g = max(g, smoothstep(vt+.02, vt+.035, av) * (1.-smoothstep(.94,.95,av)) * step(-1.32,x)*step(x,.86));
++        g *= 1.-(1.-smoothstep(.018,.026,abs(x+.2)));
++        float bx = av<.5 ? seg(0.,.44,.5,.5,av) : seg(.5,.5,.79,1.04,av);
++        g = max(g, smoothstep(bx, bx+.02, x) * (1.-smoothstep(1.0,1.02,x))*(1.-smoothstep(.8,.82,av)));
++        float rx = av<.5 ? seg(0.,-1.,.5,-1.062,av) : seg(.5,-1.062,.79,-1.62,av);
++        g = max(g, smoothstep(-rx, -rx+.02, -x) * step(-1.62,x));
++        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012,.016,.07), g);` : `#include <color_fragment>
++        if (abs(vWp.z) > .5) { if (distance(vWp.xy, vec2(${wheel.front.toFixed(3)}, ${wheel.y.toFixed(3)})) < ${arch.toFixed(3)} || distance(vWp.xy, vec2(${wheel.rear.toFixed(3)}, ${wheel.y.toFixed(3)})) < ${arch.toFixed(3)}) discard; }
++         diffuseColor.rgb *= smoothstep(.2,.36,vWp.y)*.8+.2;`)
++      if (glass) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .06, g);');
++    };
++    m.customProgramCacheKey = () => 'solid' + glass;
++    return m;
++  };
++  if (solid) {
++    root.add(new THREE.Mesh(surfaceGeometry(lower, [rear, front], [0, Math.PI * 2], 220, 144), phys(false)), new THREE.Mesh(surfaceGeometry(upper, [roofFrom, roofTo], [-1, 1], 200, 120), phys(true)));
++    const dark = new THREE.Mesh(new THREE.BoxGeometry(front - rear - 1.0, 0.34, 1.2), new THREE.MeshBasicMaterial({ color: 0x080a24 })); dark.position.set((front + rear) / 2 - 0.05, 0.45, 0); root.add(dark);
++    const cap = surfaceGeometry((k, v) => { const e = lower(front, v); const c = new THREE.Vector3(front, (top(front) + bottom(front)) / 2, 0); return c.lerp(e, k); }, [0, 1], [0, Math.PI * 2], 6, 72);
++    root.add(new THREE.Mesh(cap, new THREE.MeshBasicMaterial({ color: 0x0c1036, side: THREE.DoubleSide })));
++  } else root.add(
+     new THREE.Mesh(surfaceGeometry(lower, [rear, front], [0, Math.PI * 2], 110, 72), paint),
+     new THREE.Mesh(surfaceGeometry(upper, [roofFrom, roofTo], [-1, 1], 80, 40), glassShell),
+   );
+ 
+   const lines: Body['lines'] = [];
+   const lineMat = new THREE.MeshBasicMaterial({
+-    color: C.line,
++    color: (window as any).__solid ? 0x5a60a8 : C.line,
+     transparent: true,
+     opacity: 0.5,
+     depthWrite: false,
+-    blending: THREE.AdditiveBlending,
++    blending: (window as any).__solid ? THREE.NormalBlending : THREE.AdditiveBlending,
+   });
+   const line = (g: THREE.BufferGeometry) => root.add(new THREE.Mesh(g, lineMat));
+ 
+@@ -121,9 +150,10 @@
+         transparent: true,
+         depthWrite: false,
+         side: THREE.DoubleSide,
+-        blending: THREE.AdditiveBlending,
++        blending: (window as any).__solid ? THREE.NormalBlending : THREE.AdditiveBlending,
+       });
+-      lines.push({ material, opacity: 0.5 });
++      if ((window as any).__solid) { material.polygonOffset = true; material.polygonOffsetFactor = -8; material.polygonOffsetUnits = -40; material.color.set(color === C.fault ? 0xff3d50 : 0xffffff); }
++      lines.push({ material, opacity: (window as any).__solid ? 1 : 0.5 });
+       root.add(new THREE.Mesh(surfaceGeometry(lo, u, v, 12, 8), material));
+     };
+     lamp([front - 0.35, front - 0.12], [18, 34], 0xdfe6ff);
+--- a/web/scene.ts
++++ b/web/scene.ts
+@@ -28,8 +28,8 @@
+ 
+ const carShot = ({ view }: BodySpec): Shot => ({
+   target: v(view.x, view.y, 0),
+-  yaw: 0.62,
+-  pitch: 0.34,
++  yaw: (window as any).__yaw ?? 0.62,
++  pitch: (window as any).__pitch ?? 0.34,
+   size: view.size,
+   wide: view.wide,
+ });
+@@ -169,7 +169,7 @@
+   const started = performance.now();
+   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const renderer = new THREE.WebGLRenderer({
+-    antialias: true,
++    antialias: true, alpha: true, preserveDrawingBuffer: true,
+     powerPreference: 'high-performance',
+   });
+   let ratio = Math.min(QUALITY[EMPTY_XRAY_STATE.quality].ratio, devicePixelRatio);
+@@ -184,7 +184,7 @@
+   host.append(overlay);
+ 
+   const scene = new THREE.Scene();
+-  scene.background = backdrop();
++  (window as any).__scene = scene; (window as any).__bg=(c:number)=>{scene.background=new THREE.Color(c); ground.visible=false;};
+   const pmrem = new THREE.PMREMGenerator(renderer);
+   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+   scene.environmentIntensity = 0.55;
+@@ -506,7 +506,7 @@
+       // Desmontado, rodas e suspensão ficariam na frente do motor.
+       const away = state.exploded && !isolated && !state.focus && systemOf(p.id) === 'chassis';
+       p.shown += ((out || away ? 0 : lit ? (veil ? 0.3 : 1) : rest) - p.shown) * ease(5);
+-      p.group.visible = p.shown > 0.015;
++      p.group.visible = p.shown > 0.015 && (!(window as any).__solid || p.id === 'wheels' || p.id === 'brakes');
+       p.group.position.copy(p.explode).multiplyScalar(explode);
+       const level = state.serious.includes(p.id) ? 2 : state.faults.includes(p.id) ? 1 : 0;
+       for (const m of p.flows)
+@@ -528,7 +528,7 @@
+       (m.uniforms.uAlpha as { value: number }).value = baseAlpha(m) * visible;
+     for (const { material, opacity } of body.lines)
+       material.opacity = opacity * paint * shell ** 1.6;
+-    body.root.visible = visible > 0.01;
++    body.root.visible = (window as any).__nobody ? false : visible > 0.01;
+     shade.opacity = 0.75 * shell;
+ 
+     // Faixa de varredura na entrada.

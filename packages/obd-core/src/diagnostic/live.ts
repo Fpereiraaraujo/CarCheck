@@ -38,7 +38,10 @@ export type LiveRequest = LiveBaseRequest | LiveExtraRequest;
 /** Todos os sensores que o Ao vivo sabe mostrar, base primeiro. */
 export const ALL_LIVE_READINGS: readonly LiveRequest[] = [...LIVE_READINGS, ...LIVE_EXTRA_READINGS];
 
-/** Acima disto (km/h) o carro está andando e o ao vivo para. */
+/**
+ * Acima disto (km/h) o carro está andando. O Ao vivo segue lendo (ADR 0025); quem exige carro
+ * parado (testes da central, interações da tela) usa este limite.
+ */
 export const LIVE_MAX_SPEED_KMH = 3;
 
 /**
@@ -54,12 +57,11 @@ export const LIVE_SLOW_READINGS = [
 ] as const satisfies readonly LiveRequest[];
 
 /**
- * FULL: todas as leituras (primeira rodada). SPEED_ONLY: só a velocidade (para saber quando o
- * carro parou e retomar sozinho). `{ slow }`: rodada curta com a leitura lenta de índice `slow`.
+ * FULL: todas as leituras (primeira rodada). `{ slow }`: rodada curta com a leitura lenta de
+ * índice `slow`.
  */
 export type LiveRoundPlan =
   | 'FULL'
-  | 'SPEED_ONLY'
   | {
       slow: number;
       /**
@@ -69,9 +71,6 @@ export type LiveRoundPlan =
       rotation?: readonly LiveRequest[];
     };
 
-/** A velocidade é lida de novo depois de tantas outras leituras na mesma rodada. */
-export const LIVE_SPEED_RECHECK_EVERY = 2;
-
 export interface LiveSnapshot {
   at: number;
   readings: Partial<Record<LiveRequest, Reading<number>>>;
@@ -79,12 +78,8 @@ export interface LiveSnapshot {
 
 export interface LiveOutcome {
   snapshot: LiveSnapshot;
-  /**
-   * Por que a rodada parou no meio, se parou.
-   * MOVING: velocidade acima do limite. SPEED_UNAVAILABLE: não deu para confirmar que o carro
-   * está parado (PID 0D não suportado ou sem resposta válida mesmo após uma nova tentativa).
-   */
-  stop: 'CANCELLED' | 'CONNECTION_LOST' | 'MOVING' | 'SPEED_UNAVAILABLE' | null;
+  /** Por que a rodada parou no meio, se parou. */
+  stop: 'CANCELLED' | 'CONNECTION_LOST' | null;
 }
 
 export type ReadOne =
@@ -144,8 +139,7 @@ export async function readLiveRequest(
 
 /**
  * Uma rodada de leituras ao vivo: um pedido por vez, pulando o que o carro não suporta.
- * A velocidade vem primeiro e é conferida de novo durante a rodada: sem velocidade válida
- * (uma nova tentativa só dela) ou com o carro andando, nenhuma outra leitura é feita.
+ * A velocidade vem primeiro. Com o carro andando, ou sem velocidade, as outras seguem (ADR 0025).
  * Valor ausente vira status (NO_DATA, TIMEOUT...), nunca zero.
  */
 export async function readLiveSnapshot(
@@ -160,48 +154,24 @@ export async function readLiveSnapshot(
     stop,
   });
 
-  const readOne = (request: LiveRequest) => readLiveRequest(ctx, token, request);
-
-  /** Confere a velocidade. null = pode seguir; senão, o motivo para parar. */
-  const checkSpeed = async (): Promise<LiveOutcome['stop']> => {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const read = await readOne('VEHICLE_SPEED');
-      if (read.kind === 'STOP') return read.stop;
-      readings.VEHICLE_SPEED = read.reading;
-      if (read.reading.status === 'OK') {
-        return read.reading.value > LIVE_MAX_SPEED_KMH ? 'MOVING' : null;
-      }
-      // Não suportado não melhora com nova tentativa.
-      if (read.reading.status === 'UNSUPPORTED') break;
-    }
-    return 'SPEED_UNAVAILABLE';
-  };
-
-  const first = await checkSpeed();
-  if (first !== null || plan === 'SPEED_ONLY') return done(first);
-
-  let order: readonly LiveRequest[] = LIVE_READINGS;
+  // Rodada completa: tudo. Rodada curta: velocidade, rotação e a próxima leitura lenta que o
+  // carro tem (pula as não suportadas).
+  let order: readonly LiveRequest[] = [
+    'VEHICLE_SPEED',
+    ...LIVE_READINGS.filter((r) => r !== 'VEHICLE_SPEED'),
+  ];
   if (plan !== 'FULL') {
-    // Rotação + a próxima leitura lenta que o carro tem (pula as não suportadas).
     const slow = (plan.rotation ?? LIVE_SLOW_READINGS).filter(
       (r) => r !== 'ENGINE_RPM' && r !== 'VEHICLE_SPEED' && ctx.supportedPids.has(PID_OF[r]),
     );
     const pick = slow.length ? slow[plan.slow % slow.length] : undefined;
-    order = pick ? ['ENGINE_RPM', pick] : ['ENGINE_RPM'];
+    order = pick ? ['VEHICLE_SPEED', 'ENGINE_RPM', pick] : ['VEHICLE_SPEED', 'ENGINE_RPM'];
   }
 
-  let sinceCheck = 0;
   for (const request of order) {
-    if (request === 'VEHICLE_SPEED') continue;
-    if (sinceCheck >= LIVE_SPEED_RECHECK_EVERY) {
-      const again = await checkSpeed();
-      if (again !== null) return done(again);
-      sinceCheck = 0;
-    }
-    const read = await readOne(request);
+    const read = await readLiveRequest(ctx, token, request);
     if (read.kind === 'STOP') return done(read.stop, read.at);
     readings[request] = read.reading;
-    if (ctx.supportedPids.has(PID_OF[request])) sinceCheck++;
   }
   return done(null);
 }

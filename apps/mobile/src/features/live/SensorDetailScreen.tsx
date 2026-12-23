@@ -23,6 +23,7 @@ import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
 import { shownLiveSensors } from '@/obd/liveSupport';
 import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
+import { useMoving } from '@/obd/useMoving';
 import {
   chartSamples,
   LIVE_UNITS,
@@ -65,6 +66,7 @@ export function SensorDetailScreen() {
   const [period, setPeriod] = useState<SensorWindow>('30S');
   const [compare, setCompare] = useState<LiveRequest | null>(null);
   const connected = state.connection.step === 'READY';
+  const moving = useMoving();
 
   useLiveWhileFocused(service, connected);
   // Extras (ADR 0010) só são lidos quando estão na tela: este e o comparado.
@@ -80,12 +82,7 @@ export function SensorDetailScreen() {
 
   const unit = LIVE_UNITS[id];
   const live = state.live;
-  const snapshot =
-    live.status === 'RUNNING' ||
-    live.status === 'PAUSED_MOVING' ||
-    live.status === 'PAUSED_NO_SPEED'
-      ? live.snapshot
-      : null;
+  const snapshot = live.status === 'RUNNING' ? live.snapshot : null;
   const reading = snapshot?.readings[id];
   const all = log.samples[id] ?? [];
   const lastValid = [...all].reverse().find((s) => s.value !== null);
@@ -106,14 +103,11 @@ export function SensorDetailScreen() {
   const otherUnit = compare ? LIVE_UNITS[compare] : null;
 
   const running = live.status === 'RUNNING';
-  const paused = live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED';
   const pill: { tone: StatusTone; label: string } = !connected
     ? { tone: 'neutral', label: copy.live.statusOffline }
     : running
       ? { tone: 'ok', label: copy.live.statusLive }
-      : paused
-        ? { tone: 'attention', label: copy.live.statusPaused }
-        : { tone: 'neutral', label: copy.live.statusStopped };
+      : { tone: 'neutral', label: copy.live.statusStopped };
 
   // Valor grande: a leitura atual; sem ela, a última válida da sessão (marcada como antiga).
   const current =
@@ -125,8 +119,7 @@ export function SensorDetailScreen() {
   const fallbackText = reading ? formatReading(reading).text : copy.common.notRequested;
   const name = copy.result.readings[id] ?? copy.live.tiles[id];
 
-  const footer = !connected ? undefined : running ||
-    (live.status === 'PAUSED_MOVING' && live.resuming) ? (
+  const footer = !connected ? undefined : running ? (
     <Button label={copy.live.stop} variant="secondary" onPress={() => service.stopLive()} />
   ) : live.status !== 'FAILED' ? (
     <Button label={copy.live.resume} onPress={() => service.startLive()} />
@@ -145,9 +138,6 @@ export function SensorDetailScreen() {
         <View style={styles.flex}>
           <AppText variant="title" accessibilityRole="header">
             {copy.live.tiles[id]}
-          </AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {copy.sensor.parkedOnly}
           </AppText>
         </View>
         <StatusPill tone={pill.tone} label={pill.label} testID="sensor-status" />
@@ -348,7 +338,7 @@ export function SensorDetailScreen() {
           label={copy.ai.intelligence.explain}
           icon="sparkles-outline"
           variant="secondary"
-          disabled={live.status === 'PAUSED_MOVING' || live.status === 'PAUSED_NO_SPEED'}
+          disabled={moving}
           onPress={() => router.navigate({ pathname: '/ia', params: { foco: `sensor:${id}` } })}
         />
       </Card>

@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
+import { ScalePressable } from '../motion';
 import { makeStyles, useTheme } from '../theme';
-import { radius, spacing, type IconName } from '../tokens';
+import { radius, spacing, type IconName, type StatusTone } from '../tokens';
 import { AppText } from './AppText';
 
 /**
@@ -15,6 +16,7 @@ export function StatTile({
   value,
   unit,
   dim = false,
+  chip,
   onPress,
   testID,
 }: {
@@ -24,12 +26,14 @@ export function StatTile({
   unit?: string;
   /** Leitura antiga ou ausente: número apagado. */
   dim?: boolean;
+  /** Situação curta embaixo do número (ex.: "Normal"). */
+  chip?: { label: string; tone: StatusTone };
   onPress?: () => void;
   testID?: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, statusPalette } = useTheme();
   const styles = useStyles();
-  const a11y = `${label}: ${value}${unit ? ` ${unit}` : ''}`;
+  const a11y = `${label}: ${value}${unit ? ` ${unit}` : ''}${chip ? `. ${chip.label}` : ''}`;
   const body = (
     <>
       <View style={styles.head}>
@@ -51,11 +55,19 @@ export function StatTile({
           {unit}
         </AppText>
       ) : null}
+      {chip ? (
+        <View style={[styles.chip, { backgroundColor: statusPalette[chip.tone].background }]}>
+          <AppText variant="label" color={statusPalette[chip.tone].foreground} numberOfLines={1}>
+            {chip.label}
+          </AppText>
+        </View>
+      ) : null}
     </>
   );
   if (onPress) {
     return (
-      <Pressable
+      <ScalePressable
+        containerStyle={styles.cell}
         accessibilityRole="button"
         accessibilityLabel={a11y}
         onPress={onPress}
@@ -63,19 +75,21 @@ export function StatTile({
         testID={testID}
       >
         {body}
-      </Pressable>
+      </ScalePressable>
     );
   }
   return (
-    <View style={styles.tile} accessible accessibilityLabel={a11y} testID={testID}>
+    <View style={[styles.cell, styles.tile]} accessible accessibilityLabel={a11y} testID={testID}>
       {body}
     </View>
   );
 }
 
 const useStyles = makeStyles(({ colors }) => ({
+  cell: { flex: 1 },
+  chip: { marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
   tile: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     gap: 2,
     paddingVertical: spacing.md - 2,

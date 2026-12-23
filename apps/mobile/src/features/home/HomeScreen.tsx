@@ -1,12 +1,12 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, NavRow, StatTile, Screen } from '@/design-system/components';
+import { AppText, Button, Card, Screen, StatTile } from '@/design-system/components';
 import { formatShortWhen, nowMs } from '@/design-system/format';
-import { Appear } from '@/design-system/motion';
+import { Appear, ScalePressable } from '@/design-system/motion';
 import { readingParts } from '@/design-system/readingParts';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing, touch } from '@/design-system/tokens';
@@ -16,13 +16,14 @@ import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
 import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
-import { HomeAlertsCard } from '../alerts/HomeAlertsCard';
+import type { AnalysisTab } from '../analysis/analysis';
 import { AutoConnectCard } from '../autoConnect/AutoConnectCard';
 import { lastCheckPill } from '../garage/VehicleHero';
-import { ResourceGrid } from '../resources/ResourceGrid';
-import { HOME_RESOURCES } from '../resources/resources';
+import { batteryCard, coolingCard, voltageOf, type SystemCard } from '../result/DiagnosticOverview';
 import { SettingsButton } from '../settings/SettingsButton';
 import { HeaderIcons } from '../shared/HeaderIcons';
+import { useScreenActive } from '../xray/useScreenActive';
+import { FeatureCards, XrayCard } from './FeatureCards';
 import { HomeDial } from './HomeDial';
 
 /**
@@ -40,10 +41,12 @@ export function faultCount(result: DiagnosticResult | null): string {
     : '—';
 }
 
+const chipOf = (card: SystemCard) => ({ label: card.chip, tone: card.tone });
+
 /**
- * Início (estilo de 21/12): o carro no anel, os 3 números da última verificação, o botão
- * principal e a grade "O que dá pra fazer". Os números são sempre da última verificação salva,
- * nunca apresentados como "ao vivo".
+ * Início: o carro no anel abre o Raio-X, os 3 números da última verificação abrem a análise, e
+ * as principais funções vêm em cartões grandes. Os números são sempre da última verificação
+ * salva, nunca apresentados como "ao vivo". Os alertas ficam no sino.
  */
 export function HomeScreen() {
   const { colors, statusPalette } = useTheme();
@@ -60,6 +63,8 @@ export function HomeScreen() {
   const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
   const h = copy.home;
+  const { width } = useWindowDimensions();
+  const active = useScreenActive();
 
   // Boas-vindas e cadastro só no primeiro acesso sem carro; depois, abre no último carro usado.
   const [needsSetup] = useState(
@@ -82,7 +87,10 @@ export function HomeScreen() {
   if (needsSetup) return <Redirect href="/boas-vindas" />;
 
   const coolant = readingParts(lastResult?.readings.COOLANT_TEMP, h.celsius);
-  const voltage = readingParts(lastResult?.readings.CONTROL_MODULE_VOLTAGE, h.volts);
+  const volts = lastResult ? voltageOf(lastResult) : undefined;
+  const voltage = readingParts(volts, h.volts);
+  const faults = faultCount(lastResult);
+  const analyse = (foco: AnalysisTab) => router.push({ pathname: '/analise', params: { foco } });
   const pill = lastCheckPill(lastResult);
   const name = vehicle
     ? [vehicle.make, vehicle.model, vehicle.year ? String(vehicle.year) : '']
@@ -108,15 +116,23 @@ export function HomeScreen() {
         </AppText>
       </Appear>
 
-      <Appear index={1}>
+      <Appear index={1} style={styles.hero}>
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel={h.openXrayLabel}
+          onPress={() => router.push('/raio-x')}
+          pressedScale={0.98}
+          testID="home-hero-xray"
+        >
+          <HomeDial size={Math.min(width - 2 * spacing.md, 350)} active={active} />
+        </ScalePressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={vehicle ? copy.vehicleHero.open(name) : copy.vehicleHero.empty}
           onPress={() => router.push('/meu-carro')}
           testID="home-vehicle"
-          style={styles.hero}
+          style={styles.car}
         >
-          <HomeDial size={260} />
           <AppText variant="subtitle" style={styles.center} numberOfLines={1}>
             {name}
           </AppText>
@@ -129,7 +145,7 @@ export function HomeScreen() {
         </Pressable>
       </Appear>
 
-      <Appear index={2} style={styles.tiles}>
+      <Appear index={2}>
         <View style={styles.row} testID="home-summary">
           <StatTile
             icon="thermometer-outline"
@@ -137,6 +153,8 @@ export function HomeScreen() {
             value={coolant.value}
             unit={coolant.unit}
             dim={!coolant.available || coolant.stale}
+            chip={chipOf(coolingCard(lastResult?.readings.COOLANT_TEMP))}
+            onPress={() => analyse('engine')}
             testID="home-coolant"
           />
           <StatTile
@@ -145,14 +163,23 @@ export function HomeScreen() {
             value={voltage.value}
             unit={voltage.unit === 'V' ? h.volts : voltage.unit}
             dim={!voltage.available || voltage.stale}
+            chip={chipOf(batteryCard(volts))}
+            onPress={() => analyse('battery')}
             testID="home-voltage"
           />
           <StatTile
             icon="alert-circle-outline"
             label={h.faults}
-            value={faultCount(lastResult)}
+            value={faults}
             unit={h.faultsUnit}
-            {...(lastResult ? { onPress: () => router.navigate('/resultado') } : {})}
+            chip={
+              faults === '—'
+                ? { label: h.faultsChip.unknown, tone: 'neutral' }
+                : faults === '0'
+                  ? { label: h.faultsChip.none, tone: 'ok' }
+                  : { label: h.faultsChip.some, tone: 'attention' }
+            }
+            onPress={() => analyse('faults')}
             testID="home-faults"
           />
         </View>
@@ -174,6 +201,10 @@ export function HomeScreen() {
         <Button label={h.checkCar} onPress={startCheck} testID="home-check" icon="scan" />
       </Appear>
 
+      <Appear index={3}>
+        <XrayCard />
+      </Appear>
+
       <Appear index={3} style={styles.section}>
         <View style={styles.sectionHead}>
           <AppText variant="section" accessibilityRole="header" style={styles.flex}>
@@ -192,22 +223,11 @@ export function HomeScreen() {
             </AppText>
           </Pressable>
         </View>
-        <ResourceGrid items={HOME_RESOURCES} testIDPrefix="home" />
-        <NavRow
-          icon="cube-outline"
-          title={copy.xray.entry}
-          subtitle={copy.xray.entryHint}
-          onPress={() => router.push('/raio-x')}
-          testID="home-xray"
-        />
+        <FeatureCards />
       </Appear>
 
       <Appear index={4}>
         <AutoConnectCard />
-      </Appear>
-
-      <Appear index={4}>
-        <HomeAlertsCard carId={vehicle?.id ?? null} />
       </Appear>
     </Screen>
   );
@@ -221,12 +241,18 @@ const useStyles = makeStyles(() => ({
     gap: spacing.sm,
   },
   brand: { textAlign: 'center', fontSize: 22, letterSpacing: 2 },
-  hero: { alignItems: 'center', marginTop: -spacing.md, gap: 2 },
+  hero: { alignItems: 'center', marginTop: -spacing.md },
+  car: {
+    alignItems: 'center',
+    gap: 2,
+    marginTop: spacing.xs,
+    minHeight: touch.minSize,
+    justifyContent: 'center',
+  },
   center: { textAlign: 'center', fontWeight: '700', fontSize: 19 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { flexShrink: 1, textAlign: 'center' },
-  tiles: { marginTop: spacing.xs },
   row: { flexDirection: 'row', gap: spacing.sm + 2 },
   section: { gap: spacing.sm + 2 },
   sectionHead: {

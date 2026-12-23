@@ -21,6 +21,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
+import { useMoving } from '@/obd/useMoving';
 import { claimScanner, releaseScanner } from '@/obd/scannerLoops';
 import { useTripState } from '@/trip/tripRecorder';
 import { MIN_YEAR, validYear } from '@/vehicle/vehicle';
@@ -102,6 +103,7 @@ export function PurchaseScreen() {
   const goBack = useGoBack();
   const confirmDestructive = useConfirmDestructive();
   const { state, service } = useObd();
+  const moving = useMoving();
   const trip = useTripState();
   const { entries, remove } = useHistory();
   const stored = usePurchaseDraft();
@@ -596,11 +598,7 @@ export function PurchaseScreen() {
           <MoreInfo text={p.historyNotRequested} />
         </Card>
       ) : null}
-      {report &&
-      trip.status !== 'RUNNING' &&
-      state.diagnostic.status !== 'RUNNING' &&
-      state.live.status !== 'PAUSED_MOVING' &&
-      state.live.status !== 'PAUSED_NO_SPEED' ? (
+      {report && trip.status !== 'RUNNING' && state.diagnostic.status !== 'RUNNING' && !moving ? (
         <Card>
           <AppText variant="subtitle">{p.aiPurchaseTitle}</AppText>
           <Conversation

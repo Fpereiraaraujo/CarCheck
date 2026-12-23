@@ -9,14 +9,13 @@ import { ThemeProvider } from '@/design-system/theme';
 import { AlertBanner } from '@/features/alerts/AlertBanner';
 import { AlertDetailScreen } from '@/features/alerts/AlertDetailScreen';
 import { AlertSettingsScreen } from '@/features/alerts/AlertSettingsScreen';
-import { HomeAlertsCard } from '@/features/alerts/HomeAlertsCard';
 import { NotificationCenterScreen } from '@/features/alerts/NotificationCenterScreen';
 import { getAlertSettings } from '@/alerts/settings';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 import { addCar } from '@/vehicle/vehicle';
 
 const mockPush = jest.fn();
-let mockLive = 'IDLE';
+let mockLive: object = { status: 'IDLE' };
 let mockId = '';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -24,7 +23,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/features/shared/navigation', () => ({ useGoBack: () => jest.fn() }));
 jest.mock('@/obd/ObdProvider', () => ({
-  useObd: () => ({ state: { live: { status: mockLive } } }),
+  useObd: () => ({ state: { live: mockLive } }),
 }));
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
@@ -66,7 +65,7 @@ beforeEach(() => {
   resetAlertsForTests();
   clearBanners();
   mockPush.mockClear();
-  mockLive = 'IDLE';
+  mockLive = { status: 'IDLE' };
 });
 
 describe('telas da central', () => {
@@ -87,16 +86,6 @@ describe('telas da central', () => {
     expect(getAlertsState().alerts.every((a) => a.readAt !== undefined)).toBe(true);
     // Lida continua ativa.
     expect(getAlertsState().alerts.every((a) => a.status === 'active')).toBe(true);
-  });
-
-  it('resumo da Início mostra os ativos, o mais sério primeiro', async () => {
-    seed();
-    await wrap(<HomeAlertsCard carId="car-1" />);
-    expect(screen.getByText(copy.alerts.home.count(2))).toBeTruthy();
-    const titles = screen
-      .getAllByText(/Combustível baixo|Temperatura muito alta/)
-      .map((n) => n.props.children);
-    expect(titles[0]).toBe('Temperatura muito alta');
   });
 
   it('o alerta abre a região dele no Raio-X, só para o carro em uso', async () => {
@@ -123,11 +112,6 @@ describe('telas da central', () => {
     expect(screen.queryByTestId('alert-xray')).toBeNull();
   });
 
-  it('resumo vazio é discreto', async () => {
-    await wrap(<HomeAlertsCard carId="car-1" />);
-    expect(screen.getByTestId('home-alerts-none')).toBeTruthy();
-  });
-
   it('aviso na tela: um por vez, o crítico primeiro; andando, só o crítico e sem botões', async () => {
     enqueueBanners(seed());
     const view = await wrap(<AlertBanner />);
@@ -138,7 +122,10 @@ describe('telas da central', () => {
     await view.unmount();
     clearBanners();
     enqueueBanners(seed());
-    mockLive = 'PAUSED_MOVING';
+    mockLive = {
+      status: 'RUNNING',
+      snapshot: { at: 1, readings: { VEHICLE_SPEED: { status: 'OK', value: 40 } } },
+    };
     await wrap(<AlertBanner />);
     expect(screen.getByText('Temperatura muito alta')).toBeTruthy();
     expect(screen.queryByTestId('alert-banner-see')).toBeNull();

@@ -49,7 +49,7 @@ jest.mock('@/vehicle/vehicle', () => ({
 }));
 jest.mock('@/features/shared/navigation', () => ({ useGoBack: () => jest.fn() }));
 
-const ok = (value: number, unit: 'rpm' | 'celsius' = 'rpm'): Reading<number> => ({
+const ok = (value: number, unit: 'rpm' | 'celsius' | 'km/h' = 'rpm'): Reading<number> => ({
   status: 'OK',
   value,
   unit,
@@ -61,7 +61,7 @@ const ok = (value: number, unit: 'rpm' | 'celsius' = 'rpm'): Reading<number> => 
 });
 const snapshot: LiveSnapshot = {
   at: 1,
-  readings: { ENGINE_RPM: ok(812), COOLANT_TEMP: ok(91, 'celsius') },
+  readings: { ENGINE_RPM: ok(812), COOLANT_TEMP: ok(91, 'celsius'), VEHICLE_SPEED: ok(0, 'km/h') },
 };
 const result = (codes: string[], over: object = {}) =>
   ({
@@ -138,11 +138,15 @@ describe('botões do desenho', () => {
     expect(screen.queryByTestId('xray-part')).toBeNull();
   });
 
-  it('andando, os botões somem', async () => {
+  it('andando, os botões somem e o desenho segue as leituras', async () => {
     mockParams = { modo: 'live' };
-    mockState = state({ status: 'PAUSED_MOVING', snapshot, resuming: true });
+    mockState = state({
+      status: 'RUNNING',
+      snapshot: { at: 1, readings: { ...snapshot.readings, VEHICLE_SPEED: ok(40, 'km/h') } },
+    });
     await show();
     expect(screen.queryByTestId('xray-recenter')).toBeNull();
-    expect(mockScene.rpm).toBeNull();
+    expect(mockScene.rpm).toBe(812);
+    expect(mockScene.sound).toBe(false);
   });
 });

@@ -65,7 +65,7 @@ export function ObdProvider({
       // Gravação de sessão: a conexão caiu, guarda o que já foi gravado.
       if (!ready && wasReady) stopRecording('DISCONNECTED', nowMs());
       wasReady = ready;
-      if ((live.status === 'RUNNING' || live.status === 'PAUSED_MOVING') && live.snapshot) {
+      if (live.status === 'RUNNING' && live.snapshot) {
         recordLiveSnapshot(live.snapshot, purchaseInspection ? null : getGarage().activeId);
         feedRecording(live.snapshot);
       }
