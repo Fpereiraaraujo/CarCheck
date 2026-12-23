@@ -2,7 +2,7 @@
   "expo": {
     "name": "CarCheck",
     "slug": "carcheck",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "carcheck",
@@ -10,6 +10,7 @@
     "platforms": ["android"],
     "android": {
       "package": "br.carcheck.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#3A1FB8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -131,7 +132,8 @@
       ],
       "./plugins/withWindowsCmake",
       "./plugins/withAiAdbPilot",
-      "./plugins/withLocalBackend"
+      "./plugins/withLocalBackend",
+      "./plugins/withStoreRelease"
     ],
     "experiments": {
       "typedRoutes": true,

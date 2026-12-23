@@ -24,6 +24,7 @@ import type {
 import type { DashboardLight } from '@/dashboard/dashboardLights';
 
 import { explainDtc, isManufacturerSpecific } from './dtcCatalog';
+import { privacy } from './privacy';
 
 /**
  * Todos os textos exibidos ao usuário ficam aqui, para revisão em um só lugar.
@@ -741,6 +742,7 @@ export const copy = {
         subtitle: 'Continua lendo com o app minimizado',
       },
       help: { title: 'Como usar e dúvidas', subtitle: 'Passo a passo, glossário e perguntas' },
+      privacy: { title: 'Privacidade', subtitle: 'O que fica no celular e o que sai dele' },
     },
   },
 
@@ -819,7 +821,7 @@ export const copy = {
       unavailable: 'Leituras indisponíveis',
       checkedAt: (when: string) => `Última leitura: ${when}`,
       notConfigured:
-        'O serviço de conversa ainda não foi configurado. A análise local funciona normalmente.',
+        'A conversa ainda não está disponível nesta versão. A análise feita no celular funciona normalmente.',
       accessCode: 'Código de acesso à IA',
       accessHint:
         'Use o código de acesso fornecido pelo servidor CarCheck. A chave da OpenAI fica no servidor.',
@@ -2966,6 +2968,8 @@ export const copy = {
     isManufacturerSpecific,
   },
 
+  privacy,
+
   help: {
     title: 'Ajuda',
     appearanceTitle: 'Aparência',
@@ -2981,11 +2985,11 @@ export const copy = {
       },
       {
         q: 'O aplicativo mexe no meu carro?',
-        a: 'Não. O CarCheck só lê informações. Ele não apaga falhas e não muda nada na central do carro.',
+        a: 'O CarCheck lê informações. A única mudança que ele faz é apagar a luz, e só quando você pede e confirma, com o motor desligado.',
       },
       {
         q: 'Meus dados saem do celular?',
-        a: 'Nesta versão, não. Tudo fica no seu aparelho.',
+        a: 'As leituras e os registros ficam no seu aparelho. Só saem quando você compartilha um relatório ou um arquivo. Veja os detalhes em Ajustes, Privacidade.',
       },
       {
         q: 'Funciona sem internet?',
@@ -2993,7 +2997,7 @@ export const copy = {
       },
       {
         q: 'Posso apagar a luz de injeção pelo app?',
-        a: 'Não. O CarCheck só lê. Apagar o código não conserta o problema, e a luz volta se a causa continuar. Quem deve apagar é o mecânico, depois do reparo.',
+        a: 'Pode, em Recursos, Apagar luz. Faça isso depois do reparo: apagar não conserta o problema, e a luz volta se a causa continuar. Leia e anote o que apareceu antes.',
       },
       {
         q: 'Por que o app não lê ABS, airbag ou câmbio?',

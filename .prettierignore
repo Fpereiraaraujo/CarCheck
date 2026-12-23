@@ -13,3 +13,6 @@ apps/mobile/assets/catalog/catalog.json
 
 # Gerado por packages/car-xray (npm run build)
 apps/mobile/src/features/xray/xrayHtml.generated.ts
+
+# Página gerada por apps/mobile/scripts/store/privacy.mjs
+docs/loja/politica-de-privacidade.html

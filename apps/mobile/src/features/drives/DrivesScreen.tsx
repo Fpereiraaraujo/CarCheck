@@ -20,7 +20,7 @@ import { rateStyle } from '@/drives/analysis';
 import { useDriveRecorder } from '@/drives/DriveProvider';
 import { useDriveState } from '@/drives/driveRecorder';
 import { clearRoutes, setDriveSettings, useDriveSettings, useDrives } from '@/drives/driveStore';
-import { requestLocation } from '@/native/location';
+import { gpsAvailable, requestLocation } from '@/native/location';
 import { useObd } from '@/obd/ObdProvider';
 import { monthRange } from '@/expenses/expenses';
 import { useVehicle } from '@/vehicle/vehicle';
@@ -228,13 +228,15 @@ export function DrivesScreen() {
           onChange={(auto) => setDriveSettings({ auto })}
           testID="drives-auto"
         />
-        <SwitchRow
-          label={d.gps}
-          hint={d.gpsHint}
-          value={settings.gps}
-          onChange={(v) => void setGps(v)}
-          testID="drives-gps"
-        />
+        {gpsAvailable() ? (
+          <SwitchRow
+            label={d.gps}
+            hint={d.gpsHint}
+            value={settings.gps}
+            onChange={(v) => void setGps(v)}
+            testID="drives-gps"
+          />
+        ) : null}
         {gpsMsg ? (
           <AppText color={statusPalette.attention.foreground} testID="drives-gps-msg">
             {gpsMsg}

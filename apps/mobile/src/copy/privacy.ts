@@ -1,0 +1,65 @@
+/**
+ * Política de privacidade, única fonte para o app e para a página do site
+ * (`node scripts/store/privacy.mjs`). Descreve a versão da loja: mudou o que o app guarda, pede
+ * ou envia, mude aqui, na ficha de segurança dos dados e na data.
+ */
+export const privacy = {
+  title: 'Privacidade',
+  updated: 'Atualizada em 23 de dezembro de 2026',
+  summary:
+    'O CarCheck não tem cadastro, não mostra anúncios e não envia os dados do seu carro para nós. As leituras e os registros ficam no seu celular.',
+  sections: [
+    {
+      title: 'O que fica guardado no celular',
+      items: [
+        'Os carros que você cadastra: marca, modelo, ano, motor, combustível e quilometragem. O app não pede placa, chassi nem o nome do dono.',
+        'As verificações, as leituras do carro, as viagens, os alertas e os registros de quando a luz foi apagada.',
+        'O que você anota: manutenção, gastos, abastecimentos e a avaliação de um carro usado.',
+        'O nome e o endereço Bluetooth do último scanner usado, para conectar de novo.',
+        'Suas preferências, como a aparência e os limites de alerta.',
+      ],
+    },
+    {
+      title: 'O que sai do celular',
+      items: [
+        'Nada sai sozinho. O CarCheck não usa serviço de estatística, de anúncio ou de rastreamento.',
+        'Quando você compartilha um relatório, uma planilha ou o teste do scanner, o arquivo vai para o aplicativo que você escolher.',
+        'Quando você toca em um link, como o da tabela FIPE ou o do gov.br, ele abre fora do app e vale a política daquele site.',
+      ],
+    },
+    {
+      title: 'Permissões',
+      items: [
+        'Bluetooth: para encontrar o scanner e conversar com ele.',
+        'Notificações: para alertas do carro, lembretes e o aviso de que o monitoramento está ligado.',
+        'Serviço em primeiro plano: mantém a leitura do scanner com o app minimizado, só depois que você liga o monitoramento. Você pode parar pela notificação.',
+        'Localização: só no Android 11 ou mais antigo, porque nele o sistema exige essa permissão para procurar aparelhos Bluetooth. O app não lê nem guarda onde você está.',
+      ],
+    },
+    {
+      title: 'Por quanto tempo e como apagar',
+      items: [
+        'Os dados ficam até você apagar os registros no app, limpar os dados do CarCheck nas configurações do Android ou desinstalar o app.',
+        'O app fica fora do backup automático do Google. Ao desinstalar, os registros se perdem.',
+        'Os dados ficam na área do Android reservada ao CarCheck, que outros aplicativos não acessam.',
+      ],
+    },
+    {
+      title: 'Seus direitos',
+      items: [
+        'Como não recebemos os dados do app, não temos como ver, corrigir ou apagar o que está no seu celular. Esse controle é seu.',
+        'Para dúvidas ou pedidos sobre a Lei Geral de Proteção de Dados (LGPD), fale com a gente pelo contato abaixo. Se escrever, usamos seu contato só para responder.',
+      ],
+    },
+    {
+      title: 'Idade e mudanças',
+      items: [
+        'O CarCheck é feito para motoristas, maiores de 18 anos.',
+        'Se uma versão nova passar a enviar algum dado, esta política muda antes, e o app pede sua autorização quando for o caso.',
+        'A compra do scanner é feita no site, que tem as próprias regras para os dados do pedido.',
+      ],
+    },
+  ],
+  contactTitle: 'Quem publica o CarCheck',
+  openOnline: 'Ver no site',
+} as const;

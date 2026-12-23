@@ -74,6 +74,13 @@ export function SettingsScreen() {
           onPress={() => router.push('/ajuda')}
           testID="settings-help"
         />
+        <NavRow
+          icon="lock-closed-outline"
+          title={s.rows.privacy.title}
+          subtitle={s.rows.privacy.subtitle}
+          onPress={() => router.push('/privacidade')}
+          testID="settings-privacy"
+        />
       </Section>
 
       {demo ? (

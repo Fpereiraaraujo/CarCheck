@@ -1,3 +1,5 @@
+import Constants from 'expo-constants';
+
 import { loadNotifications } from '@/alerts/nativeNotifications';
 import { ALERT_CATEGORIES } from '@/alerts/types';
 import { preferences } from '@/preferences/preferences';
@@ -173,5 +175,5 @@ export const appPushDeps: PushDeps = {
   token: deviceToken,
   fetcher: (...args) => fetch(...args),
   now: () => Date.now(),
-  appVersion: '0.1.0',
+  appVersion: Constants.expoConfig?.version ?? '?',
 };

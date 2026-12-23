@@ -9,6 +9,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useDriveState } from '@/drives/driveRecorder';
 import { removeDrive, useDrives } from '@/drives/driveStore';
+import { gpsAvailable } from '@/native/location';
 import { useVehicle } from '@/vehicle/vehicle';
 
 import { formatDecimal } from '../expenses/expenseForm';
@@ -56,16 +57,18 @@ export function DriveDetailScreen() {
       {drive.origin === 'SIMULATED' ? (
         <AppText color={colors.textSecondary}>{d.simulated}</AppText>
       ) : null}
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {d.routeTitle}
-        </AppText>
-        {drive.route ? (
-          <RouteMap route={drive.route} />
-        ) : (
-          <AppText color={colors.textSecondary}>{d.noRoute}</AppText>
-        )}
-      </Card>
+      {drive.route || gpsAvailable() ? (
+        <Card>
+          <AppText variant="subtitle" accessibilityRole="header">
+            {d.routeTitle}
+          </AppText>
+          {drive.route ? (
+            <RouteMap route={drive.route} />
+          ) : (
+            <AppText color={colors.textSecondary}>{d.noRoute}</AppText>
+          )}
+        </Card>
+      ) : null}
       <Card testID="drive-numbers">
         {rows.map(([label, value]) => (
           <View key={label} style={styles.row}>

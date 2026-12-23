@@ -1,9 +1,17 @@
 import { hasNativeModule } from './optionalModules';
 
+/**
+ * A versão da loja sai sem o traçado por GPS: o Google exige justificar a localização precisa, e
+ * o traçado é opcional. Os traçados já gravados continuam no celular. Para religar, tire esta
+ * condição e a remoção das permissões em plugins/withStoreRelease.js.
+ */
+export const gpsAvailable = (): boolean => process.env.EXPO_PUBLIC_CARCHECK_STORE !== '1';
+
 type LocationModule = typeof import('expo-location');
 
 /** expo-location, se existir neste build (build antigo e Jest seguem sem GPS). */
 function load(): LocationModule | null {
+  if (!gpsAvailable()) return null;
   if (!hasNativeModule('ExpoLocation')) return null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- módulo nativo opcional
