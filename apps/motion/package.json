@@ -1,0 +1,27 @@
+{
+  "name": "carcheck-motion",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "previa": "remotion studio src/index.tsx",
+    "quadros": "node ferramentas/quadros.mjs",
+    "render": "node ferramentas/render.mjs",
+    "tipos": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "opentype.js": "^2.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.551",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/three": "0.188.0",
+    "esbuild": "0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
