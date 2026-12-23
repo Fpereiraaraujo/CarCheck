@@ -438,7 +438,9 @@ export function XrayScreen() {
             testID={`xray-state-${id}`}
           >
             <AppText style={styles.codeText}>{x.systems[id].name}</AppText>
-            <StatusPill tone={STATE_TONE[s]} label={x.states[s]} />
+            <View style={styles.state}>
+              <StatusPill tone={STATE_TONE[s]} label={x.states[s]} />
+            </View>
           </Pressable>
         ))}
         <AppText variant="caption" color={colors.textSecondary}>
@@ -751,6 +753,8 @@ const useStyles = makeStyles(({ colors }) => ({
     backgroundColor: colors.surface,
   },
   codeText: { flex: 1 },
+  // A etiqueta se alinha ao topo; dentro da caixa, fica no meio da linha.
+  state: { flexShrink: 1 },
   systemRow: {
     minHeight: touch.minSize,
     flexDirection: 'row',

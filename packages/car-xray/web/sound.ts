@@ -22,6 +22,7 @@ export interface EngineLoop {
 /** Quanto do som sobra na vez do cilindro que não queima. */
 const DEAD = 0.22;
 const RECORDED_CYLINDERS = 4;
+const FADE_MS = 500;
 
 /** Peso de cada trecho na rotação pedida: só os dois vizinhos soam, com volume constante. */
 export function loopWeights(rpm: number, anchors: readonly number[]): number[] {
@@ -140,6 +141,7 @@ export class EngineSound {
   private voice: Voice | null = null;
   private key = '';
   private wanted: (() => void) | null = null;
+  private rest: ReturnType<typeof setTimeout> | undefined;
 
   set(
     on: boolean,
@@ -149,10 +151,15 @@ export class EngineSound {
     count: CylinderCount,
   ): void {
     if (!on || rpm === null || rpm <= 0) {
+      // Chega a cada leitura: já desligado, não há o que refazer.
+      if (!this.wanted) return;
       this.wanted = null;
       if (this.ctx) this.voice?.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+      // Mudo, o canal de áudio continuaria aberto gastando bateria: fecha depois de baixar.
+      this.rest = setTimeout(() => this.suspend(), FADE_MS);
       return;
     }
+    clearTimeout(this.rest);
     this.wanted = () => {
       const { ctx, voice } = this;
       if (!ctx || !voice) return;
@@ -183,10 +190,11 @@ export class EngineSound {
   }
 
   resume(): void {
-    void this.ctx?.resume();
+    if (this.wanted) void this.ctx?.resume();
   }
 
   dispose(): void {
+    clearTimeout(this.rest);
     void this.ctx?.close();
     this.ctx = null;
     this.voice = null;

@@ -551,7 +551,9 @@ export function PurchaseScreen() {
               {report.systems.map((s) => (
                 <View key={s.name} style={styles.system}>
                   <AppText style={styles.systemName}>{s.name}</AppText>
-                  <StatusPill tone={STATE_TONE[s.state]} label={s.label} />
+                  <View style={styles.systemState}>
+                    <StatusPill tone={STATE_TONE[s.state]} label={s.label} />
+                  </View>
                 </View>
               ))}
               <AppText variant="caption" color={colors.textSecondary}>
@@ -649,4 +651,5 @@ const useStyles = makeStyles(() => ({
   finding: { gap: spacing.xs, paddingVertical: spacing.xs },
   system: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },
   systemName: { flex: 1 },
+  systemState: { flexShrink: 1 },
 }));

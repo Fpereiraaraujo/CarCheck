@@ -63,7 +63,9 @@ export function PartPanel({
           {p.name}
         </AppText>
         {state ? (
-          <StatusPill tone={STATE_TONE[state]} label={x.states[state]} testID="xray-part-state" />
+          <View style={styles.state}>
+            <StatusPill tone={STATE_TONE[state]} label={x.states[state]} testID="xray-part-state" />
+          </View>
         ) : null}
       </View>
       <AppText>{p.role}</AppText>
@@ -162,6 +164,8 @@ export function PartPanel({
 }
 
 const useStyles = makeStyles(() => ({
+  // A etiqueta se alinha ao topo; dentro da caixa, fica no meio da linha.
+  state: { flexShrink: 1 },
   title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   name: { flexShrink: 1 },
   block: { gap: spacing.sm },
