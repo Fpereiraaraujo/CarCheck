@@ -128,7 +128,7 @@ def c2(D):
         g = spring(t - 0.42, 9.5, 0.66)
         s.scale = [max(0.001, g)] * 3
         turn = out3(u(t, 0.4, 2.9))
-        s.rotation_euler = (R(mix(-24, -5, turn)), R(mix(14, 0, turn)), R(-26 - 334 * turn + 1.5 * math.sin(t * 1.7)))
+        s.rotation_euler = (R(mix(-24, -5, turn)), R(mix(14, 0, turn)), R(-26 - 334 * turn + 24 * soft(u(t, 1.7, 2.3))))
         s.location = (0, 0, 0.62 + 0.09 * math.sin(t * 2.2))
         e = 1.0 if t > 1.5 else 0.0 if t < 1.3 else 0.5
         eL.default_value = 3.6 * e * (1 + 0.2 * math.sin(t * 5)); eR.default_value = 3.6 * e * (1 + 0.2 * math.sin(t * 5 + 1.5))
@@ -140,7 +140,7 @@ def c2(D):
             o.location = mix(orb, add(to, (0, 0, 0.6)), back)
             o.scale = [max(1e-4, k * (1 - back ** 3) * (1 + 2.4 * math.exp(-t * 7)))] * 3
         p = expo(t, 1.25); leave = in25(u(t, D - 0.32, 0.32))
-        pos = mix(mix((0, -22, 2.4), (1.6 * math.sin(t * 0.7), -34, 5.6), p), (0, -30, 19), leave)
+        pos = mix(mix((0, -22, 2.4), (1.6 * math.sin(t * 0.7), -34.5 + 5.5 * soft(u(t, 1.5, 2.4)), 5.6 - 1.4 * u(t, 1.5, 2.4)), p), (0, -30, 19), leave)
         cam.set(add(pos, shake(t, 0.52, 0.16)), mix((0, 0, 0.8), (0, 0, 6.5), leave), 82, (0, -1.4, 0.8))
     return at, [cam.o, s] + [x[0] for x in sp], [(flash.data, "energy"), (eL, "default_value"), (eR, "default_value")], None
 
@@ -171,8 +171,8 @@ def c3(D):
         f.rotation_euler = (R(mix(-64, -34, g)), 0, R(mix(34, 6, g) + 1.2 * math.sin(t * 1.4)))
         d = soft(u(t, 1.35, 1.25)); leave = in25(u(t, D - 0.36, 0.36)); w = out3(u(t, 0, 0.5))
         a = mix((9.5, -27, 24), (7.5, -21, 21.5), expo(t, 1.6)); pos = mix(a, (3.2 - 0.5 * (t - 2.6), -36.5 + 1.0 * (t - 2.6), 21), d)
-        to = mix(mix((-7, -2, 1), (0.1, -2.8, 0.2), w), (0.9, -11.2, -2.3), d)
-        lens = mix(66, 84 + 3 * u(t, 2.6, 2), d) * (1 + 0.075 * math.exp(-7 * max(0, t - CLICK)) * (t >= CLICK))
+        to = mix(mix((-7, -2, 1), (0.1, -2.8, 0.2), w), (0.9, -11.2 - 0.9 * soft(u(t, 2.3, 2.1)), -2.3), d)
+        lens = mix(66, 84 + 17 * soft(u(t, 2.3, 2.1)), d) * (1 + 0.075 * math.exp(-7 * max(0, t - CLICK)) * (t >= CLICK))
         cam.set(add(mix(pos, (1.6, -27, 8), leave), shake(t, CLICK, 0.22)), to, lens, mix((0, -4, 1), (1.1, -12.5, -2), d))
     return at, [cam.o, s, f], [(eL, "default_value"), (eR, "default_value")], lambda t: show((t - 1.75) * 11.0)
 
@@ -189,11 +189,11 @@ def c4(D):
     def at(t):
         g = spring(t, 7.6, 0.7); out = in25(u(t, D - 0.4, 0.4))
         a.location = (0, 0, mix(5.4, 8.4, g) + 0.1 * math.sin(t * 1.9))
-        a.rotation_euler = (R(mix(-34, -8, g) + 0.8 * math.sin(t * 1.3)), 0, R(mix(-78, 17, g) - 14 * soft(u(t, 0.9, 3.0)) + 88 * out))
+        a.rotation_euler = (R(mix(-34, -8, g) + 0.8 * math.sin(t * 1.3)), 0, R(mix(-78, 17, g) - 31 * soft(u(t, 0.9, 3.3)) + 102 * out))
         roll = 330 * out3(u(t, w1 - 0.1, 0.8)) + 250 * out3(u(t, w2 + 0.25, 0.85))
         off.default_value = (0, 1 - H - roll / 3800, 0)
         z = soft(u(t, 0.5, 1.3)); k = expo(t, 1.4)
-        cam.set((2.2 * math.sin(t * 0.6), mix(-66, -49.5, k) + 1.0 * t * 0.5, mix(17, 12, k)), (0, 0, mix(9.4, 10.3 - 0.7 * u(t, 2.4, 1.6), z)), mix(104, 121, z), (0, -1, 9))
+        cam.set((2.2 * math.sin(t * 0.6), mix(-66, -49.5, k) + 1.0 * t * 0.5, mix(17, 12, k)), (0, 0, mix(9.4, 10.3 - 1.3 * soft(u(t, 2.3, 1.9)), z)), mix(104, 121 + 13 * soft(u(t, 2.3, 1.9)), z), (0, -1, 9))
     return at, [cam.o, a], [(off, "default_value")], None
 
 
@@ -205,9 +205,9 @@ def c5(D):
     def at(t):
         g = spring(t, 7.6, 0.7); fall = in25(u(t, D - 0.5, 0.5))
         a.location = (0, 0, mix(8.0, 8.4, g) + 0.1 * math.sin(t * 1.9 + 1) - 3.2 * fall)
-        a.rotation_euler = (R(mix(-8, -7, g) - 58 * fall), 0, R(mix(88, -19, g) + 13 * soft(u(t, 0.9, 3.0))))
+        a.rotation_euler = (R(mix(-8, -7, g) - 58 * fall), 0, R(mix(88, -19, g) + 30 * soft(u(t, 0.9, 3.4))))
         z = soft(u(t, 0.5, 1.6)); k = expo(t, 1.4)
-        cam.set((-2.4 + 1.4 * t, mix(-58, -50, k), mix(9, 12.5, k) + 9 * fall), (0, 0, mix(9.6, 10.9, z) - 5 * fall), mix(108, 128, z) - 30 * fall, (0, -1, 9))
+        cam.set((-2.4 + 1.4 * t, mix(-58, -50, k), mix(9, 12.5, k) + 9 * fall), (0, 0, mix(9.6, 10.9, z) + 0.7 * soft(u(t, 1.9, 2.2)) - 5 * fall), mix(108, 128, z) + 20 * soft(u(t, 1.9, 2.2)) - 46 * fall, (0, -1, 9))
     return at, [cam.o, a], [], lambda t: show((t - 0.35) * 11.0)
 
 
@@ -217,22 +217,33 @@ def c6(D):
     studio(0, k=2.6, center=6); key_light(5, 2.4, False, floor_shine=False)
     up = area((0, 0, 0.9), (0, 0, 9), (6, 12), 160, INDIGO); up.visible_glossy = False
     cam, hot = Cam(8), emission("mec#FF9A10"); w = tempo.when(5, 7)  # "região"
+    glass = next(n for n in bpy.data.materials["fantasma"].node_tree.nodes if n.type == "VALTORGB").color_ramp.elements
+    rest = [m.node_tree.nodes["Principled BSDF"].inputs for m in bpy.data.materials if m.name.startswith("mec#") and m.name != "mec#FF9A10"]
+    rest = [(q["Base Color"], tuple(q["Base Color"].default_value), q["Emission Strength"], q["Emission Strength"].default_value) for q in rest]
+    bpy.data.materials["mec#FF9A10"].node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = rgb("#FF8200")
+    lit = bpy.data.objects.new("brasa", bpy.data.lights.new("brasa", "POINT")); bpy.context.collection.objects.link(lit); lit.visible_glossy = False; lit.data.color, lit.data.shadow_soft_size = rgb("#FF9A2E")[:3], 0.3
     o = next(o for o in bpy.data.objects if o.name.startswith("mec#FF9A10")); mid = sum((Vector(b) for b in o.bound_box), Vector()) / 8
 
     def at(t):
         g = spring(t - 0.12, 6.4, 0.72); down = out3(u(t, 0, 0.45))
         a.rotation_euler = (R(-90), 0, R(mix(-6, 16, down) + 1.5 * t)); a.location = (0, 0, mix(2.4, 0.41, down))
         c.scale = [max(0.001, g)] * 3; c.location = (0, 0.5, mix(0.6, 4.1, g) + 0.1 * math.sin(t * 2))
-        c.rotation_euler = (0, 0, R(-250 + 212 * expo(t, 1.15) / expo(D, 1.15) ))
-        hot.default_value = 0.4 + 17 * spring(t - w, 12, 0.5) * (1 + 0.22 * math.sin((t - w) * 7))
+        c.rotation_euler = (0, 0, R(-250 + 206 * expo(t, 1.15) / expo(w, 1.15) if t < w else -44 + 26 * soft(u(t, w - 0.6, D - w + 0.6)) - 26 * soft(0.6 / (D - w + 0.6))))
+        on = spring(t - w, 12, 0.5) * (1 + 0.22 * math.sin((t - w) * 7))
+        hot.default_value = 0.4 + 5.5 * on; lit.data.energy = 420 * max(0, on)
+        dim = soft(u(t, w - 0.2, 0.6))  # o resto do motor escurece e só o cilindro 1 fica aceso
+        for base, c0, e, e0 in rest:
+            base.default_value = mix(c0, (0.03 + 0.10 * c0[0], 0.045 + 0.10 * c0[1], 0.14 + 0.16 * c0[2], 1.0), dim); e.default_value = e0 * (1 - 0.8 * dim)
+        clear = 1 - 0.62 * soft(u(t, w - 0.35, 0.7))  # a lataria some um pouco para mostrar o motor
+        glass[0].color = (0.02 * clear,) * 3 + (1,); glass[1].color = (0.7 * clear,) * 3 + (1,)
         up.data.energy = 160 + 1500 * math.exp(-((t - 0.35) / 0.28) ** 2)
         k = expo(t, 1.3); z = soft(u(t, w - 0.55, 1.2)); leave = in25(u(t, D - 0.35, 0.35))
-        bpy.context.view_layer.update(); hit = o.matrix_world @ mid
+        bpy.context.view_layer.update(); hit = o.matrix_world @ mid; lit.location = hit + Vector((0, 0, 0.9)); near = soft(u(t, w - 0.3, 1.9))
         pos = mix(mix((0, -38, 33), (2.2 * math.sin(t * 0.5), -50, 21), k), (hit.x * 0.7, -45, 19), z)
-        to = mix(mix((0, 0, 1.5), (0.2, 0, 3.9), k), tuple(hit * 0.3 + Vector((0, 0, 2.4))), z)
-        cam.set(add(add(pos, (0, -8 * leave, 9 * leave)), shake(t, w, 0.1)), to, mix(76, 80, z), mix((0, -2, 5), tuple(hit), z))
+        to = mix(mix((0, 0, 1.5), (0.2, 0, 3.9), k), tuple(hit * (0.3 + 0.45 * near) + Vector((0, 0, 2.4 - 1.5 * near))), z)
+        cam.set(add(add(pos, (0, -8 * leave, 9 * leave)), shake(t, w, 0.1)), to, mix(76, 80, z) + 46 * near, mix((0, -2, 5), tuple(hit), z))
     at.mark = lambda: world_to_camera_view(bpy.context.scene, cam.o, o.matrix_world @ mid)
-    return at, [cam.o, a, c], [(hot, "default_value"), (up.data, "energy")], None
+    return at, [cam.o, a, c, lit], [(hot, "default_value"), (up.data, "energy"), (lit.data, "energy"), (glass[0], "color"), (glass[1], "color")] + [(x[j], "default_value") for x in rest for j in (0, 2)], None
 
 
 def c7(D):
