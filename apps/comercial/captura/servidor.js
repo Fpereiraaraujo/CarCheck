@@ -1,0 +1,2 @@
+const h=require('http'),fs=require('fs'),p=require('path');const T={'.js':'text/javascript','.html':'text/html','.ttf':'font/ttf','.webp':'image/webp','.png':'image/png','.json':'application/json'};
+h.createServer((q,r)=>{let f=p.join('/tmp/web',decodeURIComponent(q.url.split('?')[0]));if(!fs.existsSync(f)||fs.statSync(f).isDirectory())f='/tmp/web/index.html';r.setHeader('content-type',T[p.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(r)}).listen(8099);

@@ -1,0 +1,1 @@
+const {open,connect}=require('/tmp/lib.js');(async()=>{const{b,p}=await open({w:450,h:975,dpr:2.7});await connect(p);await p.evaluate(()=>{document.querySelectorAll('*').forEach(e=>{if(e.shadowRoot)e.style.setProperty('display','none','important')})});await p.screenshot({path:'/home/user/carcheck/apps/comercial/assets/telas/conexao1.png'});await b.close()})()

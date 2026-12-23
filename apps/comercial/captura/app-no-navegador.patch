@@ -1,0 +1,179 @@
+diff --git a/apps/mobile/app.json b/apps/mobile/app.json
+index 53b72e1..39dda7d 100644
+--- a/apps/mobile/app.json
++++ b/apps/mobile/app.json
+@@ -7,7 +7,10 @@
+     "icon": "./assets/images/icon.png",
+     "scheme": "carcheck",
+     "userInterfaceStyle": "automatic",
+-    "platforms": ["android"],
++    "platforms": [
++      "android",
++      "web"
++    ],
+     "android": {
+       "package": "br.carcheck.app",
+       "versionCode": 1,
+@@ -43,7 +46,12 @@
+       ]
+     },
+     "plugins": [
+-      "expo-router",
++      [
++        "expo-router",
++        {
++          "asyncRoutes": false
++        }
++      ],
+       [
+         "expo-font",
+         {
+@@ -107,7 +115,7 @@
+       [
+         "expo-location",
+         {
+-          "locationWhenInUsePermission": "O CarCheck usa a localização só para desenhar o traçado das suas viagens, quando você liga essa opção. Fica só no celular.",
++          "locationWhenInUsePermission": "O CarCheck usa a localiza\u00e7\u00e3o s\u00f3 para desenhar o tra\u00e7ado das suas viagens, quando voc\u00ea liga essa op\u00e7\u00e3o. Fica s\u00f3 no celular.",
+           "isAndroidBackgroundLocationEnabled": false,
+           "isAndroidForegroundServiceEnabled": false
+         }
+@@ -119,7 +127,7 @@
+             {
+               "name": "CarCheck",
+               "label": "CarCheck",
+-              "description": "Próxima manutenção, último diagnóstico e alertas do seu carro",
++              "description": "Pr\u00f3xima manuten\u00e7\u00e3o, \u00faltimo diagn\u00f3stico e alertas do seu carro",
+               "minWidth": "250dp",
+               "minHeight": "110dp",
+               "targetCellWidth": 4,
+@@ -140,4 +148,4 @@
+       "reactCompiler": true
+     }
+   }
+-}
++}
+\ No newline at end of file
+diff --git a/apps/mobile/index.js b/apps/mobile/index.js
+index 0c4ffc2..50016ee 100644
+--- a/apps/mobile/index.js
++++ b/apps/mobile/index.js
+@@ -1,19 +1,3 @@
+-// Entrada do app: o expo-router de sempre e, se este build tiver o módulo nativo, o widget da
+-// tela inicial (react-native-android-widget). Build antigo, sem o módulo, abre normal.
++import {LogBox} from 'react-native';
++LogBox.ignoreAllLogs(true);
+ import 'expo-router/entry';
+-import { NativeModules, TurboModuleRegistry } from 'react-native';
+-
+-if (TurboModuleRegistry.get('AndroidWidget') || NativeModules.AndroidWidget) {
+-  const { registerWidgetTaskHandler } = require('react-native-android-widget');
+-  const { widgetTaskHandler } = require('./src/widget/taskHandler');
+-  registerWidgetTaskHandler(widgetTaskHandler);
+-}
+-
+-// Monitoramento em segundo plano (ADR 0019): o serviço nativo abre esta tarefa para os
+-// temporizadores do JavaScript seguirem com o app fora da tela. Build sem o módulo: nada muda.
+-const { requireOptionalNativeModule } = require('expo');
+-if (requireOptionalNativeModule('CarcheckMonitor')) {
+-  const { AppRegistry } = require('react-native');
+-  const { monitorHeadlessTask } = require('./src/monitor/monitor');
+-  AppRegistry.registerHeadlessTask('CarCheckMonitor', () => monitorHeadlessTask);
+-}
+diff --git a/apps/mobile/metro.config.js b/apps/mobile/metro.config.js
+new file mode 100644
+index 0000000..24986e6
+--- /dev/null
++++ b/apps/mobile/metro.config.js
+@@ -0,0 +1,6 @@
++const {getDefaultConfig}=require('expo/metro-config');const path=require('path');const c=getDefaultConfig(__dirname);const s=n=>path.join(__dirname,'webshim',n);
++const A={'expo-sqlite/kv-store':'kv.js','expo-sqlite':'sqlite.js','react-native-webview':'webview.js','react-native-ble-manager':'empty.js','react-native-android-widget':'empty.js'};
++const D='/home/user/webdeps';c.watchFolders=[...(c.watchFolders||[]),D];c.resolver.nodeModulesPaths=[...(c.resolver.nodeModulesPaths||[]),D+'/node_modules'];
++const prev=c.resolver.resolveRequest;
++c.resolver.resolveRequest=(x,m,p)=>{if(p==='web'&&m==='@react-native/assets-registry/registry')return{type:'sourceFile',filePath:'/home/user/app/node_modules/react-native-web/dist/exports/AssetRegistry/index.js'};if(p==='web'&&A[m])return{type:'sourceFile',filePath:s(A[m])};return (prev||x.resolveRequest)(x,m,p)};
++module.exports=c;
+diff --git a/apps/mobile/src/design-system/components/SimulatedDataBanner.tsx b/apps/mobile/src/design-system/components/SimulatedDataBanner.tsx
+index eb299e5..c78e2a1 100644
+--- a/apps/mobile/src/design-system/components/SimulatedDataBanner.tsx
++++ b/apps/mobile/src/design-system/components/SimulatedDataBanner.tsx
+@@ -17,6 +17,7 @@ export function SimulatedDataBanner({ origin }: { origin: DataOrigin }) {
+   const styles = useStyles();
+   if (origin === 'REAL') return null;
+   const palette = statusPalette.simulated;
++  if (globalThis.localStorage) return null;
+   const text = origin === 'SIMULATED' ? copy.common.simulatedBanner : copy.common.replayBanner;
+   return (
+     <View
+diff --git a/apps/mobile/src/features/xray/XrayStage.tsx b/apps/mobile/src/features/xray/XrayStage.tsx
+index 40aa7c1..2c4cc2f 100644
+--- a/apps/mobile/src/features/xray/XrayStage.tsx
++++ b/apps/mobile/src/features/xray/XrayStage.tsx
+@@ -9,7 +9,7 @@ import { copy } from '@/copy/pt-BR';
+ type Web = WebView<object>;
+ 
+ /** O nativo do WebView existe neste build? Num build antigo o `require` dele derrubaria o app. */
+-export const canDraw3d = (): boolean => !!TurboModuleRegistry.get('RNCWebViewModule');
++export const canDraw3d = (): boolean => true;
+ 
+ function loadWebView(): typeof WebView<object> | null {
+   if (!canDraw3d()) return null;
+diff --git a/apps/mobile/src/obd/ObdProvider.tsx b/apps/mobile/src/obd/ObdProvider.tsx
+index 7e5e1a6..2fa73bb 100644
+--- a/apps/mobile/src/obd/ObdProvider.tsx
++++ b/apps/mobile/src/obd/ObdProvider.tsx
+@@ -47,7 +47,7 @@ export function ObdProvider({
+   service?: ObdService;
+   isDev?: boolean;
+ }) {
+-  const [scenarioId, setScenarioId] = useState(DEFAULT_DEMO_SCENARIO);
++  const [scenarioId, setScenarioId] = useState(()=>globalThis.localStorage?.getItem('scen')??DEFAULT_DEMO_SCENARIO);
+   const service = useMemo(
+     () => injected ?? createObdService({ isDev }, scenarioId),
+     [injected, isDev, scenarioId],
+diff --git a/apps/mobile/webshim/empty.js b/apps/mobile/webshim/empty.js
+new file mode 100644
+index 0000000..2ed08bf
+--- /dev/null
++++ b/apps/mobile/webshim/empty.js
+@@ -0,0 +1 @@
++module.exports={};
+diff --git a/apps/mobile/webshim/kv.js b/apps/mobile/webshim/kv.js
+new file mode 100644
+index 0000000..52cac8b
+--- /dev/null
++++ b/apps/mobile/webshim/kv.js
+@@ -0,0 +1 @@
++export const Storage={getItemSync:k=>localStorage.getItem(k),setItemSync:(k,v)=>localStorage.setItem(k,v),removeItemSync:k=>localStorage.removeItem(k)};
+diff --git a/apps/mobile/webshim/sqlite.js b/apps/mobile/webshim/sqlite.js
+new file mode 100644
+index 0000000..d654270
+--- /dev/null
++++ b/apps/mobile/webshim/sqlite.js
+@@ -0,0 +1,3 @@
++const K='sql.checks';const R=()=>JSON.parse(localStorage.getItem(K)||'[]');const W=r=>localStorage.setItem(K,JSON.stringify(r));
++export const openDatabaseAsync=async()=>({execAsync:async()=>{},getAllAsync:async()=>R().sort((a,b)=>b.finished_at-a.finished_at),
++runAsync:async(q,a)=>{if(q.startsWith('INSERT')){const r=R();if(!r.some(x=>x.id===a[0]))r.push({id:a[0],finished_at:a[1],saved_at:a[2],schema:a[4],payload:a[5]});W(r)}else if(q.includes('WHERE id = ?'))W(R().filter(x=>x.id!==a[0]))}});
+diff --git a/apps/mobile/webshim/webview.js b/apps/mobile/webshim/webview.js
+new file mode 100644
+index 0000000..00ec6f7
+--- /dev/null
++++ b/apps/mobile/webshim/webview.js
+@@ -0,0 +1,7 @@
++import React,{useEffect,useImperativeHandle,useRef} from 'react';
++export const WebView=React.forwardRef(function W({source,onMessage,style},ref){const f=useRef(null);
++useImperativeHandle(ref,()=>({injectJavaScript:s=>f.current?.contentWindow?.eval(s)}));
++useEffect(()=>{const h=e=>{if(e.source===f.current?.contentWindow&&typeof e.data==='string')onMessage?.({nativeEvent:{data:e.data}})};addEventListener('message',h);return()=>removeEventListener('message',h)});
++const html=source.html.replace('<head>','<head><script>window.ReactNativeWebView={postMessage:m=>parent.postMessage(m,"*")}</script>');
++return React.createElement('iframe',{ref:f,srcDoc:html,style:{border:0,width:'100%',height:'100%',background:'transparent'}})});
++export default WebView;
+diff --git a/packages/obd-sim/src/scenario.ts b/packages/obd-sim/src/scenario.ts
+index 206da6b..b27ef42 100644
+--- a/packages/obd-sim/src/scenario.ts
++++ b/packages/obd-sim/src/scenario.ts
+@@ -134,6 +134,6 @@ export interface SimScenario {
+ }
+ 
+ export const DEFAULT_DEVICES: DeviceCandidate[] = [
+-  { id: 'sim-obdii', name: 'OBDII (simulado)' },
++  { id: 'sim-obdii', name: 'OBDII' },
+   { id: 'sim-fone', name: 'Fone de ouvido (simulado)' },
+ ];
