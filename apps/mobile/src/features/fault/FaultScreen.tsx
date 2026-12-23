@@ -20,6 +20,7 @@ import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 
 import { useGoBack } from '../shared/navigation';
+import { RepairQuoteCard } from './RepairQuoteCard';
 
 function Detail({ label, value }: { label: string; value: string }) {
   const { colors } = useTheme();
@@ -157,6 +158,8 @@ export function FaultScreen() {
           }
         />
       </Card>
+
+      <RepairQuoteCard key={`${result.id}:${dtc.code}`} />
 
       <Card>
         <Button

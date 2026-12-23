@@ -57,6 +57,7 @@ import {
 import { shareReportPdf } from './sharePdf';
 import { parseBrlMinor } from './marketPrice';
 import { PurchaseCatalogPicker } from './PurchaseCatalogPicker';
+import { PurchaseComparisonCard } from './PurchaseComparisonCard';
 import { PurchaseFipeCard } from './PurchaseFipeCard';
 import { PurchaseHistoryCard } from './PurchaseHistoryCard';
 import { historyReportLines } from './vehicleHistory';
@@ -289,6 +290,10 @@ export function PurchaseScreen() {
           />
         ) : null}
       </Card>
+
+      {!locked ? (
+        <PurchaseComparisonCard active={draft} candidates={candidates} key={draft.id} />
+      ) : null}
 
       <Card>
         <ChoiceChips

@@ -1,14 +1,17 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, Screen } from '@/design-system/components';
+import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
-import { compareWithPrevious } from '@/history/compare';
+import { compareWithPrevious, eligibleComparisonEntries } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 
 import { ResultBody } from '../result/ResultScreen';
 import { useGoBack } from '../shared/navigation';
+import { diagnosticDocument } from './diagnosticDocument';
+import { shareReportPdf } from '../purchase/sharePdf';
 
 export function HistoryDetailScreen() {
   const confirmDestructive = useConfirmDestructive();
@@ -16,6 +19,9 @@ export function HistoryDetailScreen() {
   const goBack = useGoBack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { entries, remove } = useHistory();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [baselineId, setBaselineId] = useState<string | null>(null);
   const entry = entries.find((e) => e.id === id);
 
   if (!entry) {
@@ -29,6 +35,26 @@ export function HistoryDetailScreen() {
   }
 
   const { result } = entry;
+  const baselines = eligibleComparisonEntries(result, entries);
+  const baseline = baselines.find((item) => item.id === baselineId) ?? baselines[0];
+  const exportPdf = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const document = diagnosticDocument(result);
+      const outcome = await shareReportPdf(
+        document.html,
+        document.text,
+        copy.benchmark.diagnosticPdf,
+      );
+      if (outcome === 'FAILED') setNotice(copy.benchmark.exportFailed);
+      if (outcome === 'TEXT_FALLBACK') setNotice(copy.benchmark.exportFallback);
+    } catch {
+      setNotice(copy.benchmark.exportFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Screen
       title={copy.history.detailTitle(formatDateTime(result.finishedAt))}
@@ -47,14 +73,38 @@ export function HistoryDetailScreen() {
         />
       }
     >
+      {baseline ? (
+        <Card testID="history-baselines">
+          <ChoiceChips
+            label={copy.benchmark.beforeAfter}
+            options={baselines.map((item) => ({
+              value: item.id,
+              label: formatDateTime(item.result.finishedAt),
+            }))}
+            value={baseline.id}
+            onChange={setBaselineId}
+            testID="compare-baseline"
+          />
+          <AppText variant="caption">{copy.benchmark.beforeAfterNote}</AppText>
+        </Card>
+      ) : null}
       <ResultBody
         result={result}
-        comparison={compareWithPrevious(result, entries)}
+        comparison={compareWithPrevious(result, baseline ? [baseline] : [])}
         onOpenFault={(codigo) =>
           router.push({ pathname: '/falha/[codigo]', params: { codigo, verificacao: entry.id } })
         }
         onXray={() => router.push({ pathname: '/raio-x', params: { verificacao: entry.id } })}
       />
+      <Button
+        label={busy ? copy.benchmark.exportBusy : copy.benchmark.diagnosticPdf}
+        icon="document-outline"
+        variant="secondary"
+        disabled={busy}
+        onPress={() => void exportPdf()}
+        testID="history-export-pdf"
+      />
+      {notice ? <AppText>{notice}</AppText> : null}
     </Screen>
   );
 }
