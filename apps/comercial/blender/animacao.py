@@ -285,7 +285,7 @@ def c8(D):
         on = spring(t - LAND - 0.1, 14, 0.5)
         eL.default_value = 3.6 * on * (1 + 0.18 * math.sin(t * 4)); eR.default_value = 3.6 * on * (1 + 0.18 * math.sin(t * 4 + 1.5))
         k = expo(t, 1.5)
-        cam.set(add(mix((-2.4, -56, 13), (1.5, -66, 10), k), shake(t, LAND, 0.3)), mix((0, 0, 7), (0.8, 0, 5.0), k), 78 * (1 + 0.012 * t), (1, -2, 6))
+        cam.set(add(mix((-2.4, -56, 13), (1.5, -66, 10), k), shake(t, LAND, 0.3)), mix((0, 0, 7), (0.8, 0, 5.3), k), 76 * (1 + 0.012 * t), (1, -2, 6))
     return at, [cam.o, a, s], [(eL, "default_value"), (eR, "default_value")], None
 
 

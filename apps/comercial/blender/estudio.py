@@ -1,5 +1,6 @@
 """Modelos, materiais e luz do comercial. Unidade: centímetro. Z para cima, frente em -Y."""
 import math
+import os
 from pathlib import Path
 
 import bpy  # precisa vir antes do bmesh
@@ -15,12 +16,33 @@ def rgb(h, k=1.0):
     return tuple(((x / 12.92) if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) * k for x in c) + (1.0,)
 
 
+def gpu():
+    """Liga a placa de vídeo, se houver. CARCHECK_CPU=1 força o processador."""
+    if not os.environ.get("CARCHECK_CPU"):
+        p = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+            try:
+                p.compute_device_type = kind
+            except TypeError:
+                continue
+            p.refresh_devices()
+            found = [d for d in p.devices if d.type == kind]
+            if found:
+                for d in p.devices:
+                    d.use = d.type == kind
+                print("placa:", kind, ", ".join(d.name for d in found), flush=True)
+                return "GPU"
+    print("placa: nenhuma, usando o processador", flush=True)
+    return "CPU"
+
+
 def reset(w=1080, h=1920, samples=64, pct=100):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     c = s.cycles
-    c.device, c.samples, c.use_denoising, c.denoiser = "CPU", samples, True, "OPENIMAGEDENOISE"
+    c.device, c.samples, c.use_denoising, c.denoiser = gpu(), samples, True, "OPENIMAGEDENOISE"
+    c.denoising_use_gpu = c.device == "GPU"
     c.use_adaptive_sampling, c.adaptive_threshold = True, 0.03
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces = 6, 2, 4, 4
     c.caustics_reflective = c.caustics_refractive = False

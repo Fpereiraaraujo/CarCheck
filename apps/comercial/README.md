@@ -31,7 +31,7 @@ Cycles na CPU: cerca de 45 s por imagem de 1080x1350 com 26 amostras em 4 núcle
 - `montagem/`: títulos, legendas, marcador e chamada em Remotion.
 
 ```
-blender/tudo.sh quadros 40 8                       # prévia; final: 100 e 24 ou mais amostras
+python blender/tudo.py quadros 40 8 2               # prévia; final: 100 e 32 amostras, passo 1 (usa a placa de vídeo, se houver)
 python som/som.py som-pronto                       # precisa de numpy, scipy e ffmpeg
 python montagem/preparar.py quadros som-pronto publico
 cd montagem && npm install && node render.mjs ../publico ../comercial.mp4 1 [semvoz] [semlegenda]
