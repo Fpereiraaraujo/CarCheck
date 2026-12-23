@@ -154,6 +154,7 @@ export function CentralTestsScreen() {
   const { state, service } = useObd();
   const { colors } = useTheme();
   const styles = useStyles();
+  const [more, setMore] = useState(false);
   const [freeze, setFreeze] = useState<Run<FreezeFrameOutcome>>({ step: 'IDLE' });
   const [tests, setTests] = useState<Run<MonitorTestsOutcome>>({ step: 'IDLE' });
   const connected = state.connection.step === 'READY';
@@ -187,10 +188,7 @@ export function CentralTestsScreen() {
   );
 
   return (
-    <Screen origin={state.origin} onBack={goBack} testID="central-tests-screen">
-      <AppText variant="title" accessibilityRole="header">
-        {c.title}
-      </AppText>
+    <Screen title={c.title} origin={state.origin} onBack={goBack} testID="central-tests-screen">
       <AppText color={colors.textSecondary}>{c.intro}</AppText>
       {!connected ? (
         <Card>
@@ -199,11 +197,16 @@ export function CentralTestsScreen() {
         </Card>
       ) : null}
 
+      <Button
+        label={more ? copy.purchase.collapse : copy.purchase.guide}
+        variant="ghost"
+        onPress={() => setMore(!more)}
+      />
       <Card testID="freeze-card">
         <AppText variant="subtitle" accessibilityRole="header">
           {c.freeze.title}
         </AppText>
-        <AppText color={colors.textSecondary}>{c.freeze.body}</AppText>
+        {more ? <AppText color={colors.textSecondary}>{c.freeze.body}</AppText> : null}
         {freeze.step === 'RUNNING' ? loading : null}
         {freeze.step === 'DONE' ? <FreezeFrameView outcome={freeze.outcome} /> : null}
         <Button
@@ -219,7 +222,7 @@ export function CentralTestsScreen() {
         <AppText variant="subtitle" accessibilityRole="header">
           {c.tests.title}
         </AppText>
-        <AppText color={colors.textSecondary}>{c.tests.body}</AppText>
+        {more ? <AppText color={colors.textSecondary}>{c.tests.body}</AppText> : null}
         {tests.step === 'RUNNING' ? loading : null}
         {tests.step === 'DONE' ? <MonitorTestsView outcome={tests.outcome} /> : null}
         <Button

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard } from 'react-native';
 
@@ -22,6 +23,7 @@ export function defaultFuelKind(fuel: Fuel | null | undefined): FuelKind | null 
 export function FuelUpFormScreen() {
   const { statusPalette, colors } = useTheme();
   const goBack = useGoBack();
+  const router = useRouter();
   const car = useVehicle();
   const [draft, setDraft] = useState<FuelUpDraft>(() => ({
     date: formatDate(nowMs()),
@@ -40,6 +42,7 @@ export function FuelUpFormScreen() {
       <Screen title={f.formTitle} onBack={goBack} testID="fuelup-form">
         <Card>
           <AppText>{f.needCar}</AppText>
+          <Button label={copy.vehicle.add} onPress={() => router.push('/veiculo/novo')} />
         </Card>
       </Screen>
     );

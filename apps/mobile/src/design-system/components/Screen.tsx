@@ -1,7 +1,7 @@
 import type { DataOrigin } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useContext, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
@@ -47,6 +47,12 @@ export function Screen({
 }: ScreenProps) {
   const { colors, scheme } = useTheme();
   const styles = useStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const side = headerLeft ? 84 : 48;
+  const titleWidth = Math.min(width - 40, 640) - 2 * side - 2 * spacing.sm;
+  const longest = Math.max(...(title ?? '').split(/\s+/).map((word) => word.length));
+  const separate = !!title && longest * 16 * fontScale > titleWidth;
+
   // Margens da área segura por JS, não pelo SafeAreaView nativo: no Android, ao voltar para
   // uma aba, o nativo às vezes ficava sem margem (faixa por cima da barra de status, tela vazia).
   // Sem provedor (testes de tela isolada): sem margens.
@@ -85,14 +91,14 @@ export function Screen({
                   headerLeft
                 )}
               </View>
-              {title ? (
+              {title && !separate ? (
                 <AppText
                   variant="title"
                   accessibilityRole="header"
-                  style={styles.title}
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
+                  style={[
+                    styles.title,
+                    (title.length > 12 || headerLeft != null) && styles.compact,
+                  ]}
                 >
                   {title}
                 </AppText>
@@ -103,6 +109,11 @@ export function Screen({
                 {headerRight}
               </View>
             </View>
+          ) : null}
+          {title && separate ? (
+            <AppText variant="title" accessibilityRole="header" style={styles.compact}>
+              {title}
+            </AppText>
           ) : null}
           {children}
         </View>
@@ -144,6 +155,7 @@ const useStyles = makeStyles(({ colors }) => ({
   side: { alignItems: 'flex-start', justifyContent: 'center' },
   sideRight: { alignItems: 'flex-end' },
   title: { flex: 1, textAlign: 'center' },
+  compact: { fontSize: 16, lineHeight: 23, letterSpacing: 0.6, textAlign: 'center' },
   flex: { flex: 1 },
   back: {
     minHeight: touch.minSize,

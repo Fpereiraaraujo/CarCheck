@@ -126,12 +126,6 @@ const GROUPS: readonly {
     title: 'care',
     items: [
       {
-        icon: 'create-outline',
-        label: copy.garageHub.tiles.vehicle,
-        href: '/meu-carro',
-        testID: 'garage-edit',
-      },
-      {
         icon: 'construct-outline',
         label: f.maintenance,
         href: '/manutencao',
@@ -150,7 +144,12 @@ const GROUPS: readonly {
   {
     title: 'fuel',
     items: [
-      { icon: 'water-outline', label: f.fuelup, href: '/abastecimentos', testID: 'garage-fuelups' },
+      {
+        icon: 'water-outline',
+        label: copy.garageHub.rows.fuelups.title,
+        href: '/abastecimentos',
+        testID: 'garage-fuelups',
+      },
       { icon: 'leaf-outline', label: f.consumption, href: '/consumo', testID: 'garage-fuel' },
       { icon: 'map-outline', label: f.drives, href: '/viagens', testID: 'garage-drives' },
     ],

@@ -48,7 +48,7 @@ export function AiScreen() {
   const { foco } = useLocalSearchParams<{ foco?: string }>();
   const vehicle = useVehicle();
   const { entries } = useHistory();
-  const { state } = useObd();
+  const { state, service } = useObd();
   const trip = useTripState();
   const trips = useTrips(vehicle?.id ?? '');
   const alerts = useAlertsState();
@@ -79,6 +79,8 @@ export function AiScreen() {
     : null;
   const analysis = context ? analyzeLocally(context) : null;
   const moving = useMoving();
+  const online = !!gatewayUrl();
+  const hasEvidence = (analysis?.available ?? 0) > 0;
   const localReport =
     context && analysis
       ? [
@@ -111,18 +113,11 @@ export function AiScreen() {
           testID="ai-part"
         />
       ) : null}
-      <Button
-        label={copy.vehicleSetup.welcomePurchase}
-        icon="pricetag-outline"
-        variant="secondary"
-        onPress={() => router.push('/comprar')}
-        testID="ai-purchase"
-      />
       <Card>
         <View style={styles.row}>
           <IconBadge name="sparkles-outline" />
           <View style={styles.flex}>
-            <AppText variant="subtitle">{a.localTitle}</AppText>
+            <AppText variant="subtitle">{online ? a.localTitle : copy.purchase.localOnly}</AppText>
             <StatusPill tone="neutral" label={connected ? a.connected : a.disconnected} />
           </View>
         </View>
@@ -144,6 +139,7 @@ export function AiScreen() {
           onPress={() => setExpanded((previous) => !previous)}
           testID="ai-analyze"
           disabled={!context || restricted}
+          variant={hasEvidence ? 'primary' : 'secondary'}
         />
         {expanded && context && analysis && !restricted ? (
           <View style={styles.details} testID="ai-local-result">
@@ -192,13 +188,19 @@ export function AiScreen() {
         {!result ? (
           <Button
             label={copy.home.checkCar}
-            variant="secondary"
-            onPress={() => router.navigate('/resultado')}
+            variant={hasEvidence ? 'secondary' : 'primary'}
+            onPress={() => {
+              if (state.purchaseInspection) router.push('/comprar');
+              else if (connected) {
+                service.runDiagnostic();
+                router.push('/diagnostico');
+              } else router.push('/conexao');
+            }}
             disabled={restricted}
           />
         ) : null}
       </Card>
-      {vehicle && !restricted ? (
+      {vehicle && !restricted && online && hasEvidence ? (
         <Card>
           <Button
             label={a.askAnalysis}
@@ -239,7 +241,7 @@ export function AiScreen() {
           />
         </Card>
       ) : null}
-      {vehicle && context && !restricted ? (
+      {vehicle && context && online && !restricted ? (
         <Conversation
           key={`${vehicle.id}:${foco ?? ''}`}
           vehicleId={vehicle.id}
@@ -279,6 +281,13 @@ export function AiScreen() {
           />
         </Card>
       ) : null}
+      <Button
+        label={copy.vehicleSetup.welcomePurchase}
+        icon="pricetag-outline"
+        variant="secondary"
+        onPress={() => router.push('/comprar')}
+        testID="ai-purchase"
+      />
       <MoreInfo text={a.scope} />
     </Screen>
   );
