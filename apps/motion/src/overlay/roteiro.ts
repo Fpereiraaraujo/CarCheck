@@ -2,12 +2,12 @@ import { at, end, start } from '../audio/markers';
 import { CUT } from '../audio/timeline';
 
 /** Trecho 2D por cima do filme. `dark` = texto escuro, para cenas claras. */
-export interface Cue { from: number; to: number; text: string; dark?: boolean; top?: number }
+export interface Cue { from: number; to: number; text: string; dark?: boolean; top?: number; plate?: boolean }
 
 /** Legendas só onde a letra 3D da cena ainda não diz a mesma coisa. O SRT traz a narração inteira. */
 export const CAPTIONS: Cue[] = [
   { from: start(1), to: at(1, 'mesmo') - 0.05, text: 'Mas será que conhece', dark: true },
-  { from: at(1, 'acontece') - 0.1, to: end(1) + 0.1, text: 'mesmo o que acontece dentro dele?', dark: true },
+  { from: at(1, 'acontece') + 0.12, to: end(1) + 0.1, text: 'mesmo o que acontece dentro dele?', dark: true },
   { from: start(6), to: at(6, 'que') - 0.05, text: 'Seu carro tem informações' },
   { from: start(7), to: at(7, 'esses') + 0.1, text: 'O CarCheck transforma esses dados', dark: true },
   { from: start(8), to: end(8) + 0.25, text: 'Veja seu veículo por dentro,' },
@@ -21,9 +21,9 @@ export const CAPTIONS: Cue[] = [
 
 /** Avisos de honestidade: ficam nas duas versões, com ou sem legendas. */
 export const NOTES: Cue[] = [
-  { from: CUT.engine + 0.3, to: CUT.hidden - 0.2, text: 'Animação ilustrativa. Código de exemplo.' },
-  { from: CUT.scanner + 0.4, to: CUT.xray - 0.65, text: 'Scanner conceitual. Valores demonstrativos.', dark: true },
+  { from: at(3, 'rotação'), to: CUT.hidden - 0.2, text: 'Animação ilustrativa. Código de exemplo.' },
+  { from: CUT.scanner + 0.4, to: CUT.xray - 0.65, text: 'Scanner conceitual. Valores demonstrativos.', dark: true, top: 1650 },
   { from: CUT.xray + 0.2, to: CUT.live - 0.1, text: 'Raio-X com exemplo simulado.' },
   { from: CUT.live + 0.5, to: CUT.ai - 0.15, text: 'Dados demonstrativos. As leituras variam conforme o veículo.', dark: true, top: 1650 },
-  { from: CUT.ai + 0.7, to: CUT.closing - 0.1, text: 'Possíveis causas, não é diagnóstico. Não substitui um mecânico.' },
+  { from: CUT.ai + 0.7, to: CUT.closing - 0.1, text: 'Possíveis causas, não é diagnóstico. Não substitui um mecânico.', top: 1626, plate: true },
 ];

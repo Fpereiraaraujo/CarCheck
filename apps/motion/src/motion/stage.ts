@@ -49,7 +49,7 @@ export class Stage {
       c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       vec2 px = floor(gl_FragCoord.xy); float n = h(px + frame * 17.13) + h(px + frame * 9.71 + 71.0) - 1.0;
       gl_FragColor = vec4(c + n * grain, 1.0);
-    }`, { map: { value: null }, glow: { value: null }, bloom: { value: 0.5 }, frame: { value: 0 }, grain: { value: 0.022 } });
+    }`, { map: { value: null }, glow: { value: null }, bloom: { value: 0.5 }, frame: { value: 0 }, grain: { value: 0.016 } });
 
   constructor(canvas: HTMLCanvasElement, readonly w: number, readonly h: number, public samples: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });

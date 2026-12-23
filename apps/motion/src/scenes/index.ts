@@ -21,7 +21,7 @@ export const SCENES: Record<SceneId, Make> = {
   hidden: (c, get) => hiddenData(c, () => get('scanner')),
   scanner: (c, get) => scannerReveal(c, () => get('xray')),
   xray: (c) => xrayReveal(c),
-  live: (c, get) => liveTelemetry(c, () => get('xray')),
+  live: (c, get) => liveTelemetry(c, () => get('xray'), () => get('ai')),
   ai: (c) => aiExplanation(c),
   closing: (c) => brandClosing(c),
 };

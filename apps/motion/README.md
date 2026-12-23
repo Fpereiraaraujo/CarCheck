@@ -16,6 +16,14 @@ node ferramentas/quadros.mjs pasta 540 6 t=0.5,16.4   # fotos rápidas, sem o Re
 
 Com placa de vídeo, defina `GPU=d3d11` (Windows) ou `GPU=metal` (Mac) antes do comando. Sem ela, o processador faz o trabalho, só que bem mais devagar.
 
+Para tirar várias versões sem desenhar o 3D de novo, renderize os quadros uma vez e monte por cima deles. Se parar no meio, o mesmo comando continua de onde estava:
+
+```bash
+node ferramentas/quadros.mjs public/quadros 1080 24 0-1050
+node ferramentas/render.mjs filme.mp4 prontos
+node ferramentas/render.mjs filme-sem-voz.mp4 prontos semvoz
+```
+
 ## Trocar a voz
 
 1. Ponha a gravação nova em `public/voz/narracao-bruta.mp3`.

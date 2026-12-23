@@ -84,7 +84,8 @@ export function brandClosing({ envs, assets }: Ctx): FilmScene {
       const glow = ease(t, LOGO - 0.35, LOGO + 0.7, smooth);
       back.set(new THREE.Color(0x101114).lerp(new THREE.Color(0x222a80), glow), new THREE.Color(0x020203).lerp(new THREE.Color(0x05061c), glow));
       scene.environment = glow > 0.02 ? envs.brand : envs.dark;
-      coral.intensity = glow * 260; indigo.intensity = glow * 260;
+      scene.environmentIntensity = glow > 0.02 ? lerp(0.5, 2.1, glow) : 2.1; // evita o reflexo coral estourar no pouso
+      coral.intensity = glow * 170; indigo.intensity = glow * 260;
       motorCar.engine(t * 9, 0.35 * (1 - ease(t, T0, T0 + 0.5)), 2);
       motorCar.only((id) => ENGINE.has(id));
       full.engine(t * 5, 0, 1);
@@ -127,10 +128,10 @@ export function brandClosing({ envs, assets }: Ctx): FilmScene {
         const p = spring(land, 1.35, 0.72), s = spring(land - 0.12, 1.45, 0.66);
         phone.root.visible = scan.visible = true;
         phone.root.position.set(lerp(-9, -0.95, p), lerp(5, 1.95, p), lerp(8, -0.9, p));
-        phone.root.rotation.set(-0.04, lerp(-3, 0.36, p) + Math.sin(t * 1.1) * 0.05, 0.02);
+        phone.root.rotation.set(-0.04, lerp(-3, 0.36, p) + Math.sin(t * 1.1) * 0.13, 0.02);
         phone.root.scale.setScalar(0.88);
         scan.position.set(lerp(9, 1.6, s), lerp(6, 0.3, s) + Math.max(0, ring(land - 0.55, 2.6, 6)) * 0.12, lerp(9, 1.7, s));
-        scan.rotation.set(0.1, lerp(5, -0.42, s) - Math.sin(t * 1.1) * 0.06, 0);
+        scan.rotation.set(0.1, lerp(5, -0.42, s) - Math.sin(t * 1.1) * 0.16, 0);
         scan.scale.setScalar(0.66);
         product.glow(0.5 + 0.5 * spring(t - LOGO - 0.1, 2, 0.5));
       }

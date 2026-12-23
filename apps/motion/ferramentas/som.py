@@ -160,7 +160,7 @@ W(CUT[6] + 0.3, 0.4, 0.3)
 for i in range(4):
     a = CUT[6] + 0.66 + (0.12, 0.24, 0.32, 0.4)[i]
     put("fx", blip((74, 78, 81, 86)[i], 0.22), a + 0.03, 0.17, pan=(0, -0.6, 0.1, 0.6)[i], send=0.5); put("fx", click(), a, 0.16)
-put("fx", impact(1.2, 88), at(9, "real"), 0.6, send=0.2); W(CUT[7] - 0.1, 0.45, -0.3)
+put("fx", impact(1.2, 88), at(9, "real"), 0.6, send=0.2); W(CUT[7], 0.55, -0.1)
 # 8. IA: letras soltas se arrumam numa palavra.
 for i in range(16):
     put("fx", blip(66 + (i * 5) % 19, 0.05), CUT[7] - 0.05 + i * 0.024, 0.06, pan=np.sin(i * 3), send=0.6)
@@ -170,7 +170,7 @@ W(at(10, "inteligência"), 0.36, 0.3); put("fx", chime([78, 85, 90], 1.4), at(10
 for i in range(4):
     W(CUT[8] + 0.1 + i * 0.54, 0.42, (0.6, -0.6)[i % 2], 0.7)
 put("fx", impact(1.6, 90), CUT[8] + 0.02, 0.5, send=0.2); put("fx", impact(1.4, 78), at(11, "entender"), 0.6, send=0.2); put("fx", impact(1.5, 66), at(11, "acontece") + 0.08, 0.6, send=0.2)
-put("fx", riser(0.75), LOGO - 0.75, 0.42); put("fx", impact(3.4, 92), LOGO, 0.85, send=0.4); put("fx", click(), LOGO, 0.3)
+put("fx", riser(0.75), LOGO - 0.75, 0.42); put("fx", impact(3.4, 92), LOGO, 0.65, send=0.4); put("fx", click(), LOGO, 0.3)
 put("fx", chime([81], 2.0), F[12] + 0.68, 0.22, send=0.9); put("fx", chime([86, 93], 3.0), F[12] + 0.88, 0.24, send=0.9)
 put("fx", click(), at(13, "verdade") + 0.5, 0.2, send=0.3)
 
@@ -244,9 +244,11 @@ for g0, t0, t1 in ((TE - 12 * B, 0.0, CUT[4]), (SNAP - 4 * B, CUT[4], COME)):
 for t in (TE, RO, SE, FA):
     bass(38 if t != FA else 34, t, 0.45, 0.9)
 fin = [50, 57, 62, 66, 69, 74]  # termina em ré maior
-pad(fin, LOGO, D - LOGO, 2400, 0.085, 2.6); bass(38, LOGO, 0.4, 2.2); bass(26, LOGO, 0.3, 2.2)
+pad(fin, LOGO, D - LOGO, 2400, 0.12, 0.9); bass(38, LOGO, 0.4, 2.2); bass(26, LOGO, 0.3, 2.2)
 for i in range(18):
-    pluck(fin[(i * 2) % 6] + 12, LOGO + i * B / 2, 0.05 * (1 - i / 20), 2600, 0.5 * (-1) ** i)
+    pluck(fin[(i * 2) % 6] + 12, LOGO + i * B / 2, 0.09 * (1 - i / 34), 2800, 0.5 * (-1) ** i)
+for i in range(3):  # pulso leve segura o ritmo até o fim
+    kick(LOGO + 2 * B * (i + 1), 0.3); bass(38, LOGO + 2 * B * (i + 1), 0.25, 0.5)
 
 # ---------- voz ----------
 voice = flt(load(ROOT / "public/voz/narracao.wav"), 75, "high"); voice = np.pad(voice, (0, max(0, N - len(voice))))[:N]
@@ -257,9 +259,18 @@ rvb = np.stack([fftconvolve(bus["send"][:, c], ir[:, c])[:N] for c in (0, 1)], 1
 fade = np.minimum(1, (D - t_) / 0.3).clip(0)[:, None]; pump = pump[:, None]
 
 
+def tilt(x):
+    """Menos subgrave e mais brilho: a maioria vai ouvir no alto-falante do celular."""
+    return x - 0.5 * flt(x, 110, "low", 1) + 0.9 * flt(x, 1500, "high", 1)
+
+
+bus["music"] *= 1.75
+bed = {k: tilt(bus[k]) for k in ("music", "bass", "drum", "fx", "eng")}
+
+
 def mix(d, v):
-    tune = (bus["music"] * pump + rvb) * (1 - 0.6 * d) + bus["bass"] * pump * (1 - 0.45 * d) + bus["drum"] * (1 - 0.5 * d) * 0.9
-    return (tune + bus["fx"] * (1 - 0.6 * d) * 0.85 + bus["eng"] * (1 - 0.5 * d) + np.stack([v] * 2, 1) * 1.8) * fade
+    tune = (bed["music"] * pump + rvb) * (1 - 0.6 * d) + bed["bass"] * pump * (1 - 0.45 * d) + bed["drum"] * (1 - 0.5 * d) * 0.9
+    return (tune + bed["fx"] * (1 - 0.6 * d) * 0.85 + bed["eng"] * (1 - 0.5 * d) + np.stack([v] * 2, 1) * 1.8) * fade
 
 
 def master(f, x):
@@ -278,8 +289,8 @@ def master(f, x):
 if __name__ == "__main__":
     zero = np.zeros(N)
     master(OUT / "com-voz.wav", mix(duck, voice)); master(OUT / "sem-voz.wav", mix(duck * 0, zero))
-    save(OUT / "trilha.wav", np.tanh(((bus["music"] * pump + bus["bass"] * pump) + bus["drum"] * 0.9 + rvb * 0.7) * fade * 1.2)); save(OUT / "efeitos.wav", np.tanh((bus["fx"] + bus["eng"]) * fade))
+    save(OUT / "trilha.wav", np.tanh((bed["music"] * pump + bed["bass"] * pump + bed["drum"] * 0.9 + rvb * 0.7) * fade * 1.2)); save(OUT / "efeitos.wav", np.tanh((bed["fx"] + bed["eng"]) * fade))
     rms = lambda x: 20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-9)
-    bed = mix(duck, zero); v = mix(duck, voice) - bed
+    fundo = mix(duck, zero); v = mix(duck, voice) - fundo
     for i, f in enumerate(M["frases"]):  # voz contra o fundo, frase por frase
-        a, b = int(f["inicio"] * SR), int(f["fim"] * SR); print(i, "voz", round(rms(v[a:b]), 1), "fundo", round(rms(bed[a:b]), 1))
+        a, b = int(f["inicio"] * SR), int(f["fim"] * SR); print(i, "voz", round(rms(v[a:b]), 1), "fundo", round(rms(fundo[a:b]), 1))

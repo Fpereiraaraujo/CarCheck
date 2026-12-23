@@ -17,8 +17,8 @@ import type { Ctx } from './context';
 
 const PH = 1.14;
 
-/** Cena 7: o Raio-X encolhe para dentro do celular e os números reais do app saltam da tela. */
-export function liveTelemetry({ envs, assets, portal }: Ctx, before: () => FilmScene): FilmScene {
+/** Cena 7: o Raio-X encolhe para dentro do celular e os números reais do app saltam da tela; no fim entramos por ela na cena da IA. */
+export function liveTelemetry({ envs, assets, portal }: Ctx, before: () => FilmScene, after: () => FilmScene): FilmScene {
   const scene = new THREE.Scene();
   scene.environment = envs.light;
   scene.add(backdrop(0xf6f6f4, 0xcdced1, 0.55));
@@ -60,7 +60,7 @@ export function liveTelemetry({ envs, assets, portal }: Ctx, before: () => FilmS
 
   return {
     scene, rig, bloom: 0.1,
-    portal: (t) => (t < tInf + 0.2 ? before() : null),
+    portal: (t) => (t < tInf + 0.2 ? before() : t > END - 0.56 ? after() : null),
     update(t) {
       const back = ease(t, T0 - 0.02, T0 + 0.62, heavy);
       const frame = assets.live[Math.min(39, Math.max(0, Math.floor((t - T0) * 16)))]!;
@@ -69,10 +69,12 @@ export function liveTelemetry({ envs, assets, portal }: Ctx, before: () => FilmS
       const wipe = ease(t, T0 + 0.42, T0 + 0.8, travel);
       cover.visible = wipe < 0.995;
       cover.scale.y = Math.max(0.001, 1 - wipe); cover.position.y = (wipe * PHONE.sh) / 2;
+      const open = ease(t, END - 0.54, END - 0.26, travel);
+      if (open > 0) { cover.visible = true; cover.scale.y = Math.max(0.001, open); cover.position.y = (-(1 - open) * PHONE.sh) / 2; }
 
       const rush = ease(t, END - 0.42, END + 0.02, leave);
-      phone.root.rotation.set(lerp(0, -0.2, back) + rush * 0.2, lerp(0, 0.34, back) + Math.sin(t * 1.6) * 0.05 + rush * 2.8, lerp(0, -0.05, back));
-      phone.root.position.set(lerp(0, -0.1, back) * (1 - rush), lerp(0, -0.25, back) + Math.sin(t * 2) * 0.08 - rush * 0.4, rush * 29.2);
+      phone.root.rotation.set(lerp(0, -0.2, back) * (1 - rush), lerp(lerp(0, 0.34, back) + Math.sin(t * 1.6) * 0.05, 0.05, rush), lerp(0, -0.05, back) * (1 - rush));
+      phone.root.position.set(lerp(lerp(0, -0.1, back), 1.5, rush), lerp(lerp(0, -0.25, back) + Math.sin(t * 2) * 0.08, 0.38, rush), rush * 28.2);
 
       cards.forEach(({ c, d, home, k0 }, i) => {
         const a = T0 + 0.66 + d.d;
@@ -110,7 +112,7 @@ export function liveTelemetry({ envs, assets, portal }: Ctx, before: () => FilmS
         pos: [track(t, [[T0, 0], [T0 + 0.9, -2.2, travel], [END, 1.6, smooth]]), track(t, [[T0, 0], [T0 + 0.9, -0.8, travel], [END, 0.4]]), lerp(z0, track(t, [[T0 + 0.6, GRID + 1], [END, GRID - 1.5, smooth]]), back)],
         look: [0, 0, 0],
         roll: track(t, [[T0, 0], [T0 + 0.5, -0.07, travel], [T0 + 1.2, 0, settle]]),
-        lens: 0.3 * back,
+        lens: 0.3 * back * (1 - ease(t, END - 0.5, END - 0.2)),
         focus: undefined,
       };
     },
