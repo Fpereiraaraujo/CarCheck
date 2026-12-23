@@ -1,6 +1,5 @@
 import {
   EXPANDED_PID_IDS,
-  EXPANDED_PID_SPECS,
   expandedSupport,
   type ExpandedOutcome,
   type ExpandedPidId,
@@ -40,7 +39,11 @@ export function ExpandedScreen() {
   const [confirmed, setConfirmed] = useState<{ connection: ConnectionState; carId: string } | null>(
     null,
   );
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{
+    connection: ConnectionState;
+    carId: string;
+    message: string;
+  } | null>(null);
   const [busy, setBusy] = useState<ExpandedPidId | null>(null);
   const inFlight = useRef(false);
   const [result, setResult] = useState<{
@@ -67,6 +70,7 @@ export function ExpandedScreen() {
     connected &&
     car &&
     evidence &&
+    evidence.queriedBases.length > 0 &&
     connected.capabilities.protocol;
   const confirmedHere = Boolean(
     canSave && confirmed?.connection === connected && confirmed?.carId === car?.id,
@@ -86,10 +90,16 @@ export function ExpandedScreen() {
     setResult(null);
     try {
       const outcome = (await service.readExpandedSimulation?.(id)) ?? null;
-      if (service.getState().connection === connected)
+      if (
+        service.getState().connection === connected &&
+        service.getState().origin === 'SIMULATED' &&
+        (outcome?.status !== 'DONE' ||
+          (outcome.id === id && outcome.reading.origin === 'SIMULATED'))
+      )
         setResult({ connection: connected, id, outcome });
     } catch {
-      setResult({ connection: connected, id, outcome: null });
+      if (service.getState().connection === connected && service.getState().origin === 'SIMULATED')
+        setResult({ connection: connected, id, outcome: null });
     } finally {
       setBusy(null);
       inFlight.current = false;
@@ -114,7 +124,7 @@ export function ExpandedScreen() {
       state.origin,
       Date.now(),
     );
-    setNotice(ok ? c.saved : c.saveFailed);
+    setNotice({ connection: connected, carId: car.id, message: ok ? c.saved : c.saveFailed });
     setProfiles(loadProfiles());
     setConfirmed(null);
   };
@@ -161,7 +171,9 @@ export function ExpandedScreen() {
                   }
                   testID="expanded-save-profile"
                 />
-                {notice ? <AppText variant="caption">{notice}</AppText> : null}
+                {notice?.connection === connected && notice.carId === car.id ? (
+                  <AppText variant="caption">{notice.message}</AppText>
+                ) : null}
               </>
             ) : null}
           </>
@@ -172,7 +184,7 @@ export function ExpandedScreen() {
           </>
         )}
       </Card>
-      {saved && !simulation ? (
+      {saved && state.origin === 'REAL' ? (
         <Card testID="expanded-saved-profile">
           <AppText variant="subtitle">{c.observed}</AppText>
           <AppText>
@@ -205,7 +217,8 @@ export function ExpandedScreen() {
       <Card>
         {EXPANDED_PID_IDS.map((id) => {
           const support = expandedSupport(id, evidence);
-          const activeResult = result?.connection === connected && result.id === id ? result : null;
+          const activeResult =
+            simulation && result?.connection === connected && result.id === id ? result : null;
           return (
             <View key={id} style={styles.row} testID={`expanded-${id}`}>
               <AppText variant="bodyStrong">{c.labels[id]}</AppText>

@@ -10,13 +10,13 @@ Data: 2026-12-22 · Base: a578063 · Autor: ChatGPT
 6. **Dependências adicionadas:** nenhuma.
 7. **Comandos executados:** Prettier nos arquivos alterados, TypeScript do núcleo (somente src), git diff --check. CI preparado para npm ci, format:check, check:expo-versions, lint, typecheck, test e campanha.
 8. **Testes:** vetores dos 17 PIDs, mensagens truncadas ou divergentes, mapa não obtido, comando falsificado, bloqueio de origem real/replay; integração virtual parado/andando e suporte ausente; isolamento da persistência por carro e origem.
-9. **Resultados:** checagem local de tipos do núcleo e formatação passaram durante implementação. Resultado final do CI e da campanha consultável no PR; não declarar aprovado antes da conclusão.
+9. **Resultados locais (23/12/2026):** 218/218 testes do núcleo (inclusive as regras de arquitetura, cobertura de decoder 94,11%, elm327 92,56% e policy 97,91%); 255/255 testes do simulador; campanha determinística de 1.000 carros virtuais, sem violações detectadas; ensaio dos 17 PIDs e bloqueios de movimento/suporte; 4/4 testes Jest de compatibilidade local. Executados em cópia de validação com dependências já disponíveis. CI integral e verificação Android continuam pendentes; não declarar APK aprovado.
 10. **Evidências visuais:** pendentes, sem teste em dispositivo.
 11. **Limitações:** leituras dos 17 PIDs somente no laboratório SIMULATED. No carro real, apenas mapa de suporte preexistente. Não há matriz OEM homologada nem novas consultas de câmbio, TPMS, diesel avançado ou BMS. Modo 06 informa autotestes, não contador ao vivo.
 12. **Riscos:** P0 se a trava de origem for contornada; P1 se suporte declarado for interpretado como leitura comprovada. Travas no serviço, sessão e fila; UI distingue as evidências. Revisão independente obrigatória antes de qualquer ativação.
-13. **Pendências:** revisão independente da ADR/política, campanha aprovada, validação estacionada por protocolo/veículo e expansão por fabricante com fonte documentada.
+13. **Pendências:** revisão independente da ADR/política, CI integral, validação estacionada por protocolo/veículo e expansão por fabricante com fonte documentada. A campanha local já foi executada; ausência de violações simuladas não prova segurança em veículo físico.
 14. **Possíveis débitos:** catálogo OEM e coleta de evidências por geração/módulo; UX de grupos e cobertura de UI em dispositivo; parâmetros multivalorados secundários; mapa SAE acima de 0x60.
 15. **Instruções:** abrir Ao vivo > Diagnóstico expandido. Connect real para visualizar mapas; confirmar carro selecionado para registrar. Em ambiente de desenvolvimento escolher cenário Laboratório OBD2 expandido para testar um sensor por vez, em repouso.
-16. **Referência:** branch de diagnóstico expandido derivada de a578063, PR de revisão.
+16. **Referência:** branch local de diagnóstico expandido derivada de a578063. Publicação e PR de revisão pendentes de autorização do proprietário.
 17. **Critérios atendidos na implementação:** origem preservada, nenhuma nova escrita real, mapas conhecidos/desconhecidos, decodificadores fechados e perfil histórico local.
 18. **Critérios ainda não atendidos:** homologação de leituras reais e OEM, revisão independente, verificação em veículo real, aprovação final dos testes integrais e validação visual.

@@ -97,6 +97,13 @@ export function saveProfile(
   if (!validProfile(p)) return false;
   const old = loadProfiles(store);
   const next = old.filter((item) => !(forCar(car, [item]).length && item.protocol === protocol));
-  store.set(key, JSON.stringify([p, ...next].slice(0, limit)));
-  return true;
+  const encoded = JSON.stringify([p, ...next].slice(0, limit));
+  // O armazenamento nativo pode falhar silenciosamente; não anuncie um perfil salvo
+  // antes de confirmar que a observação foi persistida.
+  try {
+    store.set(key, encoded);
+    return store.get(key) === encoded;
+  } catch {
+    return false;
+  }
 }

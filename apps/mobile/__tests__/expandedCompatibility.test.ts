@@ -44,4 +44,16 @@ describe('base de compatibilidade local', () => {
     ).toBe(false);
     expect(loadProfiles(store)).toEqual([]);
   });
+  it('não anuncia perfil salvo quando o armazenamento não persiste a observação', () => {
+    const store = new MemoryPreferences();
+    jest.spyOn(store, 'set').mockImplementation(() => undefined);
+    expect(saveProfile(car, 'CAN', evidence, 'REAL', 1, store)).toBe(false);
+    expect(loadProfiles(store)).toEqual([]);
+  });
+  it('descarta perfis inválidos sem transformá-los em compatibilidade confirmada', () => {
+    const store = new MemoryPreferences({ 'expanded.profiles': '[null,{},"CAN"]' });
+    expect(loadProfiles(store)).toEqual([]);
+    store.set('expanded.profiles', '{');
+    expect(loadProfiles(store)).toEqual([]);
+  });
 });

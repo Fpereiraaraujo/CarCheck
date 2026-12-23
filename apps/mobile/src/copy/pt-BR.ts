@@ -64,7 +64,7 @@ export const copy = {
     confirm: 'Confirmo que o scanner está no carro selecionado',
     save: 'Registrar compatibilidade deste carro',
     saved: 'Compatibilidade registrada localmente.',
-    saveFailed: 'Não foi possível registrar. Confira marca, modelo, ano, motor e protocolo.',
+    saveFailed: 'Não foi possível registrar. Confira os dados do veículo e tente novamente.',
     count: (count: number, total: number) =>
       `${count} de ${total} parâmetros novos anunciados na central`,
     status: {
