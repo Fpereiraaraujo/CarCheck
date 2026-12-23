@@ -59,4 +59,19 @@ Data: 2026-12-22 · Commit: 5400619 · Autor: Claude · Branch: `claude/project-
 
 ## Aparelho
 
-Pendente: preencher com o que for medido no S24 FE.
+Galaxy S24 FE, em 22/12/2026, sem conexão com o carro. Cada medida vale para o build indicado.
+
+| Build | O que foi visto |
+| --- | --- |
+| `5400619` | 60 quadros por segundo nas qualidades Média e Alta, e 30 na Baixa. |
+| `1e94149` | 831 quadros medidos, 4 atrasados (0,5%). Memória do app: 565 MB com o Raio-X aberto e 503 MB cinco segundos depois de sair. Som sem erro de 780 a 4260 rpm. Centralizar e os cinco botões funcionam. |
+| `9d8fa8f` | Ao desligar o som, o canal de áudio fecha em cerca de 2 segundos e volta ao religar. Etiqueta de estado alinhada no Diagnóstico. Cartão Falhas do Início sem corte. Aba Geral e fim da página da análise corretos. |
+
+Do PR 5, no `9d8fa8f`, abriram sem texto cortado: Bateria, Gastos, Detalhes da verificação e a comparação em Comprar usado.
+
+Não verificado no aparelho:
+
+- leitura real com o scanner e o Ao vivo com o carro andando;
+- gráfico da tendência da bateria (pede três medições em repouso do mesmo carro);
+- exportação de viagens e Detalhe da gravação (não havia viagem nem gravação);
+- geração do PDF e dos arquivos CSV, que não foi acionada.
