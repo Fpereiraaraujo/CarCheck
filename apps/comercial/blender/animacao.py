@@ -247,21 +247,23 @@ def c6(D):
 
 
 def c7(D):
-    ph = []
-    for n, x, y, yaw, d in (("alertas", 0, -2, 0, 0.0), ("historico", -5.2, 5, 20, 0.30), ("manutencao", 5.2, 5, -20, 0.46)):
-        ph.append((phone(T / f"{n}.png", 1.25, n), x, y, yaw, d))
+    # Os três celulares abrem em leque e giram como um carrossel: cada tela passa pela frente uma vez.
+    ph = [(phone(T / f"{n}.png", 1.25, n), k * 120) for n, k in (("alertas", 0), ("manutencao", 1), ("historico", -1))]
     studio(0, k=3, center=8); key_light(7, 3, False); cam = Cam(9)
+    t1, t2 = tempo.when(6, 3) - 0.12, tempo.when(6, 8) - 0.05  # "cuidar" e "tomar"
 
     def at(t):
-        out = in25(u(t, D - 0.45, 0.45))
-        for i, (a, x, y, yaw, d) in enumerate(ph):
-            g = spring(t - d, 7.4, 0.7); fl = 0.1 * math.sin(t * 1.8 + i * 1.7)
+        out = in25(u(t, D - 0.4, 0.4)); turn = 120 * (spring(t - t1, 6.6, 0.74) + spring(t - t2, 6.6, 0.74))
+        for i, (a, k) in enumerate(ph):
+            g = spring(t - (0, 0.30, 0.42)[i], 7.4, 0.7); ang = R((k * min(g, 1.04) if i else 0) - turn - 5 * math.sin(t * 1.3))
+            x, y = 6.1 * math.sin(ang), 2.6 - 4.7 * math.cos(ang); fl = 0.1 * math.sin(t * 1.8 + i * 1.7)
             if i == 0:
-                a.location = (-1.9 * out, mix(-22, y, g), mix(1.5, 8.2, g) + fl); a.rotation_euler = (R(mix(-70, -4, g)), 0, R(14 * out + 1.2 * math.sin(t)))
+                y, z, pitch = mix(-22, y, g), mix(1.5, 8.2, g), mix(-70, -4, g)
             else:
-                a.scale = [max(0.001, min(1.0, 1.25 * g))] * 3; a.location = (x * g * (1 + 1.9 * out), mix(7, y, g), 7.8 + fl); a.rotation_euler = (R(-4), 0, R(yaw * g * (1 + out) + 1.4 * math.sin(t * 1.1 + i)))
+                z, pitch = 8.0, -4; a.scale = [max(0.001, min(1.0, 1.25 * g))] * 3
+            a.location = (x * (1 + 1.4 * out), y, z + fl); a.rotation_euler = (R(pitch), 0, R(-23 * math.sin(ang) * (1 + out)))
         k = expo(t, 1.3)
-        cam.set((3.0 * math.sin(t * 0.55 - 0.6), mix(-56, -71, k) + 1.3 * t, mix(16, 11, k)), (0, 0, 7.5), 87 + 6 * out, (0, -2.5, 8))
+        cam.set((3.0 * math.sin(t * 0.55 - 0.6), mix(-56, -71, k) + 1.6 * t, mix(16, 11, k)), (0, 0, 7.5), 87 + 6 * out, (0, -2.5, 8))
     return at, [cam.o] + [p[0] for p in ph], [], None
 
 

@@ -1,6 +1,6 @@
 # Comercial de lançamento (Reels, 35 s)
 
-Estado: direção de arte aprovada em 22/12; storyboard entregue, aguardando aprovação. O vídeo ainda não existe.
+Estado: direção de arte e storyboard aprovados em 22/12. Prévia animada em baixa resolução; a renderização final depende da aprovação dela.
 
 - `blender/estudio.py`: scanner conceitual, smartphone genérico, materiais, luz e câmera.
 - `blender/carro.py`: carro (o sedã do Raio-X do app), painel e porta OBD2.
@@ -22,3 +22,22 @@ Cycles na CPU: cerca de 45 s por imagem de 1080x1350 com 26 amostras em 4 núcle
 ## Storyboard
 
 `blender/storyboard.py` renderiza um quadro 9:16 por cena; `folha/brilho.py` finaliza; `folha/storyboard.cjs` monta o PDF com tempos, textos e narração.
+
+## Animação, som e montagem
+
+- `blender/tempo.py`: fonte única dos tempos (cortes, falas e palavras). A voz é da ElevenLabs (Adam Borges, `eleven_v4`), uma fala por cena em `assets/voz`.
+- `blender/animacao.py`: as 8 cenas em função do quadro. `blender/tudo.sh <quadros> <escala%> <amostras>` renderiza tudo e pode ser retomado.
+- `som/som.py`: trilha e efeitos por código, voz cortada, mixagem em -14 LUFS. O motor é gravação real de um Civic (CC0).
+- `montagem/`: títulos, legendas, marcador e chamada em Remotion.
+
+```
+blender/tudo.sh quadros 40 8                       # prévia; final: 100 e 24 ou mais amostras
+python som/som.py som-pronto                       # precisa de numpy, scipy e ffmpeg
+python montagem/preparar.py quadros som-pronto publico
+cd montagem && npm install && node render.mjs ../publico ../comercial.mp4 1 [semvoz] [semlegenda]
+python montagem/srt.py legendas.srt
+```
+
+Mudou uma cena? Apague os quadros dela antes de rodar `tudo.sh` de novo: quadro pronto não é refeito.
+
+Remotion é gratuito para pessoas e empresas de até 3 funcionários; acima disso exige licença.
