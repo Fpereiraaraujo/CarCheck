@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { AbsoluteFill, Audio, Img, continueRender, delayRender, staticFile, useCurrentFrame } from 'remotion';
+import corte15 from './corte15.json';
 import { SCENES } from './roteiro';
 
 type Word = [string, number, number];
 export type Tempo = { fps: number; dur: number; cuts: number[]; words: Word[][]; frames: number[]; mark: Record<string, [number, number]> };
-export type Props = { voz: boolean; legendas: boolean; tempo: Tempo | null };
+export type Props = { voz: boolean; legendas: boolean; curto?: boolean; tempo: Tempo | null };
 
 const out3 = (x: number) => 1 - (1 - x) ** 3;
 const in25 = (x: number) => x ** 2.5;
@@ -103,34 +104,66 @@ const EndCard: React.FC<{ t: number; logo: number; cta: number }> = ({ t, logo, 
   );
 };
 
-export const Comercial: React.FC<Props> = ({ voz, legendas, tempo }) => {
-  const f = useCurrentFrame();
+const useFonts = () => {
   const [h] = useState(() => delayRender('fontes'));
   useEffect(() => {
     const face = (n: string, w: string, file: string) => new FontFace(n, `url(${staticFile(file)})`, { weight: w }).load().then((x) => document.fonts.add(x));
     Promise.all([face('Exo2', '400', 'Exo2_400Regular.ttf'), face('Exo2', '600', 'Exo2_600SemiBold.ttf'), face('Exo2', '700', 'Exo2_700Bold.ttf'), face('Michroma', '400', 'Michroma_400Regular.ttf')]).then(() => continueRender(h));
   }, [h]);
+};
+
+/** Capa do Reels. Tudo que importa fica no miolo 3:4, que é o que aparece na grade do perfil. */
+export const Capa: React.FC<Props> = ({ tempo }) => {
+  useFonts();
   if (!tempo) return null;
-  const abs = f / tempo.fps, i = Math.max(0, tempo.cuts.findIndex((c, k) => abs < (tempo.cuts[k + 1] ?? 99)));
+  return (
+    <AbsoluteFill style={{ background: '#0A0C1C', color: '#F3F4FF', textAlign: 'center' }}>
+      <Img src={staticFile(`q/${String(tempo.frames[1010]).padStart(4, '0')}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', transform: 'translateY(70px) scale(1.04)' }} />
+      <div style={{ position: 'absolute', inset: '0 0 auto', height: 720, background: 'linear-gradient(#070920f0 45%,#07092000)' }} />
+      <div style={{ position: 'absolute', inset: 'auto 0 0', height: 620, background: 'linear-gradient(#07092000,#070920e0 60%)' }} />
+      <div style={{ position: 'absolute', left: 70, right: 70, top: 290, whiteSpace: 'nowrap', font: '700 92px/1.08 Exo2', textShadow: SHADOW }}>
+        Seu carro fala.<br /><span style={{ color: CORAL }}>Agora você entende.</span>
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1450, font: '400 92px Michroma', textShadow: '0 4px 30px #04051a' }}>CARCHECK</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 1590, font: '600 28px Exo2', color: '#C4CAF5' }}>Modelo conceitual</div>
+    </AbsoluteFill>
+  );
+};
+
+export const Comercial: React.FC<Props> = ({ voz, legendas, curto, tempo }) => {
+  const frame = useCurrentFrame();
+  useFonts();
+  if (!tempo) return null;
+  // No corte de 15 s, cada trecho aponta para um pedaço do filme; `solto` = só imagem e título, sem fala.
+  let seg: (typeof corte15)[number] | undefined, start = 0;
+  if (curto) for (const c of corte15) {
+    seg = c;
+    if (frame < Math.round((start + c.dura) * tempo.fps)) break;
+    start += c.dura;
+  }
+  const solto = !!seg && 'solto' in seg;
+  const f = Math.min(1049, seg ? Math.round((seg.de - start) * tempo.fps) + frame : frame);
+  const abs = f / tempo.fps, i = seg ? seg.cena : Math.max(0, tempo.cuts.findIndex((c, k) => abs < (tempo.cuts[k + 1] ?? 99)));
   const cut = tempo.cuts[i], next = tempo.cuts[i + 1], t = abs - cut, D = next - cut, s = SCENES[i], last = i === 7;
   const say = (k: number) => tempo.words[i][k][1] - cut;
-  const end = s.hold ?? (last ? 99 : D);
+  const local = solto ? abs - seg!.de : t; // tempo desde o corte
+  const end = solto ? seg!.dura : s.hold ?? (last ? 99 : D);
   // Transição: no corte a imagem chega um pouco ampliada e assenta; na cena 2, a luz âmbar toma a tela.
-  const punch = i === 0 ? 1 : 1 + 0.05 * (1 - out3(u(t, 0, 0.35)));
+  const punch = i === 0 ? 1 : 1 + 0.05 * (1 - out3(u(local, 0, 0.35)));
   const amber = i === 0 ? in25(u(t, D - 0.14, 0.14)) * 0.9 : i === 1 ? 0.9 * (1 - out3(u(t, 0, 0.3))) : 0;
-  const flash = i > 1 ? 0.16 * (1 - out3(u(t, 0, 0.2))) : 0;
-  const top = u(t, 0, 0.3) * (1 - u(t, end - 0.3, 0.4));
+  const flash = i > 1 ? 0.16 * (1 - out3(u(local, 0, 0.2))) : 0;
+  const top = u(local, 0, 0.3) * (1 - u(local, end - 0.3, 0.4));
   return (
     <AbsoluteFill style={{ background: '#0A0C1C', color: '#F3F4FF' }}>
-      <Audio src={staticFile(voz ? 'com-voz.wav' : 'sem-voz.wav')} />
+      <Audio src={staticFile(`${voz ? 'com' : 'sem'}-voz${curto ? '-15' : ''}.wav`)} />
       <Img src={staticFile(`q/${String(tempo.frames[f]).padStart(4, '0')}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', transform: `scale(${punch})` }} />
       <div style={{ position: 'absolute', inset: '0 0 auto', height: 640, opacity: i ? top : 1, background: 'linear-gradient(#070920d8,#07092000)' }} />
       <div style={{ position: 'absolute', inset: 'auto 0 0', height: 760, background: 'linear-gradient(#07092000,#070920c0 55%)' }} />
       {i === 5 && tempo.mark[f] && <Marker p={tempo.mark[f]} t={t - say(7)} />}
-      <Title text={s.title} t={t} end={end} at={last ? [1, 2, 3, 4, 5, 6].map((k) => say(k) - 0.06) : undefined} />
-      {legendas && s.caps.length > 0 && <Captions caps={s.caps} words={tempo.words[i]} abs={abs} cut={next} plate={i >= 2 && i <= 4} />}
+      <Title text={s.title} t={local} end={end} at={last ? [1, 2, 3, 4, 5, 6].map((k) => say(k) - 0.06) : undefined} />
+      {legendas && !solto && s.caps.length > 0 && <Captions caps={s.caps} words={tempo.words[i]} abs={abs} cut={next} plate={i >= 2 && i <= 4} />}
       {last && <EndCard t={t} logo={say(0) - 0.05} cta={say(3) + 0.35} />}
-      {s.note && <div style={{ position: 'absolute', left: 0, right: 0, top: last ? 1610 : 1562, textAlign: 'center', font: '600 28px Exo2', color: '#C4CAF5', opacity: u(t, 0.15, 0.25), textShadow: SHADOW }}>{s.note}</div>}
+      {s.note && <div style={{ position: 'absolute', left: 0, right: 0, top: last ? 1610 : 1562, textAlign: 'center', font: '600 28px Exo2', color: '#C4CAF5', opacity: u(local, 0.15, 0.25), textShadow: SHADOW }}>{s.note}</div>}
       {amber > 0 && <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 48%,#FFE0A8,#FF9A2E 35%,#FF7A0000 75%)', opacity: amber, mixBlendMode: 'screen' }} />}
       {flash > 0 && <AbsoluteFill style={{ background: '#8FA0FF', opacity: flash, mixBlendMode: 'screen' }} />}
     </AbsoluteFill>

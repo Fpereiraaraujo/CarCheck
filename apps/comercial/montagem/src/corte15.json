@@ -1,0 +1,7 @@
+[
+  { "cena": 0, "de": 0.0, "dura": 3.8 },
+  { "cena": 1, "de": 3.8, "dura": 3.8 },
+  { "cena": 4, "de": 18.0, "dura": 1.35, "solto": true },
+  { "cena": 5, "de": 23.3, "dura": 1.45, "solto": true },
+  { "cena": 7, "de": 30.4, "dura": 4.6 }
+]

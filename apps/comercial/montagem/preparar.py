@@ -33,8 +33,8 @@ if __name__ == "__main__":
         last = f if (Q / f"q-{f:04d}.png").exists() else last; frames.append(last)
     for f in (ROOT / "assets/fontes").glob("*.ttf"):
         shutil.copy(f, P / f.name)
-    for f in ("com-voz.wav", "sem-voz.wav"):
-        shutil.copy(S / f, P / f)
+    for f in S.glob("*-voz*.wav"):
+        shutil.copy(f, P / f.name)
     mark = Q / "marcador.json"
     data = {"fps": tempo.FPS, "dur": tempo.DUR, "cuts": tempo.CUTS, "words": [tempo.words(i) for i in range(8)], "frames": frames, "mark": json.loads(mark.read_text()) if mark.exists() else {}}
     (P / "tempo.json").write_text(json.dumps(data, ensure_ascii=False)); print(len(have), "quadros prontos")
