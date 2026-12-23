@@ -8,12 +8,13 @@ import { portalMaterial } from '../theme/materials';
 import type { Ctx } from '../scenes/context';
 import { SCENES } from '../scenes';
 
-export interface FilmOptions { width: number; height: number; samples: number; url: (f: string) => string; shutter?: number }
+export interface FilmOptions { width: number; height: number; samples: number; url: (f: string) => string; shutter?: number; fov?: number }
 
 /** Monta o filme num canvas. `draw(quadro)` é determinístico: o mesmo quadro sai sempre igual. */
 export async function createFilm(canvas: HTMLCanvasElement, o: FilmOptions) {
   const [assets] = await Promise.all([loadAssets(o.url), loadFaces(o.url)]);
   const stage = new Stage(canvas, o.width, o.height, o.samples);
+  stage.fov = o.fov ?? 0;
   const ctx: Ctx = { stage, assets, envs: buildEnvs(stage.renderer), portal: () => portalMaterial(stage.portal, stage.size) };
   const built = new Map<SceneId, FilmScene>();
   const get = (id: SceneId): FilmScene => {

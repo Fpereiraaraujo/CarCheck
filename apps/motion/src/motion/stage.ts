@@ -28,6 +28,8 @@ export class Stage {
   readonly renderer: THREE.WebGLRenderer;
   readonly portal = { value: null as THREE.Texture | null };
   readonly size = { value: new THREE.Vector2() };
+  /** Troca a lente de todas as cenas: serve para a capa, que pede mais margem. */
+  fov = 0;
   private readonly cam = new THREE.PerspectiveCamera(28, 9 / 16, 0.05, 400);
   private readonly sub: THREE.WebGLRenderTarget;
   private readonly win: THREE.WebGLRenderTarget;
@@ -72,6 +74,7 @@ export class Stage {
 
   private shoot(s: FilmScene, t: number, i: number, to: THREE.WebGLRenderTarget) {
     const shot = s.update(t);
+    if (this.fov) shot.fov = this.fov;
     s.rig?.sample(i);
     // Disco da lente em espiral: poucas amostras já dão um desfoque redondo.
     const r = Math.sqrt((i + 0.5) / this.samples);

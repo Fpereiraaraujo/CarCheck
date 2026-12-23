@@ -72,7 +72,7 @@ export function aiExplanation({ envs, assets }: Ctx): FilmScene {
         m.visible = k < 0.97;
       });
       const bk = spring(t - tEnt - 0.2, 2, 0.55);
-      big.position.set(0, lerp(lerp(0.4, 5.6, lift), 6.35, lift2) + out * 6, 0);
+      big.position.set(0, lerp(lerp(0.4, 5.6, lift), 5.8, lift2) + out * 6, 0);
       big.scale.set(s * lerp(1, 0.86, lift), Math.max(0.0001, s * lerp(1.9, 1.05, lift) * bk), 1);
       big.visible = bk > 0.01;
 
@@ -108,7 +108,7 @@ export function aiExplanation({ envs, assets }: Ctx): FilmScene {
         c.rotation.set(0, lerp(i % 2 ? -1.4 : 1.4, d.ry, k), (1 - k) * (i % 2 ? 0.3 : -0.3));
       });
       const hk = spring(t - tInt - 0.02, 2, 0.6);
-      header.position.set(0, 4.55 + out * 6, 1.5); header.scale.setScalar(Math.max(0.001, hk * hs)); header.visible = hk > 0.01;
+      header.position.set(0, 4.22 + out * 6, 1.5); header.scale.setScalar(Math.max(0.001, hk * hs)); header.visible = hk > 0.01;
       header.rotation.x = (1 - hk) * 1.4;
       void tArt; void smooth;
       return {

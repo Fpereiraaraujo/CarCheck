@@ -1,6 +1,6 @@
 // Quadros soltos ou uma faixa, sem passar pelo Remotion: é o jeito rápido de conferir uma cena.
 // node ferramentas/quadros.mjs <pasta> <largura> <amostras> t=0.5,1.2 | de-ate[/passo] (em quadros; retoma de onde parou)
-// Com placa de vídeo no Windows: GPU=d3d11 e CHROMIUM=caminho do chrome.exe
+// Com placa de vídeo no Windows: GPU=d3d11 e CHROMIUM=caminho do chrome.exe. LENTE=34 abre o enquadramento (capa).
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -12,7 +12,7 @@ await new Promise((ok) => srv.once('listening', ok));
 const b = await chromium.launch({ args: ['--use-gl=angle', '--ignore-gpu-blocklist', ...(process.env.GPU ? [`--use-angle=${process.env.GPU}`] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])], ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}) });
 const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERRO', e.message)); p.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.type(), m.text().slice(0, 500)));
 await p.goto(`http://127.0.0.1:${srv.address().port}/`);
-const w = Number(W); const info = await p.evaluate(async ([w, h, n]) => { window.f = await createFilm(document.querySelector('canvas'), { width: w, height: h, samples: n, url: (x) => '/' + x }); return f.gpu(); }, [w, Math.round((w * 16) / 9), Number(N)]);
+const w = Number(W); const info = await p.evaluate(async ([w, h, n, fov]) => { window.f = await createFilm(document.querySelector('canvas'), { width: w, height: h, samples: n, fov, url: (x) => '/' + x }); return f.gpu(); }, [w, Math.round((w * 16) / 9), Number(N), Number(process.env.LENTE ?? 0)]);
 let list; if (what.startsWith('t=')) list = what.slice(2).split(',').map((t) => Math.round(Number(t) * 30)); else { const [r, s = '1'] = what.split('/'); const [a, z] = r.split('-').map(Number); list = []; for (let i = a; i < z; i += Number(s)) list.push(i); }
 fs.mkdirSync(dir, { recursive: true }); const t0 = Date.now(); let done = 0;
 for (const i of list) { const f = `${dir}/${String(i).padStart(4, '0')}.jpg`; if (!what.startsWith('t=') && fs.existsSync(f)) continue; if (++done % 30 === 0) console.log(new Date().toLocaleTimeString('pt-BR'), 'quadro', i, '|', ((Date.now() - t0) / 1000 / done).toFixed(2), 's cada'); const d = await p.evaluate((i) => { f.draw(i); return document.querySelector('canvas').toDataURL('image/jpeg', 0.95); }, i); fs.writeFileSync(`${f}.parte`, Buffer.from(d.split(',')[1], 'base64')); fs.renameSync(`${f}.parte`, f); }
