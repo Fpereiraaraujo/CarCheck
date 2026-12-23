@@ -47,6 +47,71 @@ export type ProblemSituation =
   | 'DATA_UNAVAILABLE';
 
 export const copy = {
+  expanded: {
+    title: 'Diagnóstico expandido',
+    subtitle: 'Compatibilidade e sensores avançados do veículo',
+    intro:
+      'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
+    review:
+      'As novas leituras estão em revisão de segurança. Nesta versão, os dados reais abaixo são apenas a compatibilidade declarada; os novos valores podem ser ensaiados no cenário de laboratório.',
+    simulated: 'Laboratório simulado — valores fictícios, não são dados do seu carro.',
+    noConnection: 'Conecte o scanner para consultar o mapa de compatibilidade desta sessão.',
+    protocol: 'Protocolo informado',
+    unknownProtocol: 'Não informado',
+    observed: 'Último mapa salvo para este veículo',
+    observedAt: (date: string) => `Observado em ${date}`,
+    historyOnly: 'Registro histórico, não confirma o suporte na sessão atual.',
+    confirm: 'Confirmo que o scanner está no carro selecionado',
+    save: 'Registrar compatibilidade deste carro',
+    saved: 'Compatibilidade registrada localmente.',
+    saveFailed: 'Não foi possível registrar. Confira marca, modelo, ano, motor e protocolo.',
+    count: (count: number, total: number) =>
+      `${count} de ${total} parâmetros novos anunciados na central`,
+    status: {
+      ADVERTISED: 'Suporte anunciado',
+      NOT_ADVERTISED: 'Não anunciado no mapa recebido',
+      UNKNOWN: 'Mapa não obtido',
+    },
+    labels: {
+      ENGINE_OIL_TEMP: 'Temperatura do óleo do motor',
+      FUEL_PRESSURE_GAUGE: 'Pressão manométrica do combustível',
+      FUEL_RAIL_RELATIVE: 'Pressão da flauta relativa ao coletor',
+      FUEL_RAIL_GAUGE: 'Pressão manométrica da flauta (injeção direta/diesel)',
+      OXYGEN_VOLTAGE_1: 'Sonda convencional 1 — tensão',
+      OXYGEN_VOLTAGE_2: 'Sonda convencional 2 — tensão',
+      OXYGEN_WIDE_VOLTAGE_RATIO_1: 'Sonda larga 1 — razão ar/combustível (λ)',
+      OXYGEN_WIDE_VOLTAGE_RATIO_2: 'Sonda larga 2 — razão ar/combustível (λ)',
+      OXYGEN_WIDE_CURRENT_RATIO_1: 'Sonda larga 1 (corrente) — razão λ',
+      OXYGEN_WIDE_CURRENT_RATIO_2: 'Sonda larga 2 (corrente) — razão λ',
+      CATALYST_B1S1_TEMP: 'Catalisador — banco 1, sensor 1',
+      CATALYST_B2S1_TEMP: 'Catalisador — banco 2, sensor 1',
+      CATALYST_B1S2_TEMP: 'Catalisador — banco 1, sensor 2',
+      CATALYST_B2S2_TEMP: 'Catalisador — banco 2, sensor 2',
+      ETHANOL_PERCENT: 'Percentual de etanol informado',
+      HYBRID_REMAINING_LIFE: 'Indicação de vida restante do conjunto híbrido',
+      ENGINE_FUEL_RATE: 'Vazão de combustível do motor',
+    },
+    hybridNote:
+      'A indicação do conjunto híbrido é informada pela central: não equivale a SOC, SOH ou diagnóstico de bateria.',
+    test: 'Ensaiar leitura simulada',
+    oilNote:
+      'A temperatura é informada pela central e pode ser inferida por ela, em vez de medida diretamente.',
+    reading: 'Lendo…',
+    busy: 'Outra operação está em andamento ou o scanner não está pronto.',
+    results: {
+      REVIEW_REQUIRED: 'Leitura real bloqueada até revisão independente.',
+      SPEED_UNKNOWN: 'Não foi possível confirmar velocidade zero.',
+      MOVING: 'Pare o veículo para ensaiar a leitura.',
+      CANCELLED: 'Consulta cancelada.',
+      CONNECTION_LOST: 'Conexão encerrada.',
+    },
+    otherTitle: 'Cobertura além dos PIDs padronizados',
+    other:
+      'Temperatura do câmbio, pressão individual dos pneus, contadores de combustão detalhados, parâmetros diesel avançados e baterias EV exigem perfis autorizados por fabricante. Não há perfis OEM verificados nesta versão.',
+    tests: 'Autotestes já disponíveis',
+    testsHint:
+      'Resultados de sonda, catalisador e falhas de combustão quando a central responde ao modo 06. Não são contadores ao vivo.',
+  },
   benchmark: {
     beforeAfter: 'Comparar com diagnóstico anterior',
     beforeAfterNote:

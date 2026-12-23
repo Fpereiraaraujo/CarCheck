@@ -12,6 +12,7 @@ const unitSuffix: Record<Unit, string> = {
   minutes: ' min',
   kpa: ' kPa',
   'g/s': ' g/s',
+  'l/h': ' L/h',
   degree: '°',
   none: '',
 };

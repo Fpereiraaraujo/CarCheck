@@ -43,7 +43,8 @@ export type PreferenceKey =
   | 'ai.history'
   | 'push.installation'
   | 'push.registration'
-  | 'xray.settings';
+  | 'xray.settings'
+  | 'expanded.profiles';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();
