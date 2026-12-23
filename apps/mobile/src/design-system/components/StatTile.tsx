@@ -57,7 +57,12 @@ export function StatTile({
       ) : null}
       {chip ? (
         <View style={[styles.chip, { backgroundColor: statusPalette[chip.tone].background }]}>
-          <AppText variant="label" color={statusPalette[chip.tone].foreground} numberOfLines={1}>
+          <AppText
+            variant="label"
+            color={statusPalette[chip.tone].foreground}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+          >
             {chip.label}
           </AppText>
         </View>
@@ -87,7 +92,13 @@ export function StatTile({
 
 const useStyles = makeStyles(({ colors }) => ({
   cell: { flex: 1 },
-  chip: { marginTop: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill },
+  chip: {
+    maxWidth: '100%',
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
   tile: {
     flexGrow: 1,
     alignItems: 'center',
