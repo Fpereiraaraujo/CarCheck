@@ -2284,7 +2284,7 @@ export const copy = {
       maintenance: 'Trocas e revisões em dia',
       history: 'Todas as verificações',
     },
-    faultsChip: { none: 'Sem códigos', some: 'Ver quais', unknown: 'Não lido' },
+    faultsChip: { none: 'Nenhum', some: 'Ver quais', unknown: 'Não lido' },
     seeAll: 'Ver tudo',
     seeAllLabel: 'Ver tudo que o app faz',
     askAi: 'Conversar com a CarCheck AI',
