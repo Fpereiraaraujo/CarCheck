@@ -1,6 +1,6 @@
 # Comercial de lançamento (Reels, 35 s)
 
-Estado: etapas 1 e 2 (análise e direção de arte). O vídeo ainda não existe; depende da aprovação da folha e do storyboard.
+Estado: direção de arte aprovada em 22/12; storyboard entregue, aguardando aprovação. O vídeo ainda não existe.
 
 - `blender/estudio.py`: scanner conceitual, smartphone genérico, materiais, luz e câmera.
 - `blender/carro.py`: carro (o sedã do Raio-X do app), painel e porta OBD2.
@@ -18,3 +18,7 @@ node folha/gerar.cjs <jpgs> <pasta de saída>    # depois de folha/brilho.py
 ```
 
 Cycles na CPU: cerca de 45 s por imagem de 1080x1350 com 26 amostras em 4 núcleos.
+
+## Storyboard
+
+`blender/storyboard.py` renderiza um quadro 9:16 por cena; `folha/brilho.py` finaliza; `folha/storyboard.cjs` monta o PDF com tempos, textos e narração.

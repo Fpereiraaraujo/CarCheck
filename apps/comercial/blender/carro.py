@@ -135,3 +135,30 @@ def port():
         for i in range(8):
             box("fenda", (0.2, 0.02, 0.1), ((i - 3.5) * 0.37, 0.2, z), dk, root)
     return root
+
+
+def xray(k=1.0, fault="cyl1", shell=1.0):
+    """Raio-X do app: carroceria de vidro e mecânica à mostra; `fault` acende em âmbar."""
+    d = json.loads((C / "sedan.json").read_text())
+    root = empty("raio-x")
+    m = bpy.data.materials.new("fantasma"); m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links; n.clear()
+    lw, ra, em, tr, mx, ou = (n.new(x) for x in ("ShaderNodeLayerWeight", "ShaderNodeValToRGB", "ShaderNodeEmission", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader", "ShaderNodeOutputMaterial"))
+    lw.inputs[0].default_value = 0.22
+    ra.color_ramp.elements[0].color = (0.02 * shell,) * 3 + (1,); ra.color_ramp.elements[1].color = (0.7 * shell,) * 3 + (1,)
+    em.inputs[0].default_value = rgb("#5B86FF"); em.inputs[1].default_value = 1.5
+    l.new(lw.outputs[1], ra.inputs[0]); l.new(ra.outputs[0], mx.inputs[0]); l.new(tr.outputs[0], mx.inputs[1]); l.new(em.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], ou.inputs[0])
+    for a in ("lower", "upper"):
+        o = _mesh("casca", d[a], m, k); o.parent = root; o.visible_shadow = False
+    groups = {}
+    for q in json.loads((C / "raiox.json").read_text()):
+        if q["a"] < 0.9 or q["ty"] == "ShaderMaterial" or q["n"] in ("exhaustPipe-x",):
+            continue
+        groups.setdefault("#FF9A10" if q["n"] == fault else q["c"], []).append(q)
+    for c, qs in groups.items():
+        p, i, off = [], [], 0
+        for q in qs:
+            j = q["i"] or range(len(q["p"]) // 3); i += [v + off for v in j]; p += q["p"]; off += len(q["p"]) // 3
+        hot = c == "#FF9A10"
+        o = _mesh("mec" + c, {"p": p, "i": i, "uv": None}, pbr("mec" + c, c, 0.35, metal=0.4, emit=c, power=14 if hot else 0.3), k); o.parent = root
+    return root

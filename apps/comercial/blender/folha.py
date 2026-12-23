@@ -10,10 +10,11 @@ T = ROOT / "assets/telas"
 R = math.radians
 
 
-def key_light(z=0, k=1.0, fill=True):
+def key_light(z=0, k=1.0, fill=True, floor_shine=True):
     """Principal macia no alto à esquerda, contraluz coral à direita e índigo à esquerda."""
     def L(at, size, p, c):
-        area((at[0] * k, at[1] * k, at[2] * k + z), (0, 0, z), (size[0] * k, size[1] * k), p * k * k, c)
+        o = area((at[0] * k, at[1] * k, at[2] * k + z), (0, 0, z), (size[0] * k, size[1] * k), p * k * k, c)
+        o.visible_glossy = floor_shine or at[0] != 0
     L((-5, -9, 11), (9, 4), 4200, "#EEF0FF")
     L((0, 5, 12), (8, 1.6), 1900, "#C9D0FF")
     L((13, 5, 4), (1.4, 11), 620, CORAL)
@@ -98,7 +99,7 @@ J = {
     "celular": celular,
     "dupla": dupla,
 }
-for n, f in J.items():
+for n, f in (J.items() if __name__ == "__main__" else ()):
     if ONLY and n not in ONLY:
         continue
     f()
