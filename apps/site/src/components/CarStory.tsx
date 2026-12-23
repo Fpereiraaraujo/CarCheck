@@ -50,6 +50,10 @@ const sim = (id: SimulationId) => {
 const number = (n: number, digits = 0) =>
   n.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
+/** Mesma regra do globals.css: texto ao lado do 3D, em vez de embaixo. */
+const SIDE_BY_SIDE =
+  '(min-width: 900px), (min-width: 560px) and (max-height: 520px) and (orientation: landscape)';
+
 const SCANNER_LABELS = {
   plug: 'Encaixe OBD2',
   chip: 'Chip que fala com o carro',
@@ -118,7 +122,7 @@ export function CarStory() {
     const steps = [...story.querySelectorAll('[data-chapter]')].slice(1, 4);
     const follow = () => {
       const h = innerHeight;
-      const end = innerWidth < 900 ? 0.58 : 0.3;
+      const end = matchMedia(SIDE_BY_SIDE).matches ? 0.3 : 0.58;
       let p = 0;
       for (const s of steps) {
         const top = s.getBoundingClientRect().top / h;

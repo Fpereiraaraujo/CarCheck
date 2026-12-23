@@ -126,7 +126,7 @@ export default function Home() {
   return (
     <>
       <header className="sticky top-0 z-10 bg-night/85 backdrop-blur-md">
-        <nav className="wrap flex h-16 items-center gap-7">
+        <nav className="wrap flex h-16 items-center gap-3 md:gap-7">
           <a href="#topo" className="mr-auto font-title text-lg">
             CARCHECK
           </a>
@@ -139,7 +139,7 @@ export default function Home() {
           <a className="hidden py-2 font-semibold hover:text-coral md:block" href="#duvidas">
             Dúvidas
           </a>
-          <a className="cta min-h-11 px-6 py-2 shadow-none" href="#comprar">
+          <a className="cta min-h-11 px-4 py-2 shadow-none min-[360px]:px-6" href="#comprar">
             Comprar
           </a>
         </nav>

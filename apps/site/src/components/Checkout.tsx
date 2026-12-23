@@ -122,7 +122,7 @@ export function Checkout({ mode }: { mode: StoreMode }) {
 
   const total = totalCents(quantity);
   return (
-    <div className="wrap grid items-start gap-12 lg:grid-cols-[1fr_1.15fr]">
+    <div className="wrap grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_1.15fr]">
       <div className="lg:sticky lg:top-24">
         <h2 className="title">Leve o seu</h2>
         <ScannerView />
@@ -131,7 +131,7 @@ export function Checkout({ mode }: { mode: StoreMode }) {
         <p className="mt-4 text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
       </div>
 
-      <div className="rounded-3xl border border-line bg-night p-6 md:p-9">
+      <div className="rounded-3xl border border-line bg-night p-5 min-[360px]:p-6 md:p-9">
         {mode === 'demo' || mode === 'test' ? (
           <p className="mb-6 rounded-2xl bg-[#4a3a2e] px-4 py-3 font-semibold">
             {mode === 'demo'
@@ -140,8 +140,14 @@ export function Checkout({ mode }: { mode: StoreMode }) {
           </p>
         ) : null}
         {pix ? <PixPanel pix={pix} demo={mode === 'demo'} onRestart={() => keep(null)} /> : null}
-        <form ref={form} noValidate onSubmit={submit} hidden={pix !== null} className="grid gap-5">
-          <fieldset className="flex items-center justify-between gap-4">
+        <form
+          ref={form}
+          noValidate
+          onSubmit={submit}
+          hidden={pix !== null}
+          className="grid grid-cols-1 gap-5"
+        >
+          <fieldset className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <legend className="float-left text-lg font-semibold">Quantidade</legend>
             <div className="flex items-center gap-2">
               <button
@@ -167,7 +173,7 @@ export function Checkout({ mode }: { mode: StoreMode }) {
           </fieldset>
           <Field name="name" label="Nome completo" auto="name" error={errors.name} />
           <Field name="email" label="E-mail" type="email" auto="email" error={errors.email} />
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <Field name="cpf" label="CPF" format={mask.cpf} error={errors.cpf} />
             <Field
               name="phone"
@@ -178,7 +184,7 @@ export function Checkout({ mode }: { mode: StoreMode }) {
             />
           </div>
           <h3 className="mt-3 text-lg font-bold">Onde entregar</h3>
-          <div className="grid gap-5 sm:grid-cols-[1fr_2fr]">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_2fr]">
             <Field
               name="cep"
               label="CEP"
@@ -190,12 +196,12 @@ export function Checkout({ mode }: { mode: StoreMode }) {
             />
             <Field name="street" label="Rua" auto="address-line1" error={errors.street} />
           </div>
-          <div className="grid gap-5 sm:grid-cols-[1fr_2fr]">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_2fr]">
             <Field name="number" label="Número" error={errors.number} />
             <Field name="complement" label="Complemento (se tiver)" auto="address-line2" />
           </div>
           <Field name="district" label="Bairro" auto="address-level3" error={errors.district} />
-          <div className="grid gap-5 sm:grid-cols-[2fr_1fr]">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[2fr_1fr]">
             <Field name="city" label="Cidade" auto="address-level2" error={errors.city} />
             <Labeled name="state" label="Estado" error={errors.state}>
               <select
@@ -293,7 +299,7 @@ function PixPanel({
 
   if (status === 'paid') {
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <h3 ref={title} tabIndex={-1} className="text-3xl font-bold outline-none">
           Pagamento recebido
         </h3>
@@ -313,7 +319,7 @@ function PixPanel({
   }
   if (status === 'expired') {
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <h3 ref={title} tabIndex={-1} className="text-2xl font-bold outline-none">
           Este Pix venceu
         </h3>
