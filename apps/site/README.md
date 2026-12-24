@@ -35,6 +35,10 @@ O modo depende de `STRIPE_SECRET_KEY` (veja `.env.example`) e é fixado no build
 
 Prefira uma chave restrita (`rk_`) com permissão só para PaymentIntents. O Pix precisa estar ativado em Configurações › Formas de pagamento, no painel da Stripe.
 
+## Vercel
+
+Projeto com a pasta raiz `apps/site`. O `vercel.json` instala só o que o site usa. Variáveis: `STRIPE_SECRET_KEY` (sem ela, a compra é demonstração) e `SITE_URL` quando houver domínio próprio. O site só aparece no Google com as vendas abertas.
+
 ## Dependências
 
 - `next`: site e a rota de pagamento no mesmo projeto. `tailwindcss`: estilo. As duas já estavam previstas no plano para a web.
