@@ -1,6 +1,6 @@
 # ADR 0104 — Leitura expandida real, só no Cerato de teste
 
-**Status:** Liberada para teste pelo Fernando em 24/12/2026 . Ele escreveu "coloca tudo ja" no chat logo depois do cartão com a opção "Liberar um teste no Cerato parado"; foi lido como essa opção, e ele foi avisado dessa leitura. Aguarda revisão independente e o primeiro teste no carro. Substitui, só para este caso, o bloqueio REAL das ADRs 0101 e 0103.
+**Status:** Implementada, **não liberada**. Aguarda aprovação explícita do Fernando e revisão independente; não instalar antes disso. Em 24/12/2026 ele escreveu "coloca tudo ja" no chat, mas isso não diz claramente que libera os 17 pedidos novos ao carro. Se aprovada, substitui, só para este caso, o bloqueio REAL das ADRs 0101 e 0103.
 
 ## Contexto
 
