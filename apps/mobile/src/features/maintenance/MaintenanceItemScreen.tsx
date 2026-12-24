@@ -209,8 +209,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           hint={m.recordDateHint}
           value={record.date}
           onChangeText={(date) => setRecord((r) => ({ ...r, date }))}
-          keyboardType="numbers-and-punctuation"
-          maxLength={10}
+          date
           testID="record-date"
         />
         <TextField

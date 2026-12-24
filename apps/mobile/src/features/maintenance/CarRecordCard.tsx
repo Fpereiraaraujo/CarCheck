@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card } from '@/design-system/components';
-import { nowMs } from '@/design-system/format';
+import { fileDate, nowMs } from '@/design-system/format';
 import { useExpenses } from '@/expenses/expenses';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
@@ -33,8 +33,14 @@ export function CarRecordCard({ car }: { car: Car }) {
   const share = async () => {
     setBusy(true);
     setNotice(null);
-    const { html, text } = carRecordDocument({ ...input, now: nowMs() });
-    const outcome = await shareReportPdf(html, text, c.title);
+    const now = nowMs();
+    const { html, text } = carRecordDocument({ ...input, now });
+    const outcome = await shareReportPdf(
+      html,
+      text,
+      c.title,
+      copy.pdfNames.carRecord(fileDate(now)),
+    );
     if (outcome === 'FAILED') setNotice(copy.benchmark.exportFailed);
     if (outcome === 'TEXT_FALLBACK') setNotice(copy.benchmark.exportFallback);
     setBusy(false);

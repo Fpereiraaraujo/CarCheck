@@ -183,8 +183,7 @@ export function FuelUpFormScreen() {
           hint={copy.maintenance.recordDateHint}
           value={draft.date}
           onChangeText={(date) => update({ date })}
-          keyboardType="numbers-and-punctuation"
-          maxLength={10}
+          date
           testID="fuelup-date"
         />
       </Card>

@@ -1523,6 +1523,13 @@ export const copy = {
     },
   },
 
+  /** Nome dos arquivos compartilhados: sem acento nem espaço, para abrir em qualquer celular. */
+  pdfNames: {
+    diagnostic: (day: string) => `raiox-motor-verificacao-${day}`,
+    purchase: (day: string) => `raiox-motor-laudo-${day}`,
+    carRecord: (day: string) => `raiox-motor-caderneta-${day}`,
+  },
+
   battery: {
     lostInCrank:
       'O scanner desligou durante a partida. Isso pode acontecer quando a tensão cai muito. Repita o teste e, se acontecer de novo, meça a bateria numa oficina.',
