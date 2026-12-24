@@ -5,11 +5,13 @@ import { applyObservations } from '@/alerts/engine';
 import { alertCarId } from '@/alerts/runtime';
 import { getAlertsState } from '@/alerts/store';
 import { copy } from '@/copy/pt-BR';
-import { nowMs } from '@/design-system/format';
+import { formatClock, nowMs } from '@/design-system/format';
+import { getDriveState } from '@/drives/driveRecorder';
 import { getGarage, vehicleName } from '@/vehicle/vehicle';
 
 import type { MonitorDeps, MonitorEnd } from './monitor';
 import { monitorNative } from './nativeMonitor';
+import { reconnectOnce } from './reconnect';
 import { scheduleTimer } from './timers';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -34,11 +36,14 @@ function notifyEnded(end: MonitorEnd, origin: DataOrigin): void {
           event: true,
           notify: true,
           present: {
-            title: copy.alerts.monitorStopped.title,
+            title:
+              end === 'DISCONNECTED'
+                ? copy.alerts.monitorStopped.lost
+                : copy.alerts.monitorStopped.title,
             body: copy.monitor.ended[end],
             severity: 'info',
             source: 'scanner',
-            route: '/monitoramento',
+            route: end === 'DISCONNECTED' ? '/conexao' : '/monitoramento',
           },
         },
       ],
@@ -54,6 +59,13 @@ export const appMonitorDeps: MonitorDeps = {
   native: monitorNative,
   ingest: ingestWatch,
   notifyEnded,
+  reconnect: reconnectOnce,
+  driveText: () => {
+    const d = getDriveState();
+    return d.status === 'RECORDING'
+      ? copy.monitor.notification.driving(formatClock(d.startedAt))
+      : null;
+  },
   carName: () => {
     const g = getGarage();
     const car = g.cars.find((c) => c.id === g.activeId);
@@ -70,5 +82,6 @@ export const appMonitorDeps: MonitorDeps = {
     textAt: copy.monitor.notification.textAt,
     stop: copy.monitor.notification.stop,
     channel: copy.notifications.channels.monitoramento,
+    reconnecting: copy.monitor.notification.reconnecting,
   },
 };

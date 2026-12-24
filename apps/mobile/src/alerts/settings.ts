@@ -24,6 +24,10 @@ export interface AlertSettings {
   /** Avisar a partir de quantos dias antes do vencimento. */
   maintenanceDaysBefore: number;
   connection: boolean;
+  /** Continuar lendo ao dirigir: o monitoramento começa quando o scanner conecta (ADR 0028). */
+  drivingWatch: boolean;
+  /** Avisar com o resumo quando uma viagem termina. */
+  tripSummary: boolean;
   /** Notificações do Android (a permissão é pedida ao ligar). */
   native: boolean;
   /** Avisos do CarCheck pela internet (FCM, ADR 0019). */
@@ -45,6 +49,8 @@ export const DEFAULT_SETTINGS: AlertSettings = {
   maintenanceKmBefore: 1000,
   maintenanceDaysBefore: 7,
   connection: true,
+  drivingWatch: true,
+  tripSummary: true,
   native: false,
   remote: true,
   sound: true,
@@ -95,7 +101,7 @@ export function updateAlertSettings(patch: Partial<AlertSettings>): void {
   for (const l of listeners) l();
 }
 
-function subscribe(l: () => void) {
+export function subscribeAlertSettings(l: () => void) {
   listeners.add(l);
   return () => {
     listeners.delete(l);
@@ -103,5 +109,5 @@ function subscribe(l: () => void) {
 }
 
 export function useAlertSettings(): AlertSettings {
-  return useSyncExternalStore(subscribe, getAlertSettings, getAlertSettings);
+  return useSyncExternalStore(subscribeAlertSettings, getAlertSettings, getAlertSettings);
 }

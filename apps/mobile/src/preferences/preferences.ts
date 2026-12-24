@@ -34,6 +34,7 @@ export type PreferenceKey =
   | 'battery.tests'
   | 'alerts'
   | 'alerts.settings'
+  | 'monitor.asked'
   | 'catalog.pack'
   | 'checks.car'
   | 'autoconnect.settings'

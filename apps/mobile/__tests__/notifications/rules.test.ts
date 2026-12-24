@@ -18,7 +18,7 @@ describe('canais por categoria (ADR 0019)', () => {
   it('toda categoria tem um canal próprio e existente', () => {
     const ids = new Set(CHANNELS.map((c) => c.id));
     for (const c of ALERT_CATEGORIES) expect(ids.has(channelFor(c))).toBe(true);
-    const alertChannels = ALERT_CATEGORIES.map(channelFor);
+    const alertChannels = ALERT_CATEGORIES.map((c) => channelFor(c));
     expect(new Set(alertChannels).size).toBe(alertChannels.length);
   });
 
