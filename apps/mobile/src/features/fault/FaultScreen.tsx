@@ -14,10 +14,13 @@ import {
   SectionTitle,
   StatusBadge,
 } from '@/design-system/components';
+import { formatDateTime } from '@/design-system/format';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
+import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
+import { useGarage } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
 import { RepairQuoteCard } from './RepairQuoteCard';
@@ -42,10 +45,17 @@ export function FaultScreen() {
   const { state } = useObd();
   const { entries } = useHistory();
   const [showTechnical, setShowTechnical] = useState(false);
-  // Vindo do histórico, o código é procurado naquela verificação; senão, na última.
+  const garage = useGarage();
+  const checkCars = useCheckCars();
+  const mine = entriesForCar(entries, garage.activeId, checkCars);
+  const inSession = state.lastResult?.dtcs.some((d) => d.code === codigo) ? state.lastResult : null;
+  // Vindo do histórico, o código é procurado naquela verificação; senão, na última. Um aviso
+  // aberto depois de reiniciar o app usa a verificação guardada mais recente com o código.
   const result = verificacao
     ? (entries.find((e) => e.id === verificacao)?.result ?? null)
-    : state.lastResult;
+    : (inSession ??
+      mine.find((e) => e.result.dtcs.some((d) => d.code === codigo))?.result ??
+      state.lastResult);
   const dtc = result?.dtcs.find((d) => d.code === codigo);
 
   if (!result || !dtc) {
@@ -90,6 +100,9 @@ export function FaultScreen() {
           ) : null}
           <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
             {copy.fault.heading(copy.dtcSystems[dtc.system])}
+          </AppText>
+          <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
+            {copy.fault.readAt(formatDateTime(result.finishedAt))}
           </AppText>
         </View>
         {partsForDtc(dtc.code).length ? (

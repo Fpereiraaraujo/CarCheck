@@ -3182,6 +3182,7 @@ export const copy = {
   fault: {
     screenTitle: 'Detalhes da falha',
     heading: (system: string) => `Falha registrada em ${system}`,
+    readAt: (when: string) => `Verificação de ${when}`,
     noCatalog:
       'Ainda não temos a explicação deste código no aplicativo. Mostre-o a um mecânico de confiança.',
     whatToDoTitle: 'O que fazer',
