@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dismissBanner, useBannerQueue } from '@/alerts/bannerQueue';
+import type { Alert } from '@/alerts/types';
 import { copy } from '@/copy/pt-BR';
 import { AppText } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -21,12 +22,20 @@ export const WARNING_BANNER_MS = 12_000;
 /** Com o carro andando, só o crítico aparece, curto e sem exigir toque. */
 export const MOVING_BANNER_MS = 8_000;
 
+/** O resultado já lista os códigos e a central já lista os avisos. Crítico aparece sempre. */
+export function alreadyOnScreen(alert: Pick<Alert, 'severity' | 'category'>, path: string) {
+  if (alert.severity === 'critical') return false;
+  if (path === '/alertas') return true;
+  return alert.category === 'diagnostic' && (path === '/resultado' || path === '/diagnostico');
+}
+
 /**
  * Aviso dentro do app, no topo, um por vez (fila com prioridade, nunca empilha modais).
  * Não bloqueia a tela: dá para seguir usando o app sem tocar nele.
  */
 export function AlertBanner() {
   const queue = useBannerQueue();
+  const path = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { statusPalette, colors } = useTheme();
@@ -50,7 +59,13 @@ export function AlertBanner() {
     return () => clearTimeout(t);
   }, [id, autoHide]);
 
-  if (!current) return null;
+  // A tela aberta já mostra o mesmo: o aviso só cobriria o conteúdo.
+  const repeated = current !== undefined && alreadyOnScreen(current, path);
+  useEffect(() => {
+    if (id && repeated) dismissBanner(id);
+  }, [id, repeated]);
+
+  if (!current || repeated) return null;
   const palette = statusPalette[SEVERITY_TONE[current.severity]];
   const rest = queue.length - 1;
   return (
@@ -68,7 +83,7 @@ export function AlertBanner() {
           <Ionicons name={CATEGORY_ICON[current.category]} size={22} color={palette.foreground} />
         </View>
         <View style={styles.text}>
-          <AppText variant="bodyStrong" numberOfLines={2}>
+          <AppText variant="bodyStrong" numberOfLines={3}>
             {current.title}
           </AppText>
           {moving ? null : (

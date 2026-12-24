@@ -6,7 +6,7 @@ import { commitAlertsState, getAlertsState, resetAlertsForTests } from '@/alerts
 import { EMPTY_STATE, type Observation } from '@/alerts/types';
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
-import { AlertBanner, WARNING_BANNER_MS } from '@/features/alerts/AlertBanner';
+import { AlertBanner, alreadyOnScreen, WARNING_BANNER_MS } from '@/features/alerts/AlertBanner';
 import { AlertDetailScreen } from '@/features/alerts/AlertDetailScreen';
 import { AlertSettingsScreen } from '@/features/alerts/AlertSettingsScreen';
 import { NotificationCenterScreen } from '@/features/alerts/NotificationCenterScreen';
@@ -18,6 +18,7 @@ const mockPush = jest.fn();
 let mockLive: object = { status: 'IDLE' };
 let mockId = '';
 jest.mock('expo-router', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ push: mockPush }),
   useLocalSearchParams: () => ({ id: mockId }),
 }));
@@ -146,6 +147,15 @@ describe('telas da central', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('não repete na tela que já mostra o mesmo; crítico aparece sempre', () => {
+    const code = { severity: 'warning', category: 'diagnostic' } as const;
+    expect(alreadyOnScreen(code, '/resultado')).toBe(true);
+    expect(alreadyOnScreen(code, '/')).toBe(false);
+    expect(alreadyOnScreen({ ...code, category: 'fuel' }, '/resultado')).toBe(false);
+    expect(alreadyOnScreen({ ...code, category: 'fuel' }, '/alertas')).toBe(true);
+    expect(alreadyOnScreen({ ...code, severity: 'critical' }, '/resultado')).toBe(false);
   });
 
   it('configurações mudam o limite de combustível e desligam categorias', async () => {
