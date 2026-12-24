@@ -2145,6 +2145,24 @@ export const copy = {
       'Um aviso às 9h alguns dias antes e outro no dia do vencimento. Vale também para a manutenção.',
   },
 
+  carRecord: {
+    title: 'Caderneta do carro',
+    body: 'Um PDF com os serviços anotados e as verificações feitas, para levar à oficina ou mostrar na venda. Os valores pagos não entram.',
+    share: 'Gerar PDF',
+    busy: 'Gerando…',
+    generated: (when: string) => `Gerada em ${when}`,
+    odometer: (km: string, when: string) => `${km} km em ${when}`,
+    servicesTitle: 'Serviços e peças',
+    noServices: 'Nenhum serviço anotado.',
+    checksTitle: 'Verificações com o scanner',
+    noChecks: 'Nenhuma verificação guardada.',
+    codes: (codes: string) => `Códigos encontrados: ${codes}`,
+    noCodes: 'Leitura completa, sem códigos de falha nesse dia',
+    incomplete: 'Leitura incompleta',
+    disclaimer:
+      'Serviços e quilometragem foram anotados pelo dono no RaioX Motor e não foram conferidos por oficina. As verificações mostram só o que o carro respondeu ao scanner no dia. Este documento não é laudo nem garantia.',
+  },
+
   expenses: {
     title: 'Gastos',
     intro: 'Anote o que gasta com o carro. Fica só no celular.',
