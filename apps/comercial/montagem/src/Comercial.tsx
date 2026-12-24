@@ -19,8 +19,8 @@ const SHADOW = '0 4px 26px #04051a, 0 0 10px #04051a';
 const CORAL = '#FF8A72';
 
 /** Título: cada palavra sobe de trás de uma máscara; na saída, sobe e some. */
-const Title: React.FC<{ text: string; t: number; end: number; at?: number[] }> = ({ text, t, end, at }) => (
-  <div style={{ position: 'absolute', left: 80, right: 80, top: 215, font: '700 76px/1.14 Exo2', textAlign: 'center', textWrap: 'balance' }}>
+const Title: React.FC<{ text: string; t: number; end: number; at?: number[]; top?: number }> = ({ text, t, end, at, top = 215 }) => (
+  <div style={{ position: 'absolute', left: 80, right: 80, top, font: '700 76px/1.14 Exo2', textAlign: 'center', textWrap: 'balance' }}>
     {text.split(' ').map((w, i) => {
       const a = at ? at[i] : 0.12 + i * 0.055;
       const g = spring(t - a);
@@ -52,7 +52,7 @@ const Captions: React.FC<{ caps: string[]; words: Word[]; abs: number; cut: numb
   return (
     <>
       {parts.map((p, i) => {
-        const to = i + 1 < parts.length ? parts[i + 1].from - 0.04 : cut - 0.02;
+        const to = i + 1 < parts.length ? parts[i + 1].from - 0.06 : cut - 0.02;
         if (abs < p.from - 0.06 || abs >= to) return null;
         const o = in25(u(abs, to - 0.1, 0.1));
         return (
@@ -160,7 +160,7 @@ export const Comercial: React.FC<Props> = ({ voz, legendas, curto, tempo }) => {
       <div style={{ position: 'absolute', inset: '0 0 auto', height: 640, opacity: i ? top : 1, background: 'linear-gradient(#070920d8,#07092000)' }} />
       <div style={{ position: 'absolute', inset: 'auto 0 0', height: 760, background: 'linear-gradient(#07092000,#070920c0 55%)' }} />
       {i === 5 && tempo.mark[f] && <Marker p={tempo.mark[f]} t={t - say(7)} />}
-      <Title text={s.title} t={local} end={end} at={last ? [1, 2, 3, 4, 5, 6].map((k) => say(k) - 0.06) : undefined} />
+      <Title text={s.title} t={local} end={end} top={s.topo} at={last ? [1, 2, 3, 4, 5, 6].map((k) => say(k) - 0.06) : undefined} />
       {legendas && !solto && s.caps.length > 0 && <Captions caps={s.caps} words={tempo.words[i]} abs={abs} cut={next} plate={i >= 2 && i <= 4} />}
       {last && <EndCard t={t} logo={say(0) - 0.05} cta={say(3) + 0.35} />}
       {s.note && <div style={{ position: 'absolute', left: 0, right: 0, top: last ? 1610 : 1562, textAlign: 'center', font: '600 28px Exo2', color: '#C4CAF5', opacity: u(local, 0.15, 0.25), textShadow: SHADOW }}>{s.note}</div>}
