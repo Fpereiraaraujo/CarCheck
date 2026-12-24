@@ -6,32 +6,55 @@ import { brl, SCANNER } from '@/lib/store';
 
 import { Nav } from './Brand';
 
+const between = (p: number, from: number, to: number) =>
+  Math.min(1, Math.max(0, (p - from) / (to - from)));
+const ease = (t: number) => t * t * (3 - 2 * t);
+
 /**
- * Abertura: a linha da logo corta a tela. De um lado o carro com lataria, do outro em raio-x.
- * Ela segue o mouse ou o dedo e, com a rolagem, atravessa o carro inteiro até a tela virar raio-x.
+ * Abertura: a linha da logo corta a tela, de um lado a lataria, do outro o raio-x. Com a rolagem ela
+ * atravessa o carro, a câmera entra no motor e a linha volta traduzindo o código para português.
+ * `--x` é onde a linha está. Sem WebGL, as fotos fazem o mesmo caminho.
  */
 export function Hero() {
   const root = useRef<HTMLElement>(null);
+  const film = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = root.current;
-    if (!el) return;
+    const host = film.current;
+    if (!el || !host) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let dive: import('@/lib/dive3d').Dive | null = null;
+    let gone = false;
     let pointer = 0.5;
-    let x = still ? 0.5 : 1;
+    let handle = still ? 0.5 : 1;
+    let p = -1;
     let frame = 0;
     let last = 0;
+
     const draw = (now: number) => {
-      const dt = Math.min(0.1, (now - (last || now)) / 1000);
+      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016;
       last = now;
       const { top, height } = el.getBoundingClientRect();
-      // A linha termina de passar um pouco antes de a abertura sair da tela.
-      const gone = Math.min(1, Math.max(0, -top / ((height - innerHeight) * 0.85)));
-      const target = pointer * (1 - gone);
-      x = still ? target : x + (target - x) * (1 - Math.exp(-dt * 5));
-      if (Math.abs(target - x) < 0.0004) x = target;
+      let goal = Math.min(1, Math.max(0, -top / (height - innerHeight)));
+      // Sem movimento: só o começo, o código e a tradução.
+      if (still) goal = goal < 0.3 ? 0 : goal < 0.68 ? 0.6 : 1;
+      p = p < 0 || still ? goal : p + (goal - p) * (1 - Math.exp(-dt * 10));
+      handle += (pointer - handle) * (1 - Math.exp(-dt * 5));
+      if (Math.abs(goal - p) < 0.0002) p = goal;
+      if (Math.abs(pointer - handle) < 0.0004 || still) handle = pointer;
+
+      const sweep = between(p, 0.66, 0.86);
+      const x = sweep > 0 ? sweep * 1.01 : handle * (1 - ease(between(p, 0.02, 0.2)));
+      const set = (name: string, value: number) => el.style.setProperty(name, value.toFixed(4));
       el.style.setProperty('--x', `${(x * 100).toFixed(2)}%`);
-      if (x === target) frame = last = 0;
+      set('--intro', 1 - between(p, 0.03, 0.13));
+      set('--decode', ease(between(p, 0.52, 0.6)));
+      set('--dive', between(p, 0.16, 0.56));
+      el.toggleAttribute('data-inside', p > 0.3);
+      el.toggleAttribute('data-lit', sweep > 0.92);
+      dive?.set({ dive: between(p, 0.16, 0.56), lit: sweep * 1.01 });
+      if (p === goal && handle === pointer) frame = last = 0;
       else frame = requestAnimationFrame(draw);
     };
     const wake = () => {
@@ -47,12 +70,39 @@ export function Hero() {
       wake();
     };
     wake();
+
+    const onScreen = new IntersectionObserver((seen) => dive?.pause(!seen.at(-1)?.isIntersecting), {
+      rootMargin: '-2px',
+    });
+    // O 3D entra por cima da foto, quando o resto da página já apareceu.
+    const start = () =>
+      void import('@/lib/dive3d')
+        .then(({ createDive }) => {
+          if (gone) return;
+          const tag = el.querySelector<HTMLElement>('.fault-tag');
+          dive = createDive(host, {
+            still,
+            onFrame: ({ x, y }) => tag?.style.setProperty('translate', `${x}px ${y}px`),
+          });
+          el.setAttribute('data-live', '');
+          p = -1;
+          wake();
+          onScreen.observe(el);
+        })
+        .catch(() => undefined);
+    if (document.readyState === 'complete') start();
+    else addEventListener('load', start, { once: true });
+
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerleave', leave);
     addEventListener('scroll', wake, { passive: true });
     addEventListener('resize', wake);
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
+      onScreen.disconnect();
+      dive?.dispose();
+      removeEventListener('load', start);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerleave', leave);
       removeEventListener('scroll', wake);
@@ -63,40 +113,64 @@ export function Hero() {
   return (
     <section className="hero" ref={root} aria-label="RaioX Motor">
       <div className="hero-pin">
-        <div className="hero-side light">
-          <img
-            src="/carro-lataria.webp"
-            width={1800}
-            height={732}
-            fetchPriority="high"
-            alt="Sedã prata cortado por uma linha: de um lado a lataria, do outro o motor e as peças em raio-x."
-          />
-        </div>
-        <div className="hero-side hero-xray">
-          <img src="/carro-raiox.webp" width={1800} height={732} fetchPriority="high" alt="" />
+        <Photo
+          name="carro-lataria"
+          alt="Sedã grafite em um estúdio escuro, cortado por uma linha: de um lado a lataria, do outro o motor e as peças em raio-x."
+        />
+        <div className="hero-film" ref={film}>
+          <Photo name="carro-raiox" alt="" />
+          <Photo name="motor-raiox" alt="" className="hero-engine" />
         </div>
         <i className="hero-line" />
-        <Copy />
-        <Copy copy />
+        <span className="fault-tag" aria-hidden>
+          <b>Cilindro 1</b>
+        </span>
+
+        <div className="hero-copy">
+          <Nav />
+          <h1 className="hero-title">
+            <span>Seu carro,</span> <span>por dentro.</span>
+          </h1>
+          <div className="hero-foot">
+            <p>O scanner que mostra a falha no carro, em 3D e em português.</p>
+            <a className="cta" href="#comprar">
+              Comprar por {brl(SCANNER.priceCents)}
+            </a>
+          </div>
+        </div>
+
+        <div className="decode">
+          <div className="decode-side decode-raw">
+            <p className="decode-who">Scanner genérico</p>
+            <p className="decode-code">P0301</p>
+            <p className="decode-more" lang="en">
+              Cylinder 1 Misfire Detected
+            </p>
+          </div>
+          <div className="decode-side decode-clear">
+            <p className="decode-who">RaioX Motor</p>
+            <h2 className="decode-code">O cilindro 1 está falhando.</h2>
+            <p className="decode-more">Vale começar pela vela e pela bobina dele.</p>
+          </div>
+          <p className="decode-note">Exemplo com dados simulados.</p>
+        </div>
       </div>
     </section>
   );
 }
 
-/** O texto existe duas vezes, uma para cada fundo; cada camada mostra só o seu lado da linha. */
-function Copy({ copy = false }: { copy?: boolean }) {
-  const tab = copy ? { tabIndex: -1 } : {};
-  const Title = copy ? 'p' : 'h1';
+function Photo({ name, alt, className = '' }: { name: string; alt: string; className?: string }) {
+  const first = name !== 'motor-raiox';
   return (
-    <div className={copy ? 'hero-copy hero-xray' : 'hero-copy light'} aria-hidden={copy}>
-      <Nav copy={copy} />
-      <Title className="hero-title">
-        <span>Seu carro,</span> <span>por dentro.</span>
-      </Title>
-      <p className="hero-text">O scanner que mostra a falha no carro, em 3D e em português.</p>
-      <a {...tab} className="cta" href="#comprar">
-        Comprar por {brl(SCANNER.priceCents)}
-      </a>
-    </div>
+    <picture className={`hero-photo ${className}`}>
+      <source media="(orientation: portrait)" srcSet={`/${name}-alto.webp`} />
+      <img
+        src={`/${name}.webp`}
+        width={2400}
+        height={1350}
+        alt={alt}
+        {...(first ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
+      />
+    </picture>
   );
 }

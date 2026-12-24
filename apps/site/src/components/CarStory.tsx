@@ -17,11 +17,12 @@ import type { Scanner } from '@/lib/scanner3d';
 
 type Chapter = 'intro' | 'inside' | 'plug' | 'fault' | 'engine' | 'live';
 
-const FAULTS: { id: SimulationId; name: string; text: string }[] = [
+const FAULTS: { id: SimulationId; name: string; code?: string; text: string }[] = [
   {
     id: 'misfire',
     name: 'Motor falhando',
-    text: 'P0303: o cilindro 3 está perdendo a queima. Vale começar pela vela e pela bobina dele.',
+    code: 'P0301',
+    text: 'P0301: o cilindro 1 está perdendo a queima. Vale começar pela vela e pela bobina dele.',
   },
   {
     id: 'overheat',
@@ -57,7 +58,6 @@ const SCANNER_LABELS = {
   plug: 'Encaixe OBD2',
   chip: 'Chip que fala com o carro',
   radio: 'Bluetooth',
-  led: 'Luz de ligado',
 };
 
 /**
@@ -129,9 +129,11 @@ export function CarStory() {
       }
       made?.progress(p);
     };
-    const visible = new IntersectionObserver(([e]) => {
-      made?.pause(!e?.isIntersecting);
-      setOnScreen(!!e?.isIntersecting);
+    const visible = new IntersectionObserver((seen) => {
+      // Em aparelho lento chegam vários avisos juntos: vale o último.
+      const shown = !!seen.at(-1)?.isIntersecting;
+      made?.pause(!shown);
+      setOnScreen(shown);
     });
     import('@/lib/scanner3d')
       .then(({ createScanner }) => {
@@ -194,7 +196,7 @@ export function CarStory() {
 
   useEffect(() => {
     if (!ready) return;
-    const { code } = sim(running);
+    const code = FAULTS.find((f) => f.id === running)?.code ?? sim(running).code;
     const faults = code ? partsForDtc(code) : [];
     const scene: Record<Chapter, Partial<XrayState>> = {
       intro: { view: 'car', focus: null },

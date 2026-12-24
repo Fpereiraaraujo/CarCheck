@@ -1,6 +1,6 @@
 # Site de vendas do RaioX Motor
 
-A abertura mostra o carro metade lataria, metade raio-x, cortado pela linha da logo, que segue o mouse e a rolagem (`src/components/Hero.tsx`). Depois, o scanner em 3D abre, encaixa e acorda o carro 3D do app (`packages/car-xray`) conforme a rolagem. Depois vêm a comparação com o scanner genérico, telas, planos, laudo, compra por Pix e dúvidas.
+A abertura (`src/components/Hero.tsx`) é uma cena só: a linha da logo corta o carro entre lataria e raio-x, atravessa ele com a rolagem, a câmera entra no motor e a linha volta trocando o código P0301 por "O cilindro 1 está falhando". Depois, o scanner em 3D abre, encaixa e acorda o carro do app (`CarStory.tsx`), o celular troca de tela com a mesma linha (`AppTour.tsx`), e vêm a comparação, o laudo, os planos, a compra por Pix e as dúvidas.
 
 ## Rodar
 
@@ -14,9 +14,11 @@ npm run build -w @carcheck/site   # versão de produção
 
 - **Preços, frete, prazo, CNPJ, contato e homologação do scanner:** `src/lib/store.ts`.
 - **Textos, planos e dúvidas:** `src/app/page.tsx`. **Capítulos do carro 3D:** `src/components/CarStory.tsx`.
-- **Scanner em 3D:** `src/lib/scanner3d.ts`. É uma representação, não o projeto do aparelho. `public/scanner.webp` aparece enquanto o 3D carrega ou sem WebGL.
-- **Carro da abertura:** `public/carro-lataria.webp` e `public/carro-raiox.webp`, o mesmo recorte do modelo 3D do projeto. Saem da receita de `apps/mobile/scripts/home-images`, com `__yaw` 0,97, `__pitch` 0,1 e pintura `0xb4bbd2`, em 2600 × 1500.
-- **Cores:** `src/app/globals.css`. Marinho por padrão, como o app. A classe `light` troca para o branco, usado só no lado da lataria na abertura e no formulário de compra. O coral fica só na linha da logo.
+- **Raio-x da abertura:** `src/lib/dive3d.ts` desenha ao vivo o mesmo modelo do app com material de radiografia. Sem WebGL, as fotos `carro-raiox` e `motor-raiox` fazem o mesmo caminho; são capturas dessa cena, em 2400 × 1350 e, com `-alto`, em 1080 × 1920.
+- **Lataria e fotos do produto:** `fotos/estudio.py`, no Blender, com os modelos do comercial. A câmera da lataria é a mesma do raio-x; se uma mudar, mude a outra.
+- **Scanner em 3D:** `src/lib/scanner3d.ts`, com as medidas do scanner do comercial. É uma representação, não o projeto do aparelho. `public/scanner.webp` aparece enquanto o 3D carrega ou sem WebGL.
+- **Telas do app e laudo:** capturas reais com dados simulados. O laudo sai de `buildPurchaseHtml`, do app.
+- **Cores:** `src/app/globals.css`. Marinho da marca sobre um marinho mais escuro. A classe `light` troca para o branco, usado só no formulário de compra. O coral fica só na linha da logo; o âmbar, só na falha.
 - **Privacidade:** `/privacidade` mostra `docs/loja/politica-de-privacidade.html`, o mesmo texto do app. Não reescreva no site.
 - **Comparação com o genérico:** `COMPARE` em `src/app/page.tsx`. Só entra o que o app já faz.
 

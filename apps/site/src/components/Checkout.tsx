@@ -126,8 +126,10 @@ export function Checkout({ mode }: { mode: StoreMode }) {
       <div className="lg:sticky lg:top-24">
         <h2 className="title">Scanner RaioX Motor</h2>
         <ScannerView />
-        <p className="text-4xl font-semibold">{brl(SCANNER.priceCents)}</p>
-        <p className="mt-1 text-lg text-soft">Pagamento único, com o app grátis.</p>
+        <p className="text-6xl font-semibold tracking-tight md:text-7xl">
+          {brl(SCANNER.priceCents)}
+        </p>
+        <p className="mt-3 text-lg text-soft">Pagamento único, com o app grátis.</p>
         <p className="mt-4 text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
       </div>
 

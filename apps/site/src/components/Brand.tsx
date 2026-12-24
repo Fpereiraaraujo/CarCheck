@@ -24,13 +24,10 @@ const LINKS = [
   ['/#duvidas', 'Dúvidas'],
 ] as const;
 
-/** `copy`: segunda camada da abertura, só visual. Continua clicável, mas fora do teclado e do leitor de tela. */
-export function Nav({ copy = false }: { copy?: boolean }) {
-  const tab = copy ? { tabIndex: -1 } : {};
+export function Nav() {
   return (
     <nav className="wrap flex h-16 items-center gap-3 text-base md:gap-8">
       <a
-        {...tab}
         href="/#topo"
         className="mr-auto flex min-h-11 items-center gap-2 font-title text-xs whitespace-nowrap min-[360px]:text-sm"
       >
@@ -39,7 +36,6 @@ export function Nav({ copy = false }: { copy?: boolean }) {
       </a>
       {LINKS.map(([href, name]) => (
         <a
-          {...tab}
           key={href}
           href={href}
           className="hidden py-2.5 underline-offset-8 hover:underline md:block"
@@ -47,12 +43,7 @@ export function Nav({ copy = false }: { copy?: boolean }) {
           {name}
         </a>
       ))}
-      <a
-        {...tab}
-        className="cta cta-small"
-        href="/#comprar"
-        aria-label={`Comprar o ${SCANNER.name}`}
-      >
+      <a className="cta cta-small" href="/#comprar" aria-label={`Comprar o ${SCANNER.name}`}>
         Comprar
       </a>
     </nav>

@@ -16,8 +16,8 @@ export function ScannerView() {
     let visible = false;
     // Só carrega quando chega perto da tela, e para quando sai.
     const near = new IntersectionObserver(
-      ([e]) => {
-        visible = !!e?.isIntersecting;
+      (seen) => {
+        visible = !!seen.at(-1)?.isIntersecting;
         scanner?.pause(!visible);
         if (!visible || asked) return;
         asked = true;

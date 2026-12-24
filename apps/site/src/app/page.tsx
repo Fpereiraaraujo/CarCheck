@@ -1,3 +1,4 @@
+import { AppTour } from '@/components/AppTour';
 import { CarStory } from '@/components/CarStory';
 import { Checkout } from '@/components/Checkout';
 import { Footer } from '@/components/Footer';
@@ -28,17 +29,12 @@ const PLANS = [
       'Falhas e leituras do seu carro no desenho 3D',
       'Rotação, temperatura e bateria ao vivo',
       'Avisos, como motor esquentando',
-      'Diário de viagens, consumo e tempo de 0 a 100',
+      'Diário de viagens e consumo',
     ],
   },
 ];
 
 const COMPARE = [
-  {
-    topic: 'A luz acendeu',
-    generic: 'Mostra um código, muitas vezes em inglês',
-    ours: 'Explica em português o que é e o que costuma causar',
-  },
   {
     topic: 'Onde está o problema',
     generic: 'Você procura na internet',
@@ -59,17 +55,6 @@ const COMPARE = [
     generic: 'Só a lista de códigos',
     ours: 'Laudo em PDF para levar na negociação',
   },
-  {
-    topic: 'No dia a dia',
-    generic: 'Fica esquecido no porta-luvas',
-    ours: 'Viagens, consumo, teste de bateria e avisos',
-  },
-];
-
-const SCREENS = [
-  { src: '/tela-falha.webp', text: 'A falha, explicada' },
-  { src: '/tela-inicio.webp', text: 'O carro inteiro em uma tela' },
-  { src: '/tela-ao-vivo.webp', text: 'O motor em tempo real' },
 ];
 
 const QUESTIONS: { q: string; a: string }[] = [
@@ -118,138 +103,102 @@ export default function Home() {
         <Hero />
         <CarStory />
 
-        <section id="diferenca" className="wrap py-20 md:py-40">
-          <h2 className="title rise max-w-[15ch]">Um código não conserta carro</h2>
-          <div className="mt-12 grid gap-5 md:mt-20 md:grid-cols-[1fr_1.7fr]">
-            <figure className="flex min-h-52 flex-col justify-between gap-8 md:min-h-72 rounded-3xl bg-deep p-7 md:p-9">
-              <figcaption className="text-soft">Scanner genérico</figcaption>
-              <p className="text-xl leading-snug">
-                <span className="block text-[clamp(4rem,7vw,6.5rem)] leading-none font-semibold tracking-tight">
-                  P0303
-                </span>
-                Cylinder 3 Misfire Detected
-              </p>
-            </figure>
-            <figure className="relative flex min-h-[26rem] flex-col justify-between overflow-hidden rounded-3xl bg-deep p-7 md:min-h-[34rem] md:p-9">
-              <img
-                src="/falha-3d.webp"
-                alt="Motor em 3D com a bobina e a vela de um cilindro acesas em amarelo."
-                width={1200}
-                height={800}
-                loading="lazy"
-                className="absolute inset-0 size-full object-cover"
-              />
-              <figcaption className="relative">RaioX Motor</figcaption>
-              <p className="relative -mx-7 -mb-7 bg-linear-to-t from-deep from-45% to-transparent px-7 pt-24 pb-7 text-xl leading-snug md:-mx-9 md:-mb-9 md:px-9 md:pb-9">
-                <strong className="block text-3xl font-semibold md:text-4xl">
-                  O cilindro 3 está falhando
-                </strong>
-                Vale começar pela vela e pela bobina dele.
-              </p>
-            </figure>
-          </div>
-          <table className="compare mt-16 md:mt-24">
-            <thead>
-              <tr>
-                <td />
-                <th scope="col">Genérico</th>
-                <th scope="col">RaioX Motor</th>
-              </tr>
-            </thead>
-            <tbody>
-              {COMPARE.map((c) => (
-                <tr key={c.topic}>
-                  <th scope="row">{c.topic}</th>
-                  <td>{c.generic}</td>
-                  <td>{c.ours}</td>
+        <section id="app">
+          <h2 className="title rise wrap pt-24 md:pt-44">Feito para quem não é mecânico</h2>
+          <AppTour />
+        </section>
+
+        <section id="diferenca" className="bg-deep py-24 md:py-44">
+          <div className="wrap">
+            <h2 className="title rise max-w-[14ch]">O que os genéricos não fazem</h2>
+            <table className="compare mt-12 md:mt-24">
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col">Genérico</th>
+                  <th scope="col">RaioX Motor</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-8 max-w-3xl text-base text-soft">
-            Comparação do scanner RaioX Motor com o nosso app e de um adaptador OBD2 genérico com um
-            aplicativo simples de leitura de códigos. Existem aplicativos mais completos. Exemplo
-            com dados simulados.
-          </p>
-        </section>
-
-        <section id="app" className="bg-deep py-20 md:py-40">
-          <h2 className="title wrap rise text-center">Feito para quem não é mecânico</h2>
-          <div
-            className="phones mt-14 md:mt-24"
-            tabIndex={0}
-            role="group"
-            aria-label="Telas do app"
-          >
-            {SCREENS.map((s) => (
-              <figure key={s.src}>
-                <img src={s.src} alt="" width={780} height={1690} loading="lazy" />
-                <figcaption className="mt-6 text-center text-lg">{s.text}</figcaption>
-              </figure>
-            ))}
+              </thead>
+              <tbody>
+                {COMPARE.map((c) => (
+                  <tr key={c.topic}>
+                    <th scope="row">{c.topic}</th>
+                    <td>{c.generic}</td>
+                    <td>{c.ours}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-10 max-w-3xl text-base text-soft">
+              Comparação do scanner RaioX Motor com o nosso app e de um adaptador OBD2 genérico com
+              um aplicativo simples de leitura de códigos. Existem aplicativos mais completos.
+            </p>
           </div>
-          <p className="wrap text-center text-base text-soft">Telas do app com dados de exemplo.</p>
         </section>
 
-        <section>
-          <div className="wrap grid items-center gap-14 py-24 md:grid-cols-[1fr_1.15fr] md:gap-20 md:py-40">
-            <div>
-              <h2 className="title">Vai comprar um usado?</h2>
-              <p className="lead mt-6">
-                Leve o scanner na visita. O app verifica o motor e monta um laudo em PDF para você
-                negociar com calma.
-              </p>
-            </div>
-            <figure>
+        <section className="report wrap">
+          <div className="report-text">
+            <h2 className="title">Vai comprar um usado?</h2>
+            <p className="lead mt-6">
+              Leve o scanner na visita. O app verifica o motor e monta um laudo em PDF para você
+              negociar com calma.
+            </p>
+          </div>
+          <figure>
+            <img
+              src="/laudo.webp"
+              width={1200}
+              height={1697}
+              loading="lazy"
+              alt="Laudo de compra gerado pelo app: 1 ponto importante e 2 pontos de atenção, com a luz da injeção acesa e o código P0420 no catalisador."
+            />
+            <figcaption>Exemplo com dados simulados.</figcaption>
+          </figure>
+        </section>
+
+        <section id="recursos" className="bg-deep py-24 md:py-44">
+          <div className="wrap">
+            <h2 className="title rise mx-auto max-w-[17ch] text-center">
+              O app é grátis. Com o scanner, ele lê o seu carro.
+            </h2>
+            <div className="plans">
               <img
-                src="/laudo.webp"
-                width={1252}
-                height={595}
+                src="/conjunto.webp"
+                width={1500}
+                height={1594}
                 loading="lazy"
-                className="rounded-2xl"
-                alt="Trecho do laudo: luz da injeção acesa, código P0420 no catalisador e fumaça no escapamento."
+                alt="Celular com o app aberto ao lado do scanner RaioX Motor."
               />
-              <figcaption className="mt-4 text-base text-soft">
-                Exemplo com dados simulados.
-              </figcaption>
-            </figure>
+              {PLANS.map((p) => (
+                <article key={p.name}>
+                  <h3 className="text-xl text-soft">{p.name}</h3>
+                  <p className="mt-1 text-5xl font-semibold tracking-tight">{p.price}</p>
+                  <p className="mt-3 text-soft">{p.note}</p>
+                  <ul className="mt-6">
+                    {p.items.map((i) => (
+                      <li key={i} className="border-t border-line py-3 leading-snug">
+                        {i}
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
+            </div>
+            <p className="mx-auto mt-16 max-w-2xl text-center text-soft">
+              <strong className="font-semibold text-ink">RaioX AI.</strong> Em breve, você também
+              vai poder perguntar sobre o seu carro com as suas palavras. É opcional e vai custar{' '}
+              {brl(AI_PLAN.priceCents)} {AI_PLAN.period}.
+            </p>
           </div>
         </section>
 
-        <section id="recursos" className="wrap py-20 md:py-40">
-          <h2 className="title rise max-w-[16ch]">
-            O app é grátis. Com o scanner, ele lê o seu carro.
-          </h2>
-          <div className="mt-14 grid gap-14 md:mt-24 md:grid-cols-2 md:gap-20">
-            {PLANS.map((p) => (
-              <article key={p.name} className="border-t-2 border-ink pt-6">
-                <h3 className="text-xl">{p.name}</h3>
-                <p className="mt-2 text-5xl font-semibold tracking-tight md:text-6xl">{p.price}</p>
-                <p className="mt-3 text-soft">{p.note}</p>
-                <ul className="mt-8">
-                  {p.items.map((i) => (
-                    <li key={i} className="border-t border-line py-3.5 leading-snug">
-                      {i}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-          <p className="mt-14 max-w-3xl text-soft">
-            <strong className="font-semibold text-ink">RaioX AI.</strong> Em breve, você também vai
-            poder perguntar sobre o seu carro com as suas palavras. É opcional e vai custar{' '}
-            {brl(AI_PLAN.priceCents)} {AI_PLAN.period}.
-          </p>
-        </section>
-
-        <section id="comprar" className="bg-deep py-20 md:py-32">
+        <section id="comprar" className="py-24 md:py-40">
           <Checkout mode={mode} />
         </section>
 
         <section
           id="duvidas"
-          className="wrap grid gap-x-12 gap-y-10 py-20 md:py-40 lg:grid-cols-[1fr_2fr]"
+          className="wrap grid gap-x-12 gap-y-10 pb-24 md:pb-44 lg:grid-cols-[1fr_2fr]"
         >
           <h2 className="title">Dúvidas</h2>
           <div>
