@@ -225,11 +225,12 @@ export function Tachometer({
           <AppText
             variant="caption"
             color={colors.textSecondary}
-            style={styles.unit}
+            // Mais estreito que o número: embaixo o anel fecha, e o texto encostava nele.
+            style={[styles.unit, { marginHorizontal: size * 0.06 }]}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.75}
-            maxFontSizeMultiplier={1.2}
+            minimumFontScale={0.6}
+            maxFontSizeMultiplier={1}
           >
             {unitText ?? caption}
           </AppText>
