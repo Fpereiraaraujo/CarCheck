@@ -670,6 +670,8 @@ export const copy = {
         'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',
       nativeDenied:
         'O Android não deu permissão. Libere as notificações do RaioX Motor nas configurações do celular.',
+      nativeBlocked:
+        'Ligado aqui, mas o Android está bloqueando as notificações do app. Com o app fora da tela, nenhum alerta vai chegar.',
       nativeUnavailable: 'Este build do app não tem notificações. Instale a versão mais nova.',
       remote: 'Avisos do RaioX Motor (pela internet)',
       remoteHint:
