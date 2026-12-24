@@ -7,6 +7,8 @@
 import type Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 
+import { bySystem } from '@/native/platform';
+
 export const lightColors = {
   background: '#F5F6FB',
   surface: '#FFFFFF',
@@ -128,7 +130,8 @@ export const radius = {
  * usam dígitos tabulares para não "pular" quando o valor muda. Sem o build nativo novo, cai na
  * fonte do sistema.
  */
-export const brandFont = 'Exo2';
+/** O iPhone usa o nome de família gravado dentro do arquivo da fonte. */
+export const brandFont = bySystem({ android: 'Exo2', iphone: 'Exo 2' });
 export const displayFont = 'Michroma';
 
 const tabular = ['tabular-nums'] as 'tabular-nums'[];

@@ -1,9 +1,11 @@
 import { ConversationRecorder, ObdSession } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
+import { bySystem } from '@/native/platform';
 
 import { createBleManagerDriver } from './ble/bleManagerDriver';
 import { BleTransport } from './ble/BleTransport';
+import { createIosBleDriver } from './ble/iosBleDriver';
 import type { BleDriver } from './ble/types';
 import { createClassicSerialDriver } from './classic/classicSerialDriver';
 import { ClassicTransport } from './classic/ClassicTransport';
@@ -32,7 +34,7 @@ export interface ObdDependencies {
 }
 
 const defaultDependencies: ObdDependencies = {
-  loadBleDriver: createBleManagerDriver,
+  loadBleDriver: bySystem({ android: createBleManagerDriver, iphone: createIosBleDriver }),
   loadClassicDriver: createClassicSerialDriver,
 };
 
