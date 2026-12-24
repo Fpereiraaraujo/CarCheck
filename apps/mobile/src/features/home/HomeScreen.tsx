@@ -61,9 +61,12 @@ export function HomeScreen() {
   const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
   const h = copy.home;
-  const { width, height } = useWindowDimensions();
-  // O carro cede altura para o "Verificar" caber acima das abas em telas baixas.
-  const dial = Math.round(Math.min(width - 2 * spacing.md, height * 0.36, 300));
+  const { width, height, fontScale } = useWindowDimensions();
+  // O carro cede altura para o "Verificar" caber acima das abas em telas baixas e com letra
+  // grande (o texto cresce, o carro encolhe na mesma proporção).
+  const dial = Math.round(
+    Math.min(width - 2 * spacing.md, (height * 0.36) / Math.max(1, fontScale), 300),
+  );
   const active = useScreenActive();
 
   // Boas-vindas e cadastro só no primeiro acesso sem carro; depois, abre no último carro usado.
