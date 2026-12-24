@@ -20,6 +20,7 @@ import {
   resetTripForTests,
   startTrip,
   stopTrip,
+  unmeasuredMs,
 } from '@/trip/tripRecorder';
 
 const cruise: TripSample['values'] = {
@@ -108,6 +109,33 @@ describe('medição da viagem', () => {
     expect(s.record.km).toBeCloseTo(1.3, 1);
     expect(s.record.kmPerL).not.toBeNull();
     expect(parseTrips(JSON.stringify([s.record]))).toHaveLength(1);
+  });
+
+  it('motor parado por 5 minutos encerra sozinho; start-stop curto não', async () => {
+    let now = 0;
+    const service = {
+      readTripSample: (): Promise<TripSampleOutcome> => {
+        now += 2000;
+        const off = (now > 20_000 && now < 80_000) || now > 120_000;
+        return Promise.resolve({
+          status: 'OK',
+          sample: sample(now, off ? { ...cruise, VEHICLE_SPEED: 0, ENGINE_RPM: 0 } : cruise),
+        });
+      },
+    } as unknown as ObdService;
+    await startTrip(service, {
+      carId: 'car-a',
+      fuel: 'GASOLINE',
+      displacementL: 1.6,
+      now: () => now,
+      wait: () => Promise.resolve(),
+    });
+    const s = getTripState();
+    expect(s.status === 'DONE' && s.end).toBe('ENGINE_OFF');
+    expect(now).toBe(122_000 + 300_000);
+    if (s.status !== 'DONE') return;
+    expect(unmeasuredMs(s.record)).toBeLessThan(60_000);
+    expect(unmeasuredMs({ ...s.record, measuredMs: 60_000 })).toBe(now - 60_000);
   });
 
   it('conexão caída encerra com o que já foi medido', async () => {

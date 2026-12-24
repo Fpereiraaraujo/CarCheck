@@ -1121,7 +1121,7 @@ export const copy = {
     fuels: { GASOLINE: 'Gasolina', ETHANOL: 'Etanol' },
     diesel: 'Carro a diesel: o app ainda não estima consumo de diesel.',
     noDisplacement:
-      'Este carro não informa o fluxo de ar. Para estimar, cadastre a motorização (ex.: 1.6) em Dados do carro.',
+      'Se o carro não informar o fluxo de ar, o app precisa da motorização (ex.: 1.6) para estimar. Cadastre em Dados do carro.',
     noCar: 'Cadastre o carro na Garagem para guardar as medições.',
     start: 'Começar a medir',
     notConnected: 'Conecte o scanner para medir.',
@@ -1145,7 +1145,10 @@ export const copy = {
       STOPPED: null,
       DISCONNECTED: 'A conexão com o scanner caiu: o resultado vai até esse ponto.',
       UNAVAILABLE: 'O scanner parou de responder: o resultado vai até esse ponto.',
+      ENGINE_OFF: 'O motor ficou parado por 5 minutos e a medição foi encerrada sozinha.',
     },
+    missed: (time: string) =>
+      `Ficaram ${time} sem leitura completa, fora da conta. A distância real pode ser maior.`,
     again: 'Medir outra viagem',
     historyTitle: 'Viagens medidas',
     historyItem: (date: string, km: string, kmPerL: string) => `${date} · ${km} · ${kmPerL}`,
