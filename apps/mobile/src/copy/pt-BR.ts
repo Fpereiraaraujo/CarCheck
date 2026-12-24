@@ -1942,6 +1942,8 @@ export const copy = {
         `${incomplete} autotestes suportados ainda não terminaram. As condições necessárias podem não ter sido atendidas, inclusive após manutenção ou reinício. Solicite nova verificação e avaliação profissional.`,
       counterObserved: (since: string) =>
         `Contadores desde a limpeza da memória de falhas informados pela central: ${since}. O significado depende do veículo e do contexto de manutenção.`,
+      odometerMismatch: (counted: string, odometer: string) =>
+        `A central do motor contou ${counted}, mais que os ${odometer} km informados do painel. O painel ou a central podem ter sido trocados ou alterados: peça uma explicação e uma vistoria antes de fechar negócio.`,
       incomplete: (what: string) => `Não foi possível ler: ${what}. O laudo fica incompleto.`,
       interrupted: 'A verificação não chegou ao fim. O laudo fica incompleto.',
       distanceWithMil: (km: string) =>

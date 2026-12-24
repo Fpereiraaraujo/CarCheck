@@ -247,7 +247,7 @@ export function buildPurchaseReport(
     });
   }
 
-  findings.push(...counterFindings(result));
+  findings.push(...counterFindings(result), ...odometerFindings(result, car.odometerKm));
 
   const { assessment } = result;
   if (assessment.incomplete.length > 0) {
@@ -373,6 +373,29 @@ function counterFindings(result: DiagnosticResult): Finding[] {
       text: copy.purchase.findings.distanceWithMil(kmText(milKm)),
     });
   return out;
+}
+
+/** Folga para arredondamento e para o km digitado antes da volta de teste. */
+const ODOMETER_MARGIN_KM = 100;
+
+/**
+ * A central conta os km desde que a memória de falhas foi zerada. Esse número nunca pode ser
+ * maior que o do painel: se for, um dos dois não é do carro como ele saiu de fábrica.
+ */
+function odometerFindings(result: DiagnosticResult, odometerKm: number | null): Finding[] {
+  if (odometerKm === null) return [];
+  const counted = Math.max(
+    okValue(result, 'DISTANCE_SINCE_CLEAR') ?? 0,
+    okValue(result, 'DISTANCE_WITH_MIL') ?? 0,
+  );
+  if (counted <= odometerKm + ODOMETER_MARGIN_KM) return [];
+  return [
+    {
+      tone: 'serious',
+      source: 'SCANNER',
+      text: copy.purchase.findings.odometerMismatch(kmText(counted), formatKm(odometerKm)),
+    },
+  ];
 }
 
 const READINGS = [
