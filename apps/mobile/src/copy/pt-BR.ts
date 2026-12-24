@@ -2127,7 +2127,7 @@ export const copy = {
     save: 'Salvar data',
     change: 'Mudar data',
     remove: 'Não acompanhar',
-    renew: (when: string) => `Já resolvi, próximo em ${when}`,
+    renew: (when: string) => `Resolvido. Próximo: ${when}`,
     remindersBody:
       'Um aviso às 9h alguns dias antes e outro no dia do vencimento. Vale também para a manutenção.',
   },

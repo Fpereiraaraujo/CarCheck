@@ -22,10 +22,17 @@ export const WARNING_BANNER_MS = 12_000;
 /** Com o carro andando, só o crítico aparece, curto e sem exigir toque. */
 export const MOVING_BANNER_MS = 8_000;
 
+/** A tela do assunto já mostra a situação (vencimentos, item de manutenção). */
+const SUBJECT_SCREENS = ['/documentos', '/manutencao'];
+
 /** O resultado já lista os códigos e a central já lista os avisos. Crítico aparece sempre. */
-export function alreadyOnScreen(alert: Pick<Alert, 'severity' | 'category'>, path: string) {
+export function alreadyOnScreen(
+  alert: Pick<Alert, 'severity' | 'category' | 'route'>,
+  path: string,
+) {
   if (alert.severity === 'critical') return false;
   if (path === '/alertas') return true;
+  if (SUBJECT_SCREENS.some((s) => path.startsWith(s) && alert.route?.startsWith(s))) return true;
   return alert.category === 'diagnostic' && (path === '/resultado' || path === '/diagnostico');
 }
 
