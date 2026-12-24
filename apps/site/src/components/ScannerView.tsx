@@ -1,0 +1,52 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+/** Scanner girando, com o desenho parado enquanto o 3D não chega ou se o aparelho não tiver WebGL. */
+export function ScannerView() {
+  const host = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    let scanner: import('@/lib/scanner3d').Scanner | null = null;
+    let asked = false;
+    let gone = false;
+    let visible = false;
+    // Só carrega quando chega perto da tela, e para quando sai.
+    const near = new IntersectionObserver(
+      ([e]) => {
+        visible = !!e?.isIntersecting;
+        scanner?.pause(!visible);
+        if (!visible || asked) return;
+        asked = true;
+        import('@/lib/scanner3d')
+          .then(({ createScanner }) => {
+            if (gone) return;
+            scanner = createScanner(el);
+            scanner.pause(!visible);
+            setReady(true);
+          })
+          .catch(() => undefined);
+      },
+      { rootMargin: '150px' },
+    );
+    near.observe(el);
+    return () => {
+      gone = true;
+      near.disconnect();
+      scanner?.dispose();
+    };
+  }, []);
+
+  return (
+    <div
+      ref={host}
+      role="img"
+      aria-label="Scanner CarCheck em 3D, um aparelho pequeno que encaixa na tomada de diagnóstico. Arraste para girar."
+      className="scanner-view relative mx-auto my-6 aspect-[1.2] w-full max-w-110"
+      style={ready ? undefined : { backgroundImage: 'url(/scanner.webp)' }}
+    />
+  );
+}
