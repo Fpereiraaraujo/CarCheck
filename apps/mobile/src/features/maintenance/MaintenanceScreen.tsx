@@ -4,9 +4,11 @@ import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
-import { nowMs } from '@/design-system/format';
+import { formatThousands, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
+import { useDrives } from '@/drives/driveStore';
+import { estimateOdometer } from '@/drives/odometerEstimate';
 import {
   carStatus,
   getMaintenance,
@@ -36,6 +38,7 @@ export function MaintenanceScreen() {
   const car = useVehicle();
   const data = useMaintenance();
   const [now] = useState(nowMs);
+  const drives = useDrives(car?.id ?? null);
 
   if (!car)
     return (
@@ -48,6 +51,7 @@ export function MaintenanceScreen() {
     );
 
   const items = carStatus(data.cars[car.id], car.odometerKm, now);
+  const estimate = estimateOdometer(car, drives);
   const hiddenItems = MAINTENANCE_ITEMS.filter((i) => isHidden(data.cars[car.id], i));
   return (
     <Screen title={m.title} onBack={goBack} testID="maintenance-screen">
@@ -61,6 +65,21 @@ export function MaintenanceScreen() {
       {car.odometerKm === null ? (
         <Card>
           <AppText testID="maintenance-need-odometer">{m.needOdometer}</AppText>
+        </Card>
+      ) : null}
+      {estimate ? (
+        <Card testID="maintenance-odometer-estimate">
+          <AppText>
+            {copy.garage.odometerEstimate(
+              formatThousands(estimate.drivenKm),
+              formatThousands(estimate.km),
+            )}
+          </AppText>
+          <Button
+            label={copy.garage.odometerUpdate}
+            variant="secondary"
+            onPress={() => router.navigate('/meu-carro')}
+          />
         </Card>
       ) : null}
       {items.map((s) => {

@@ -1975,6 +1975,10 @@ export const copy = {
     odometerSave: 'Salvar quilometragem',
     odometerAt: (km: string, when: string) => `${km} km, informado em ${when}`,
     odometerNone: 'Ainda não informada',
+    odometerEstimate: (driven: string, km: string) =>
+      `Pelo diário de viagens, você rodou pelo menos ${driven} km desde então. O painel deve mostrar cerca de ${km} km ou mais. Confira antes de salvar.`,
+    odometerUseEstimate: (km: string) => `Preencher com ${km} km`,
+    odometerUpdate: 'Atualizar quilometragem',
     badOdometer: 'Digite só números (até 9.999.999 km).',
     maintenanceCard: 'Manutenção',
     maintenanceSummary: (overdue: number, soon: number, unknown: number) =>
