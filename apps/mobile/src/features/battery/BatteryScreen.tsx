@@ -111,7 +111,7 @@ export function BatteryScreen() {
 
   /** Lê uma vez. 'STOP' = o teste não pode seguir (sem tensão, desconectou). */
   const readOnce = async (): Promise<number | 'STOP' | null> => {
-    const r = await service.readVoltage();
+    const r = await service.readVoltage().catch(() => null);
     if (!r) return null;
     if (r.status === 'OK') {
       if (

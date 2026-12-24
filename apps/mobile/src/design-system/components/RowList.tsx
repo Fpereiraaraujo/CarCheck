@@ -126,7 +126,7 @@ export function ListRow({
         {action}
       </View>
     );
-  return (
+  const row = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -136,12 +136,20 @@ export function ListRow({
       testID={testID}
       style={({ pressed }) => [
         styles.row,
+        action ? styles.withAction : null,
         pressed && styles.pressed,
         disabled && !selected && styles.disabled,
       ]}
     >
       {content}
     </Pressable>
+  );
+  if (!action) return row;
+  return (
+    <View style={styles.split}>
+      {row}
+      {action}
+    </View>
   );
 }
 
@@ -156,6 +164,8 @@ const useStyles = makeStyles(({ colors }) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 4,
   },
+  split: { flexDirection: 'row', alignItems: 'center', paddingRight: spacing.md },
+  withAction: { flex: 1 },
   info: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   text: { flex: 1, gap: 2 },
   value: { flexShrink: 1, textAlign: 'right' },

@@ -151,11 +151,11 @@ export function CentralTestsScreen() {
 
   const readFreeze = async () => {
     setFreeze({ step: 'RUNNING' });
-    setFreeze({ step: 'DONE', outcome: await service.readFreezeFrame() });
+    setFreeze({ step: 'DONE', outcome: await service.readFreezeFrame().catch(() => null) });
   };
   const readTests = async () => {
     setTests({ step: 'RUNNING' });
-    setTests({ step: 'DONE', outcome: await service.readMonitorTests() });
+    setTests({ step: 'DONE', outcome: await service.readMonitorTests().catch(() => null) });
   };
 
   const loading = (

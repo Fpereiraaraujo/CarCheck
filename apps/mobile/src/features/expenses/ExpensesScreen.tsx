@@ -171,6 +171,8 @@ export function ExpensesScreen() {
                 )}
                 value={formatMoney(x.amountCents)}
                 strongValue
+                trailing={null}
+                onPress={() => router.push({ pathname: '/gastos/novo', params: { id: x.id } })}
                 action={
                   <RemoveButton
                     label={e.remove}

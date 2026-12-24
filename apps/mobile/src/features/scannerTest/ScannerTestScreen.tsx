@@ -85,14 +85,14 @@ export function ScannerTestScreen() {
   const runKLine = async () => {
     setKlineRunning(true);
     setKline(null);
-    setKline(await service.probeKLine());
+    setKline(await service.probeKLine().catch(() => null));
     setKlineRunning(false);
   };
 
   const runProbe = async () => {
     setProbing(true);
     setProbe(null);
-    const out = await service.probeModules();
+    const out = await service.probeModules().catch(() => null);
     setProbe(out);
     setProbing(false);
   };
@@ -170,7 +170,7 @@ export function ScannerTestScreen() {
           <Button
             label={probing ? copy.probe.running : copy.probe.action}
             variant="secondary"
-            disabled={probing}
+            disabled={probing || klineRunning}
             onPress={() => void runProbe()}
             testID="probe-run"
           />
