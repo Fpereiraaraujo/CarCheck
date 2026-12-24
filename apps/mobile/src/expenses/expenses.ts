@@ -83,8 +83,9 @@ export function averageConsumption(expenses: readonly Expense[]): number | null 
     }
     pendingLiters += e.liters ?? 0;
     const from = start.km ?? 0;
-    if (e.fullTank && e.km !== null && e.km > from) {
-      if (!hasIncompleteFill(expenses, start, e)) {
+    if (e.fullTank && e.km !== null) {
+      // Completou no mesmo km: o tanque está cheio de novo, e o trecho recomeça daqui.
+      if (e.km > from && !hasIncompleteFill(expenses, start, e)) {
         km += e.km - from;
         liters += pendingLiters;
       }

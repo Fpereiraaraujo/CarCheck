@@ -43,6 +43,8 @@ type Phase =
   | { step: 'CRANKING'; resting: number[] }
   /** `lost`: o scanner caiu no meio da partida (tensão baixa costuma reiniciar o aparelho). */
   | { step: 'DONE'; evaluation: BatteryEvaluation; lost: boolean }
+  /** A tensão é de motor ligado: não pede a partida, que forçaria o motor de arranque. */
+  | { step: 'ENGINE_ON' }
   | { step: 'UNAVAILABLE' };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -144,7 +146,10 @@ export function BatteryScreen() {
       await wait(RESTING_GAP_MS);
     }
     if (!alive.current) return;
-    setPhase(samples.length ? { step: 'READY', resting: samples } : { step: 'UNAVAILABLE' });
+    if (!samples.length) setPhase({ step: 'UNAVAILABLE' });
+    else if (evaluateBattery(samples, []).resting.verdict === 'RESTING_ENGINE_ON')
+      setPhase({ step: 'ENGINE_ON' });
+    else setPhase({ step: 'READY', resting: samples });
   };
 
   const measureCrank = async (resting: number[]) => {
@@ -198,7 +203,7 @@ export function BatteryScreen() {
           testID="battery-crank"
         />
       );
-    if (phase.step === 'DONE' || phase.step === 'UNAVAILABLE')
+    if (phase.step === 'DONE' || phase.step === 'UNAVAILABLE' || phase.step === 'ENGINE_ON')
       return <Button label={b.again} onPress={() => setPhase({ step: 'INTRO' })} />;
     return null;
   })();
@@ -251,6 +256,12 @@ export function BatteryScreen() {
       {phase.step === 'UNAVAILABLE' ? (
         <Card testID="battery-unavailable">
           <AppText>{b.unavailable}</AppText>
+        </Card>
+      ) : null}
+
+      {phase.step === 'ENGINE_ON' ? (
+        <Card testID="battery-engine-on">
+          <AppText accessibilityRole="alert">{b.verdicts.RESTING_ENGINE_ON}</AppText>
         </Card>
       ) : null}
 
