@@ -374,23 +374,27 @@ export const copy = {
   /** Central de alertas (19/12/2026). */
   notifications: {
     channels: {
-      'alertas-falhas': 'Falhas e luz de injeção',
-      'alertas-combustivel': 'Combustível',
-      'alertas-temperatura': 'Temperatura do motor',
-      'alertas-eletrica': 'Sistema elétrico',
-      'alertas-limites': 'Seus limites de sensor',
-      'alertas-conexao': 'Conexão com o scanner',
+      'alertas-criticos': 'Críticos: pare o carro',
+      'alertas-falhas-v2': 'Falhas e luz de injeção',
+      'alertas-combustivel-v2': 'Combustível',
+      'alertas-temperatura-v2': 'Temperatura do motor',
+      'alertas-eletrica-v2': 'Sistema elétrico',
+      'alertas-limites-v2': 'Seus limites de sensor',
+      'alertas-conexao-v2': 'Conexão com o scanner',
+      viagens: 'Resumo das viagens',
       manutencao: 'Lembretes de manutenção',
       avisos: 'Avisos do RaioX Motor',
       monitoramento: 'Monitoramento em andamento',
     },
     channelDescriptions: {
-      'alertas-falhas': 'Novos códigos de falha e luz de injeção acesa.',
-      'alertas-combustivel': 'Nível de combustível baixo, lido da central do carro.',
-      'alertas-temperatura': 'Temperatura do líquido de arrefecimento alta.',
-      'alertas-eletrica': 'Tensão baixa com o motor ligado.',
-      'alertas-limites': 'Limites que você definiu nos sensores.',
-      'alertas-conexao': 'Scanner desconectado e monitoramento encerrado.',
+      'alertas-criticos': 'Superaquecimento do motor. Vibração mais forte.',
+      'alertas-falhas-v2': 'Novos códigos de falha e luz de injeção acesa.',
+      'alertas-combustivel-v2': 'Nível de combustível baixo, lido da central do carro.',
+      'alertas-temperatura-v2': 'Temperatura do líquido de arrefecimento alta.',
+      'alertas-eletrica-v2': 'Tensão baixa com o motor ligado.',
+      'alertas-limites-v2': 'Limites que você definiu nos sensores.',
+      'alertas-conexao-v2': 'Scanner desconectado e monitoramento encerrado.',
+      viagens: 'Distância, tempo e consumo quando a viagem termina.',
       manutencao: 'Lembretes programados de manutenção.',
       avisos: 'Avisos enviados pelo RaioX Motor pela internet.',
       monitoramento: 'Notificação fixa enquanto o RaioX Motor lê o carro em segundo plano.',
@@ -446,6 +450,8 @@ export const copy = {
       text: (car: string) => (car ? `${car} · alertas ligados` : 'Alertas ligados'),
       textAt: (car: string, time: string) =>
         car ? `${car} · última leitura às ${time}` : `Última leitura às ${time}`,
+      driving: (time: string) => `Gravando a viagem desde ${time} · alertas ligados`,
+      reconnecting: 'O scanner caiu. Tentando conectar de novo…',
       stop: 'Parar',
     },
     homeChip: 'Monitorando em segundo plano',
@@ -481,6 +487,7 @@ export const copy = {
       sensor: 'Seus limites',
       maintenance: 'Manutenção',
       connection: 'Conexão',
+      trip: 'Viagens',
       service: 'Avisos do RaioX Motor',
     },
     severity: {
@@ -640,6 +647,14 @@ export const copy = {
     },
     monitorStopped: {
       title: 'Monitoramento encerrado',
+      lost: 'O scanner desconectou no caminho',
+    },
+    drive: {
+      title: 'Viagem gravada',
+      body: (km: string, time: string, kmPerL: string | null) =>
+        kmPerL ? `${km} em ${time} · ${kmPerL} estimado` : `${km} em ${time}`,
+      minutes: (h: number, m: number) =>
+        h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`,
     },
     native: {
       channel: 'Alertas do carro',
@@ -651,6 +666,7 @@ export const copy = {
         'Escolha o que o RaioX Motor acompanha. Leituras do carro só acontecem com o scanner conectado: com o app aberto ou no monitoramento em segundo plano. Com o scanner desligado chegam só os lembretes de manutenção e os avisos do RaioX Motor.',
       sections: {
         car: 'Leituras do carro',
+        driving: 'Com o carro andando',
         maintenance: 'Manutenção',
         delivery: 'Como avisar',
       },
@@ -669,6 +685,10 @@ export const copy = {
       kmOption: (km: string) => `${km} km antes`,
       daysOption: (d: number) => (d === 0 ? 'Na data' : `${d} dias antes`),
       connection: 'Conexão do scanner',
+      drivingWatch: 'Continuar lendo ao dirigir',
+      drivingWatchHint:
+        'Quando o scanner conecta, o app segue lendo mesmo com o mapa aberto ou a tela apagada. Uma notificação fixa mostra que está ligado.',
+      tripSummary: 'Resumo quando a viagem termina',
       native: 'Notificações do celular',
       nativeHint:
         'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',

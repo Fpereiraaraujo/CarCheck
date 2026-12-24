@@ -10,6 +10,7 @@ import { AlertBanner } from '@/features/alerts/AlertBanner';
 import { CrashScreen } from '@/features/shared/CrashScreen';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { ReminderSync } from '@/maintenance/ReminderSync';
+import { AutoMonitor } from '@/monitor/AutoMonitor';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { useAppearance } from '@/preferences/appearance';
 import { SafetyWatcher } from '@/safety/SafetyWatcher';
@@ -34,6 +35,7 @@ function ThemedStack() {
       </Stack>
       <AlertBanner />
       <SafetyWatcher />
+      <AutoMonitor />
       <WidgetSync />
       <ReminderSync />
     </>

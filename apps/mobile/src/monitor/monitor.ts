@@ -8,8 +8,8 @@ import type { MonitorNativeModule, NativeStopReason } from './nativeMonitor';
 import { setBackgroundTimers } from './timers';
 
 /**
- * Monitoramento em segundo plano (ADR 0019). Só começa por um toque da pessoa, com o scanner
- * conectado. Lê em rodadas curtas (modo 01 da allowlist) e entrega cada rodada à central de
+ * Monitoramento em segundo plano (ADR 0019). Começa por um toque da pessoa ou, com "Continuar
+ * lendo ao dirigir" ligado, quando o scanner conecta com o app na tela (ADR 0028). Lê em rodadas curtas (modo 01 da allowlist) e entrega cada rodada à central de
  * alertas, que decide o que vira notificação. Nunca inventa dado: sem scanner pronto, para.
  *
  * Divide o scanner com o resto do app: espera enquanto o Ao vivo, uma verificação, apagar
@@ -48,6 +48,8 @@ export type MonitorState =
       background: boolean;
       /** Última velocidade válida acima de 3 km/h: a tela não mostra nada além do estado. */
       moving: boolean;
+      /** O scanner caiu com o carro em uso: tentando conectar de novo (ADR 0028). */
+      reconnecting?: true;
     };
 
 export type StartOutcome = 'STARTED' | 'NOT_CONNECTED' | 'ALREADY_RUNNING' | 'START_FAILED';
@@ -60,6 +62,10 @@ export interface MonitorDeps {
   ingest: (outcome: WatchOutcome, origin: DataOrigin) => void;
   /** Aviso de que o monitoramento parou sozinho (scanner caiu, carro desligou). */
   notifyEnded: (end: MonitorEnd, origin: DataOrigin) => void;
+  /** Uma tentativa de voltar ao mesmo scanner; ausente: a queda encerra na hora. */
+  reconnect?: (service: ObdService) => Promise<boolean>;
+  /** Texto da notificação fixa quando há viagem sendo gravada (null: o texto padrão). */
+  driveText?: () => string | null;
   carName: () => string;
   clockText: (at: number) => string;
   texts: {
@@ -69,8 +75,12 @@ export interface MonitorDeps {
     textAt: (car: string, time: string) => string;
     stop: string;
     channel: string;
+    reconnecting?: string;
   };
 }
+
+/** Esperas antes de cada tentativa de reconectar. Depois disso, encerra e avisa. */
+export const RECONNECT_DELAYS_MS = [5_000, 20_000, 60_000] as const;
 
 let state: MonitorState = { status: 'OFF', lastEnd: null };
 const listeners = new Set<() => void>();
@@ -87,7 +97,7 @@ export function getMonitorState(): MonitorState {
   return state;
 }
 
-function subscribe(l: () => void) {
+export function subscribeMonitor(l: () => void) {
   listeners.add(l);
   return () => {
     listeners.delete(l);
@@ -95,7 +105,7 @@ function subscribe(l: () => void) {
 }
 
 export function useMonitorState(): MonitorState {
-  return useSyncExternalStore(subscribe, getMonitorState, getMonitorState);
+  return useSyncExternalStore(subscribeMonitor, getMonitorState, getMonitorState);
 }
 
 const OWNER = 'monitor';
@@ -132,6 +142,8 @@ const NATIVE_END: Record<NativeStopReason, MonitorEnd> = {
 export async function startMonitoring(
   service: ObdService,
   deps: MonitorDeps,
+  /** Começou sozinho: desligar o carro ou estacionar é o fim normal e não gera aviso. */
+  auto = false,
 ): Promise<StartOutcome> {
   if (state.status === 'RUNNING') return 'ALREADY_RUNNING';
   const view = service.getState();
@@ -182,6 +194,47 @@ export async function startMonitoring(
   };
   const sub = native?.addListener('onStop', (e) => stop(NATIVE_END[e.reason] ?? 'NOTIFICATION'));
 
+  /** Rotação ou velocidade na última leitura válida: o carro estava em uso. */
+  let inUse = false;
+  let wasMoving = false;
+
+  /**
+   * A conexão Bluetooth caiu com o carro em uso: tenta voltar. As paradas da proteção (carro
+   * desligado, falha no barramento, ADR 0024) não são retomadas.
+   */
+  const recover = async (): Promise<boolean> => {
+    const { reconnect } = deps;
+    if (!reconnect || !inUse) return false;
+    const dropped = () => {
+      const { connection } = service.getState();
+      return connection.step === 'ERROR' && connection.code === 'CONNECTION_LOST';
+    };
+    if (!dropped()) return false;
+    const cur = getMonitorState();
+    if (cur.status === 'RUNNING') set({ ...cur, reconnecting: true });
+    if (background && deps.texts.reconnecting)
+      void native?.update(deps.texts.reconnecting).catch(() => undefined);
+    let back = false;
+    for (const delay of RECONNECT_DELAYS_MS) {
+      // Em passos curtos, para "Parar" responder logo.
+      for (let left = delay; left > 0 && running; left -= BUSY_GAP_MS)
+        await deps.wait(Math.min(left, BUSY_GAP_MS));
+      if (!running) break;
+      const { step } = service.getState().connection;
+      if (step === 'READY') back = true;
+      // A pessoa desconectou ou está conectando pela tela: não atrapalha.
+      else if (step === 'IDLE') break;
+      else if (step === 'ERROR') back = await reconnect(service).catch(() => false);
+      if (back || service.getState().connection.step === 'IDLE') break;
+    }
+    const after = getMonitorState();
+    if (after.status === 'RUNNING') {
+      const { reconnecting: _r, ...rest } = after;
+      set(rest);
+    }
+    return back && running;
+  };
+
   const loop = async () => {
     let slot = 0;
     let lastValid = startedAt;
@@ -190,7 +243,14 @@ export async function startMonitoring(
     while (running) {
       const s = service.getState();
       if (s.connection.step !== 'READY') {
-        stop(endOf(service));
+        const end = endOf(service);
+        if (await recover()) {
+          lastValid = deps.now();
+          engineOffSince = null;
+          lastNotified = 0;
+          continue;
+        }
+        stop(end);
         break;
       }
       if (s.purchaseInspection) {
@@ -214,16 +274,19 @@ export async function startMonitoring(
       }
       if (!running) break;
       const now = deps.now();
-      if (out?.stop === 'CONNECTION_LOST') {
-        stop(endOf(service));
-        break;
-      }
+      // Queda da conexão: a próxima volta vê o estado e decide.
+      if (out?.stop === 'CONNECTION_LOST') continue;
+      // Outra leitura entrou na frente: não quer dizer que o carro parou de responder.
+      if (!out) lastValid = Math.max(lastValid, now - NO_DATA_STOP_MS / 2);
       if (out && out.stop === null) {
         deps.ingest(out, origin);
         if (hasValidReading(out)) {
           lastValid = now;
           const speed = out.snapshot.readings.VEHICLE_SPEED;
           const rpm = out.snapshot.readings.ENGINE_RPM;
+          if (speed?.status === 'OK') wasMoving = speed.value > 3;
+          if (rpm?.status === 'OK' || speed?.status === 'OK')
+            inUse = wasMoving || (rpm?.status === 'OK' && rpm.value > 0);
           // Rotação sem resposta não prova motor desligado nem ligado: não muda a contagem.
           if (rpm?.status === 'OK')
             engineOffSince =
@@ -251,7 +314,8 @@ export async function startMonitoring(
       if (background && now - lastNotified >= NOTIFICATION_UPDATE_MS) {
         lastNotified = now;
         const car = origin === 'REAL' ? deps.carName() : '';
-        void native?.update(deps.texts.textAt(car, deps.clockText(now))).catch(() => undefined);
+        const text = deps.driveText?.() ?? deps.texts.textAt(car, deps.clockText(now));
+        void native?.update(text).catch(() => undefined);
       }
       await deps.wait(ROUND_GAP_MS);
     }
@@ -267,7 +331,9 @@ export async function startMonitoring(
       if (end !== 'NOTIFICATION' && end !== 'APP_CLOSED' && end !== 'START_FAILED')
         void native?.stop().catch(() => undefined);
       set({ status: 'OFF', lastEnd: end });
-      if (end !== 'USER' && end !== 'NOTIFICATION' && end !== 'APP_CLOSED')
+      // Ligado sozinho, só interessa saber que a leitura parou no meio do caminho.
+      const worth = !auto || (end === 'DISCONNECTED' && wasMoving);
+      if (worth && end !== 'USER' && end !== 'NOTIFICATION' && end !== 'APP_CLOSED')
         deps.notifyEnded(end, origin);
       run = null;
       session = null;
