@@ -63,6 +63,7 @@ export const copy = {
     simulated: 'Laboratório simulado — valores fictícios, não são dados do seu carro.',
     noConnection: 'Conecte o scanner para consultar o mapa de compatibilidade desta sessão.',
     protocol: 'Protocolo informado',
+    engine: (value: string) => `motor ${value.trim() || 'não informado'}`,
     unknownProtocol: 'Não informado',
     pilotTitle: 'Pré-validação das leituras reais',
     pilotIntro:

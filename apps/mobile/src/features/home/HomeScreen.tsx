@@ -226,8 +226,6 @@ export function HomeScreen() {
         <Button label={h.checkCar} onPress={startCheck} testID="home-check" icon="scan" />
       </Appear>
 
-      <AutoConnectCard />
-
       <Appear index={3}>
         <Card>
           <NavRow
@@ -239,6 +237,8 @@ export function HomeScreen() {
           />
         </Card>
       </Appear>
+
+      <AutoConnectCard />
 
       <Appear index={3} style={styles.section}>
         <View style={styles.sectionHead}>

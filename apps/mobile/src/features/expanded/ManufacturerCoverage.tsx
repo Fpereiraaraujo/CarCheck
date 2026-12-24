@@ -28,7 +28,7 @@ export function ManufacturerCoverage({ car }: { car: Car | null }) {
       </AppText>
       {car ? (
         <AppText variant="bodyStrong">
-          {vehicleName(car)} · {car.engine}
+          {vehicleName(car)} · {copy.expanded.engine(car.engine)}
         </AppText>
       ) : null}
       <AppText variant="caption" color={colors.textSecondary}>

@@ -318,7 +318,7 @@ export function ScannerTestScreen() {
             <Card testID="module-coverage-confirm">
               <AppText variant="bodyStrong">{coverage.method[pending.method]}</AppText>
               <AppText>
-                {vehicleName(pending.car)} · {pending.car.engine}
+                {vehicleName(pending.car)} · {copy.expanded.engine(pending.car.engine)}
               </AppText>
               <AppText variant="caption">{coverage.scope}</AppText>
               <Button

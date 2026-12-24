@@ -154,10 +154,7 @@ export function ExpandedScreen() {
     );
   }
   return (
-    <Screen origin={state.origin} onBack={goBack} testID="expanded-screen">
-      <AppText variant="title" accessibilityRole="header">
-        {c.title}
-      </AppText>
+    <Screen origin={state.origin} onBack={goBack} title={c.title} testID="expanded-screen">
       <AppText color={colors.textSecondary}>{c.intro}</AppText>
       <Card>
         <AppText variant="bodyStrong">
@@ -173,7 +170,7 @@ export function ExpandedScreen() {
             ) : null}
             {car && !simulation ? (
               <AppText>
-                {vehicleName(car)} · {car.engine}
+                {vehicleName(car)} · {c.engine(car.engine)}
               </AppText>
             ) : null}
             {canSave ? (
@@ -225,7 +222,7 @@ export function ExpandedScreen() {
         <Card testID="expanded-saved-profile">
           <AppText variant="subtitle">{c.observed}</AppText>
           <AppText>
-            {saved.make} {saved.model} {saved.year} · {saved.engine}
+            {saved.make} {saved.model} {saved.year} · {c.engine(saved.engine)}
           </AppText>
           <AppText>
             {saved.protocol} · {c.observedAt(formatDateTime(saved.at))}
