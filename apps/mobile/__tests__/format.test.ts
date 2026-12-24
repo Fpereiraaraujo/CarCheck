@@ -7,7 +7,7 @@ import {
   parseDate,
   typeDate,
 } from '@/design-system/format';
-import { keyboardOverlap } from '@/design-system/useKeyboardSpace';
+import { keyboardOverlap, scrollToField } from '@/design-system/useKeyboardSpace';
 
 const ok = (value: number, unit: 'celsius' | 'rpm' | 'volt'): Reading<number> => ({
   status: 'OK',
@@ -79,4 +79,12 @@ it('teclado: só reserva o que cobre a tela', () => {
   expect(keyboardOverlap(0, 800, 500)).toBe(300);
   expect(keyboardOverlap(0, 500, 500)).toBe(0);
   expect(keyboardOverlap(NaN, 800, 500)).toBe(0);
+});
+
+it('teclado: rola até o campo e o botão de baixo, sem tirar o campo da tela', () => {
+  const list = { y: 50, height: 400 };
+  expect(scrollToField({ y: 420, height: 56 }, list)).toBe(114);
+  expect(scrollToField({ y: 100, height: 56 }, list)).toBe(0);
+  // Campo alto (observação) numa área pequena: o começo dele continua visível.
+  expect(scrollToField({ y: 90, height: 300 }, { y: 50, height: 300 })).toBe(40);
 });
