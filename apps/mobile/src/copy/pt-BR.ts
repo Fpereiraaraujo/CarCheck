@@ -47,6 +47,128 @@ export type ProblemSituation =
   | 'DATA_UNAVAILABLE';
 
 export const copy = {
+  expanded: {
+    title: 'Diagnóstico expandido',
+    subtitle: 'Compatibilidade e sensores avançados do veículo',
+    intro:
+      'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
+    review:
+      'As novas leituras estão em revisão de segurança. Nesta versão, os dados reais abaixo são apenas a compatibilidade declarada; os novos valores podem ser ensaiados no cenário de laboratório.',
+    simulated: 'Laboratório simulado — valores fictícios, não são dados do seu carro.',
+    noConnection: 'Conecte o scanner para consultar o mapa de compatibilidade desta sessão.',
+    protocol: 'Protocolo informado',
+    unknownProtocol: 'Não informado',
+    pilotTitle: 'Pré-validação das leituras reais',
+    pilotIntro:
+      'Baseada apenas nos mapas recebidos na conexão. Não certifica o sensor nem autoriza novas consultas.',
+    pilotCount: (n: number, total: number) =>
+      `${n} de ${total} candidatos cumprem os pré-requisitos iniciais`,
+    pilotStatus: {
+      HEADERS_REQUIRED: 'O adaptador não identificou os cabeçalhos das respostas.',
+      PROTOCOL_UNVERIFIED: 'Protocolo fora do piloto inicial CAN identificado.',
+      RESPONDER_UNVERIFIED:
+        'Não foi possível confirmar uma única central e a continuidade dos mapas.',
+      SPEED_UNVERIFIED: 'Velocidade não anunciada pela mesma central.',
+      MAP_VERIFIED: 'Mapas consistentes de uma única central CAN, com velocidade anunciada.',
+    },
+    pilotUnknown: 'Pré-requisitos ainda não avaliados nesta conexão.',
+    pilotCandidate: 'Candidato à validação; leitura real bloqueada',
+    pilotBlocked: 'Fora dos pré-requisitos do piloto inicial',
+    pilotSafety:
+      'A próxima etapa exige revisão independente, comparação com equipamento de referência e teste estacionado. Nenhuma consulta adicional é enviada agora.',
+    simulatedPilotCandidate: 'Candidato ao ensaio no laboratório',
+
+    observed: 'Último mapa salvo para este veículo',
+    observedAt: (date: string) => `Observado em ${date}`,
+    historyOnly: 'Registro histórico, não confirma o suporte na sessão atual.',
+    confirm: 'Confirmo que o scanner está no carro selecionado',
+    save: 'Registrar compatibilidade deste carro',
+    saved: 'Compatibilidade registrada localmente.',
+    saveFailed: 'Não foi possível registrar. Confira os dados do veículo e tente novamente.',
+    count: (count: number, total: number) =>
+      `${count} de ${total} parâmetros novos anunciados na central`,
+    status: {
+      ADVERTISED: 'Suporte anunciado',
+      NOT_ADVERTISED: 'Não anunciado no mapa recebido',
+      UNKNOWN: 'Mapa não obtido',
+    },
+    labels: {
+      ENGINE_OIL_TEMP: 'Temperatura do óleo do motor',
+      FUEL_PRESSURE_GAUGE: 'Pressão manométrica do combustível',
+      FUEL_RAIL_RELATIVE: 'Pressão da flauta relativa ao coletor',
+      FUEL_RAIL_GAUGE: 'Pressão manométrica da flauta (injeção direta/diesel)',
+      OXYGEN_VOLTAGE_1: 'Sonda convencional 1 — tensão',
+      OXYGEN_VOLTAGE_2: 'Sonda convencional 2 — tensão',
+      OXYGEN_WIDE_VOLTAGE_RATIO_1: 'Sonda larga 1 — razão ar/combustível (λ)',
+      OXYGEN_WIDE_VOLTAGE_RATIO_2: 'Sonda larga 2 — razão ar/combustível (λ)',
+      OXYGEN_WIDE_CURRENT_RATIO_1: 'Sonda larga 1 (corrente) — razão λ',
+      OXYGEN_WIDE_CURRENT_RATIO_2: 'Sonda larga 2 (corrente) — razão λ',
+      CATALYST_B1S1_TEMP: 'Catalisador — banco 1, sensor 1',
+      CATALYST_B2S1_TEMP: 'Catalisador — banco 2, sensor 1',
+      CATALYST_B1S2_TEMP: 'Catalisador — banco 1, sensor 2',
+      CATALYST_B2S2_TEMP: 'Catalisador — banco 2, sensor 2',
+      ETHANOL_PERCENT: 'Percentual de etanol informado',
+      HYBRID_REMAINING_LIFE: 'Indicação de vida restante do conjunto híbrido',
+      ENGINE_FUEL_RATE: 'Vazão de combustível do motor',
+    },
+    hybridNote:
+      'A indicação do conjunto híbrido é informada pela central: não equivale a SOC, SOH ou diagnóstico de bateria.',
+    test: 'Ensaiar leitura simulada',
+    oilNote:
+      'A temperatura é informada pela central e pode ser inferida por ela, em vez de medida diretamente.',
+    reading: 'Lendo…',
+    busy: 'Outra operação está em andamento ou o scanner não está pronto.',
+    results: {
+      REVIEW_REQUIRED: 'Leitura real bloqueada até revisão independente.',
+      PILOT_INELIGIBLE: 'Não cumpre os pré-requisitos do piloto inicial.',
+      SPEED_UNKNOWN: 'Não foi possível confirmar velocidade zero.',
+      MOVING: 'Pare o veículo para ensaiar a leitura.',
+      CANCELLED: 'Consulta cancelada.',
+      CONNECTION_LOST: 'Conexão encerrada.',
+    },
+    otherTitle: 'Cobertura além dos PIDs padronizados',
+    other:
+      'Temperatura do câmbio, pressão individual dos pneus, contadores de combustão detalhados, parâmetros diesel avançados e baterias EV exigem perfis autorizados por fabricante. Não há perfis OEM verificados nesta versão.',
+    tests: 'Autotestes já disponíveis',
+    testsHint:
+      'Resultados de sonda, catalisador e falhas de combustão quando a central responde ao modo 06. Não são contadores ao vivo.',
+  },
+  manufacturerCoverage: {
+    title: 'Cobertura por fabricante',
+    intro:
+      'Histórico de respostas dos módulos deste veículo. Não é uma homologação nem prova de que um sensor pode ser lido.',
+    noCar: 'Cadastre o veículo com marca, modelo, ano e motor para registrar observações.',
+    unsupported:
+      'Não temos uma sondagem específica documentada para a marca cadastrada. As leituras OBD2 genéricas continuam disponíveis conforme a central.',
+    noRecords: 'Nenhuma observação de módulos registrada para esta versão do veículo.',
+    storeBlocked: 'A busca de módulos está bloqueada nesta versão por segurança. Os registros anteriores são apenas históricos.',
+    openTest: 'Abrir teste do scanner',
+    openTestHint:
+      'Sondagem existente de Kia/Hyundai, apenas leitura. Faça o teste com o carro parado.',
+    method: { CAN: 'Sondagem CAN (UDS / KWP)', KLINE: 'Sondagem linha K (KWP)' },
+    attempts: { CAN: ['UDS', 'KWP'], KLINE: ['Pedido 1', 'Pedido 2'] },
+    statuses: {
+      DATA: 'Dados recebidos, não validados',
+      NEGATIVE: 'Recusa recebida',
+      NO_DATA: 'Sem resposta observada',
+      ERROR: 'Erro de comunicação',
+    },
+    confirm: 'Confirmo que o scanner está neste carro e quero registrar a observação',
+    saved: 'Observação registrada neste celular.',
+    failed: 'Não foi possível registrar a observação. Confira a conexão e o carro selecionado.',
+    scope:
+      'O registro guarda somente o tipo de resposta, protocolo e veículo. Nenhuma nova consulta é enviada.',
+    remainingTitle: 'Leituras específicas ainda em validação',
+    remaining: [
+      'Temperatura do câmbio',
+      'Pressão individual dos pneus',
+      'Contadores detalhados de combustão',
+      'Pressão específica do turbo',
+      'Dados avançados de diesel',
+      'Bateria de híbridos e elétricos',
+    ],
+    unavailable: 'Sem perfil OEM validado',
+  },
   benchmark: {
     beforeAfter: 'Comparar com diagnóstico anterior',
     beforeAfterNote:

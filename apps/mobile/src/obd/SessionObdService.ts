@@ -4,6 +4,8 @@ import {
   LIVE_EXTRA_READINGS,
   LIVE_SLOW_READINGS,
   type Clock,
+  type ExpandedOutcome,
+  type ExpandedPidId,
   type LiveExtraRequest,
   type ConversationRecorder,
   type DeviceCandidate,
@@ -303,6 +305,11 @@ export class SessionObdService implements ObdService {
 
   readMonitorTests(): Promise<MonitorTestsOutcome | null> {
     return this.exclusiveRead((token) => this.session.readMonitorTests(token));
+  }
+
+  readExpandedSimulation(id: ExpandedPidId): Promise<ExpandedOutcome | null> {
+    if (this.state.origin !== 'SIMULATED') return Promise.resolve({ status: 'REVIEW_REQUIRED' });
+    return this.exclusiveRead((token) => this.session.readExpandedSimulation(token, id));
   }
 
   readTripSample(): Promise<TripSampleOutcome | null> {

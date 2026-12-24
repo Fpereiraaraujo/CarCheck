@@ -29,5 +29,8 @@
 | [0025](0025-ao-vivo-com-o-carro-andando.md)            | Ao vivo e HUD leem com o carro andando                | Pedida, aguarda revisão       |
 | [0026](0026-travas-de-seguranca-do-scanner.md)         | Travas de segurança do scanner (só restringe)         | Implementada, aguarda revisão |
 | [0028](0028-continuar-lendo-ao-dirigir.md)             | Continuar lendo ao dirigir                            | Implementada, aguarda revisão |
+| [0101](0101-diagnostico-expandido-e-compatibilidade.md) | Diagnóstico expandido e compatibilidade observada | Laboratório, aguarda revisão |
+| [0102](0102-cobertura-observada-de-modulos.md) | Histórico local de cobertura de módulos | Implementada, sem novas consultas |
+| [0103](0103-pre-validacao-leituras-expandidas.md) | Pré-validação de leituras expandidas | Laboratório, aguarda revisão |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

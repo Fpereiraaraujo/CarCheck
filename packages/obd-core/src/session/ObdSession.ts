@@ -1,5 +1,17 @@
 import { decodeSupportedPids } from '../decoder/obd';
+import { readExpandedSimulation, type ExpandedOutcome } from '../diagnostic/expandedRead';
+import {
+  EXPANDED_PID_SPECS,
+  expandedSupport,
+  validatedPidSupportMap,
+  type ExpandedPidId,
+} from '../diagnostic/expandedCatalog';
 import { familyFromDescription, parseFrames } from '../decoder/frames';
+import {
+  buildExpandedPilotEvidence,
+  type ExpandedPilotEvidence,
+  type PilotMap,
+} from '../diagnostic/expandedPilot';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { SessionGuard } from '../elm327/guard';
 import { CommandQueue } from '../elm327/queue';
@@ -59,6 +71,7 @@ interface ReadyContext {
   /** Centrais que responderam ao conectar. */
   ecus: ReadonlySet<string>;
   responders: number;
+  expandedPilot: ExpandedPilotEvidence;
 }
 
 /** Prazo para o Bluetooth abrir. Os scanners lentos levam até uns 25 s, com nova tentativa. */
@@ -200,6 +213,10 @@ export class ObdSession {
       const frames = parseFrames(first.reply.lines, { headers: profile.headersEnabled, family });
       const supported = frames.ok ? decodeSupportedPids(frames.messages, 0x00) : null;
       if (!supported) return this.fail('VEHICLE_NOT_RESPONDING');
+      const checked = frames.ok ? validatedPidSupportMap(frames.messages, 0x00) : null;
+      const pilotMaps: PilotMap[] = [{ base: 0, messages: frames.ok ? frames.messages : [] }];
+      const advertised = new Set(checked ?? []);
+      const queriedBases = checked ? [0x00] : [];
       this.set({ step: 'ECU_RESPONDING', device, protocol: protocolDescription });
 
       // Tabelas seguintes, só se a anterior disser que existem.
@@ -213,11 +230,18 @@ export class ObdSession {
         if (r.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
         if (r.kind !== 'REPLY' || r.reply.kind !== 'DATA') break;
         const parsed = parseFrames(r.reply.lines, { headers: profile.headersEnabled, family });
+        pilotMaps.push({ base, messages: parsed.ok ? parsed.messages : [] });
         const more = parsed.ok ? decodeSupportedPids(parsed.messages, base) : null;
         if (!more) break;
+        const checkedMore = parsed.ok ? validatedPidSupportMap(parsed.messages, base) : null;
+        if (checkedMore) {
+          queriedBases.push(base);
+          for (const pid of checkedMore) advertised.add(pid);
+        }
         for (const pid of more) supported.add(pid);
       }
 
+      const expandedPilot = buildExpandedPilotEvidence(profile.headersEnabled, family, pilotMaps);
       const guard = new SessionGuard(this.clock, { headers: profile.headersEnabled, family });
       const ecus = new Set<string>();
       const answers = guard.learn(first.reply.lines);
@@ -230,6 +254,7 @@ export class ObdSession {
         supportedPids: supported,
         ecus,
         responders: answers.length,
+        expandedPilot,
       };
       return this.set({
         step: 'READY',
@@ -237,6 +262,8 @@ export class ObdSession {
         capabilities: {
           protocol: protocolDescription,
           supportedRequests: supportedRequests(supported),
+          pidSupport: { advertised: [...advertised], queriedBases },
+          expandedPilot: expandedPilot.readiness,
         },
       });
     } finally {
@@ -394,6 +421,32 @@ export class ObdSession {
   /** Autotestes da central (modo 06, ADR 0013), só com o carro parado. */
   async readMonitorTests(token: CancelToken): Promise<MonitorTestsOutcome | null> {
     return this.exclusive((ctx) => readMonitorTests(ctx, token));
+  }
+
+  /** ADR 0101: execução de laboratório somente em transporte simulado, até revisão. */
+  async readExpandedSimulation(
+    token: CancelToken,
+    id: ExpandedPidId,
+  ): Promise<ExpandedOutcome | null> {
+    if (this.purchaseReadOnly) return null;
+    if (this.transport.origin !== 'SIMULATED') return { status: 'REVIEW_REQUIRED' };
+    if (this.current.step !== 'READY' || this.busy) return null;
+    if (token.cancelled) return { status: 'CANCELLED' };
+    if (!Object.prototype.hasOwnProperty.call(EXPANDED_PID_SPECS, id)) return null;
+    const support = expandedSupport(id, this.current.capabilities.pidSupport);
+    if (support !== 'ADVERTISED')
+      return {
+        status: 'DONE',
+        id,
+        reading: {
+          status: support === 'UNKNOWN' ? 'NOT_REQUESTED' : 'UNSUPPORTED',
+          at: this.clock.now(),
+          origin: 'SIMULATED',
+        },
+      };
+    if (!this.ready?.expandedPilot.readiness.candidateIds.includes(id))
+      return { status: 'PILOT_INELIGIBLE' };
+    return this.exclusive((ctx) => readExpandedSimulation(ctx, token, id));
   }
 
   /** Procura airbag e ABS na linha K (ADR 0012). Sem voltar ao padrão, pede reconexão. */

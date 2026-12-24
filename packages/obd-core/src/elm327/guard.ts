@@ -1,5 +1,10 @@
 import { parseFrames, type EcuMessage, type ProtocolFamily } from '../decoder/frames';
-import { CommandPolicy, ECU_REQUESTS, SERVICE_REQUESTS } from '../policy/commands';
+import {
+  CommandPolicy,
+  ECU_REQUESTS,
+  SERVICE_REQUESTS,
+  isExpandedSimulationLine,
+} from '../policy/commands';
 import type { Clock } from '../transport/types';
 import type { RequestOutcome } from './protocol';
 import { isNetworkFault } from './response';
@@ -42,7 +47,10 @@ export class SessionGuard {
     if (reply && isNetworkFault(reply))
       return ++this.networkFaults >= MAX_NETWORK_FAULTS ? 'BUS_FAULT' : 'OK';
     // A descoberta de módulos troca o cabeçalho e o protocolo: o formato lá é outro.
-    const standard = CommandPolicy.isAllowedLine(text) || text === SERVICE_REQUESTS.CLEAR_DTCS;
+    const standard =
+      CommandPolicy.isAllowedLine(text) ||
+      isExpandedSimulationLine(text) ||
+      text === SERVICE_REQUESTS.CLEAR_DTCS;
     if (text.startsWith('AT') || !standard) return 'OK';
 
     if (reply?.kind === 'DATA' || reply?.kind === 'TEXT') {
@@ -52,7 +60,7 @@ export class SessionGuard {
     }
     const noAnswer =
       reply === null || reply.kind === 'NO_DATA' || reply.kind === 'UNABLE_TO_CONNECT';
-    if (!noAnswer || !LIVE_READS.has(text)) return 'OK';
+    if (!noAnswer || (!LIVE_READS.has(text) && !isExpandedSimulationLine(text))) return 'OK';
     const now = this.clock.now();
     this.silent = { since: this.silent?.since ?? now, count: (this.silent?.count ?? 0) + 1 };
     return this.silent.count >= VEHICLE_OFF_REQUESTS && now - this.silent.since >= VEHICLE_OFF_MS

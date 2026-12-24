@@ -40,6 +40,7 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 ## Qualidade
 
 - `npm run check` precisa passar antes de qualquer entrega.
+- Critério de entrega do Fernando (23/12/2026): uma melhoria do app só é considerada entregue após gerar o APK correspondente, instalar ou atualizar o CarCheck no Samsung S24 e confirmar a instalação. Commit, CI verde ou APK gerado, isoladamente, não constituem entrega. Se o dispositivo não estiver disponível ou houver bloqueio de segurança/qualidade, informar a entrega como pendente, sem desinstalar o app ou apagar seus dados.
 - Não declare testes executados que não foram executados. Não esconda testes falhando.
 - Não adicione dependência sem motivo registrado no README.
 - Não crie infraestrutura ou serviço pago, nem faça deploy público, sem autorização.

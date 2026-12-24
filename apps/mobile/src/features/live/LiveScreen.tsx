@@ -746,6 +746,13 @@ export function LiveScreen() {
           {copy.liveMore.title}
         </AppText>
         <NavRow
+          icon="analytics-outline"
+          title={copy.expanded.title}
+          subtitle={copy.expanded.subtitle}
+          onPress={() => router.push('/diagnostico-expandido')}
+          testID="live-expanded-diagnostic"
+        />
+        <NavRow
           icon="recording-outline"
           title={copy.liveMore.recordings.title}
           subtitle={copy.liveMore.recordings.subtitle}

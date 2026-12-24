@@ -467,6 +467,33 @@ function encodePid(pid: number, value: number): number[] | null {
     case 0x4e:
       // ADR 0009: contadores de 16 bits que param no máximo.
       return [...two(Math.min(Math.max(Math.round(value), 0), 0xffff))];
+    // ADR 0026: valores fictícios para ensaiar os decodificadores do laboratório.
+    case 0x5c:
+      return [Math.round(value + 40)];
+    case 0x0a:
+      return [Math.round(value / 3)];
+    case 0x22:
+      return two(Math.round(value / 0.079));
+    case 0x23:
+      return two(Math.round(value / 10));
+    case 0x14:
+    case 0x15:
+      return [Math.round(value * 200), 0xff];
+    case 0x24:
+    case 0x25:
+    case 0x34:
+    case 0x35:
+      return [...two(Math.round(value * 32768)), 0x80, 0x00];
+    case 0x3c:
+    case 0x3d:
+    case 0x3e:
+    case 0x3f:
+      return two(Math.round((value + 40) * 10));
+    case 0x52:
+    case 0x5b:
+      return [Math.round((value * 255) / 100)];
+    case 0x5e:
+      return two(Math.round(value / 0.05));
     default:
       return null;
   }

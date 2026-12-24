@@ -49,6 +49,8 @@ export type PreferenceKey =
   | 'push.installation'
   | 'push.registration'
   | 'xray.settings'
+  | 'expanded.profiles'
+  | 'expanded.modules'
   | 'safety.log'
   | 'backup.undo';
 

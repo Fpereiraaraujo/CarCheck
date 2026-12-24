@@ -1,4 +1,5 @@
 import type { EcuRequestId } from '../model/types';
+import type { ExpandedPidId } from '../diagnostic/expandedCatalog';
 
 /**
  * Allowlist de comandos (ADR 0004). Qualquer mudança aqui exige nova ADR, aprovação do
@@ -141,7 +142,36 @@ export type AllowedText =
   | (typeof MONITOR_TEST_REQUESTS)[MonitorTestRequestId]
   | (typeof SERVICE_REQUESTS)[ServiceRequestId]
   | (typeof PROBE_COMMANDS)[ProbeCommandId]
-  | (typeof MODULE_SERVICE_REQUESTS)[ModuleServiceRequestId];
+  | (typeof MODULE_SERVICE_REQUESTS)[ModuleServiceRequestId]
+  | (typeof EXPANDED_SIMULATION_REQUESTS)[ExpandedPidId];
+
+/** ADR 0101: proposta exclusivamente de laboratório, fora da allowlist operacional. */
+export const EXPANDED_SIMULATION_REQUESTS = {
+  ENGINE_OIL_TEMP: '015C',
+  FUEL_PRESSURE_GAUGE: '010A',
+  FUEL_RAIL_RELATIVE: '0122',
+  FUEL_RAIL_GAUGE: '0123',
+  OXYGEN_VOLTAGE_1: '0114',
+  OXYGEN_VOLTAGE_2: '0115',
+  OXYGEN_WIDE_VOLTAGE_RATIO_1: '0124',
+  OXYGEN_WIDE_VOLTAGE_RATIO_2: '0125',
+  OXYGEN_WIDE_CURRENT_RATIO_1: '0134',
+  OXYGEN_WIDE_CURRENT_RATIO_2: '0135',
+  CATALYST_B1S1_TEMP: '013C',
+  CATALYST_B2S1_TEMP: '013D',
+  CATALYST_B1S2_TEMP: '013E',
+  CATALYST_B2S2_TEMP: '013F',
+  ETHANOL_PERCENT: '0152',
+  HYBRID_REMAINING_LIFE: '015B',
+  ENGINE_FUEL_RATE: '015E',
+} as const satisfies Record<ExpandedPidId, string>;
+
+const expandedTexts: ReadonlySet<string> = new Set(Object.values(EXPANDED_SIMULATION_REQUESTS));
+const expandedMinted = new WeakSet<object>();
+
+export function isExpandedSimulationLine(text: string): boolean {
+  return expandedTexts.has(text);
+}
 
 declare const allowedBrand: unique symbol;
 
@@ -223,6 +253,21 @@ export class ForbiddenCommandError extends Error {
 
 function make(text: AllowedText): AllowedCommand {
   return Object.freeze({ text }) as AllowedCommand;
+}
+
+/** Uso interno, por ID fechado; a fila recusa este objeto em transporte real/replay. */
+export function mintExpandedSimulationCommand(id: ExpandedPidId): AllowedCommand {
+  const text = EXPANDED_SIMULATION_REQUESTS[id];
+  if (!expandedTexts.has(text)) throw new ForbiddenCommandError(String(text));
+  const command = make(text);
+  expandedMinted.add(command);
+  return command;
+}
+
+export function assertExpandedSimulationCommand(command: AllowedCommand, origin: string): void {
+  if (origin !== 'SIMULATED' || !expandedTexts.has(command.text) || !expandedMinted.has(command)) {
+    throw new ForbiddenCommandError(command.text);
+  }
 }
 
 export const CommandPolicy = {
