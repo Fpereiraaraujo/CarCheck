@@ -43,7 +43,7 @@ As cenas leem os mesmos marcadores, então imagem e som acompanham a voz. Python
 
 ## Trocar o nome do produto
 
-`python ferramentas/marca.py "NovoNome" [simbolo.png]` refaz a estampa do scanner, as telas do app, as letras 3D, a legenda e a capa. A voz é à parte: grave de novo só as frases que dizem o nome.
+`python ferramentas/marca.py "Nome" "Nome da IA" [simbolo.png]` refaz a estampa do scanner, as letras 3D, a legenda e a capa. As telas em `public/telas` são capturas do app: troque os arquivos e confira os recortes em `LiveTelemetry.ts` e `AIExplanation.ts`. A voz é à parte: grave de novo só as frases que dizem o nome (`public/voz/narracao-nome.mp3`).
 
 Nome atual: RaioX Motor (símbolo em `ferramentas/originais/simbolo-raiox.png`). Quadros em que o nome não aparece, e que não precisam ser refeitos: 0-432, 556-709, 797-808 e 871-898.
 
