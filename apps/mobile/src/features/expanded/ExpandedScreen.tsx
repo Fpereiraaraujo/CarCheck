@@ -15,11 +15,14 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
+import { allowsExpandedReal } from '@/vehicle/expandedCar';
 import { getGarage, useVehicle, vehicleName } from '@/vehicle/vehicle';
 import { forCar, loadProfiles, saveProfile } from './compatibility';
 import { ManufacturerCoverage } from './ManufacturerCoverage';
 
 const c = copy.expanded;
+/** Sem dado ou não suportado não é defeito de conversa; prazo vencido e resposta inválida param. */
+const CONTINUES: ReadonlySet<string> = new Set(['OK', 'NO_DATA', 'UNSUPPORTED']);
 function shown(outcome: ExpandedOutcome | null): string {
   if (!outcome) return c.busy;
   if (outcome.status !== 'DONE') return c.results[outcome.status];
@@ -47,10 +50,9 @@ export function ExpandedScreen() {
   } | null>(null);
   const [busy, setBusy] = useState<ExpandedPidId | null>(null);
   const inFlight = useRef(false);
-  const [result, setResult] = useState<{
+  const [results, setResults] = useState<{
     connection: ConnectionState;
-    id: ExpandedPidId;
-    outcome: ExpandedOutcome | null;
+    outcomes: Partial<Record<ExpandedPidId, ExpandedOutcome | null>>;
   } | null>(null);
   useEffect(
     () => () => {
@@ -77,32 +79,41 @@ export function ExpandedScreen() {
   const confirmedHere = Boolean(
     canSave && confirmed?.connection === connected && confirmed?.carId === car?.id,
   );
-  const canRead = simulation && Boolean(connected) && Boolean(service.readExpandedSimulation);
-
-  const read = async (id: ExpandedPidId) => {
-    if (
-      inFlight.current ||
-      !connected ||
-      !canRead ||
-      expandedSupport(id, evidence) !== 'ADVERTISED' ||
-      !pilot?.candidateIds.includes(id)
-    )
-      return;
-    inFlight.current = true;
-    setBusy(id);
-    setResult(null);
-    try {
-      const outcome = (await service.readExpandedSimulation?.(id)) ?? null;
-      if (
-        service.getState().connection === connected &&
-        service.getState().origin === 'SIMULATED' &&
-        (outcome?.status !== 'DONE' ||
-          (outcome.id === id && outcome.reading.origin === 'SIMULATED'))
+  // No scanner real, só o carro liberado (ADR 0104); a sessão e a fila conferem de novo.
+  const realAllowed = state.origin === 'REAL' && allowsExpandedReal(car);
+  const canRead =
+    (simulation || realAllowed) && Boolean(connected) && Boolean(service.readExpanded);
+  const readable = canRead
+    ? EXPANDED_PID_IDS.filter(
+        (id) => expandedSupport(id, evidence) === 'ADVERTISED' && pilot?.candidateIds.includes(id),
       )
-        setResult({ connection: connected, id, outcome });
-    } catch {
-      if (service.getState().connection === connected && service.getState().origin === 'SIMULATED')
-        setResult({ connection: connected, id, outcome: null });
+    : [];
+
+  /** Um pedido de cada vez. Qualquer coisa além de uma leitura concluída encerra a sequência. */
+  const read = async (ids: readonly ExpandedPidId[]) => {
+    if (inFlight.current || !connected || !canRead || !ids.every((id) => readable.includes(id)))
+      return;
+    const origin = state.origin;
+    const carId = car?.id;
+    const same = () =>
+      service.getState().connection === connected &&
+      service.getState().origin === origin &&
+      (origin === 'SIMULATED' || getGarage().activeId === carId);
+    inFlight.current = true;
+    setResults({ connection: connected, outcomes: {} });
+    try {
+      for (const id of ids) {
+        if (!same()) break;
+        setBusy(id);
+        const outcome = (await service.readExpanded?.(id).catch(() => null)) ?? null;
+        if (!same()) break;
+        if (outcome?.status === 'DONE' && (outcome.id !== id || outcome.reading.origin !== origin))
+          break;
+        setResults((r) =>
+          r?.connection === connected ? { ...r, outcomes: { ...r.outcomes, [id]: outcome } } : r,
+        );
+        if (outcome?.status !== 'DONE' || !CONTINUES.has(outcome.reading.status)) break;
+      }
     } finally {
       setBusy(null);
       inFlight.current = false;
@@ -149,7 +160,9 @@ export function ExpandedScreen() {
       </AppText>
       <AppText color={colors.textSecondary}>{c.intro}</AppText>
       <Card>
-        <AppText variant="bodyStrong">{simulation ? c.simulated : c.review}</AppText>
+        <AppText variant="bodyStrong">
+          {simulation ? c.simulated : realAllowed ? c.realReady : c.review}
+        </AppText>
         {connected ? (
           <>
             <AppText>
@@ -205,7 +218,7 @@ export function ExpandedScreen() {
           <AppText>{c.pilotUnknown}</AppText>
         )}
         <AppText variant="caption" color={colors.textSecondary}>
-          {c.pilotSafety}
+          {realAllowed ? c.realSafety : c.pilotSafety}
         </AppText>
       </Card>
       {saved && state.origin === 'REAL' ? (
@@ -239,11 +252,18 @@ export function ExpandedScreen() {
         </Card>
       ) : null}
       {state.origin === 'REAL' ? <ManufacturerCoverage car={car} /> : null}
+      {realAllowed && readable.length > 0 ? (
+        <Button
+          label={busy ? c.reading : c.readAll(readable.length)}
+          disabled={busy !== null}
+          onPress={() => void read(readable)}
+          testID="expanded-read-all"
+        />
+      ) : null}
       <Card>
         {EXPANDED_PID_IDS.map((id) => {
           const support = expandedSupport(id, evidence);
-          const activeResult =
-            simulation && result?.connection === connected && result.id === id ? result : null;
+          const outcome = results?.connection === connected ? results?.outcomes[id] : undefined;
           return (
             <View key={id} style={styles.row} testID={`expanded-${id}`}>
               <AppText variant="bodyStrong">{c.labels[id]}</AppText>
@@ -254,10 +274,10 @@ export function ExpandedScreen() {
                 <AppText variant="caption">{c.hybridNote}</AppText>
               ) : null}
               {id === 'ENGINE_OIL_TEMP' ? <AppText variant="caption">{c.oilNote}</AppText> : null}
-              {activeResult ? (
-                <AppText variant="subtitle">{shown(activeResult.outcome)}</AppText>
+              {outcome !== undefined ? (
+                <AppText variant="subtitle">{shown(outcome)}</AppText>
               ) : null}
-              {support === 'ADVERTISED' && pilot ? (
+              {support === 'ADVERTISED' && pilot && !(realAllowed && readable.includes(id)) ? (
                 <AppText variant="caption" color={colors.textSecondary}>
                   {pilot.candidateIds.includes(id)
                     ? simulation
@@ -266,12 +286,12 @@ export function ExpandedScreen() {
                     : c.pilotBlocked}
                 </AppText>
               ) : null}
-              {canRead && support === 'ADVERTISED' && pilot?.candidateIds.includes(id) ? (
+              {readable.includes(id) ? (
                 <Button
-                  label={busy === id ? c.reading : c.test}
+                  label={busy === id ? c.reading : simulation ? c.test : c.readOne}
                   variant="secondary"
                   disabled={busy !== null}
-                  onPress={() => void read(id)}
+                  onPress={() => void read([id])}
                 />
               ) : null}
             </View>

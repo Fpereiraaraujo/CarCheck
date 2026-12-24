@@ -11,10 +11,7 @@ import {
   type ExpandedPidId,
   type Transport,
 } from '../src';
-import {
-  EXPANDED_SIMULATION_REQUESTS,
-  mintExpandedSimulationCommand,
-} from '../src/policy/commands';
+import { EXPANDED_REQUESTS, mintExpandedCommand } from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
 import { buildExpandedPilotEvidence, matchingPilotReply } from '../src/diagnostic/expandedPilot';
 import { validatedPidSupportMap } from '../src/diagnostic/expandedCatalog';
@@ -24,10 +21,10 @@ describe('ADR 0101: catálogo e isolamento do laboratório', () => {
   it('mantém os 17 candidatos fora da allowlist operacional', () => {
     expect(EXPANDED_PID_IDS).toHaveLength(17);
     for (const id of EXPANDED_PID_IDS) {
-      const text = EXPANDED_SIMULATION_REQUESTS[id];
+      const text = EXPANDED_REQUESTS[id];
       expect(Number.parseInt(text.slice(2), 16)).toBe(EXPANDED_PID_SPECS[id].pid);
       expect(CommandPolicy.isAllowedLine(text)).toBe(false);
-      expect(() => CommandPolicy.assertSendable(mintExpandedSimulationCommand(id))).toThrow(
+      expect(() => CommandPolicy.assertSendable(mintExpandedCommand(id))).toThrow(
         ForbiddenCommandError,
       );
     }
@@ -96,14 +93,36 @@ describe('ADR 0101: catálogo e isolamento do laboratório', () => {
       };
       const queue = new CommandQueue(transport, clock);
       for (const id of EXPANDED_PID_IDS) {
-        await expect(
-          queue.send(mintExpandedSimulationCommand(id), { timeoutMs: 100 }),
-        ).rejects.toThrow(ForbiddenCommandError);
+        await expect(queue.send(mintExpandedCommand(id), { timeoutMs: 100 })).rejects.toThrow(
+          ForbiddenCommandError,
+        );
       }
       expect(scripted.written).toEqual([]);
       queue.close();
     },
   );
+
+  it('ADR 0104: liberada, a fila real aceita só o comando cunhado, e a loja continua fechada', async () => {
+    for (const store of [false, true]) {
+      const clock = new TestClock();
+      const scripted = new ScriptedTransport(clock, () => null);
+      const real = Object.create(scripted, { origin: { value: 'REAL' } }) as Transport;
+      const queue = new CommandQueue(real, clock);
+      queue.allowExpandedReal();
+      if (store) queue.blockModules();
+      await expect(
+        queue.send({ text: '015C' } as AllowedCommand, { timeoutMs: 100 }),
+      ).rejects.toThrow(ForbiddenCommandError);
+      const minted = queue.send(mintExpandedCommand('ENGINE_OIL_TEMP'), { timeoutMs: 100 });
+      if (store) await expect(minted).rejects.toThrow(ForbiddenCommandError);
+      else {
+        void minted.catch(() => undefined);
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      }
+      expect(scripted.written).toHaveLength(store ? 0 : 1);
+      queue.close();
+    }
+  });
 
   it('o simulador também recusa comando falsificado com o mesmo texto', async () => {
     const clock = new TestClock();
@@ -142,7 +161,7 @@ describe('pré-validação independente da allowlist', () => {
       'RESPONDER_UNVERIFIED',
     );
   });
-  it('bloqueia cabeçalho desconhecido, legado, múltiplas centrais, troca de central e mapa inválido', () => {
+  it('bloqueia cabeçalho desconhecido, legado, resposta repetida ou sem dono, troca de central e mapa inválido', () => {
     expect(buildExpandedPilotEvidence(false, 'CAN11', [first]).readiness.status).toBe(
       'HEADERS_REQUIRED',
     );
@@ -154,7 +173,12 @@ describe('pré-validação independente da allowlist', () => {
     );
     expect(
       buildExpandedPilotEvidence(true, 'CAN11', [
-        { base: 0, messages: [...first.messages, map(0, [0x0d], '7E9')] },
+        { base: 0, messages: [...first.messages, ...first.messages] },
+      ]).readiness.status,
+    ).toBe('RESPONDER_UNVERIFIED');
+    expect(
+      buildExpandedPilotEvidence(true, 'CAN11', [
+        { base: 0, messages: [...first.messages, map(0, [0x0d], null)] },
       ]).readiness.status,
     ).toBe('RESPONDER_UNVERIFIED');
     expect(
@@ -172,6 +196,18 @@ describe('pré-validação independente da allowlist', () => {
       buildExpandedPilotEvidence(true, 'CAN11', [{ base: 0, messages: [map(0, [0x0a])] }]).readiness
         .status,
     ).toBe('SPEED_UNVERIFIED');
+  });
+  it('ADR 0104: com o câmbio respondendo junto, só vale o que a central do motor oferece', () => {
+    expect(
+      buildExpandedPilotEvidence(true, 'CAN11', [
+        { base: 0, messages: [map(0, [0x0d, 0x14], '7E9'), ...first.messages] },
+      ]).readiness,
+    ).toEqual({ status: 'MAP_VERIFIED', candidateIds: ['FUEL_PRESSURE_GAUGE'] });
+    const engine = { ecu: '7E8', data: [0x41, 0x0d, 0] };
+    const gearbox = { ecu: '7E9', data: [0x41, 0x0d, 0] };
+    expect(matchingPilotReply([gearbox, engine], '7E8')).toBe(engine);
+    expect(matchingPilotReply([engine, engine], '7E8')).toBeNull();
+    expect(matchingPilotReply([engine, { ...gearbox, ecu: null }], '7E8')).toBeNull();
   });
   it('não considera mapas contraditórios ou misturados evidência', () => {
     expect(validatedPidSupportMap([map(0, [0x0d]), map(0, [0x0a])], 0)).toBeNull();

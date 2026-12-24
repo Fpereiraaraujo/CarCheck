@@ -76,6 +76,8 @@ export interface SessionObdServiceOptions {
   onFinished?: (state: ObdViewState) => void;
   /** Gravador que envolve o transporte desta sessão (tela "Testar o scanner"). */
   recorder?: ConversationRecorder;
+  /** O carro em uso está liberado para a leitura expandida real? (ADR 0104) */
+  expandedReal?: () => boolean;
   /** Guarda a última gravação fora da memória (ao parar, a cada CHECKPOINT_STEPS). */
   store?: ConversationStore;
 }
@@ -307,9 +309,10 @@ export class SessionObdService implements ObdService {
     return this.exclusiveRead((token) => this.session.readMonitorTests(token));
   }
 
-  readExpandedSimulation(id: ExpandedPidId): Promise<ExpandedOutcome | null> {
-    if (this.state.origin !== 'SIMULATED') return Promise.resolve({ status: 'REVIEW_REQUIRED' });
-    return this.exclusiveRead((token) => this.session.readExpandedSimulation(token, id));
+  readExpanded(id: ExpandedPidId): Promise<ExpandedOutcome | null> {
+    if (this.state.origin !== 'SIMULATED' && !this.options.expandedReal?.())
+      return Promise.resolve({ status: 'REVIEW_REQUIRED' });
+    return this.exclusiveRead((token) => this.session.readExpanded(token, id));
   }
 
   readTripSample(): Promise<TripSampleOutcome | null> {

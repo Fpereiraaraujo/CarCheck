@@ -53,7 +53,13 @@ export const copy = {
     intro:
       'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
     review:
-      'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros no carro: essa leitura está bloqueada até ser testada e liberada.',
+      'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros neste carro: por enquanto a leitura só está liberada no carro de teste.',
+    realReady:
+      'Teste no carro liberado: o app lê só o que a central diz oferecer, com o carro parado.',
+    realSafety:
+      'Estacione em local aberto e ventilado, câmbio em P e freio de mão puxado. O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema. Se algo estranho aparecer no painel, desconecte o scanner.',
+    readOne: 'Ler agora',
+    readAll: (n: number) => (n === 1 ? 'Ler o parâmetro oferecido' : `Ler os ${n} oferecidos`),
     simulated: 'Laboratório simulado — valores fictícios, não são dados do seu carro.',
     noConnection: 'Conecte o scanner para consultar o mapa de compatibilidade desta sessão.',
     protocol: 'Protocolo informado',
@@ -66,11 +72,9 @@ export const copy = {
     pilotStatus: {
       HEADERS_REQUIRED: 'O adaptador não identificou os cabeçalhos das respostas.',
       PROTOCOL_UNVERIFIED: 'O carro usa um protocolo que ainda não entrou nos testes iniciais.',
-      RESPONDER_UNVERIFIED:
-        'Não foi possível confirmar uma única central e a continuidade dos mapas.',
+      RESPONDER_UNVERIFIED: 'Não foi possível confirmar a central do motor.',
       SPEED_UNVERIFIED: 'Velocidade não anunciada pela mesma central.',
-      MAP_VERIFIED:
-        'Uma única central respondeu, de forma consistente, e ela informa a velocidade.',
+      MAP_VERIFIED: 'A central do motor respondeu de forma consistente e informa a velocidade.',
     },
     pilotUnknown: 'Pré-requisitos ainda não avaliados nesta conexão.',
     pilotCandidate: 'Candidato à validação; leitura real bloqueada',
@@ -120,10 +124,10 @@ export const copy = {
     reading: 'Lendo…',
     busy: 'Outra operação está em andamento ou o scanner não está pronto.',
     results: {
-      REVIEW_REQUIRED: 'Leitura real bloqueada até revisão independente.',
+      REVIEW_REQUIRED: 'Leitura não liberada para este carro ou esta versão do app.',
       PILOT_INELIGIBLE: 'Não cumpre os pré-requisitos do piloto inicial.',
       SPEED_UNKNOWN: 'Não foi possível confirmar velocidade zero.',
-      MOVING: 'Pare o veículo para ensaiar a leitura.',
+      MOVING: 'O carro está andando. Pare para ler.',
       CANCELLED: 'Consulta cancelada.',
       CONNECTION_LOST: 'Conexão encerrada.',
     },
