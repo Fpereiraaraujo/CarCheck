@@ -15,7 +15,7 @@ import {
   StatRow,
   TextField,
 } from '@/design-system/components';
-import { formatDate, formatThousands } from '@/design-system/format';
+import { formatDate, formatThousands, keepTogether } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useDrives } from '@/drives/driveStore';
@@ -177,7 +177,12 @@ export function FuelUpsScreen() {
                   below={
                     interval ? (
                       <AppText variant="caption" color={colors.telemetry} testID="fuelup-interval">
-                        {f.interval(formatDecimal(interval.kmPerL), money(interval.costPerKmCents))}
+                        {keepTogether(
+                          f.interval(
+                            formatDecimal(interval.kmPerL),
+                            money(interval.costPerKmCents),
+                          ),
+                        )}
                       </AppText>
                     ) : null
                   }

@@ -5,7 +5,7 @@ import { copy } from '@/copy/pt-BR';
 import { ActionTile, AppText, Button, Screen, StatRow } from '@/design-system/components';
 import { formatShortWhen, formatThousands, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
-import { makeStyles, useTheme } from '@/design-system/theme';
+import { makeStyles } from '@/design-system/theme';
 import { spacing, type IconName } from '@/design-system/tokens';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
@@ -19,7 +19,6 @@ import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
 
 /** Garagem (guia visual de 17/12): o carro, a visão rápida e tudo o que se faz com ele. */
 export function GarageScreen() {
-  const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const vehicle = useVehicle();
@@ -29,6 +28,10 @@ export function GarageScreen() {
   const { state } = useObd();
   const lastResult = entries[0]?.result ?? null;
   const g = copy.garageHub;
+  // "24/12/2026, 15:10" não cabe em destaque: a hora vai para o rótulo.
+  const [checkDay, checkTime] = lastResult
+    ? formatShortWhen(lastResult.finishedAt, nowMs()).split(', ')
+    : [];
   return (
     <Screen
       title={copy.tabs.garage}
@@ -58,7 +61,7 @@ export function GarageScreen() {
         <StatRow
           items={[
             {
-              label: g.mileage,
+              label: vehicle?.odometerKm != null ? g.mileageByYou : g.mileage,
               value:
                 vehicle?.odometerKm != null
                   ? `${formatThousands(vehicle.odometerKm)} km`
@@ -66,17 +69,12 @@ export function GarageScreen() {
               testID: 'garage-mileage',
             },
             {
-              label: g.lastCheck,
-              value: lastResult ? formatShortWhen(lastResult.finishedAt, nowMs()) : g.lastCheckNone,
+              label: checkTime ? g.lastCheckAt(checkTime) : g.lastCheck,
+              value: checkDay ?? g.lastCheckNone,
               testID: 'garage-last-check',
             },
           ]}
         />
-        {vehicle?.odometerKm != null ? (
-          <AppText variant="caption" color={colors.textSecondary}>
-            {g.mileageSource}
-          </AppText>
-        ) : null}
       </Appear>
 
       {GROUPS.map((group, k) => (
