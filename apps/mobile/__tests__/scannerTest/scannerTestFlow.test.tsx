@@ -37,7 +37,7 @@ describe('testar o scanner', () => {
     await fireEvent.press(screen.getByTestId('settings-scanner-test'));
     expect(router.getPathname()).toBe('/teste-scanner');
     expect(screen.getByTestId('scanner-test-empty')).toHaveTextContent(t.conversationEmpty);
-    expect(screen.getByTestId('scanner-test-share')).toBeDisabled();
+    expect(screen.queryByTestId('scanner-test-share')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('scanner-test-connect'));
     expect(router.getPathname()).toBe('/conexao');

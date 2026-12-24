@@ -6,7 +6,7 @@ import { markAlertsRead, unreadCount, useAlertsState } from '@/alerts/store';
 import { ALERT_CATEGORIES, type Alert, type AlertCategory } from '@/alerts/types';
 import { DEMO_CAR } from '@/alerts/runtime';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen } from '@/design-system/components';
+import { AppText, Button, EmptyState, RowList, Screen } from '@/design-system/components';
 import { nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -119,24 +119,30 @@ export function NotificationCenterScreen() {
       ) : null}
 
       {groups.length === 0 ? (
-        <Card testID="alerts-empty">
-          <AppText variant="bodyStrong">{filtered ? a.emptyFiltered : a.empty}</AppText>
-          {filtered ? null : <AppText color={colors.textSecondary}>{a.emptyHint}</AppText>}
-        </Card>
+        <EmptyState
+          icon="notifications-outline"
+          title={filtered ? a.emptyFiltered : a.empty}
+          body={filtered ? undefined : a.emptyHint}
+          testID="alerts-empty"
+        />
       ) : (
         groups.map((g) => (
           <View key={g.title} style={styles.group}>
             <AppText variant="label" color={colors.textSecondary} accessibilityRole="header">
               {g.title}
             </AppText>
-            {g.items.map((item) => (
-              <AlertRow
-                key={item.id}
-                alert={item}
-                carName={showCarFilter ? carName(item.carId) : null}
-                onPress={() => router.push({ pathname: '/alertas/[id]', params: { id: item.id } })}
-              />
-            ))}
+            <RowList inset={72}>
+              {g.items.map((item) => (
+                <AlertRow
+                  key={item.id}
+                  alert={item}
+                  carName={showCarFilter ? carName(item.carId) : null}
+                  onPress={() =>
+                    router.push({ pathname: '/alertas/[id]', params: { id: item.id } })
+                  }
+                />
+              ))}
+            </RowList>
           </View>
         ))
       )}

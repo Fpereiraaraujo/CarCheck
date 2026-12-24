@@ -7,9 +7,11 @@ import { FuelUpsScreen } from '@/features/fuelups/FuelUpsScreen';
 import { validateFuelUp } from '@/fuelups/fuelupForm';
 import {
   completePrice,
+  consumptionDrop,
   fuelAdvice,
   fuelIntervals,
   parsePricePerLiter,
+  scannerEstimate,
   summarizeFuel,
 } from '@/fuelups/fuelups';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
@@ -32,6 +34,13 @@ const fill = (
   fullTank: full,
   note: '',
   ...(fuelType ? { fuelType } : {}),
+});
+
+it('estimativa do scanner: junta medições e diário reais, com peso pela distância', () => {
+  const real = (km: number, kmPerL: number | null) => ({ km, kmPerL, origin: 'REAL' as const });
+  expect(scannerEstimate([real(10, 10), real(30, 15)])).toBeCloseTo(40 / 3);
+  expect(scannerEstimate([real(0.8, 10)])).toBeNull();
+  expect(scannerEstimate([real(50, null), { km: 50, kmPerL: 9, origin: 'SIMULATED' }])).toBeNull();
 });
 
 describe('abastecimentos', () => {
@@ -96,6 +105,29 @@ describe('abastecimentos', () => {
     expect(ok.expense.amountCents).toBe(16_400);
     expect(ok.expense.fuelType).toBe('ETHANOL');
     expect('error' in validateFuelUp({ ...base, km: '', total: '200' }, now)).toBe(true);
+  });
+
+  it('quem trocou de combustível: o trecho conta para o que estava no tanque, não para o novo', () => {
+    const [i] = fuelIntervals([
+      fill(10_000, 40, 24_000, true, 'GASOLINE'),
+      fill(10_480, 40, 16_000, true, 'ETHANOL'),
+    ]);
+    expect(i?.fuel).toBe('GASOLINE');
+    const mixed = fuelIntervals([
+      fill(10_000, 40, 24_000, true, 'GASOLINE'),
+      fill(10_200, 10, 4_000, false, 'ETHANOL'),
+      fill(10_480, 30, 18_000, true, 'GASOLINE'),
+    ]);
+    expect(mixed[0]?.fuel).toBeNull();
+  });
+
+  it('avisa quando o último tanque rende bem menos, só com base para comparar', () => {
+    const tanks = (liters: number[], fuel: 'GASOLINE' | 'ETHANOL' = 'GASOLINE') =>
+      fuelIntervals(liters.map((l, i) => fill(10_000 + i * 400, l, 100, true, fuel)));
+    expect(consumptionDrop(tanks([40, 40, 40, 40, 52]))).toMatchObject({ usual: 10 });
+    expect(consumptionDrop(tanks([40, 40, 40, 40, 43]))).toBeNull(); // variação normal
+    expect(consumptionDrop(tanks([40, 40, 40, 52]))).toBeNull(); // poucos tanques
+    expect(consumptionDrop(tanks([40, 40, 40, 40, 200]))).toBeNull(); // registro errado
   });
 
   it('o tipo de combustível sobrevive à gravação', () => {

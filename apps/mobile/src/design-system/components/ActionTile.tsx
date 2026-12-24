@@ -30,7 +30,13 @@ export function ActionTile({
       style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.primarySoft }]}
     >
       <Ionicons name={icon} size={28} color={colors.accent} importantForAccessibility="no" />
-      <AppText variant="bodyStrong" style={styles.label} numberOfLines={2}>
+      <AppText
+        variant="bodyStrong"
+        style={styles.label} // Palavra única encolhe em vez de partir ("Abasteciment/os").
+        numberOfLines={label.includes(' ') ? 2 : 1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
         {label}
       </AppText>
     </ScalePressable>
@@ -48,11 +54,9 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.sm,
     paddingTop: spacing.md - 2,
     paddingBottom: spacing.sm,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  label: { textAlign: 'center', fontSize: 14, lineHeight: 17 },
+  label: { alignSelf: 'stretch', textAlign: 'center', fontSize: 13, lineHeight: 17 },
 }));

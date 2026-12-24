@@ -49,6 +49,7 @@ export type RuleId =
   | 'diagnostic.done'
   | 'maintenance.due'
   | 'maintenance.done'
+  | 'document.due'
   | 'connection.lost';
 
 export interface Alert {
@@ -128,7 +129,15 @@ export interface Observation {
 export interface EpisodeState {
   level: number;
   alertId: string | null;
-  pending: { level: number; count: number; since: number } | null;
+  pending: {
+    level: number;
+    count: number;
+    since: number;
+    /** Última amostra que confirmou o nível. */
+    last?: number;
+    /** Já houve uma leitura sem dado no meio: a segunda seguida zera a contagem. */
+    missed?: true;
+  } | null;
   lastNotifiedAt: number | null;
 }
 

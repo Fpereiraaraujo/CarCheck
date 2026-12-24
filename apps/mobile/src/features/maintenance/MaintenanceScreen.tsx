@@ -1,183 +1,168 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
-import { nowMs } from '@/design-system/format';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ListRow,
+  Meter,
+  RowList,
+  Screen,
+} from '@/design-system/components';
+import { formatThousands, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { radius, spacing, touch } from '@/design-system/tokens';
+import { spacing } from '@/design-system/tokens';
+import { useDrives } from '@/drives/driveStore';
+import { estimateOdometer } from '@/drives/odometerEstimate';
+import { useExpenses } from '@/expenses/expenses';
 import {
   carStatus,
-  getMaintenance,
   isHidden,
   MAINTENANCE_ITEMS,
   useMaintenance,
+  type DueStatus,
 } from '@/maintenance/maintenance';
-import {
-  disableReminders,
-  enableReminders,
-  remindersEnabled,
-  type EnableOutcome,
-} from '@/maintenance/reminders';
-import { getGarage, useVehicle, vehicleName } from '@/vehicle/vehicle';
+import { forecastByUsage, kmPerDay } from '@/maintenance/usage';
+import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
-import { intervalText, STATUS_TONE, statusLines } from './maintenanceText';
+import { CarRecordCard } from './CarRecordCard';
+import { RemindersCard } from './RemindersCard';
+import { ITEM_ICONS, usedFraction } from './maintenanceIcons';
+import { intervalText, remainingText, STATUS_TONE, statusLines } from './maintenanceText';
 
 const m = copy.maintenance;
 
 /** Lista de itens de manutenção do carro ativo, os mais urgentes primeiro. */
 export function MaintenanceScreen() {
-  const { colors } = useTheme();
+  const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const goBack = useGoBack();
   const car = useVehicle();
   const data = useMaintenance();
   const [now] = useState(nowMs);
+  const drives = useDrives(car?.id ?? null);
+  const expenses = useExpenses();
 
   if (!car)
     return (
       <Screen title={m.title} onBack={goBack} testID="maintenance-screen">
-        <Card>
-          <AppText testID="maintenance-need-car">{m.needCar}</AppText>
+        <EmptyState icon="construct-outline" title={m.needCar} testID="maintenance-need-car">
           <Button label={copy.home.tiles.vehicle} onPress={() => router.navigate('/meu-carro')} />
-        </Card>
+        </EmptyState>
       </Screen>
     );
 
   const items = carStatus(data.cars[car.id], car.odometerKm, now);
+  const rate = kmPerDay(car, expenses, data.logs, now);
+  const estimate = estimateOdometer(car, drives);
+  const count = (status: DueStatus) => items.filter((i) => i.status === status).length;
+  const overdue = count('OVERDUE');
+  const soon = count('SOON');
+  const headTone = overdue ? 'serious' : soon ? 'attention' : count('OK') ? 'ok' : 'neutral';
   const hiddenItems = MAINTENANCE_ITEMS.filter((i) => isHidden(data.cars[car.id], i));
   return (
     <Screen title={m.title} onBack={goBack} testID="maintenance-screen">
-      <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
-      <MoreInfo text={m.intro} />
-      <Card>
-        <AppText variant="caption" testID="maintenance-generic-warning">
-          {m.genericWarning}
+      <View style={styles.head}>
+        <AppText variant="display" color={statusPalette[headTone].foreground}>
+          {overdue
+            ? m.headOverdue(overdue)
+            : soon
+              ? m.headSoon(soon)
+              : count('OK')
+                ? m.headOk
+                : m.headEmpty}
         </AppText>
-      </Card>
+        <AppText color={colors.textSecondary}>
+          {[
+            vehicleName(car),
+            car.odometerKm !== null ? `${formatThousands(car.odometerKm)} km` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </AppText>
+      </View>
       {car.odometerKm === null ? (
         <Card>
           <AppText testID="maintenance-need-odometer">{m.needOdometer}</AppText>
         </Card>
       ) : null}
-      {items.map((s) => {
-        const name = m.items[s.item].name;
-        const lines = statusLines(s);
-        return (
-          <Pressable
-            key={s.item}
-            accessibilityRole="button"
-            accessibilityLabel={`${name}: ${m.status[s.status]}. ${lines.join('. ')}`}
-            onPress={() =>
-              router.push({ pathname: '/manutencao/[item]', params: { item: s.item } })
-            }
-            style={({ pressed }) => [
-              styles.item,
-              pressed && { backgroundColor: colors.primarySoft },
-            ]}
-            testID={`maintenance-item-${s.item}`}
-          >
-            <View style={styles.itemHead}>
-              <AppText variant="bodyStrong" style={styles.flex}>
-                {name}
-              </AppText>
-              <StatusBadge tone={STATUS_TONE[s.status]} label={m.status[s.status]} />
-            </View>
-            {lines.map((l, i) => (
-              <AppText key={i} variant="caption" color={colors.textSecondary}>
-                {l}
-              </AppText>
-            ))}
-            <AppText variant="caption" color={colors.textSecondary}>
-              {`${intervalText(s.interval)} (${s.custom ? m.intervalCustom : m.intervalGeneric})`}
-            </AppText>
-          </Pressable>
-        );
-      })}
-      {hiddenItems.length ? (
-        <Card testID="maintenance-hidden">
-          <AppText variant="subtitle" accessibilityRole="header">
-            {m.hiddenTitle}
+      {estimate ? (
+        <Card testID="maintenance-odometer-estimate">
+          <AppText>
+            {copy.garage.odometerEstimate(
+              formatThousands(estimate.drivenKm),
+              formatThousands(estimate.km),
+            )}
           </AppText>
-          {hiddenItems.map((i) => (
-            <Button
-              key={i}
-              label={m.items[i].name}
-              variant="ghost"
-              onPress={() => router.push({ pathname: '/manutencao/[item]', params: { item: i } })}
-              testID={`maintenance-hidden-${i}`}
-            />
-          ))}
+          <Button
+            label={copy.garage.odometerUpdate}
+            variant="secondary"
+            onPress={() => router.navigate('/meu-carro')}
+          />
         </Card>
       ) : null}
-      <RemindersCard />
+      <RowList>
+        {items.map((s) => {
+          const name = m.items[s.item].name;
+          const lines = statusLines(s, forecastByUsage(s, car.odometerAt, rate, now), now);
+          const tone = statusPalette[STATUS_TONE[s.status]].foreground;
+          const used = usedFraction(s);
+          return (
+            <ListRow
+              key={s.item}
+              icon={ITEM_ICONS[s.item]}
+              title={name}
+              subtitle={[
+                s.status === 'OK' && remainingText(s) ? '' : m.status[s.status],
+                remainingText(s),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              subtitleColor={s.status === 'OVERDUE' || s.status === 'SOON' ? tone : undefined}
+              below={used !== null ? <Meter fraction={used} color={tone} /> : null}
+              accessibilityLabel={`${name}: ${m.status[s.status]}. ${lines.join('. ')}. ${intervalText(s.interval)}`}
+              onPress={() =>
+                router.push({ pathname: '/manutencao/[item]', params: { item: s.item } })
+              }
+              testID={`maintenance-item-${s.item}`}
+            />
+          );
+        })}
+      </RowList>
+      <AppText variant="caption" color={colors.textSecondary} testID="maintenance-generic-warning">
+        {m.genericWarning}
+      </AppText>
+      {hiddenItems.length ? (
+        <View style={styles.section} testID="maintenance-hidden">
+          <AppText variant="label" color={colors.textSecondary} accessibilityRole="header">
+            {m.hiddenTitle}
+          </AppText>
+          <RowList>
+            {hiddenItems.map((i) => (
+              <ListRow
+                key={i}
+                icon="eye-off-outline"
+                title={m.items[i].name}
+                onPress={() => router.push({ pathname: '/manutencao/[item]', params: { item: i } })}
+                testID={`maintenance-hidden-${i}`}
+              />
+            ))}
+          </RowList>
+        </View>
+      ) : null}
+      <CarRecordCard car={car} />
+      <RemindersCard body={m.remindersBody} />
     </Screen>
   );
 }
 
-const NOTICE: Record<Exclude<EnableOutcome, 'ENABLED'>, string> = {
-  DENIED: m.remindersDenied,
-  UNAVAILABLE: m.remindersUnavailable,
-};
-
-/** Liga/desliga os avisos. A permissão só é pedida quando a pessoa liga. */
-function RemindersCard() {
-  const { colors } = useTheme();
-  const [on, setOn] = useState(remindersEnabled);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const toggle = async () => {
-    setBusy(true);
-    setNotice(null);
-    if (on) {
-      await disableReminders(getGarage(), getMaintenance(), nowMs());
-      setOn(false);
-    } else {
-      const outcome = await enableReminders(getGarage(), getMaintenance(), nowMs());
-      if (outcome === 'ENABLED') setOn(true);
-      else setNotice(NOTICE[outcome]);
-    }
-    setBusy(false);
-  };
-
-  return (
-    <Card testID="maintenance-reminders">
-      <AppText variant="subtitle" accessibilityRole="header">
-        {m.remindersTitle}
-      </AppText>
-      <AppText color={colors.textSecondary}>{m.remindersBody}</AppText>
-      {on ? <AppText variant="bodyStrong">{m.remindersOn}</AppText> : null}
-      {notice ? (
-        <AppText accessibilityRole="alert" testID="maintenance-reminders-notice">
-          {notice}
-        </AppText>
-      ) : null}
-      <Button
-        label={on ? m.remindersTurnOff : m.remindersOff}
-        variant={on ? 'ghost' : 'secondary'}
-        icon={on ? 'notifications-off-outline' : 'notifications-outline'}
-        disabled={busy}
-        onPress={() => void toggle()}
-        testID="maintenance-reminders-toggle"
-      />
-    </Card>
-  );
-}
-
-const useStyles = makeStyles(({ colors }) => ({
-  item: {
-    minHeight: touch.minSize,
-    gap: spacing.xs,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  itemHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  flex: { flex: 1, minWidth: 140 },
+const useStyles = makeStyles(() => ({
+  head: { gap: 2 },
+  section: { gap: spacing.sm },
 }));

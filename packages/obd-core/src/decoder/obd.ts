@@ -23,6 +23,15 @@ export interface PidSpec {
   unit: Unit;
   kind: ValueKind;
   decode: (bytes: number[]) => number;
+  /**
+   * Faixa possível na vida real, bem larga. Fora dela é byte estragado ou sensor desligado
+   * (00 e FF), não medida: vira INVALID em vez de número na tela (ADR 0026).
+   */
+  range?: readonly [min: number, max: number];
+}
+
+export function isPlausible(spec: PidSpec, value: number): boolean {
+  return !spec.range || (value >= spec.range[0] && value <= spec.range[1]);
 }
 
 const a = (b: number[]) => b[0] ?? 0;
@@ -45,11 +54,26 @@ export const PID_SPECS = {
     unit: 'celsius',
     kind: 'MEASURED',
     decode: (b) => a(b) - 40,
+    range: [-39, 200],
   },
   /** 0x0C Rotação do motor: (256A + B) / 4 (rpm). */
-  ENGINE_RPM: { pid: 0x0c, length: 2, unit: 'rpm', kind: 'MEASURED', decode: (b) => ab(b) / 4 },
+  ENGINE_RPM: {
+    pid: 0x0c,
+    length: 2,
+    unit: 'rpm',
+    kind: 'MEASURED',
+    decode: (b) => ab(b) / 4,
+    range: [0, 12_000],
+  },
   /** 0x0D Velocidade do veículo: A (km/h). */
-  VEHICLE_SPEED: { pid: 0x0d, length: 1, unit: 'km/h', kind: 'MEASURED', decode: a },
+  VEHICLE_SPEED: {
+    pid: 0x0d,
+    length: 1,
+    unit: 'km/h',
+    kind: 'MEASURED',
+    decode: a,
+    range: [0, 254],
+  },
   /** 0x11 Posição absoluta da borboleta: A × 100 / 255 (%). */
   THROTTLE_POS: {
     pid: 0x11,
@@ -65,6 +89,7 @@ export const PID_SPECS = {
     unit: 'volt',
     kind: 'MEASURED',
     decode: (b) => ab(b) / 1000,
+    range: [4, 36],
   },
   /** 0x21 Distância percorrida com a luz da injeção acesa: 256A + B (km). ADR 0009. */
   DISTANCE_WITH_MIL: { pid: 0x21, length: 2, unit: 'km', kind: 'MEASURED', decode: ab },
@@ -82,9 +107,17 @@ export const PID_SPECS = {
     unit: 'celsius',
     kind: 'MEASURED',
     decode: (b) => a(b) - 40,
+    range: [-39, 200],
   },
   /** 0x10 Fluxo de ar (MAF): (256A + B) / 100 (g/s). */
-  MAF_FLOW: { pid: 0x10, length: 2, unit: 'g/s', kind: 'MEASURED', decode: (b) => ab(b) / 100 },
+  MAF_FLOW: {
+    pid: 0x10,
+    length: 2,
+    unit: 'g/s',
+    kind: 'MEASURED',
+    decode: (b) => ab(b) / 100,
+    range: [0, 650],
+  },
   /** 0x0E Avanço da ignição, cilindro 1: A / 2 − 64 (graus antes do PMS). */
   TIMING_ADVANCE: {
     pid: 0x0e,
@@ -110,7 +143,14 @@ export const PID_SPECS = {
     decode: (b) => ((a(b) - 128) * 100) / 128,
   },
   /** 0x33 Pressão barométrica: A (kPa). */
-  BARO_PRESSURE: { pid: 0x33, length: 1, unit: 'kpa', kind: 'MEASURED', decode: a },
+  BARO_PRESSURE: {
+    pid: 0x33,
+    length: 1,
+    unit: 'kpa',
+    kind: 'MEASURED',
+    decode: a,
+    range: [40, 120],
+  },
   /** 0x2F Nível do tanque (ADR 0014): A × 100 / 255 (%). Como o carro informa, sem calibrar. */
   FUEL_LEVEL: {
     pid: 0x2f,
@@ -197,6 +237,8 @@ export function decodePid(messages: EcuMessage[], spec: PidSpec): PidReading {
       };
     }
     const value = spec.decode(chosen.data.slice(2, 2 + spec.length));
+    if (!isPlausible(spec, value))
+      return { status: 'INVALID', ecu: chosen.ecu, detail: `fora da faixa: ${hex(chosen.data)}` };
     return { status: 'OK', value, ecu: chosen.ecu, raw: hex(chosen.data) };
   }
   const negative = messages.find((m) => isNegative(m, 0x01));

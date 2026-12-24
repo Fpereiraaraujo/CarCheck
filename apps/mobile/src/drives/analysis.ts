@@ -49,6 +49,8 @@ export interface DriveTotals {
   style: DriveStyle;
   origin: DataOrigin;
   samples: number;
+  /** Tempo sem leitura de velocidade: esse trecho não entra na distância. */
+  missedMs: number;
 }
 
 export const EMPTY_STYLE: DriveStyle = {
@@ -74,6 +76,7 @@ export class DriveAccumulator {
   private lastAccelAt = -Infinity;
   private origin: DataOrigin = 'REAL';
   private samples = 0;
+  private missedMs = 0;
 
   constructor(
     private readonly displacementL: number | null,
@@ -91,6 +94,7 @@ export class DriveAccumulator {
     if (!prev) return;
     const dt = s.at - prev.at;
     if (dt <= 0 || dt > MAX_GAP_MS) {
+      if (dt > 0) this.missedMs += dt;
       this.endIdleRun();
       return;
     }
@@ -110,7 +114,7 @@ export class DriveAccumulator {
           this.lastAccelAt = s.at;
         }
       }
-    }
+    } else this.missedMs += dt;
     const rpm = s.values.ENGINE_RPM;
     const prpm = prev.values.ENGINE_RPM;
     if (rpm !== undefined && prpm !== undefined && rpm >= HIGH_RPM && prpm >= HIGH_RPM)
@@ -163,6 +167,7 @@ export class DriveAccumulator {
       style: { ...this.style },
       origin: this.origin,
       samples: this.samples,
+      missedMs: this.missedMs,
     };
   }
 }

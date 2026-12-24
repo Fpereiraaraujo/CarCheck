@@ -57,6 +57,7 @@ describe('airbag, ABS e câmbio (ADR 0018)', () => {
     expect(transport.writtenLines.slice(before)).toEqual([
       '010C',
       '010D',
+      'ATRV',
       'ATSH7D2',
       'ATCRA7DA',
       '14FF00',
@@ -128,6 +129,9 @@ describe('linha K (ADR 0012, segunda etapa)', () => {
       ],
     });
     expect(transport.writtenLines.slice(before)).toEqual([
+      '010C',
+      '010D',
+      'ATRV',
       'ATSP5',
       'ATSH8158F1',
       'ATFI',

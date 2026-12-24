@@ -3,9 +3,9 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button } from '@/design-system/components';
+import { AppText, Button, RowList } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { radius, spacing, touch } from '@/design-system/tokens';
+import { spacing, touch } from '@/design-system/tokens';
 import { refreshRemindersNow } from '@/maintenance/reminders';
 import { MAX_CARS, setActiveCar, useGarage, vehicleName } from '@/vehicle/vehicle';
 
@@ -24,56 +24,54 @@ export function CarSwitcher({ showAdd = true }: { showAdd?: boolean }) {
   if (!garage.cars.length) return null;
   return (
     <View style={styles.wrapper} testID="car-switcher">
-      <AppText variant="subtitle" accessibilityRole="header">
+      <AppText variant="section" accessibilityRole="header">
         {c.title}
       </AppText>
-      {garage.cars.map((car) => {
-        const active = car.id === garage.activeId;
-        const name = vehicleName(car);
-        return (
-          <Pressable
-            key={car.id}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: active }}
-            accessibilityLabel={active ? `${name}. ${c.active}` : c.use(name)}
-            onPress={() => {
-              if (active) return;
-              setActiveCar(car.id);
-              refreshRemindersNow();
-            }}
-            testID={`car-switch-${car.id}`}
-            style={({ pressed }) => [
-              styles.row,
-              active && styles.active,
-              pressed && styles.pressed,
-            ]}
-          >
-            <BrandMark name={car.make || car.model} size={36} />
-            <View style={styles.flex}>
-              <AppText variant="bodyStrong" numberOfLines={1}>
-                {name}
-              </AppText>
-              {car.version ? (
-                <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
-                  {car.version}
+      <RowList inset={68}>
+        {garage.cars.map((car) => {
+          const active = car.id === garage.activeId;
+          const name = vehicleName(car);
+          return (
+            <Pressable
+              key={car.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+              accessibilityLabel={active ? `${name}. ${c.active}` : c.use(name)}
+              onPress={() => {
+                if (active) return;
+                setActiveCar(car.id);
+                refreshRemindersNow();
+              }}
+              testID={`car-switch-${car.id}`}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            >
+              <BrandMark name={car.make || car.model} size={36} />
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong" numberOfLines={1}>
+                  {name}
                 </AppText>
-              ) : null}
-            </View>
-            {active ? (
-              <View style={styles.badge}>
-                <Ionicons name="checkmark" size={14} color={colors.accent} />
-                <AppText variant="caption" color={colors.accent}>
-                  {c.active}
-                </AppText>
+                {car.version ? (
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                    {car.version}
+                  </AppText>
+                ) : null}
               </View>
-            ) : null}
-          </Pressable>
-        );
-      })}
+              {active ? (
+                <View style={styles.badge}>
+                  <Ionicons name="checkmark" size={14} color={colors.accent} />
+                  <AppText variant="caption" color={colors.accent}>
+                    {c.active}
+                  </AppText>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </RowList>
       {showAdd && garage.cars.length < MAX_CARS ? (
         <Button
           label={c.add}
-          variant="secondary"
+          variant="ghost"
           icon="add-circle-outline"
           onPress={() => router.push('/veiculo/novo')}
           testID="car-switch-add"
@@ -92,13 +90,8 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
-  active: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  pressed: { opacity: 0.85 },
+  pressed: { backgroundColor: colors.surfaceMuted },
   flex: { flex: 1, gap: 2 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 }));

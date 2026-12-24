@@ -19,13 +19,15 @@ import java.util.UUID
 private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
 class NotConnectedException : CodedException("NOT_CONNECTED", "Sem conexão com o scanner", null)
+class ForbiddenCommandException :
+  CodedException("FORBIDDEN_COMMAND", "Comando fora da lista permitida", null)
 class PermissionException : CodedException("PERMISSION_DENIED", "Sem permissão de Bluetooth", null)
 class ConnectException(cause: Throwable?) :
   CodedException("CONNECT_FAILED", "Não foi possível abrir a porta serial", cause)
 
 /**
- * Porta serial Bluetooth clássica (RFCOMM/SPP). Só transporta bytes: não conhece comandos.
- * Quem decide o que é escrito é o núcleo TypeScript, pela allowlist (ADR 0004).
+ * Porta serial Bluetooth clássica (RFCOMM/SPP). Quem decide o que é
+ * escrito é o núcleo TypeScript, pela allowlist (ADR 0004); o `CommandGuard` confere de novo.
  * Lista apenas aparelhos já pareados nas configurações do Android: não faz descoberta,
  * então não precisa de permissão de localização.
  */
@@ -70,8 +72,10 @@ class ClassicSerialModule : Module() {
 
     AsyncFunction("write") { bytes: List<Int> ->
       val s = synchronized(lock) { socket } ?: throw NotConnectedException()
+      val line = ByteArray(bytes.size) { bytes[it].toByte() }
+      if (!CommandGuard.allows(line)) throw ForbiddenCommandException()
       try {
-        s.outputStream.write(ByteArray(bytes.size) { bytes[it].toByte() })
+        s.outputStream.write(line)
         s.outputStream.flush()
       } catch (e: IOException) {
         closeIfCurrent(s, notify = true)

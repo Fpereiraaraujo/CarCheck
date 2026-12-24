@@ -1,7 +1,9 @@
 import {
   AutoConnectController,
+  getAutoSettings,
   parseAutoSettings,
   setAutoSettings,
+  settleAutoSettings,
   type AutoStatus,
 } from '@/autoConnect/autoConnect';
 import { createSimulatedObdService } from '@/obd/createObdService';
@@ -21,16 +23,33 @@ describe('conectar sozinho', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     setPreferencesForTests(new MemoryPreferences());
+    setAutoSettings({ enabled: true, quickCheck: true });
   });
   afterEach(() => {
     service?.dispose();
     jest.useRealTimers();
   });
 
-  it('preferências: padrão ligado, JSON ruim volta ao padrão', () => {
-    expect(parseAutoSettings(null)).toEqual({ enabled: true, quickCheck: true });
-    expect(parseAutoSettings('{')).toEqual({ enabled: true, quickCheck: true });
-    expect(parseAutoSettings('{"enabled":false}')).toEqual({ enabled: false, quickCheck: true });
+  it('preferências: padrão desligado, JSON ruim volta ao padrão', () => {
+    expect(parseAutoSettings(null)).toEqual({ enabled: false, quickCheck: false });
+    expect(parseAutoSettings('{')).toEqual({ enabled: false, quickCheck: false });
+    expect(parseAutoSettings('{"enabled":true}')).toEqual({ enabled: true, quickCheck: false });
+  });
+
+  it('instalação nova começa desligada e continua assim depois do primeiro scanner', () => {
+    setPreferencesForTests(new MemoryPreferences());
+    settleAutoSettings();
+    expect(getAutoSettings()).toEqual({ enabled: false, quickCheck: false });
+    preferences().set('scanner.last', JSON.stringify({ id: 'a', name: 'OBDII' }));
+    settleAutoSettings();
+    expect(getAutoSettings()).toEqual({ enabled: false, quickCheck: false });
+  });
+
+  it('quem já usava um scanner fica como estava', () => {
+    setPreferencesForTests(new MemoryPreferences());
+    preferences().set('scanner.last', JSON.stringify({ id: 'a', name: 'OBDII' }));
+    settleAutoSettings();
+    expect(getAutoSettings()).toEqual({ enabled: true, quickCheck: true });
   });
 
   it('sem scanner salvo não conecta a nada', () => {
@@ -71,6 +90,33 @@ describe('conectar sozinho', () => {
     if (s.status !== 'CONNECTED' || !s.check) throw new Error('sem checagem');
     expect(s.check.faults).toBeGreaterThan(0);
     expect(service.getState().lastResult?.id).toBe(s.check.resultId);
+  });
+
+  it('carro andando: conecta, mas deixa a checagem rápida de fora (ADR 0026)', async () => {
+    service = createSimulatedObdService({ isDev: true }, 'sem-falhas');
+    service.startScan();
+    for (let i = 0; i < 100 && service.getState().connection.step !== 'DEVICE_FOUND'; i++)
+      await jest.advanceTimersByTimeAsync(25);
+    const st = service.getState().connection;
+    if (st.step !== 'DEVICE_FOUND') throw new Error('sem aparelho');
+    const dev = st.devices[0]!;
+    preferences().set('scanner.last', JSON.stringify({ id: dev.id, name: dev.name }));
+    service.cancel();
+    jest.spyOn(service, 'readSpeedSample').mockResolvedValue({
+      status: 'OK',
+      sample: { at: 1, origin: 'SIMULATED', values: { VEHICLE_SPEED: 40 } },
+    });
+    const run = jest.spyOn(service, 'runDiagnostic');
+    const c = new AutoConnectController(service);
+    service.connect(dev.id);
+    for (let i = 0; i < 400 && service.getState().connection.step !== 'READY'; i++)
+      await jest.advanceTimersByTimeAsync(25);
+    service.disconnect();
+    await jest.advanceTimersByTimeAsync(1000);
+    c.wake();
+    await advanceUntil(c, (s) => s.status === 'CONNECTED');
+    expect(c.getStatus()).toMatchObject({ status: 'CONNECTED', check: null, moving: true });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('não mexe quando a pessoa já está conectando', async () => {

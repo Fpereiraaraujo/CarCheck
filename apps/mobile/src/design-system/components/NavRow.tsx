@@ -5,7 +5,7 @@ import { makeStyles, useTheme } from '../theme';
 import { radius, spacing, touch, type IconName } from '../tokens';
 import { AppText } from './AppText';
 
-/** Linha de navegação: ícone num quadrado tingido, título, descrição curta e seta. */
+/** Linha de navegação sozinha: ícone de linha, título, descrição curta e seta. */
 export function NavRow({
   icon,
   title,
@@ -18,7 +18,7 @@ export function NavRow({
   title: string;
   subtitle?: string;
   onPress: () => void;
-  /** Cor do ícone (padrão: roxo claro). */
+  /** Cor do ícone (padrão: a do texto de apoio). */
   tint?: string;
   testID?: string;
 }) {
@@ -32,16 +32,14 @@ export function NavRow({
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <View style={styles.icon}>
-        <Ionicons
-          name={icon}
-          size={20}
-          color={tint ?? colors.accent}
-          importantForAccessibility="no"
-        />
-      </View>
+      <Ionicons
+        name={icon}
+        size={24}
+        color={tint ?? colors.textSecondary}
+        importantForAccessibility="no"
+      />
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={2}>
           {title}
         </AppText>
         {subtitle ? (
@@ -52,7 +50,7 @@ export function NavRow({
       </View>
       <Ionicons
         name="chevron-forward"
-        size={20}
+        size={18}
         color={colors.textSecondary}
         importantForAccessibility="no"
       />
@@ -68,19 +66,9 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
   },
   pressed: { backgroundColor: colors.surfaceMuted },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-  },
   flex: { flex: 1, gap: 2 },
 }));

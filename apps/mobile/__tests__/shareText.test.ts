@@ -29,6 +29,16 @@ describe('texto para compartilhar', () => {
     expect(text).toContain(`${copy.faultQueries.PENDING_DTCS}: ${copy.queryStatus.NO_DATA}`);
   });
 
+  it('sem código e com consulta sem resposta não diz que está sem códigos', async () => {
+    const full = await resultOf('sem-falhas');
+    const text = buildShareText({
+      ...full,
+      assessment: { ...full.assessment, completeness: 'PARTIAL' },
+    });
+    expect(text).toContain(copy.share.codesUnread);
+    expect(text).not.toContain(copy.share.noCodes);
+  });
+
   it('nunca diz que o carro está saudável nem traz dados pessoais', async () => {
     const text = buildShareText(await resultOf('sem-falhas'));
     expect(text).not.toMatch(/100% saudável|seguro para dirigir|tudo certo/i);

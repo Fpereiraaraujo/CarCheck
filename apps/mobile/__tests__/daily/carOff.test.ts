@@ -1,5 +1,6 @@
-import { AutoConnectController } from '@/autoConnect/autoConnect';
+import { AutoConnectController, setAutoSettings } from '@/autoConnect/autoConnect';
 import { DriveRecorder, resetDriveStateForTests } from '@/drives/driveRecorder';
+import { getDrives } from '@/drives/driveStore';
 import { startMonitoring, resetMonitorForTests, type MonitorEnd } from '@/monitor/monitor';
 import { createSimulatedObdService } from '@/obd/createObdService';
 import type { ObdService } from '@/obd/ObdService';
@@ -89,6 +90,7 @@ describe('carro desligado com o app aberto', () => {
 
   it('com o app na tela tenta reconectar poucas vezes; fora da tela, nenhuma', async () => {
     preferences().set('scanner.last', JSON.stringify({ id: 'sim-obdii', name: 'OBDII' }));
+    setAutoSettings({ enabled: true, quickCheck: true });
     for (const asleep of [false, true]) {
       await connect();
       const scan = jest.spyOn(service, 'startScan').mockImplementation(() => undefined);
@@ -144,5 +146,43 @@ describe('ignição ligada com o motor parado', () => {
     jest.useRealTimers();
     expect(first).toBeGreaterThan(35);
     expect(second).toBeLessThan(10);
+  });
+});
+
+describe('carro removido no meio da viagem', () => {
+  it.each([true, false])('guarda a viagem só se o carro ainda existe (%s)', async (kept) => {
+    jest.useFakeTimers();
+    setPreferencesForTests(new MemoryPreferences());
+    resetDriveStateForTests();
+    resetScannerClaimsForTests();
+    const service = {
+      getState: () => ({
+        connection: { step: 'READY' },
+        live: { status: 'IDLE' },
+        diagnostic: { status: 'IDLE' },
+        clear: { status: 'IDLE' },
+      }),
+      readTripSample: () =>
+        Promise.resolve({
+          status: 'OK',
+          sample: {
+            at: Date.now(),
+            origin: 'REAL',
+            values: { ENGINE_RPM: 2000, VEHICLE_SPEED: 60 },
+          },
+        }),
+    } as unknown as ObdService;
+    const rec = new DriveRecorder(service, {
+      now: () => Date.now(),
+      wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+      context: () => ({ carId: 'c1', displacementL: 1.6, fuel: 'GASOLINE', fuelAssumed: false }),
+      hasCar: () => kept,
+    });
+    void rec.start();
+    await jest.advanceTimersByTimeAsync(2 * 60_000);
+    expect(preferences().get('drives.active') !== null).toBe(kept);
+    rec.stop();
+    jest.useRealTimers();
+    expect(getDrives()).toHaveLength(kept ? 1 : 0);
   });
 });

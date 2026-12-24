@@ -13,7 +13,7 @@ const catalyst = (pid: number) => measured(pid, 2, 'celsius', (b) => ab(b) / 10 
 const narrow = (pid: number) => measured(pid, 2, 'volt', (b) => a(b) / 200);
 const wide = (pid: number) => measured(pid, 4, 'none', (b) => ab(b) / 32768);
 
-/** ADR 0026: catálogo SAE J1979 proposto; não é a allowlist operacional. */
+/** ADR 0028: catálogo SAE J1979 proposto; não é a allowlist operacional. */
 export const EXPANDED_PID_SPECS = {
   ENGINE_OIL_TEMP: measured(0x5c, 1, 'celsius', (b) => a(b) - 40),
   FUEL_PRESSURE_GAUGE: measured(0x0a, 1, 'kpa', (b) => 3 * a(b)),

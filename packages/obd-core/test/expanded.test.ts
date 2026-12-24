@@ -20,7 +20,7 @@ import { buildExpandedPilotEvidence, matchingPilotReply } from '../src/diagnosti
 import { validatedPidSupportMap } from '../src/diagnostic/expandedCatalog';
 import type { EcuMessage } from '../src/decoder/frames';
 
-describe('ADR 0026: catálogo e isolamento do laboratório', () => {
+describe('ADR 0028: catálogo e isolamento do laboratório', () => {
   it('mantém os 17 candidatos fora da allowlist operacional', () => {
     expect(EXPANDED_PID_IDS).toHaveLength(17);
     for (const id of EXPANDED_PID_IDS) {

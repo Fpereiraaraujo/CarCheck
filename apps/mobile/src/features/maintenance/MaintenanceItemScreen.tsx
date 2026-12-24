@@ -4,11 +4,19 @@ import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, Screen, StatusBadge, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  Meter,
+  Screen,
+  StatusBadge,
+  TextField,
+} from '@/design-system/components';
 import { formatDate, formatThousands, nowMs, parseDate, parseKm } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
-import { addExpense, parseMoney } from '@/expenses/expenses';
+import { addExpense, parseMoney, useExpenses } from '@/expenses/expenses';
 import {
   getMaintenance,
   intervalOf,
@@ -26,10 +34,19 @@ import {
   type MaintenanceItemId,
 } from '@/maintenance/maintenance';
 import { refreshRemindersNow } from '@/maintenance/reminders';
-import { bumpOdometer, useVehicle, type Car } from '@/vehicle/vehicle';
+import { forecastByUsage, kmPerDay } from '@/maintenance/usage';
+import { bumpOdometer, getGarage, useVehicle, type Car } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
-import { intervalText, newRecordId, STATUS_TONE, statusLines } from './maintenanceText';
+import { useOdometerCheck } from '../shared/useOdometerCheck';
+import { usedFraction } from './maintenanceIcons';
+import {
+  intervalText,
+  newRecordId,
+  remainingText,
+  STATUS_TONE,
+  statusLines,
+} from './maintenanceText';
 
 const m = copy.maintenance;
 
@@ -87,6 +104,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
   const goBack = useGoBack();
   const confirmDestructive = useConfirmDestructive();
   const data = useMaintenance();
+  const expenses = useExpenses();
   const [now] = useState(nowMs);
   const carData = data.cars[car.id];
   const status = itemStatus(carData, item, car.odometerKm, now);
@@ -105,6 +123,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
   });
   const [recordError, setRecordError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const odometer = useOdometerCheck(car.id);
 
   const logs = data.logs.filter((l) => l.carId === car.id && l.items.includes(item));
 
@@ -135,10 +154,12 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
     const at = nowMs();
     const out = validateRecord(record, at);
     if ('error' in out) {
+      odometer.clear();
       setRecordError(out.error);
       return;
     }
     setRecordError(null);
+    if (!odometer.confirm(out.km, out.at)) return;
     Keyboard.dismiss();
     const id = newRecordId(at);
     recordService({ id, carId: car.id, items: [item], at: out.at, km: out.km, note: out.note });
@@ -154,15 +175,23 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
         fullTank: false,
         note: [m.items[item].name, out.note].filter(Boolean).join(' · '),
       });
-    bumpOdometer(car.id, out.km, at);
+    bumpOdometer(car.id, out.km, out.at);
     refreshRemindersNow();
     setRecord({ date: formatDate(at), km: '', cost: '', note: '' });
     // A situação fica no topo, fora da tela depois de rolar: repete aqui embaixo.
-    const after = itemStatus(getMaintenance().cars[car.id], item, car.odometerKm, at);
+    const after = itemStatus(
+      getMaintenance().cars[car.id],
+      item,
+      getGarage().cars.find((c) => c.id === car.id)?.odometerKm ?? car.odometerKm,
+      at,
+    );
     setNotice(m.recordedStatus(m.status[after.status]));
   };
 
-  const lines = statusLines(status);
+  const rate = kmPerDay(car, expenses, data.logs, now);
+  const lines = statusLines(status, forecastByUsage(status, car.odometerAt, rate, now), now);
+  const used = usedFraction(status);
+  const remaining = remainingText(status);
   const hidden = isHidden(carData, item);
   const toggleHidden = () => {
     setItemHidden(car.id, item, !hidden);
@@ -181,12 +210,20 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           />
         </Card>
       ) : null}
-      <Card testID="maintenance-item-status">
+      <View style={styles.status} testID="maintenance-item-status">
         <StatusBadge tone={STATUS_TONE[status.status]} label={m.status[status.status]} />
-        {lines.map((l, i) => (
-          <AppText key={i}>{l}</AppText>
-        ))}
-      </Card>
+        {remaining ? <AppText style={styles.remaining}>{remaining}</AppText> : null}
+        {used !== null ? (
+          <Meter fraction={used} color={statusPalette[STATUS_TONE[status.status]].foreground} />
+        ) : null}
+        {lines
+          .filter((l) => l !== remaining)
+          .map((l, i) => (
+            <AppText key={i} color={colors.textSecondary}>
+              {l}
+            </AppText>
+          ))}
+      </View>
 
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
@@ -212,7 +249,10 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
               }
             : {})}
           value={record.km}
-          onChangeText={(km) => setRecord((r) => ({ ...r, km }))}
+          onChangeText={(km) => {
+            odometer.clear();
+            setRecord((r) => ({ ...r, km }));
+          }}
           keyboardType="number-pad"
           maxLength={9}
           testID="record-km"
@@ -233,6 +273,11 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           maxLength={200}
           testID="record-note"
         />
+        {odometer.question ? (
+          <AppText accessibilityRole="alert" testID="odometer-question">
+            {odometer.question}
+          </AppText>
+        ) : null}
         {recordError ? (
           <AppText accessibilityRole="alert" color={statusPalette.serious.foreground}>
             {recordError}
@@ -244,7 +289,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           </AppText>
         ) : null}
         <Button
-          label={m.recordSave}
+          label={odometer.question ? copy.odometerCheck.saveAnyway : m.recordSave}
           icon="checkmark-circle-outline"
           onPress={save}
           testID="record-save"
@@ -261,22 +306,28 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
         <AppText variant="caption" color={colors.textSecondary}>
           {m.intervalHint}
         </AppText>
-        <TextField
-          label={m.intervalKm}
-          value={kmText}
-          onChangeText={setKmText}
-          keyboardType="number-pad"
-          maxLength={7}
-          testID="interval-km"
-        />
-        <TextField
-          label={m.intervalMonths}
-          value={monthsText}
-          onChangeText={setMonthsText}
-          keyboardType="number-pad"
-          maxLength={3}
-          testID="interval-months"
-        />
+        <View style={styles.pair}>
+          <View style={styles.flex}>
+            <TextField
+              label={m.intervalKm}
+              value={kmText}
+              onChangeText={setKmText}
+              keyboardType="number-pad"
+              maxLength={7}
+              testID="interval-km"
+            />
+          </View>
+          <View style={styles.flex}>
+            <TextField
+              label={m.intervalMonths}
+              value={monthsText}
+              onChangeText={setMonthsText}
+              keyboardType="number-pad"
+              maxLength={3}
+              testID="interval-months"
+            />
+          </View>
+        </View>
         {intervalError ? (
           <AppText accessibilityRole="alert" color={statusPalette.serious.foreground}>
             {intervalError}
@@ -340,6 +391,10 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
 }
 
 const useStyles = makeStyles(({ colors }) => ({
+  status: { gap: spacing.sm, paddingVertical: spacing.sm },
+  remaining: { fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  pair: { flexDirection: 'row', gap: spacing.md },
+  flex: { flex: 1 },
   log: {
     gap: spacing.xs,
     paddingVertical: spacing.sm,

@@ -51,6 +51,19 @@ export interface ExpenseSummary {
 }
 
 /**
+ * Entre os dois tanques cheios existe um abastecimento sem litros ou sem km? Então faltam litros
+ * na conta e o consumo sairia melhor do que é: o trecho não vale.
+ */
+export function hasIncompleteFill(fuel: readonly Expense[], start: Expense, end: Expense): boolean {
+  return fuel.some((e) => {
+    if (e.category !== 'FUEL' || (e.km !== null && e.liters !== null)) return false;
+    if (e.km !== null && start.km !== null && end.km !== null)
+      return e.km > start.km && e.km <= end.km;
+    return e.at > start.at && e.at < end.at;
+  });
+}
+
+/**
  * Consumo pelo método do tanque cheio: entre dois tanques cheios, km rodados divididos pelos
  * litros colocados depois do primeiro (inclusive abastecimentos parciais no meio). Sem dois
  * tanques cheios com km, não há consumo (null), em vez de um número inventado.
@@ -61,18 +74,22 @@ export function averageConsumption(expenses: readonly Expense[]): number | null 
     .sort((a, b) => (a.km ?? 0) - (b.km ?? 0) || a.at - b.at);
   let km = 0;
   let liters = 0;
-  let start: number | null = null;
+  let start: Expense | null = null;
   let pendingLiters = 0;
   for (const e of fuel) {
     if (start === null) {
-      if (e.fullTank) start = e.km;
+      if (e.fullTank) start = e;
       continue;
     }
     pendingLiters += e.liters ?? 0;
-    if (e.fullTank && e.km !== null && e.km > start) {
-      km += e.km - start;
-      liters += pendingLiters;
-      start = e.km;
+    const from = start.km ?? 0;
+    if (e.fullTank && e.km !== null) {
+      // Completou no mesmo km: o tanque está cheio de novo, e o trecho recomeça daqui.
+      if (e.km > from && !hasIncompleteFill(expenses, start, e)) {
+        km += e.km - from;
+        liters += pendingLiters;
+      }
+      start = e;
       pendingLiters = 0;
     }
   }
@@ -225,6 +242,18 @@ function write(list: Expense[]): void {
 export function addExpense(e: Expense): void {
   write([e, ...current()].sort((a, b) => b.at - a.at));
 }
+
+/** Troca os dados de um gasto já registrado (mesmo id e mesmo carro). */
+export function updateExpense(e: Expense): void {
+  write(
+    current()
+      .map((x) => (x.id === e.id ? e : x))
+      .sort((a, b) => b.at - a.at),
+  );
+}
+
+/** Centavos → texto do campo de valor ("1234,50"). */
+export const amountText = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',');
 
 export function removeExpense(id: string): void {
   write(current().filter((e) => e.id !== id));

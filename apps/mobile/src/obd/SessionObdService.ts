@@ -128,7 +128,10 @@ export class SessionObdService implements ObdService {
       else if (connection.step === 'ADAPTER_RESPONDING')
         this.update({ connection, adapter: connection.adapter });
       else this.update({ connection });
-      if (connection.step !== 'READY') this.liveToken?.cancel();
+      if (connection.step !== 'READY') {
+        this.liveToken?.cancel();
+        if (this.state.checkedNow) this.update({ checkedNow: false });
+      }
     });
   }
 
@@ -224,8 +227,14 @@ export class SessionObdService implements ObdService {
             ? { status: 'FAILED', code: error, result }
             : { status: 'DONE', result },
           lastResult: result,
+          checkedNow: !error,
         });
         this.options.onFinished?.(this.state);
+      })
+      .catch(() => {
+        // Erro inesperado: a tela volta ao início em vez de ficar "verificando" para sempre.
+        if (this.token === token && this.state.diagnostic.status === 'RUNNING')
+          this.update({ purchaseReadingFreezeFrame: false, diagnostic: { status: 'IDLE' } });
       });
   }
 
@@ -249,7 +258,19 @@ export class SessionObdService implements ObdService {
       .then((outcome) => {
         this.update({
           clear: outcome ? { status: 'DONE', outcome } : { status: 'IDLE' },
+          // Apagado, ou talvez apagado: os códigos lidos antes já não valem.
+          ...(outcome?.status === 'CLEARED' || outcome?.status === 'NO_REPLY'
+            ? { checkedNow: false }
+            : {}),
         });
+      })
+      .catch(() => {
+        // Não dá para saber se apagou: diz isso e pede para verificar de novo, nunca "apagado".
+        if (this.state.clear.status === 'RUNNING')
+          this.update({
+            clear: { status: 'DONE', outcome: { status: 'NO_REPLY', at: this.clock.now() } },
+            checkedNow: false,
+          });
       });
   }
 
@@ -264,12 +285,14 @@ export class SessionObdService implements ObdService {
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
-    return this.liveRun
-      .then(() => this.session.probeModules(token))
-      .then((out) => {
-        this.checkpoint();
-        return out;
-      });
+    return this.track(
+      this.liveRun
+        .then(() => this.session.probeModules(token))
+        .then((out) => {
+          this.checkpoint();
+          return out;
+        }),
+    );
   }
 
   probeKLine(): Promise<KLineProbeOutcome | null> {
@@ -312,10 +335,15 @@ export class SessionObdService implements ObdService {
       this.checkpoint();
       return value;
     });
-    this.readRun = out.then(
-      () => undefined,
-      () => undefined,
-    );
+    return this.track(out);
+  }
+
+  /**
+   * Toda leitura avulsa entra na espera da verificação e do apagar. Duas ao mesmo tempo contam as
+   * duas: sem isso, o pedido da pessoa encontrava o scanner ocupado e sumia sem aviso.
+   */
+  private track<T>(out: Promise<T>): Promise<T> {
+    this.readRun = Promise.allSettled([this.readRun, out]).then(() => undefined);
     return out;
   }
 
@@ -337,11 +365,7 @@ export class SessionObdService implements ObdService {
         this.checkpoint();
         return value;
       });
-    this.readRun = out.then(
-      () => undefined,
-      () => undefined,
-    );
-    return out;
+    return this.track(out);
   }
 
   readVoltage(): Promise<VoltageOutcome | null> {
@@ -355,7 +379,7 @@ export class SessionObdService implements ObdService {
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
-    return this.liveRun.then(() => this.session.readBatteryVoltage(token));
+    return this.track(this.liveRun.then(() => this.session.readBatteryVoltage(token)));
   }
 
   resetClear(): void {
@@ -377,7 +401,13 @@ export class SessionObdService implements ObdService {
     // Parar e voltar logo (trocar de tela): a rodada anterior ainda pode estar no scanner.
     // A nova leitura espera ela terminar em vez de encontrar a sessão ocupada e desistir.
     const previous = this.liveRun;
-    this.liveRun = previous.then(() => (token.cancelled ? undefined : this.liveLoop(token)));
+    // Erro inesperado: encerra esta leitura. Sem isto a corrente ficaria quebrada e o Ao vivo não
+    // voltaria mais até reabrir o app.
+    this.liveRun = previous
+      .then(() => (token.cancelled ? undefined : this.liveLoop(token)))
+      .catch(() => {
+        if (this.liveToken === token) this.stopLive();
+      });
   }
 
   setLiveExtras(requests: readonly LiveExtraRequest[]): void {
@@ -509,8 +539,13 @@ export class SessionObdService implements ObdService {
 
   private wait(token: CancelToken, ms: number): Promise<void> {
     return new Promise<void>((resolve) => {
-      const cancelTimer = this.clock.schedule(ms, resolve);
-      token.onCancel(() => {
+      // Solta o ouvinte a cada espera: o Ao vivo pode ficar horas ligado com o mesmo token.
+      let off: () => void = () => undefined;
+      const cancelTimer = this.clock.schedule(ms, () => {
+        off();
+        resolve();
+      });
+      off = token.onCancel(() => {
         cancelTimer();
         resolve();
       });
@@ -520,7 +555,13 @@ export class SessionObdService implements ObdService {
   private update(patch: Partial<ObdViewState> & { connection?: ConnectionState }): void {
     this.state = { ...this.state, ...patch };
     this.checkpoint();
-    for (const listener of this.listeners) listener();
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch {
+        // Quem escuta com defeito não pode parar a leitura do carro nem os outros ouvintes.
+      }
+    }
   }
 
   /**

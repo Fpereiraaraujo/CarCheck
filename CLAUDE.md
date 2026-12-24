@@ -17,6 +17,7 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 - Todo comando enviado ao scanner vem de uma allowlist explícita (ADR 0004). Não existe API que aceite texto livre.
 - Proibido: modo 04 fora do caminho da ADR 0011, modo 08, modo 09/VIN sem avaliação, serviços UDS/KWP e `ATSH` fora da descoberta da ADR 0012, `ATMA`, `ATPP`, comandos vindos da IA ou do usuário, terminal genérico.
 - Toda resposta passa pelo `SessionGuard` (ADR 0024). Mudança no núcleo OBD precisa passar na campanha do carro virtual (`npm run campaign` em `packages/obd-sim`).
+- Apagar códigos e procurar módulos exigem rotação 0, velocidade 0 e bateria sem carga (ADR 0026). A allowlist existe também em `CommandGuard.kt`: mude as duas juntas.
 - Mudar a allowlist exige ADR, aprovação do Fernando e revisão.
 - Nenhum texto pode dizer que o carro está "100% saudável" ou "seguro para dirigir". Nada de nota de saúde 0–100 sem metodologia validada.
 

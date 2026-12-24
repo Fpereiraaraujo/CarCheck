@@ -1,7 +1,13 @@
 import { CancelToken, ObdSession, type DiagnosticResult } from '@carcheck/obd-core';
 import { findScenario, MockTransport, VirtualClock } from '@carcheck/obd-sim';
 
-import { clearBefore, getClears, parseClearLog, recordClear } from '@/dtcClear/clearLog';
+import {
+  clearBefore,
+  getClears,
+  parseClearLog,
+  recordClear,
+  returnedCodes,
+} from '@/dtcClear/clearLog';
 import { clearableCodes } from '@/features/clearCodes/ClearCodesScreen';
 import { buildPurchaseReport } from '@/features/purchase/purchaseReport';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
@@ -30,11 +36,65 @@ describe('registro de apagar códigos (ADR 0011)', () => {
     expect(parseClearLog('lixo')).toEqual([]);
   });
 
+  it('foto da falha guardada volta igual; valor estranho sai, nunca vira zero', () => {
+    const json = JSON.stringify([
+      {
+        at: 1,
+        codes: ['P0301'],
+        origin: 'REAL',
+        freeze: { dtc: 'P0301', values: { COOLANT_TEMP: 92, ENGINE_RPM: 'x', OUTRO: 1 } },
+      },
+      { at: 2, codes: [], origin: 'REAL', freeze: { dtc: '<b>', values: {} } },
+    ]);
+    const [second, first] = parseClearLog(json);
+    expect(first?.freeze).toEqual({ dtc: 'P0301', values: { COOLANT_TEMP: 92 } });
+    expect(second?.freeze).toBeUndefined();
+  });
+
   it('explica a verificação feita até 6 h depois de apagar', () => {
-    const records = [{ at: 1_000, codes: [], origin: 'REAL' as const, carId: null }];
-    expect(clearBefore(records, 2_000)?.at).toBe(1_000);
-    expect(clearBefore(records, 500)).toBeNull();
-    expect(clearBefore(records, 1_000 + 7 * 3600_000)).toBeNull();
+    const records = [{ at: 1_000, codes: [], origin: 'REAL' as const, carId: 'carro' }];
+    const check = (startedAt: number) => ({ startedAt, origin: 'REAL' as const });
+    expect(clearBefore(records, check(2_000))?.at).toBe(1_000);
+    expect(clearBefore(records, check(500))).toBeNull();
+    expect(clearBefore(records, check(1_000 + 7 * 3600_000))).toBeNull();
+    // Outro carro ou demonstração não explicam esta verificação.
+    expect(clearBefore(records, { ...check(2_000), carId: 'outro' })).toBeNull();
+    expect(clearBefore(records, { ...check(2_000), origin: 'SIMULATED' })).toBeNull();
+  });
+});
+
+describe('código que voltou depois de apagado', () => {
+  const clear = (at: number, extra: object = {}) => ({
+    at,
+    codes: ['P0301', 'P0420'],
+    origin: 'REAL' as const,
+    carId: 'carro',
+    ...extra,
+  });
+  const check = {
+    startedAt: 100,
+    origin: 'REAL' as const,
+    carId: 'carro',
+    dtcs: [
+      { code: 'P0301', states: ['STORED', 'PERMANENT'] },
+      { code: 'P0420', states: ['PERMANENT'] },
+      { code: 'P0171', states: ['PENDING'] },
+    ],
+  };
+
+  it('conta as vezes e ignora permanente, código novo e apagar posterior', () => {
+    expect(returnedCodes([clear(50), clear(10), clear(200)], check)).toEqual([
+      { code: 'P0301', times: 2, lastClearedAt: 50 },
+    ]);
+  });
+
+  it('outro carro, sem carro ou demonstração não contam', () => {
+    const records = [
+      clear(50, { carId: 'outro' }),
+      clear(50, { carId: null }),
+      clear(50, { origin: 'SIMULATED' }),
+    ];
+    expect(returnedCodes(records, check)).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -6,6 +6,8 @@ import {
   AppText,
   Button,
   Card,
+  ListRow,
+  RowList,
   StatusPill,
   SwitchRow,
   TextField,
@@ -50,10 +52,13 @@ export function PurchaseHistoryCard({
   plate,
   history,
   onResult,
+  children,
 }: {
   plate: string;
   history: VehicleHistory | null;
   onResult: (history: VehicleHistory) => void;
+  /** Campo da placa, no mesmo cartão da consulta. */
+  children?: ReactNode;
 }) {
   const { colors } = useTheme();
   const enabled = historyLookupEnabled();
@@ -96,6 +101,7 @@ export function PurchaseHistoryCard({
   return (
     <Card testID="purchase-documentary">
       <AppText variant="subtitle">{p.historyTitle}</AppText>
+      {children}
       {history ? (
         <View testID="purchase-history-result">
           {history.environment === 'test' ? (
@@ -156,22 +162,34 @@ export function PurchaseHistoryCard({
           {message ? <AppText accessibilityLiveRegion="polite">{message}</AppText> : null}
         </>
       ) : (
-        <AppText>{p.historyDisabled}</AppText>
+        <AppText color={colors.textSecondary}>{p.historyDisabled}</AppText>
       )}
-      <Button
-        label={p.officialTheft}
-        variant="secondary"
+    </Card>
+  );
+}
+
+/** Consultas oficiais gratuitas, fora do app. */
+export function OfficialSources() {
+  return (
+    <RowList>
+      <ListRow
+        icon="shield-outline"
+        title={p.officialTheft}
+        subtitle={p.officialTheftHint}
+        trailing="open-outline"
         onPress={() => void Linking.openURL('https://www.gov.br/pt-br/servicos/consultar-veiculo')}
       />
-      <Button
-        label={p.officialRecall}
-        variant="secondary"
+      <ListRow
+        icon="megaphone-outline"
+        title={p.officialRecall}
+        subtitle={p.officialRecallHint}
+        trailing="open-outline"
         onPress={() =>
           void Linking.openURL(
             'https://www.gov.br/pt-br/servicos/realizar-consulta-sobre-recall-de-veiculos',
           )
         }
       />
-    </Card>
+    </RowList>
   );
 }

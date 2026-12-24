@@ -54,6 +54,11 @@ export interface ObdViewState {
   connection: ConnectionState;
   diagnostic: DiagnosticRunState;
   lastResult: DiagnosticResult | null;
+  /**
+   * `lastResult` foi lido nesta conexão e nada foi apagado depois. Apagar códigos exige isto (ADR
+   * 0011): depois de reconectar, o scanner pode estar em outro carro.
+   */
+  checkedNow?: boolean;
   live: LiveState;
   clear: ClearRunState;
   /** O que o adaptador informou na última conexão (versão, tensão, cabeçalhos). */
@@ -106,7 +111,7 @@ export interface ObdService {
   readFreezeFrame(): Promise<FreezeFrameOutcome | null>;
   /** Testes da central (modo 06, ADR 0013), só com o carro parado. */
   readMonitorTests(): Promise<MonitorTestsOutcome | null>;
-  /** ADR 0026: somente simulador; opcional para implementações sem laboratório. */
+  /** ADR 0028: somente simulador; opcional para implementações sem laboratório. */
   readExpandedSimulation?(id: ExpandedPidId): Promise<ExpandedOutcome | null>;
   /** Uma rodada de leituras do consumo, com o carro andando (ADR 0016). */
   readTripSample(): Promise<TripSampleOutcome | null>;

@@ -1,13 +1,16 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 
 import { CarCheckWidget } from './CarCheckWidget';
+import { currentDue } from './due';
 import { readSnapshot, widgetLines } from './snapshot';
 
 export const WIDGET_NAME = 'CarCheck';
 
 /** Desenha o widget a partir do último resumo guardado pelo app (claro e escuro). */
 export function renderCarCheckWidget() {
-  const lines = widgetLines(readSnapshot(), Date.now());
+  const now = Date.now();
+  const saved = readSnapshot();
+  const lines = widgetLines(saved && { ...saved, service: currentDue(now) }, now);
   return {
     light: <CarCheckWidget lines={lines} dark={false} />,
     dark: <CarCheckWidget lines={lines} dark />,

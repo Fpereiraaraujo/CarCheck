@@ -4,7 +4,7 @@ import type { SessionGuard } from './guard';
 import type { CancelToken } from '../transport/types';
 import { parseAdapterVoltage } from '../decoder/obd';
 import type { CommandQueue } from './queue';
-import { classifyReply, type AdapterReply } from './response';
+import { classifyReply, isNetworkFault, type AdapterReply } from './response';
 
 export interface ProtocolTimeouts {
   /** ATZ reinicia o adaptador e demora mais. */
@@ -53,6 +53,12 @@ export class Elm327Protocol {
     const outcome = await this.ask(command, token, timeoutMs);
     if (!this.guard) return outcome;
     const verdict = this.guard.inspect(command.text, outcome);
+    if (
+      verdict === 'DAMAGED' ||
+      outcome.kind === 'TIMEOUT' ||
+      (outcome.kind === 'REPLY' && isNetworkFault(outcome.reply))
+    )
+      this.queue.breathe();
     if (verdict !== 'DAMAGED') return this.enforce(verdict, outcome);
     // Resposta estragada no caminho: uma leitura pode ser refeita uma vez. Apagar, nunca.
     if (!CommandPolicy.isAllowedLine(command.text) || token.cancelled) return UNREADABLE;

@@ -68,6 +68,29 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
+  it('ADR 0011: a verificação só vale para apagar na mesma conexão e até apagar', async () => {
+    const h = build('apagar-codigos');
+    const check = async () => {
+      h.service.runDiagnostic();
+      await h.until((s) => s.diagnostic.status === 'DONE');
+    };
+    await connect(h);
+    expect(h.service.getState().checkedNow).toBeFalsy();
+    await check();
+    expect(h.service.getState().checkedNow).toBe(true);
+    // Reconectou: o scanner pode estar em outro carro. O resultado continua na tela.
+    h.service.disconnect();
+    await h.until((s) => s.connection.step === 'IDLE');
+    await connect(h);
+    expect(h.service.getState()).toMatchObject({ checkedNow: false });
+    expect(h.service.getState().lastResult).not.toBeNull();
+    await check();
+    h.service.clearTroubleCodes();
+    await h.until((s) => s.clear.status === 'DONE');
+    expect(h.service.getState().checkedNow).toBe(false);
+    h.service.dispose();
+  });
+
   it('descartado, deixa de constar como conectado (o monitoramento encerra)', async () => {
     const h = build('sem-falhas');
     await connect(h);
@@ -95,6 +118,19 @@ describe('SessionObdService sobre o simulador', () => {
     await h.clock.advance(2000);
     expect(await first).toMatchObject({ status: 'OK', origin: 'SIMULATED' });
     expect(h.transport.writtenLines.slice(before)).toEqual(['ATRV']);
+    h.service.dispose();
+  });
+
+  it('duas leituras ao mesmo tempo não fazem o pedido de apagar sumir', async () => {
+    const h = build('apagar-codigos');
+    await connect(h);
+    const slow = h.service.readFreezeFrame();
+    await h.clock.advance(10);
+    const second = h.service.readTripSample(); // scanner ocupado: volta sem resposta
+    h.service.clearTroubleCodes();
+    const s = await h.until((st) => st.clear.status !== 'RUNNING');
+    expect(s.clear).toMatchObject({ status: 'DONE', outcome: { status: 'CLEARED' } });
+    await Promise.all([slow, second]);
     h.service.dispose();
   });
 

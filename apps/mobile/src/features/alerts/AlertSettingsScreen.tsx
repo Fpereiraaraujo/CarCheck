@@ -15,6 +15,7 @@ import {
   useAlertSettings,
   type AlertSettings,
 } from '@/alerts/settings';
+import { isBlocked, useNotificationPermission } from '@/alerts/useNotificationPermission';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, MoreInfo, Screen } from '@/design-system/components';
 import { formatThousands, nowMs } from '@/design-system/format';
@@ -39,6 +40,9 @@ export function AlertSettingsScreen() {
   const goBack = useGoBack();
   const s = useAlertSettings();
   const [nativeMsg, setNativeMsg] = useState<NativeOutcome | null>(null);
+  const [permission, recheckPermission] = useNotificationPermission();
+  // Ligado aqui, mas bloqueado no Android: um alerta crítico não chegaria e a tela não dizia.
+  const blocked = s.native && isBlocked(permission);
   const [pushMsg, setPushMsg] = useState<PushOutcome | null>(null);
   const router = useRouter();
   const hasServer = pushConfig() !== null;
@@ -55,6 +59,12 @@ export function AlertSettingsScreen() {
 
   const toggle = (key: BoolKey) => (value: boolean) => updateAlertSettings({ [key]: value });
 
+  const allowNative = async () => {
+    const outcome = await enableNativeAlerts(s.sound);
+    if (outcome === 'ENABLED') recheckPermission();
+    else openNotificationSettings();
+  };
+
   const setNative = async (value: boolean) => {
     if (!value) {
       updateAlertSettings({ native: false });
@@ -66,6 +76,7 @@ export function AlertSettingsScreen() {
     setNativeMsg(outcome);
     if (outcome !== 'ENABLED') return;
     updateAlertSettings({ native: true });
+    recheckPermission();
     // Os lembretes de manutenção agendados (que chegam com o app fechado) vêm junto.
     await enableReminders(getGarage(), getMaintenance(), nowMs());
   };
@@ -178,12 +189,22 @@ export function AlertSettingsScreen() {
           id="native"
         />
         <AppText variant="caption" color={colors.textSecondary}>
-          {nativeMsg === 'DENIED'
-            ? t.nativeDenied
-            : nativeMsg === 'UNAVAILABLE'
-              ? t.nativeUnavailable
-              : t.nativeHint}
+          {blocked
+            ? t.nativeBlocked
+            : nativeMsg === 'DENIED'
+              ? t.nativeDenied
+              : nativeMsg === 'UNAVAILABLE'
+                ? t.nativeUnavailable
+                : t.nativeHint}
         </AppText>
+        {blocked ? (
+          <Button
+            label={copy.maintenance.remindersAllow}
+            icon="notifications-outline"
+            onPress={() => void allowNative()}
+            testID="alert-settings-allow"
+          />
+        ) : null}
         <SwitchRow label={t.sound} value={s.sound} onChange={toggle('sound')} id="sound" />
         <SwitchRow
           label={t.vibration}

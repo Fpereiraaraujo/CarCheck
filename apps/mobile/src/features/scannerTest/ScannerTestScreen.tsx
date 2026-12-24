@@ -64,6 +64,22 @@ function klineStatus(m: KLineModuleResult): 'FOUND' | 'REFUSED' | 'INIT_ERROR' |
   return 'INIT_ERROR';
 }
 
+/**
+ * A procura de módulos usa endereços ainda não confirmados em outros carros: fica fora da versão
+ * da loja (ADR 0026).
+ */
+const moduleSearchAvailable = (): boolean => process.env.EXPO_PUBLIC_CARCHECK_STORE !== '1';
+
+/** Por que a procura não começou (motor ligado, carro andando...). */
+function ProbeRefusal({ outcome }: { outcome: ProbeOutcome | KLineProbeOutcome | null }) {
+  if (!outcome || !(outcome.status in copy.probe.refused)) return null;
+  return (
+    <AppText accessibilityRole="alert" testID="probe-refused">
+      {copy.probe.refused[outcome.status as keyof typeof copy.probe.refused]}
+    </AppText>
+  );
+}
+
 /** Nome do arquivo com a data e a hora de agora (fora do componente: não é cálculo de tela). */
 function fileName(): string {
   const d = new Date(nowMs());
@@ -119,7 +135,7 @@ export function ScannerTestScreen() {
       setPending({ connection: before.connection, car: selected, method, outcome, at: nowMs() });
   };
   const runKLine = async () => {
-    if (scanInFlight.current) return;
+    if (!moduleSearchAvailable() || scanInFlight.current) return;
     scanInFlight.current = true;
     const before = service.getState();
     const selected = activeCar();
@@ -128,7 +144,7 @@ export function ScannerTestScreen() {
     setKlineRunning(true);
     setKline(null);
     try {
-      const out = await service.probeKLine();
+      const out = await service.probeKLine().catch(() => null);
       setKline(out);
       observe('KLINE', before, selected, out);
     } finally {
@@ -138,7 +154,7 @@ export function ScannerTestScreen() {
   };
 
   const runProbe = async () => {
-    if (scanInFlight.current) return;
+    if (!moduleSearchAvailable() || scanInFlight.current) return;
     scanInFlight.current = true;
     const before = service.getState();
     const selected = activeCar();
@@ -147,7 +163,7 @@ export function ScannerTestScreen() {
     setProbing(true);
     setProbe(null);
     try {
-      const out = await service.probeModules();
+      const out = await service.probeModules().catch(() => null);
       setProbe(out);
       observe('CAN', before, selected, out);
     } finally {
@@ -158,6 +174,7 @@ export function ScannerTestScreen() {
   const saveCoverage = () => {
     const current = service.getState();
     if (
+      !moduleSearchAvailable() ||
       !pending ||
       scanInFlight.current ||
       current.origin !== 'REAL' ||
@@ -222,7 +239,7 @@ export function ScannerTestScreen() {
         </Card>
       ) : null}
 
-      {ready && !state.purchaseInspection ? (
+      {ready && !state.purchaseInspection && moduleSearchAvailable() ? (
         <Card testID="probe-card">
           <AppText variant="subtitle" accessibilityRole="header">
             {copy.probe.title}
@@ -248,9 +265,10 @@ export function ScannerTestScreen() {
             : null}
           {probe &&
           probe.status !== 'CANCELLED' &&
-          (probe.status === 'CONNECTION_LOST' || !probe.restored) ? (
+          (probe.status === 'CONNECTION_LOST' || ('restored' in probe && !probe.restored)) ? (
             <AppText>{copy.probe.restoreFailed}</AppText>
           ) : null}
+          <ProbeRefusal outcome={probe} />
           <Button
             label={probing ? copy.probe.running : copy.probe.action}
             variant="secondary"
@@ -278,9 +296,10 @@ export function ScannerTestScreen() {
             : null}
           {kline &&
           kline.status !== 'CANCELLED' &&
-          (kline.status === 'CONNECTION_LOST' || !kline.restored) ? (
+          (kline.status === 'CONNECTION_LOST' || ('restored' in kline && !kline.restored)) ? (
             <AppText>{copy.probe.restoreFailed}</AppText>
           ) : null}
+          <ProbeRefusal outcome={kline} />
           <Button
             label={klineRunning ? copy.probe.kline.running : copy.probe.kline.action}
             variant="secondary"
@@ -408,13 +427,15 @@ export function ScannerTestScreen() {
             {notice}
           </AppText>
         ) : null}
-        <Button
-          label={busy ? t.sharing : t.share}
-          icon="share-outline"
-          disabled={!trace || busy}
-          onPress={() => void share()}
-          testID="scanner-test-share"
-        />
+        {trace ? (
+          <Button
+            label={busy ? t.sharing : t.share}
+            icon="share-outline"
+            disabled={busy}
+            onPress={() => void share()}
+            testID="scanner-test-share"
+          />
+        ) : null}
       </Card>
     </Screen>
   );
@@ -435,9 +456,24 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-const useStyles = makeStyles(() => ({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  reading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+const useStyles = makeStyles(({ colors }) => ({
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  reading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   flex: { flex: 1, minWidth: 140 },
   value: { flexShrink: 1 },
   probeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },

@@ -1,11 +1,11 @@
-# ADR 0028 - Pré-validação conservadora de leituras expandidas
+# ADR 0030 - Pré-validação conservadora de leituras expandidas
 
-**Status:** Proposta de homologação e reforço do laboratório. **Nenhuma ativação real autorizada por este documento.** Complementa ADR 0026; a allowlist e os bloqueios REAL/REPLAY permanecem iguais.
+**Status:** Proposta de homologação e reforço do laboratório. **Nenhuma ativação real autorizada por este documento.** Complementa ADR 0028; a allowlist e os bloqueios REAL/REPLAY permanecem iguais.
 
 ## Achados da revisão técnica
 
 - A união de mapas de PIDs é útil para cobertura, mas não identifica a ECU que poderá ser consultada. Uma resposta negativa/misturada ou duplicada e contraditória não é prova de suporte. A velocidade zero proveniente de outra central não comprova a condição requerida pelo piloto.
-- Fórmulas dos 17 candidatos conferidas contra as tabelas públicas de referência de SAE J1979 ([CSS Electronics](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979), e fontes da ADR 0026). A indicação de vida restante híbrida não é medição de SOH/SOC. Não alterar nenhuma fórmula com base em conjectura.
+- Fórmulas dos 17 candidatos conferidas contra as tabelas públicas de referência de SAE J1979 ([CSS Electronics](https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979), e fontes da ADR 0028). A indicação de vida restante híbrida não é medição de SOH/SOC. Não alterar nenhuma fórmula com base em conjectura.
 
 ## Decisão
 

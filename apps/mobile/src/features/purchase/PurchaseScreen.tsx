@@ -1,6 +1,7 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useLights } from '@/dashboard/dashboardLights';
@@ -9,16 +10,19 @@ import {
   AppText,
   Button,
   Card,
-  ChoiceChips,
+  ListRow,
   MoreInfo,
+  RowList,
   Screen,
+  SegmentedTabs,
   StatusBadge,
   StatusPill,
   TextField,
 } from '@/design-system/components';
-import { formatDateTime } from '@/design-system/format';
+import { formatDateTime, formatThousands } from '@/design-system/format';
+import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing, touch, type IconName } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useMoving } from '@/obd/useMoving';
@@ -27,7 +31,7 @@ import { useTripState } from '@/trip/tripRecorder';
 import { MIN_YEAR, validYear } from '@/vehicle/vehicle';
 
 import { STATE_TONE } from '@/features/xray/model';
-import { useGoBack } from '../shared/navigation';
+import { useGoBack, useSystemBack } from '../shared/navigation';
 import {
   attachResult,
   canAttach,
@@ -55,17 +59,48 @@ import {
   type InspectedCar,
 } from './purchaseReport';
 import { shareReportPdf } from './sharePdf';
-import { parseBrlMinor } from './marketPrice';
+import { formatBrlMinor, parseBrlMinor } from './marketPrice';
 import { PurchaseCatalogPicker } from './PurchaseCatalogPicker';
 import { PurchaseComparisonCard } from './PurchaseComparisonCard';
-import { PurchaseFipeCard } from './PurchaseFipeCard';
-import { PurchaseHistoryCard } from './PurchaseHistoryCard';
+import { FipeOffer, PurchaseFipeCard } from './PurchaseFipeCard';
+import { OfficialSources, PurchaseHistoryCard } from './PurchaseHistoryCard';
+import { AnswerOption, AnswerTrack, ConfirmRow } from './PurchaseParts';
 import { historyReportLines } from './vehicleHistory';
 import { Conversation } from '@/features/ai/AiScreen';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';
 import { forgetCarAnalysis, useAnalysisHistory } from '@/intelligence/history';
 
 const p = copy.purchase;
+type Panel = 'main' | 'candidates' | 'car' | 'manual' | 'review' | 'price';
+type CheckId = (typeof PURCHASE_CHECKS)[number];
+const groups: readonly (readonly CheckId[])[] = [
+  ['COLD_START', 'BULB_CHECK'],
+  ['OTHER_LIGHTS', 'SMOKE', 'NOISE'],
+  ['LEAKS', 'BODY', 'TIRES', 'MAINTENANCE'],
+  ['CAUTELAR', 'RECALL', 'DOCUMENTS', 'RESET_CONTEXT'],
+];
+const ORDER = groups.flat();
+const GROUP_ICONS: readonly IconName[] = [
+  'key-outline',
+  'pulse-outline',
+  'car-sport-outline',
+  'document-text-outline',
+];
+const CHECK_ICONS: Record<CheckId, IconName> = {
+  COLD_START: 'thermometer-outline',
+  BULB_CHECK: 'bulb-outline',
+  OTHER_LIGHTS: 'warning-outline',
+  SMOKE: 'cloud-outline',
+  NOISE: 'volume-high-outline',
+  LEAKS: 'water-outline',
+  BODY: 'color-palette-outline',
+  TIRES: 'disc-outline',
+  MAINTENANCE: 'build-outline',
+  CAUTELAR: 'shield-checkmark-outline',
+  RECALL: 'megaphone-outline',
+  DOCUMENTS: 'id-card-outline',
+  RESET_CONTEXT: 'battery-charging-outline',
+};
 
 export function toInspectedCar(d: PurchaseDraft, nowYear = new Date().getFullYear()): InspectedCar {
   const odometer = parseOdometer(d.odometer);
@@ -108,11 +143,35 @@ export function PurchaseScreen() {
   const trip = useTripState();
   const { entries, remove } = useHistory();
   const stored = usePurchaseDraft();
+  const [catalogCandidate, setCatalogCandidate] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel>('main');
+  const [question, setQuestion] = useState<CheckId | null>(null);
+  const [details, setDetails] = useState(false);
+  const [chat, setChat] = useState(false);
+  const [pendingOnly, setPendingOnly] = useState(false);
+  // Só para comparar: o laudo usa apenas a cotação vinculada.
+  const [reference, setReference] = useState({ id: '', value: '' });
+  const back = () => {
+    if (question) {
+      setQuestion(null);
+      return true;
+    }
+    if (panel !== 'main') {
+      setCatalogCandidate(null);
+      setPanel('main');
+      setDetails(false);
+      setChat(false);
+      setPendingOnly(false);
+      return true;
+    }
+    return false;
+  };
+  useSystemBack(back);
+
   const candidates = usePurchaseCandidates();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [consentCandidate, setConsentCandidate] = useState<string | null>(null);
-  const [catalogCandidate, setCatalogCandidate] = useState<string | null>(null);
 
   // O diário de viagens lê o scanner sozinho: espera enquanto esta tela está aberta, senão a
   // inspeção encontra a sessão ocupada.
@@ -170,13 +229,23 @@ export function PurchaseScreen() {
   const locked = state.purchaseInspection != null;
   const confirmed = consentCandidate === draft.id;
 
-  const report =
-    usable || draft.mode !== 'ELECTRONIC' || Object.keys(draft.answers).length > 0
-      ? buildPurchaseReport(usable?.result ?? null, car, draft.answers, lights, [], draft.notes)
-      : null;
+  const answered = PURCHASE_CHECKS.filter((id) => draft.answers[id] != null).length;
+  const hasData =
+    usable ||
+    draft.history ||
+    answered > 0 ||
+    draft.notes.trim() ||
+    draft.fipe ||
+    car.askingPriceMinor !== null;
+  const concerns = PURCHASE_CHECKS.filter((id) => draft.answers[id] === 'BAD').length;
+  const nextOpen = ORDER.find((id) => draft.answers[id] == null) ?? null;
+  const answersOf = (ids: readonly CheckId[]) => ids.map((id) => draft.answers[id] ?? null);
+  const report = hasData
+    ? buildPurchaseReport(usable?.result ?? null, car, draft.answers, lights, [], draft.notes)
+    : null;
 
   const runCheck = () => {
-    if (!confirmed || trip.status === 'RUNNING') return;
+    if (moving || !confirmed || trip.status === 'RUNNING') return;
     const requestAt = nextPurchaseRequestAt(Date.now());
     if (!service.beginPurchaseInspection(requestAt, draft.id)) {
       setNotice(p.inspectionBusy);
@@ -203,6 +272,7 @@ export function PurchaseScreen() {
     else {
       setNotice(null);
       setConsentCandidate(null);
+      setPanel('car');
     }
   };
 
@@ -216,443 +286,810 @@ export function PurchaseScreen() {
     if (outcome === 'FAILED') setNotice(p.pdfFailed);
   };
 
+  const candidateName =
+    draft.nickname.trim() ||
+    [draft.make, draft.model, draft.year].filter(Boolean).join(' ') ||
+    p.unnamedCandidate;
+  const candidateDetails = [
+    draft.nickname.trim() ? [draft.make, draft.model, draft.year].filter(Boolean).join(' ') : '',
+    car.odometerKm !== null ? `${formatThousands(car.odometerKm)} km` : '',
+    draft.plate,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const titles = {
+    main: p.title,
+    candidates: p.candidates,
+    car: p.editCar,
+    manual: p.manual,
+    review: p.summaryTitle,
+    price: copy.features.items.fipe,
+  };
+  const groupIndex = groups.findIndex((ids) => question && ids.includes(question));
+  const group = groups[groupIndex] ?? [];
+  const pos = question ? group.indexOf(question) : -1;
+  const advance = () => setQuestion(group[pos + 1] ?? null);
+  const openReview = () => {
+    setPendingOnly(false);
+    setPanel('review');
+  };
+  const openQuestion = (id: CheckId) => {
+    setPanel('manual');
+    setQuestion(id);
+  };
+  const plateField = (
+    <>
+      <TextField
+        label={p.plate}
+        value={draft.plate}
+        maxLength={8}
+        autoCapitalize="characters"
+        onChangeText={(plate) => {
+          const next = normalizePlate(plate);
+          // Histórico é da placa consultada: trocou a placa, o resultado antigo sai.
+          update(next === draft.plate ? { plate: next } : { plate: next, history: null });
+        }}
+        testID="purchase-plate"
+      />
+      {plateError ? <AppText color={statusPalette.serious.foreground}>{p.badPlate}</AppText> : null}
+    </>
+  );
   return (
     <Screen
-      title={p.title}
+      key={panel + draft.id + (question ?? '')}
+      title={titles[panel]}
       origin={usable?.result.origin ?? state.origin}
-      onBack={goBack}
+      onBack={() => {
+        if (!back()) goBack();
+      }}
       testID="purchase-screen"
       footer={
-        <View style={styles.footer}>
+        panel === 'main' && report ? (
           <Button
-            label={busy ? p.generating : p.generate}
-            icon="document-outline"
-            disabled={!report || busy}
-            {...(report ? {} : { accessibilityHint: p.needCheck })}
-            onPress={() => void generate()}
-            testID="purchase-generate"
+            label={p.review}
+            icon="document-text-outline"
+            testID="purchase-review"
+            onPress={openReview}
           />
-          {report ? (
+        ) : panel === 'manual' && question ? (
+          <View style={styles.questionFooter}>
+            {pos > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={p.previous}
+                onPress={() => setQuestion(group[pos - 1] ?? null)}
+                style={({ pressed }) => [styles.previous, pressed && styles.previousPressed]}
+              >
+                <Ionicons
+                  name="arrow-back"
+                  size={24}
+                  color={colors.text}
+                  importantForAccessibility="no"
+                />
+              </Pressable>
+            ) : null}
+            <View style={styles.flex}>
+              <Button
+                label={
+                  draft.answers[question]
+                    ? pos === group.length - 1
+                      ? p.finishGroup
+                      : p.nextQuestion
+                    : p.skip
+                }
+                variant={draft.answers[question] ? 'primary' : 'secondary'}
+                testID="purchase-next"
+                onPress={advance}
+              />
+            </View>
+          </View>
+        ) : panel === 'manual' ? (
+          <View style={styles.footer}>
+            {nextOpen ? (
+              <Button
+                label={answered ? p.continue : p.start}
+                onPress={() => openQuestion(nextOpen)}
+                testID="purchase-continue"
+              />
+            ) : null}
+            {report ? (
+              <Button
+                label={p.review}
+                variant={nextOpen ? 'ghost' : 'primary'}
+                testID="purchase-review"
+                onPress={openReview}
+              />
+            ) : null}
+          </View>
+        ) : panel === 'review' && report ? (
+          <View style={styles.footer}>
+            <Button
+              label={busy ? p.generating : p.generate}
+              icon="document-outline"
+              disabled={busy}
+              onPress={() => void generate()}
+              testID="purchase-generate"
+            />
             <Button
               label={p.shareText}
               variant="ghost"
               onPress={() => void Share.share({ message: buildPurchaseText(report, Date.now()) })}
               testID="purchase-share-text"
             />
-          ) : null}
-        </View>
+          </View>
+        ) : undefined
       }
     >
-      <Card>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {p.notCautelar}
-        </AppText>
-        <MoreInfo text={p.intro} />
-      </Card>
-
-      <Card testID="purchase-candidates">
-        <AppText variant="subtitle">{p.candidates}</AppText>
-        {candidates.map((candidate) => (
-          <Button
-            key={candidate.id}
-            label={
-              candidate.nickname ||
-              [candidate.make, candidate.model, candidate.year].filter(Boolean).join(' ') ||
-              p.unnamedCandidate
-            }
-            variant={candidate.id === draft.id ? 'primary' : 'secondary'}
-            disabled={locked}
-            onPress={() => {
-              selectPurchaseCandidate(candidate.id);
-              setNotice(null);
-              setConsentCandidate(null);
-            }}
-            testID={`purchase-candidate-${candidate.id}`}
-          />
-        ))}
-        <Button
-          label={p.newCandidate}
-          icon="add-circle-outline"
-          variant="secondary"
-          disabled={locked || candidates.length >= MAX_PURCHASE_CANDIDATES}
-          onPress={newCandidate}
-          testID="purchase-new-candidate"
-        />
-        {locked ? (
-          <Button
-            label={p.endInspection}
-            variant="secondary"
-            onPress={() => {
-              service.disconnect();
-              setConsentCandidate(null);
-            }}
-            testID="purchase-end-inspection"
-          />
-        ) : null}
-      </Card>
-
-      {!locked ? (
-        <PurchaseComparisonCard active={draft} candidates={candidates} key={draft.id} />
-      ) : null}
-
-      <Card>
-        <ChoiceChips
-          label={p.modality}
-          options={[
-            { value: 'HISTORY', label: p.modes.HISTORY },
-            { value: 'ELECTRONIC', label: p.modes.ELECTRONIC },
-            { value: 'INTEGRATED', label: p.modes.INTEGRATED },
-          ]}
-          value={draft.mode}
-          onChange={(mode) => {
-            if (mode && !locked) update({ mode });
-          }}
-          testID="purchase-mode"
-        />
-        {locked ? <AppText color={colors.textSecondary}>{p.inspectionAlert}</AppText> : null}
-      </Card>
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {p.carTitle}
-        </AppText>
-        <MoreInfo text={p.carHint} />
-        <TextField
-          label={p.nickname}
-          value={draft.nickname}
-          maxLength={40}
-          onChangeText={(nickname) => update({ nickname })}
-          testID="purchase-nickname"
-        />
-        <TextField
-          label={p.plate}
-          value={draft.plate}
-          maxLength={8}
-          autoCapitalize="characters"
-          onChangeText={(plate) => {
-            const next = normalizePlate(plate);
-            // Histórico é da placa consultada: trocou a placa, o resultado antigo sai.
-            update(next === draft.plate ? { plate: next } : { plate: next, history: null });
-          }}
-          testID="purchase-plate"
-        />
-        {plateError ? (
-          <AppText color={statusPalette.serious.foreground}>{p.badPlate}</AppText>
-        ) : null}
-        <Button
-          label={p.catalogSelection}
-          variant="secondary"
-          onPress={() => setCatalogCandidate(draft.id)}
-          testID="purchase-catalog-open"
-        />
-        {catalogCandidate === draft.id ? (
-          <PurchaseCatalogPicker
-            key={draft.id}
-            onSelect={(patch) => {
-              update(patch);
-              setCatalogCandidate(null);
-            }}
-            onCancel={() => setCatalogCandidate(null)}
-          />
-        ) : null}
-        <TextField
-          label={p.make}
-          value={draft.make}
-          onChangeText={(make) => update({ make })}
-          maxLength={40}
-          testID="purchase-make"
-        />
-        <TextField
-          label={p.model}
-          value={draft.model}
-          onChangeText={(model) => update({ model })}
-          maxLength={40}
-          testID="purchase-model"
-        />
-        <TextField
-          label={p.year}
-          value={draft.year}
-          onChangeText={(year) => update({ year })}
-          keyboardType="number-pad"
-          maxLength={4}
-          testID="purchase-year"
-        />
-        {yearError ? <AppText color={statusPalette.serious.foreground}>{yearError}</AppText> : null}
-        <TextField
-          label={p.version}
-          value={draft.version}
-          maxLength={40}
-          onChangeText={(version) => update({ version })}
-        />
-        <TextField
-          label={p.fuel}
-          value={draft.fuel}
-          maxLength={40}
-          onChangeText={(fuel) => update({ fuel })}
-        />
-        <TextField
-          label={p.transmission}
-          value={draft.transmission}
-          maxLength={40}
-          onChangeText={(transmission) => update({ transmission })}
-        />
-        <TextField
-          label={p.askingPrice}
-          value={draft.askingPrice}
-          maxLength={20}
-          keyboardType="decimal-pad"
-          onChangeText={(askingPrice) => update({ askingPrice })}
-          testID="purchase-price"
-        />
-        {priceError ? (
-          <AppText color={statusPalette.serious.foreground}>{p.badPrice}</AppText>
-        ) : null}
-        <TextField
-          label={p.odometer}
-          hint={p.odometerHint}
-          value={draft.odometer}
-          onChangeText={(odometer) => update({ odometer })}
-          keyboardType="number-pad"
-          maxLength={9}
-          testID="purchase-odometer"
-        />
-        {odometerError ? (
-          <AppText color={statusPalette.serious.foreground}>{odometerError}</AppText>
-        ) : null}
-      </Card>
-
-      <PurchaseFipeCard
-        key={JSON.stringify([
-          draft.id,
-          draft.make,
-          draft.model,
-          draft.year,
-          draft.version,
-          draft.fuel,
-        ])}
-        price={car.askingPriceMinor ?? null}
-        year={car.year}
-        binding={draft.fipe}
-        onBind={(fipe) => update({ fipe })}
-      />
-
-      {draft.mode !== 'ELECTRONIC' ? (
-        <PurchaseHistoryCard
-          plate={draft.plate}
-          history={draft.history}
-          onResult={(history) => update({ history })}
-        />
-      ) : null}
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {p.checksTitle}
-        </AppText>
-        <MoreInfo text={p.checksHint} />
-        {PURCHASE_CHECKS.map((id) => (
-          <ChoiceChips<CheckAnswer>
-            key={id}
-            label={p.checks[id].question}
-            options={[
-              { value: 'GOOD', label: p.checks[id].good },
-              { value: 'BAD', label: p.checks[id].bad },
-              { value: 'NA', label: p.notApplicable },
-            ]}
-            value={draft.answers[id] ?? null}
-            onChange={(v) => setAnswer(id, v)}
-            testID={`purchase-check-${id}`}
-          />
-        ))}
-        <TextField
-          label={p.notes}
-          hint={p.notesHint}
-          value={draft.notes}
-          onChangeText={(notes) => update({ notes })}
-          maxLength={500}
-          multiline
-          testID="purchase-notes"
-        />
-      </Card>
-
-      {draft.mode !== 'HISTORY' || usable || pending ? (
-        <Card>
-          <AppText variant="subtitle" accessibilityRole="header">
-            {p.checkTitle}
-          </AppText>
-          <AppText color={colors.textSecondary} testID="purchase-check-status">
-            {usable ? p.checkUsing(formatDateTime(usable.result.finishedAt)) : p.checkNone}
-          </AppText>
-          {pending ? (
-            <Button
-              label={p.useCheck(formatDateTime(pending.result.finishedAt))}
-              icon="checkmark-circle-outline"
-              onPress={() => attachResult(draft, pending.id, pending.result)}
-              testID="purchase-use-check"
-            />
-          ) : null}
-          <Button
-            label={p.inspectionConsent}
-            variant={confirmed ? 'primary' : 'secondary'}
-            icon={confirmed ? 'checkmark-circle-outline' : 'shield-checkmark-outline'}
-            onPress={() => setConsentCandidate(confirmed ? null : draft.id)}
-            testID="purchase-consent"
-          />
-          <Button
-            label={usable ? p.runAgain : p.runCheck}
-            variant={usable ? 'secondary' : 'primary'}
-            icon="speedometer-outline"
-            onPress={runCheck}
-            disabled={
-              !confirmed ||
-              pending !== null ||
-              trip.status === 'RUNNING' ||
-              (locked && state.purchaseInspection?.candidateId !== draft.id)
-            }
-            testID="purchase-run-check"
-          />
-        </Card>
-      ) : (
-        <Card>
-          <AppText>{p.electronicNotDone}</AppText>
-          <Button
-            label={p.runCheck}
-            variant="secondary"
-            onPress={() => update({ mode: 'INTEGRATED' })}
-          />
-        </Card>
-      )}
-
-      {report ? (
-        <Card testID="purchase-report">
-          <AppText variant="subtitle" accessibilityRole="header">
-            {p.localAiTitle}
-          </AppText>
-          <MoreInfo text={p.localAiHint} />
-          <AppText variant="bodyStrong">{p.electronicState[report.electronic]}</AppText>
-          <AppText variant="bodyStrong" testID="purchase-summary">
-            {purchaseSummary(report)}
-          </AppText>
-          {report.findings.map((f, i) => (
-            <View key={i} style={styles.finding} testID={`purchase-finding-${f.tone}`}>
-              <StatusBadge tone={f.tone} label={p.tones[f.tone]} />
-              <AppText>{f.text}</AppText>
-            </View>
-          ))}
-          {report.codeQueries.map((item) => (
-            <AppText key={item.label}>
-              {item.label} · {item.status}
-            </AppText>
-          ))}
-          {report.readiness ? (
-            <AppText>
-              {copy.readiness.summary(report.readiness.done, report.readiness.total)}
-            </AppText>
-          ) : null}
-          {report.systems.length ? (
-            <View style={styles.finding} testID="purchase-systems">
-              <AppText variant="bodyStrong" accessibilityRole="header">
-                {p.systemsTitle}
-              </AppText>
-              {report.systems.map((s) => (
-                <View key={s.name} style={styles.system}>
-                  <AppText style={styles.systemName}>{s.name}</AppText>
-                  <View style={styles.systemState}>
-                    <StatusPill tone={STATE_TONE[s.state]} label={s.label} />
-                  </View>
-                </View>
-              ))}
-              <AppText variant="caption" color={colors.textSecondary}>
-                {p.systemsHint}
-              </AppText>
-              {report.resultId ? (
-                <Button
-                  label={p.openXray}
-                  icon="cube-outline"
-                  variant="secondary"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/raio-x',
-                      params: { verificacao: report.resultId ?? '' },
-                    })
-                  }
-                  testID="purchase-xray"
-                />
-              ) : null}
-            </View>
-          ) : null}
-          {report.freezeFrame ? <AppText>{report.freezeFrame}</AppText> : null}
-          {report.readings.map((item) => (
-            <View key={item.label}>
-              <AppText>
-                {item.label} · {item.text}
-              </AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {purchaseReadingDetails(item)}
-              </AppText>
-            </View>
-          ))}
-          {historyReportLines(
-            report.car.history,
-            report.car.history ? formatDateTime(report.car.history.queriedAt) : '',
-          ).map((line) => (
-            <AppText key={line} variant="caption">
-              {line}
-            </AppText>
-          ))}
-          <AppText variant="caption" color={colors.textSecondary}>
-            {p.disclaimer}
-          </AppText>
-          <MoreInfo text={p.historyNotRequested} />
-        </Card>
-      ) : null}
-      {report && trip.status !== 'RUNNING' && state.diagnostic.status !== 'RUNNING' && !moving ? (
-        <Card>
-          <AppText variant="subtitle">{p.aiPurchaseTitle}</AppText>
-          <Conversation
-            key={draft.id}
-            vehicleId={draft.id}
-            context={buildPurchaseContext(report)}
-            focus="purchase"
-          />
-          {aiHistory.map((entry) => (
-            <AppText key={entry.id}>{entry.report}</AppText>
-          ))}
-        </Card>
-      ) : null}
-
       {notice ? (
         <Card>
           <AppText testID="purchase-notice">{notice}</AppText>
         </Card>
       ) : null}
 
-      <Button
-        label={p.deleteCandidate}
-        variant="ghost"
-        disabled={locked}
-        onPress={() =>
-          confirmDestructive(p.restartTitle, p.restartBody, () => {
-            const records = entries.filter(
-              (entry) =>
-                entry.result.context?.purchaseCandidateId === draft.id ||
-                (entry.id === draft.resultId && entry.result.context?.purchaseRequestAt != null),
-            );
-            clearDraft();
-            forgetCarAnalysis(draft.id);
-            void (async () => {
-              for (const record of records) await remove(record.id);
-            })();
-            setNotice(null);
-          })
-        }
-        testID="purchase-restart"
-      />
+      {panel === 'main' ? (
+        <>
+          <View style={styles.hero}>
+            <View style={styles.flex}>
+              <AppText variant="display" numberOfLines={2}>
+                {candidateName}
+              </AppText>
+              {candidateDetails ? (
+                <AppText color={colors.textSecondary}>{candidateDetails}</AppText>
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={p.manage}
+              onPress={() => setPanel('candidates')}
+              testID="purchase-manage"
+              hitSlop={8}
+              style={styles.change}
+            >
+              <AppText variant="label" color={colors.accent}>
+                {p.change}
+              </AppText>
+            </Pressable>
+          </View>
+
+          <SegmentedTabs
+            label={p.modality}
+            options={[
+              { value: 'HISTORY', label: p.modes.HISTORY },
+              { value: 'ELECTRONIC', label: p.modes.ELECTRONIC },
+              { value: 'INTEGRATED', label: p.modes.INTEGRATED },
+            ]}
+            value={draft.mode}
+            onChange={(mode) => {
+              if (!locked) {
+                setConsentCandidate(null);
+                update({ mode });
+              }
+            }}
+            testID="purchase-mode"
+          />
+          {locked ? (
+            <Card>
+              <AppText color={colors.textSecondary}>{p.inspectionAlert}</AppText>
+              <Button
+                variant="secondary"
+                label={p.endInspection}
+                onPress={() => {
+                  service.disconnect();
+                  setConsentCandidate(null);
+                }}
+              />
+            </Card>
+          ) : null}
+
+          <RowList>
+            <ListRow
+              icon="create-outline"
+              title={p.editCar}
+              subtitle={
+                [draft.version, draft.fuel, draft.transmission].filter(Boolean).join(' · ') ||
+                (candidateName === p.unnamedCandidate ? p.carStepEmpty : undefined)
+              }
+              testID="purchase-edit"
+              onPress={() => setPanel('car')}
+            />
+            <ListRow
+              icon="clipboard-outline"
+              title={p.manual}
+              subtitle={concerns > 0 ? p.concerns(concerns) : undefined}
+              value={p.progress(answered, PURCHASE_CHECKS.length)}
+              below={answered > 0 ? <AnswerTrack answers={answersOf(ORDER)} /> : null}
+              testID="purchase-manual"
+              onPress={() => setPanel('manual')}
+            />
+            <ListRow
+              icon="pricetag-outline"
+              title={p.priceStep}
+              subtitle={
+                car.askingPriceMinor != null
+                  ? `${p.askingShort}: ${formatBrlMinor(car.askingPriceMinor)}`
+                  : p.priceStepEmpty
+              }
+              testID="purchase-price-open"
+              onPress={() => setPanel('price')}
+            />
+          </RowList>
+
+          {draft.mode !== 'HISTORY' || usable || pending ? (
+            <Card>
+              <View style={styles.cardTitle}>
+                <Ionicons
+                  name={usable ? 'checkmark-circle' : 'hardware-chip-outline'}
+                  size={24}
+                  color={usable ? statusPalette.ok.foreground : colors.textSecondary}
+                  importantForAccessibility="no"
+                />
+                <AppText variant="subtitle" accessibilityRole="header" style={styles.flex}>
+                  {p.checkTitle}
+                </AppText>
+              </View>
+              <AppText color={colors.textSecondary} testID="purchase-check-status">
+                {usable ? p.checkUsing(formatDateTime(usable.result.finishedAt)) : p.checkNone}
+              </AppText>
+              {pending ? (
+                <Button
+                  label={p.useCheck(formatDateTime(pending.result.finishedAt))}
+                  icon="checkmark-circle-outline"
+                  onPress={() => attachResult(draft, pending.id, pending.result)}
+                  testID="purchase-use-check"
+                />
+              ) : null}
+              <ConfirmRow
+                label={p.inspectionConsent}
+                checked={confirmed}
+                onPress={() => setConsentCandidate(confirmed ? null : draft.id)}
+                testID="purchase-consent"
+              />
+              <Button
+                label={usable ? p.runAgain : p.runCheck}
+                variant={confirmed && !report ? 'primary' : 'secondary'}
+                onPress={runCheck}
+                disabled={
+                  !confirmed ||
+                  pending !== null ||
+                  trip.status === 'RUNNING' ||
+                  (locked && state.purchaseInspection?.candidateId !== draft.id)
+                }
+                testID="purchase-run-check"
+              />
+            </Card>
+          ) : null}
+          {draft.mode !== 'ELECTRONIC' ? (
+            <>
+              <PurchaseHistoryCard
+                key={draft.id}
+                plate={draft.plate}
+                history={draft.history}
+                onResult={(history) => update({ history })}
+              >
+                {plateField}
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {p.documentNote}
+                </AppText>
+              </PurchaseHistoryCard>
+              <OfficialSources />
+            </>
+          ) : null}
+          <AppText variant="caption" color={colors.textSecondary}>
+            {p.notCautelar}
+          </AppText>
+          <MoreInfo label={p.guide} text={p.intro} />
+        </>
+      ) : null}
+      {panel === 'candidates' ? (
+        <>
+          <RowList testID="purchase-candidates">
+            {candidates.map((candidate) => (
+              <ListRow
+                key={candidate.id}
+                icon="car-outline"
+                title={
+                  candidate.nickname ||
+                  [candidate.make, candidate.model, candidate.year].filter(Boolean).join(' ') ||
+                  p.unnamedCandidate
+                }
+                selected={candidate.id === draft.id}
+                trailing={candidate.id === draft.id ? 'checkmark-circle' : 'ellipse-outline'}
+                disabled={locked}
+                onPress={() => {
+                  selectPurchaseCandidate(candidate.id);
+                  setPanel('main');
+                  setNotice(null);
+                  setConsentCandidate(null);
+                }}
+                testID={`purchase-candidate-${candidate.id}`}
+              />
+            ))}
+            <ListRow
+              icon="add-circle-outline"
+              iconColor={colors.accent}
+              title={p.newCandidate}
+              trailing={null}
+              disabled={locked || candidates.length >= MAX_PURCHASE_CANDIDATES}
+              onPress={newCandidate}
+              testID="purchase-new-candidate"
+            />
+          </RowList>
+          {locked ? (
+            <Button
+              label={p.endInspection}
+              variant="secondary"
+              onPress={() => {
+                service.disconnect();
+                setConsentCandidate(null);
+              }}
+              testID="purchase-end-inspection"
+            />
+          ) : null}
+          {!locked ? (
+            <PurchaseComparisonCard active={draft} candidates={candidates} key={draft.id} />
+          ) : null}
+          <Button
+            label={p.deleteCandidate}
+            variant="ghost"
+            disabled={locked}
+            onPress={() =>
+              confirmDestructive(p.restartTitle, p.restartBody, () => {
+                const records = entries.filter(
+                  (entry) =>
+                    entry.result.context?.purchaseCandidateId === draft.id ||
+                    (entry.id === draft.resultId &&
+                      entry.result.context?.purchaseRequestAt != null),
+                );
+                clearDraft();
+                setPanel('main');
+                setConsentCandidate(null);
+                forgetCarAnalysis(draft.id);
+                void (async () => {
+                  for (const record of records) await remove(record.id);
+                })();
+                setNotice(null);
+              })
+            }
+            testID="purchase-restart"
+          />
+        </>
+      ) : null}
+      {panel === 'car' ? (
+        <>
+          <RowList>
+            <ListRow
+              icon="list-outline"
+              title={p.catalogSelection}
+              subtitle={p.catalogHint}
+              onPress={() => setCatalogCandidate(draft.id)}
+              testID="purchase-catalog-open"
+            />
+          </RowList>
+          {catalogCandidate === draft.id ? (
+            <PurchaseCatalogPicker
+              key={draft.id}
+              onSelect={(patch) => {
+                update(patch);
+                setCatalogCandidate(null);
+              }}
+              onCancel={() => setCatalogCandidate(null)}
+            />
+          ) : null}
+          <Card style={styles.form}>
+            <TextField
+              label={p.nickname}
+              value={draft.nickname}
+              maxLength={40}
+              onChangeText={(nickname) => update({ nickname })}
+              testID="purchase-nickname"
+            />
+            <TextField
+              label={p.make}
+              value={draft.make}
+              onChangeText={(make) => update({ make })}
+              maxLength={40}
+              testID="purchase-make"
+            />
+            <TextField
+              label={p.model}
+              value={draft.model}
+              onChangeText={(model) => update({ model })}
+              maxLength={40}
+              testID="purchase-model"
+            />
+            <TextField
+              label={p.year}
+              value={draft.year}
+              onChangeText={(year) => update({ year })}
+              keyboardType="number-pad"
+              maxLength={4}
+              testID="purchase-year"
+            />
+            {yearError ? (
+              <AppText color={statusPalette.serious.foreground}>{yearError}</AppText>
+            ) : null}
+            <TextField
+              label={p.version}
+              value={draft.version}
+              maxLength={40}
+              onChangeText={(version) => update({ version })}
+            />
+            <View style={styles.pair}>
+              <View style={styles.flex}>
+                <TextField
+                  label={p.fuel}
+                  value={draft.fuel}
+                  maxLength={40}
+                  onChangeText={(fuel) => update({ fuel })}
+                />
+              </View>
+              <View style={styles.flex}>
+                <TextField
+                  label={p.transmission}
+                  value={draft.transmission}
+                  maxLength={40}
+                  onChangeText={(transmission) => update({ transmission })}
+                />
+              </View>
+            </View>
+            <TextField
+              label={p.odometer}
+              hint={p.odometerHint}
+              value={draft.odometer}
+              onChangeText={(odometer) => update({ odometer })}
+              keyboardType="number-pad"
+              maxLength={9}
+              testID="purchase-odometer"
+            />
+            {odometerError ? (
+              <AppText color={statusPalette.serious.foreground}>{odometerError}</AppText>
+            ) : null}
+            <TextField
+              label={p.askingPrice}
+              value={draft.askingPrice}
+              maxLength={20}
+              keyboardType="decimal-pad"
+              onChangeText={(askingPrice) => update({ askingPrice })}
+              testID="purchase-price"
+            />
+            {priceError ? (
+              <AppText color={statusPalette.serious.foreground}>{p.badPrice}</AppText>
+            ) : null}
+            {plateField}
+            <AppText variant="caption" color={colors.textSecondary}>
+              {p.carHint}
+            </AppText>
+          </Card>
+          <Button label={p.done} onPress={back} testID="purchase-car-done" />
+        </>
+      ) : null}
+      {panel === 'price' ? (
+        <>
+          <FipeOffer
+            asking={draft.askingPrice}
+            onAsking={(askingPrice) => update({ askingPrice })}
+            askingTestID="purchase-price"
+            reference={reference.id === draft.id ? reference.value : ''}
+            onReference={(value) => setReference({ id: draft.id, value })}
+          />
+          <AppText variant="caption" color={colors.textSecondary}>
+            {p.priceNotSaved}
+          </AppText>
+          <PurchaseFipeCard
+            key={JSON.stringify([
+              draft.id,
+              draft.make,
+              draft.model,
+              draft.year,
+              draft.version,
+              draft.fuel,
+            ])}
+            price={car.askingPriceMinor ?? null}
+            year={car.year}
+            binding={draft.fipe}
+            onBind={(fipe) => update({ fipe })}
+          />
+        </>
+      ) : null}
+      {panel === 'manual' && question ? (
+        <View
+          style={styles.question}
+          accessibilityRole="radiogroup"
+          accessibilityLabel={p.checks[question].question}
+        >
+          <View style={styles.questionTop}>
+            <AnswerTrack answers={answersOf(group)} current={pos} />
+            <AppText variant="label" color={colors.textSecondary}>
+              {p.groups[groupIndex]} · {p.progress(pos + 1, group.length)}
+            </AppText>
+          </View>
+          <Appear>
+            <View style={styles.questionBody}>
+              <Ionicons
+                name={CHECK_ICONS[question]}
+                size={44}
+                color={colors.accent}
+                importantForAccessibility="no"
+              />
+              <AppText style={styles.questionText} accessibilityRole="header">
+                {p.checks[question].question}
+              </AppText>
+            </View>
+          </Appear>
+          <View style={styles.options}>
+            {(
+              [
+                ['GOOD', p.checks[question].good],
+                ['BAD', p.checks[question].bad],
+                ['NA', p.notApplicable],
+              ] as const
+            ).map(([value, label]) => (
+              <AnswerOption
+                key={value}
+                answer={value}
+                label={label}
+                selected={draft.answers[question] === value}
+                onPress={() =>
+                  setAnswer(question, draft.answers[question] === value ? null : value)
+                }
+                testID={`purchase-check-${question}-${value}`}
+              />
+            ))}
+          </View>
+          {draft.answers[question] === 'BAD' ? (
+            <View style={styles.meaning} accessibilityLiveRegion="polite">
+              <AppText variant="label" color={statusPalette.attention.foreground}>
+                {p.whatItMeans}
+              </AppText>
+              <AppText color={colors.textSecondary}>{p.checks[question].finding}</AppText>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {panel === 'manual' && !question ? (
+        <>
+          <View style={styles.overview}>
+            <View style={styles.count}>
+              <AppText variant="hero">{answered}</AppText>
+              <AppText color={colors.textSecondary} style={styles.countLabel}>
+                {p.countOf(PURCHASE_CHECKS.length)}
+              </AppText>
+            </View>
+            <AnswerTrack answers={answersOf(ORDER)} />
+            <AppText
+              color={concerns > 0 ? statusPalette.attention.foreground : colors.textSecondary}
+            >
+              {concerns > 0 ? p.concerns(concerns) : answered > 0 ? p.noConcerns : p.notStarted}
+            </AppText>
+          </View>
+          <RowList>
+            {groups.map((ids, i) => {
+              const done = ids.filter((id) => draft.answers[id] != null).length;
+              const bad = ids.filter((id) => draft.answers[id] === 'BAD').length;
+              const complete = done === ids.length;
+              return (
+                <ListRow
+                  key={i}
+                  icon={GROUP_ICONS[i] ?? 'list-outline'}
+                  title={p.groups[i] ?? p.manual}
+                  subtitle={bad > 0 ? p.concerns(bad) : undefined}
+                  value={complete ? p.groupDone : p.progress(done, ids.length)}
+                  below={done > 0 ? <AnswerTrack size="sm" answers={answersOf(ids)} /> : null}
+                  onPress={() =>
+                    openQuestion(ids.find((id) => draft.answers[id] == null) ?? ids[0]!)
+                  }
+                  testID={'purchase-group-' + i}
+                />
+              );
+            })}
+          </RowList>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {p.manualHint}
+          </AppText>
+          <TextField
+            label={p.notes}
+            hint={p.notesHint}
+            value={draft.notes}
+            onChangeText={(notes) => update({ notes })}
+            maxLength={500}
+            multiline
+            testID="purchase-notes"
+          />
+        </>
+      ) : null}
+      {panel === 'review' ? (
+        <>
+          <View style={styles.overview}>
+            <AppText variant="display">{candidateName}</AppText>
+            {report ? (
+              <AppText testID="purchase-summary">{purchaseSummary(report)}</AppText>
+            ) : (
+              <AppText>{p.draftLabel}</AppText>
+            )}
+          </View>
+          {report ? (
+            <Card testID="purchase-report">
+              <AppText variant="subtitle" accessibilityRole="header">
+                {p.findingsTitle}
+              </AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {p.checkTitle}: {p.electronicState[report.electronic]}
+              </AppText>
+              {report.findings.map((f, i) => (
+                <View key={i} style={styles.finding} testID={`purchase-finding-${f.tone}`}>
+                  <StatusBadge tone={f.tone} label={p.tones[f.tone]} />
+                  <AppText>{f.text}</AppText>
+                </View>
+              ))}
+              <Button
+                label={details ? p.collapse : p.evidence}
+                variant="secondary"
+                testID="purchase-evidence"
+                onPress={() => setDetails(!details)}
+              />
+              {details ? (
+                <>
+                  {report.systems.length ? (
+                    <View style={styles.finding} testID="purchase-systems">
+                      <AppText variant="bodyStrong" accessibilityRole="header">
+                        {p.systemsTitle}
+                      </AppText>
+                      {report.systems.map((s) => (
+                        <View key={s.name} style={styles.system}>
+                          <AppText style={styles.systemName}>{s.name}</AppText>
+                          <View style={styles.systemState}>
+                            <StatusPill tone={STATE_TONE[s.state]} label={s.label} />
+                          </View>
+                        </View>
+                      ))}
+                      <AppText variant="caption" color={colors.textSecondary}>
+                        {p.systemsHint}
+                      </AppText>
+                      {report.resultId ? (
+                        <Button
+                          label={p.openXray}
+                          icon="cube-outline"
+                          variant="secondary"
+                          onPress={() =>
+                            router.push({
+                              pathname: '/raio-x',
+                              params: { verificacao: report.resultId ?? '' },
+                            })
+                          }
+                          testID="purchase-xray"
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {report.codeQueries.map((item) => (
+                    <AppText key={item.label}>
+                      {item.label} · {item.status}
+                    </AppText>
+                  ))}
+                  {report.readiness ? (
+                    <AppText>
+                      {copy.readiness.summary(report.readiness.done, report.readiness.total)}
+                    </AppText>
+                  ) : null}
+                  {report.freezeFrame ? <AppText>{report.freezeFrame}</AppText> : null}
+                  {report.readings.map((item) => (
+                    <View key={item.label}>
+                      <AppText>
+                        {item.label} · {item.text}
+                      </AppText>
+                      <AppText variant="caption" color={colors.textSecondary}>
+                        {purchaseReadingDetails(item)}
+                      </AppText>
+                    </View>
+                  ))}
+                  {historyReportLines(
+                    report.car.history,
+                    report.car.history ? formatDateTime(report.car.history.queriedAt) : '',
+                  ).map((line) => (
+                    <AppText key={line} variant="caption">
+                      {line}
+                    </AppText>
+                  ))}
+                </>
+              ) : null}
+              <AppText variant="caption" color={colors.textSecondary}>
+                {p.disclaimer}
+              </AppText>
+              <MoreInfo label={p.localAiTitle} text={[p.localAiHint, p.historyNotRequested]} />
+            </Card>
+          ) : null}
+
+          <RowList>
+            <ListRow
+              icon="clipboard-outline"
+              title={p.manual}
+              value={p.progress(answered, PURCHASE_CHECKS.length)}
+              onPress={() => setPanel('manual')}
+            />
+            {answered < PURCHASE_CHECKS.length ? (
+              <ListRow
+                icon="time-outline"
+                title={pendingOnly ? p.collapse : p.pendingCount(PURCHASE_CHECKS.length - answered)}
+                trailing={pendingOnly ? 'chevron-up' : 'chevron-down'}
+                onPress={() => setPendingOnly(!pendingOnly)}
+                testID="purchase-pending"
+              />
+            ) : null}
+            {pendingOnly
+              ? ORDER.filter((id) => !draft.answers[id]).map((id) => (
+                  <ListRow
+                    key={id}
+                    icon={CHECK_ICONS[id]}
+                    title={p.checks[id].question}
+                    onPress={() => openQuestion(id)}
+                  />
+                ))
+              : null}
+          </RowList>
+          {report &&
+          trip.status !== 'RUNNING' &&
+          state.diagnostic.status !== 'RUNNING' &&
+          !moving ? (
+            <Card>
+              <Button
+                variant="secondary"
+                label={chat ? p.collapse : p.aiPanel}
+                onPress={() => setChat(!chat)}
+              />
+              {chat ? (
+                <>
+                  <AppText variant="subtitle">{p.aiPurchaseTitle}</AppText>
+                  <Conversation
+                    key={draft.id}
+                    vehicleId={draft.id}
+                    context={buildPurchaseContext(report)}
+                    focus="purchase"
+                  />
+                  {aiHistory.map((entry) => (
+                    <AppText key={entry.id}>{entry.report}</AppText>
+                  ))}
+                </>
+              ) : null}
+            </Card>
+          ) : null}
+        </>
+      ) : null}
     </Screen>
   );
 }
-
-const useStyles = makeStyles(() => ({
-  footer: { gap: spacing.sm },
+const useStyles = makeStyles(({ colors }) => ({
+  footer: { gap: spacing.xs },
+  flex: { flex: 1 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  change: {
+    minHeight: touch.minSize - 8,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  form: { gap: spacing.md },
+  pair: { flexDirection: 'row', gap: spacing.md },
+  overview: { gap: spacing.sm + 4 },
+  count: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  countLabel: { flexShrink: 1 },
+  question: { gap: spacing.lg },
+  questionTop: { gap: spacing.sm + 4 },
+  questionBody: { gap: spacing.md, paddingVertical: spacing.md },
+  questionText: { fontSize: 24, lineHeight: 32, fontWeight: '600' },
+  options: { gap: spacing.sm + 4 },
+  meaning: { gap: spacing.xs, paddingHorizontal: spacing.xs },
+  questionFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4 },
+  previous: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  previousPressed: { backgroundColor: colors.surfaceMuted },
   finding: { gap: spacing.xs, paddingVertical: spacing.xs },
   system: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40 },
   systemName: { flex: 1 },

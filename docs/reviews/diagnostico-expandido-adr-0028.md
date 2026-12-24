@@ -4,9 +4,9 @@ Data: 2026-12-22 · Base: a578063 · Autor: ChatGPT
 
 1. **Objetivo:** ampliar a cobertura do catálogo OBD2 e estabelecer compatibilidade observada por veículo sem liberar comandos não revisados.
 2. **Funcionalidades:** 17 decodificadores SAE; mapa de suporte já recebido; tela Diagnóstico expandido; registro local de marca/modelo/ano/motor/protocolo indicado por sessão real confirmada; cenário de laboratório; consultas selecionadas e protegidas em simulação; acesso a resultados já existentes de autotestes.
-3. **Arquivos criados:** módulos expandedCatalog/expandedRead no núcleo, ExpandedScreen/compatibility e rota no app, testes de núcleo, integração do simulador e persistência, ADR 0026, este relatório.
+3. **Arquivos criados:** módulos expandedCatalog/expandedRead no núcleo, ExpandedScreen/compatibility e rota no app, testes de núcleo, integração do simulador e persistência, ADR 0028, este relatório.
 4. **Arquivos modificados:** tipos, sessão, política, fila e SessionGuard; emulador e cenário; serviço, preferências, formatação, copy, navegação do Ao vivo, CI.
-5. **Decisões:** ADR 0026 proposta para revisão; ADRs 0004, 0005, 0013 e 0024 preservadas. A allowlist operacional não muda. A fila bloqueia os comandos de laboratório em REAL e REPLAY, inclusive objetos cunhados. Nunca usar histórico para autorizar leitura.
+5. **Decisões:** ADR 0028 proposta para revisão; ADRs 0004, 0005, 0013 e 0024 preservadas. A allowlist operacional não muda. A fila bloqueia os comandos de laboratório em REAL e REPLAY, inclusive objetos cunhados. Nunca usar histórico para autorizar leitura.
 6. **Dependências adicionadas:** nenhuma.
 7. **Comandos executados:** Prettier nos arquivos alterados, TypeScript do núcleo (somente src), git diff --check. CI preparado para npm ci, format:check, check:expo-versions, lint, typecheck, test e campanha.
 8. **Testes:** vetores dos 17 PIDs, mensagens truncadas ou divergentes, mapa não obtido, comando falsificado, bloqueio de origem real/replay; integração virtual parado/andando e suporte ausente; isolamento da persistência por carro e origem.

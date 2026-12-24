@@ -3,6 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { decodeCoolantTemperature, decodeEngineRpm, parseHexBytes } from '../src';
 
 describe('decodeEngineRpm (PID 0C)', () => {
+  it('rejeita fragmentos em linhas diferentes', () => {
+    expect(decodeEngineRpm('41 0C 1A\rF8')).toBeNull();
+    expect(decodeCoolantTemperature('41 05\n84')).toBeNull();
+  });
+
+  it('rejeita byte dividido e preserva zero válido com terminador', () => {
+    expect(decodeCoolantTemperature('41 05 8 4')).toBeNull();
+    expect(decodeEngineRpm('41 0C 00 00\r')).toBe(0);
+  });
+
   it('converte 41 0C 1A F8 em 1726 rpm', () => {
     expect(decodeEngineRpm('41 0C 1A F8')).toBe(1726);
   });

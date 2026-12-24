@@ -37,6 +37,28 @@ describe('motor de alertas', () => {
     expect(r.fresh).toHaveLength(1);
   });
 
+  it('uma leitura perdida no meio não zera a contagem; duas seguidas, sim', () => {
+    const need = { samples: 3, ms: 5000 };
+    const run = (levels: (number | null)[]) => {
+      let s = EMPTY_STATE;
+      levels.forEach((level, i) => {
+        s = applyObservations(s, [obs(level, i * 3000, { need })], i * 3000).state;
+      });
+      return s.alerts.length;
+    };
+    expect(run([2, 2, null, 2])).toBe(1);
+    expect(run([2, 2, null, null, 2])).toBe(0);
+  });
+
+  it('amostras de ontem não contam para o aviso de hoje', () => {
+    const need = { samples: 3, ms: 5000 };
+    const day = 24 * 3_600_000;
+    let s = applyObservations(EMPTY_STATE, [obs(2, 0, { need })], 0).state;
+    s = applyObservations(s, [obs(2, 3000, { need })], 3000).state;
+    s = applyObservations(s, [obs(2, day, { need })], day).state;
+    expect(s.alerts).toHaveLength(0);
+  });
+
   it('leitura sem dado (null) não fecha nem abre: alerta não some quando a conexão cai', () => {
     let s = applyObservations(EMPTY_STATE, [obs(2, 0)], 0).state;
     s = applyObservations(s, [obs(null, 1000)], 1000).state;
@@ -64,6 +86,23 @@ describe('motor de alertas', () => {
     const better = applyObservations(worse.state, [obs(2, 200)], 200);
     expect(better.fresh).toHaveLength(0);
     expect(better.state.alerts).toHaveLength(1);
+  });
+
+  it('superaquecimento que volta avisa de novo, mesmo logo depois de outro aviso', () => {
+    const MIN = 60_000;
+    const hot = (at: number) =>
+      obs(2, at, { present: { title: 'Quente', body: '', severity: 'critical', source: 'ecu' } });
+    // Fechou como atenção e voltou como crítico em seguida.
+    let s = applyObservations(EMPTY_STATE, [obs(1, 0)], 0).state;
+    s = applyObservations(s, [obs(0, MIN)], MIN).state;
+    let r = applyObservations(s, [hot(2 * MIN)], 2 * MIN);
+    expect(r.fresh).toHaveLength(1);
+    // Crítico que oscila: silêncio curto, não de meia hora.
+    s = applyObservations(r.state, [obs(0, 3 * MIN)], 3 * MIN).state;
+    r = applyObservations(s, [hot(4 * MIN)], 4 * MIN);
+    expect(r.fresh).toHaveLength(0);
+    s = applyObservations(r.state, [obs(0, 5 * MIN)], 5 * MIN).state;
+    expect(applyObservations(s, [hot(8 * MIN)], 8 * MIN).fresh).toHaveLength(1);
   });
 
   it('voltar logo depois de fechar reabre o mesmo alerta sem avisar; depois do intervalo, alerta novo', () => {

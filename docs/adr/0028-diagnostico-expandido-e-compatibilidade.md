@@ -1,4 +1,4 @@
-# ADR 0026 — Diagnóstico expandido e compatibilidade observada
+# ADR 0028 — Diagnóstico expandido e compatibilidade observada
 
 **Status:** Escopo aprovado pelo Fernando em 22/12/2026. Implementação de laboratório proposta; **ativação em transporte real bloqueada até revisão independente e validação.** Nenhuma autorização OEM.
 

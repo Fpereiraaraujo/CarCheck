@@ -145,7 +145,7 @@ export type AllowedText =
   | (typeof MODULE_SERVICE_REQUESTS)[ModuleServiceRequestId]
   | (typeof EXPANDED_SIMULATION_REQUESTS)[ExpandedPidId];
 
-/** ADR 0026: proposta exclusivamente de laboratório, fora da allowlist operacional. */
+/** ADR 0028: proposta exclusivamente de laboratório, fora da allowlist operacional. */
 export const EXPANDED_SIMULATION_REQUESTS = {
   ENGINE_OIL_TEMP: '015C',
   FUEL_PRESSURE_GAUGE: '010A',
@@ -232,6 +232,11 @@ export type ModuleServiceRequestId = keyof typeof MODULE_SERVICE_REQUESTS;
 
 const minted = new WeakSet<object>();
 
+const MODULE_TEXTS: ReadonlySet<string> = new Set<string>([
+  ...Object.values(PROBE_COMMANDS),
+  ...Object.values(MODULE_SERVICE_REQUESTS),
+]);
+
 const ALLOWED_TEXTS: ReadonlySet<string> = new Set<string>([
   ...Object.values(ADAPTER_COMMANDS),
   ...Object.values(ECU_REQUESTS),
@@ -302,6 +307,10 @@ export const CommandPolicy = {
     ).includes(command.text);
     if (isService && minted.has(command)) return;
     throw new ForbiddenCommandError(command.text);
+  },
+  /** Recusa tudo que troca o cabeçalho ou fala com outro módulo (ADR 0012 e 0018). */
+  assertNotModule(command: AllowedCommand): void {
+    if (MODULE_TEXTS.has(command.text)) throw new ForbiddenCommandError(command.text);
   },
   allowedTexts(): readonly string[] {
     return [...ALLOWED_TEXTS];

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ALL_LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import {
   Sparkline,
   RoundIconButton,
   StatTile,
+  EmptyState,
 } from '@/design-system/components';
 import { formatClock, formatNumber, formatReading, nowMs, unitLabel } from '@/design-system/format';
 import { readingParts } from '@/design-system/readingParts';
@@ -26,6 +27,7 @@ import { useAlertRules } from '@/obd/alertRules';
 import { liveAlerts } from '@/obd/liveAlerts';
 import { useObd } from '@/obd/ObdProvider';
 import { isLiveExtra, shownLiveSensors } from '@/obd/liveSupport';
+import { useKeepAwake } from '@/native/keepAwake';
 import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhileFocused';
 import { useVehicle } from '@/vehicle/vehicle';
 
@@ -200,6 +202,7 @@ export function LiveScreen() {
 
   // Aba: lê só enquanto está na tela (sair da aba para a leitura e libera o scanner).
   useLiveWhileFocused(service);
+  const focused = useIsFocused();
 
   const current = live.status === 'RUNNING' ? live.snapshot : null;
   const [frozen, setFrozen] = useState(current);
@@ -209,7 +212,14 @@ export function LiveScreen() {
 
   const [history, setHistory] = useState(EMPTY_LIVE_HISTORY);
   const [rpmTimes, setRpmTimes] = useState<number[]>([]);
-  if (snapshot && snapshot.at !== history.at) {
+  // Outro carro em uso: os últimos valores e o gráfico eram do anterior.
+  const [shownCar, setShownCar] = useState(layoutKey);
+  if (shownCar !== layoutKey) {
+    setShownCar(layoutKey);
+    setFrozen(current);
+    setHistory(EMPTY_LIVE_HISTORY);
+    setRpmTimes([]);
+  } else if (snapshot && snapshot.at !== history.at) {
     setHistory(appendLiveSample(history, snapshot, ALL_LIVE_READINGS));
     const rpm = snapshot.readings.ENGINE_RPM;
     if (rpm?.status === 'OK' && rpm.at !== rpmTimes.at(-1)) {
@@ -224,6 +234,7 @@ export function LiveScreen() {
   // leitura isolada).
 
   const running = live.status === 'RUNNING';
+  useKeepAwake('carcheck-live', focused && running);
 
   const tachSize = Math.min(280, Math.floor(Math.min(width, 640) - 6 * spacing.md));
   const rpm = snapshot?.readings.ENGINE_RPM;
@@ -378,10 +389,9 @@ export function LiveScreen() {
     body = <ErrorState situation={live.code} onAction={() => router.push('/conexao')} />;
   } else if (!connected) {
     body = (
-      <Card>
-        <AppText>{copy.live.notConnected}</AppText>
+      <EmptyState icon="speedometer-outline" title={copy.live.notConnected}>
         <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
-      </Card>
+      </EmptyState>
     );
   } else {
     body = (

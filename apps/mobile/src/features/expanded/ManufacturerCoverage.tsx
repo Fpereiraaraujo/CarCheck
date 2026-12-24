@@ -70,12 +70,18 @@ export function ManufacturerCoverage({ car }: { car: Car | null }) {
               </View>
             ))
           )}
-          <NavRow
-            icon="bluetooth-outline"
-            title={c.openTest}
-            subtitle={c.openTestHint}
-            onPress={() => router.push('/teste-scanner')}
-          />
+          {process.env.EXPO_PUBLIC_CARCHECK_STORE === '1' ? (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {c.storeBlocked}
+            </AppText>
+          ) : (
+            <NavRow
+              icon="bluetooth-outline"
+              title={c.openTest}
+              subtitle={c.openTestHint}
+              onPress={() => router.push('/teste-scanner')}
+            />
+          )}
         </>
       )}
       <AppText variant="bodyStrong">{c.remainingTitle}</AppText>

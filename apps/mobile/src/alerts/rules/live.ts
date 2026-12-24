@@ -19,6 +19,10 @@ export const FUEL_HYSTERESIS = 3;
 /** Com o motor funcionando, abaixo disto um sistema de 12 V provavelmente não está carregando. */
 export const CHARGING_LOW_V = 12.8;
 export const CHARGING_HYSTERESIS_V = 0.2;
+/** Acima disto, com o motor funcionando, há carga em excesso (referência genérica, 12 V). */
+export const OVERCHARGE_V = 15.5;
+/** Leitura acima disto é de sistema de 24 V ou defeito de leitura: não julga. */
+export const OVERCHARGE_MAX_V = 20;
 export const ENGINE_RUNNING_RPM = 500;
 
 /** Quanto cada nível precisa se manter antes de virar alerta (leituras do Ao vivo). */
@@ -223,6 +227,52 @@ export function chargingObservation(ctx: LiveRuleContext): Observation | null {
   };
 }
 
+/** Carga em excesso: mesma leitura da carga baixa, com o motor funcionando. */
+export function overchargeObservation(ctx: LiveRuleContext): Observation | null {
+  if (!ctx.settings.electrical || ctx.confirmed || !ctx.readings.CONTROL_MODULE_VOLTAGE)
+    return null;
+  const key = `electrical.charging:${ctx.carId}:over`;
+  const volts = ok(ctx.readings.CONTROL_MODULE_VOLTAGE);
+  const rpm = ok(ctx.readings.ENGINE_RPM);
+  const base = {
+    key,
+    ruleId: 'electrical.charging' as const,
+    category: 'electrical' as const,
+    carId: ctx.carId,
+    origin: ctx.origin,
+    at: ctx.at,
+  };
+  if (volts === null || volts > OVERCHARGE_MAX_V || rpm === null || rpm < ENGINE_RUNNING_RPM)
+    return { ...base, level: null };
+  const level = levelWithHysteresis(
+    volts,
+    [OVERCHARGE_V],
+    ctx.levelOf(key),
+    CHARGING_HYSTERESIS_V,
+    false,
+  );
+  return {
+    ...base,
+    level,
+    need: NEED.charging,
+    ...(level > 0
+      ? {
+          present: {
+            title: a.electrical.overcharge.title,
+            body: a.electrical.overcharge.body(withUnit(volts, 'volt')),
+            severity: 'warning' as const,
+            source: 'ecu' as const,
+            sensor: 'CONTROL_MODULE_VOLTAGE',
+            value: volts,
+            unit: 'volt' as const,
+            note: a.electrical.overcharge.note,
+            route: '/bateria',
+          },
+        }
+      : {}),
+  };
+}
+
 /** Limites que o usuário escolheu por sensor (exceto temperatura, tratada acima). */
 export function sensorLimitObservations(ctx: LiveRuleContext): Observation[] {
   if (!ctx.settings.sensorLimits || ctx.confirmed) return [];
@@ -293,6 +343,7 @@ export function liveObservations(ctx: LiveRuleContext): Observation[] {
     fuelObservation(ctx),
     temperatureObservation(ctx),
     chargingObservation(ctx),
+    overchargeObservation(ctx),
     ...sensorLimitObservations(ctx),
   ].filter((o): o is Observation => o !== null);
 }

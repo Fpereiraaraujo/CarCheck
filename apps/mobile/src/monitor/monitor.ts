@@ -19,11 +19,22 @@ export const ROUND_GAP_MS = 4_000;
 export const BUSY_GAP_MS = 2_000;
 /** Sem nenhuma leitura válida por este tempo, o carro provavelmente foi desligado. */
 export const NO_DATA_STOP_MS = 90_000;
+/**
+ * Ignição ligada com o motor parado por este tempo: para sozinho. Continuar perguntando mantém a
+ * central acordada só com a bateria do carro (ADR 0024).
+ */
+export const ENGINE_OFF_STOP_MS = 10 * 60_000;
 /** De quanto em quanto tempo atualizar o texto da notificação fixa. */
 export const NOTIFICATION_UPDATE_MS = 60_000;
 
 export type MonitorEnd =
-  'USER' | 'NOTIFICATION' | 'APP_CLOSED' | 'DISCONNECTED' | 'NO_DATA' | 'START_FAILED';
+  | 'USER'
+  | 'NOTIFICATION'
+  | 'APP_CLOSED'
+  | 'DISCONNECTED'
+  | 'NO_DATA'
+  | 'ENGINE_OFF'
+  | 'START_FAILED';
 
 export type MonitorState =
   | { status: 'OFF'; lastEnd: MonitorEnd | null }
@@ -175,6 +186,7 @@ export async function startMonitoring(
     let slot = 0;
     let lastValid = startedAt;
     let lastNotified = startedAt;
+    let engineOffSince: number | null = null;
     while (running) {
       const s = service.getState();
       if (s.connection.step !== 'READY') {
@@ -189,6 +201,7 @@ export async function startMonitoring(
       if (busy(service)) {
         // Outra leitura está usando o scanner (ex.: Ao vivo, que já alimenta a central).
         lastValid = Math.max(lastValid, deps.now() - NO_DATA_STOP_MS / 2);
+        engineOffSince = null;
         await deps.wait(BUSY_GAP_MS);
         continue;
       }
@@ -210,6 +223,13 @@ export async function startMonitoring(
         if (hasValidReading(out)) {
           lastValid = now;
           const speed = out.snapshot.readings.VEHICLE_SPEED;
+          const rpm = out.snapshot.readings.ENGINE_RPM;
+          // Rotação sem resposta não prova motor desligado nem ligado: não muda a contagem.
+          if (rpm?.status === 'OK')
+            engineOffSince =
+              rpm.value === 0 && !(speed?.status === 'OK' && speed.value > 0)
+                ? (engineOffSince ?? now)
+                : null;
           const cur = getMonitorState();
           if (cur.status === 'RUNNING')
             set({
@@ -222,6 +242,10 @@ export async function startMonitoring(
       }
       if (now - lastValid >= NO_DATA_STOP_MS) {
         stop('NO_DATA');
+        break;
+      }
+      if (engineOffSince !== null && now - engineOffSince >= ENGINE_OFF_STOP_MS) {
+        stop('ENGINE_OFF');
         break;
       }
       if (background && now - lastNotified >= NOTIFICATION_UPDATE_MS) {
@@ -243,7 +267,7 @@ export async function startMonitoring(
       if (end !== 'NOTIFICATION' && end !== 'APP_CLOSED' && end !== 'START_FAILED')
         void native?.stop().catch(() => undefined);
       set({ status: 'OFF', lastEnd: end });
-      if (end === 'DISCONNECTED' || end === 'NO_DATA' || end === 'START_FAILED')
+      if (end !== 'USER' && end !== 'NOTIFICATION' && end !== 'APP_CLOSED')
         deps.notifyEnded(end, origin);
       run = null;
       session = null;

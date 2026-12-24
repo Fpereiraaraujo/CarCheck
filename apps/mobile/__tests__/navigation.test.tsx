@@ -7,6 +7,7 @@ import { MemoryHistoryStore } from '@/history/HistoryStore';
 import { resetRecordingForTests } from '@/obd/liveRecording';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
+import { addCar } from '@/vehicle/vehicle';
 
 // Fluxos completos (conexão, verificação, histórico) passam de 5 s em PC lento ou ocupado.
 jest.setTimeout(30_000);
@@ -105,7 +106,9 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('dashboard-lights')).toBeTruthy();
     expect(screen.getAllByText('92 °C')).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('result-tab-TECH'));
-    expect(screen.getAllByText('92 °C')).toHaveLength(2);
+    expect(screen.getByTestId('systems-status')).toBeTruthy();
+    expect(screen.queryByTestId('result-tiles')).toBeNull();
+    expect(screen.getAllByText('92 °C')).toHaveLength(1);
 
     // A verificação foi guardada no histórico, marcada como simulada.
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
@@ -196,6 +199,18 @@ describe('fluxo principal (demonstração)', () => {
     await fireEvent.press(screen.getByTestId('live-layout-edit'));
     const rows = screen.getAllByTestId(/^live-row-/);
     expect(rows[0]?.props.testID).toBe('live-row-CONTROL_MODULE_VOLTAGE');
+    // Trocar de carro tira os valores do anterior.
+    await act(() => {
+      addCar({
+        make: 'Fiat',
+        model: 'Uno',
+        year: 2012,
+        engine: '1.0',
+        transmission: null,
+        fuel: null,
+      });
+    });
+    expect(screen.queryByTestId('live-frozen')).toBeNull();
   });
 
   it('detalhe do sensor: abre pelo ao vivo, lê enquanto aberto e mostra mín/máx/média', async () => {

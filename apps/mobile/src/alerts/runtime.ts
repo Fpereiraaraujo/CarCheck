@@ -3,11 +3,13 @@ import type { DataOrigin, DiagnosticResult, LiveSnapshot, MilStatus } from '@car
 import { copy } from '@/copy/pt-BR';
 import { getAlertRules } from '@/obd/alertRules';
 import type { ObdViewState } from '@/obd/ObdService';
+import type { DocumentsData } from '@/documents/documents';
 import type { MaintenanceData } from '@/maintenance/maintenance';
 import { vehicleName, type Garage } from '@/vehicle/vehicle';
 
 import { applyObservations, forgetCar, markProcessed, type EngineResult } from './engine';
 import { diagnosticObservations } from './rules/diagnostic';
+import { documentObservations } from './rules/documents';
 import { liveObservations } from './rules/live';
 import { maintenanceObservations, serviceObservations } from './rules/maintenance';
 import { milObservations } from './rules/mil';
@@ -156,6 +158,7 @@ export function onMaintenance(
   data: MaintenanceData,
   settings: AlertSettings,
   now: number,
+  documents: DocumentsData = {},
 ): EngineResult {
   // Carros removidos da garagem: somem os alertas deles (exceto demonstração e "sem carro").
   let s = state;
@@ -163,7 +166,11 @@ export function onMaintenance(
   for (const carId of new Set(s.alerts.map((a) => a.carId)))
     if (carId !== DEMO_CAR && carId !== NO_CAR && !ids.has(carId)) s = forgetCar(s, carId);
   const services = serviceObservations(s, data, carNames(garage));
-  const obs = [...maintenanceObservations(garage, data, now, settings), ...services.observations];
+  const obs = [
+    ...maintenanceObservations(garage, data, now, settings),
+    ...documentObservations(garage, documents, now, settings),
+    ...services.observations,
+  ];
   const out = applyObservations(s, obs, now);
   return { ...out, state: markProcessed(out.state, services.processed) };
 }

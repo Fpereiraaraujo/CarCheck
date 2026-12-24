@@ -13,11 +13,16 @@ import {
   Screen,
   SectionTitle,
   StatusBadge,
+  EmptyState,
 } from '@/design-system/components';
+import { formatDate, formatDateTime } from '@/design-system/format';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
+import { entriesForCar, useCheckCars } from '@/history/checkCars';
+import { codeTrack } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
+import { useGarage } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
 import { RepairQuoteCard } from './RepairQuoteCard';
@@ -42,23 +47,33 @@ export function FaultScreen() {
   const { state } = useObd();
   const { entries } = useHistory();
   const [showTechnical, setShowTechnical] = useState(false);
-  // Vindo do histórico, o código é procurado naquela verificação; senão, na última.
+  const garage = useGarage();
+  const checkCars = useCheckCars();
+  const mine = entriesForCar(entries, garage.activeId, checkCars);
+  const inSession = state.lastResult?.dtcs.some((d) => d.code === codigo) ? state.lastResult : null;
+  // Vindo do histórico, o código é procurado naquela verificação; senão, na última. Um aviso
+  // aberto depois de reiniciar o app usa a verificação guardada mais recente com o código.
   const result = verificacao
     ? (entries.find((e) => e.id === verificacao)?.result ?? null)
-    : state.lastResult;
+    : (inSession ??
+      mine.find((e) => e.result.dtcs.some((d) => d.code === codigo))?.result ??
+      state.lastResult);
   const dtc = result?.dtcs.find((d) => d.code === codigo);
 
   if (!result || !dtc) {
     return (
       <Screen title={copy.fault.screenTitle} origin={state.origin} onBack={goBack}>
-        <Card>
-          <AppText>{copy.fault.notFound}</AppText>
-        </Card>
+        <EmptyState icon="search-outline" title={copy.fault.notFound} />
       </Screen>
     );
   }
 
   const explanation = copy.fault.explain(dtc.code);
+  // Carro em avaliação de compra não tem trajetória: as verificações guardadas são do carro da pessoa.
+  const sameCar =
+    result.context?.purchaseRequestAt == null &&
+    (result.context?.vehicleId ?? checkCars[result.id] ?? null) === garage.activeId;
+  const track = sameCar ? codeTrack(dtc.code, result, mine) : null;
   return (
     <Screen
       title={copy.fault.screenTitle}
@@ -66,7 +81,7 @@ export function FaultScreen() {
       onBack={goBack}
       testID="fault-screen"
     >
-      <Card glow testID="fault-meaning">
+      <View style={styles.hero} testID="fault-meaning">
         <View style={styles.top}>
           <IconBadge
             name="warning-outline"
@@ -91,6 +106,16 @@ export function FaultScreen() {
           <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
             {copy.fault.heading(copy.dtcSystems[dtc.system])}
           </AppText>
+          <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
+            {copy.fault.readAt(formatDateTime(result.finishedAt))}
+          </AppText>
+          {track ? (
+            <AppText style={styles.center} testID="fault-track">
+              {track.seen === 1
+                ? copy.fault.trackFirst(track.checks)
+                : copy.fault.trackSeen(track.seen, track.checks, formatDate(track.firstAt))}
+            </AppText>
+          ) : null}
         </View>
         {partsForDtc(dtc.code).length ? (
           <Button
@@ -105,7 +130,7 @@ export function FaultScreen() {
             testID="fault-xray"
           />
         ) : null}
-      </Card>
+      </View>
 
       <Card>
         <SectionTitle icon="information-circle-outline">{copy.fault.meaningTitle}</SectionTitle>
@@ -190,6 +215,7 @@ export function FaultScreen() {
 }
 
 const useStyles = makeStyles(() => ({
+  hero: { gap: spacing.lg, paddingVertical: spacing.sm },
   top: { alignItems: 'center', gap: spacing.sm },
   center: { textAlign: 'center' },
   codePill: {

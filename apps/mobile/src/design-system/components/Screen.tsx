@@ -1,7 +1,7 @@
 import type { DataOrigin } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useContext, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
@@ -29,6 +29,11 @@ export interface ScreenProps {
   headerLeft?: ReactNode;
 }
 
+/** Largura de uma maiúscula da Michroma, em relação ao tamanho da letra, com o espaçamento. */
+const TITLE_ADVANCE = 1.12;
+/** Menor letra do título ao lado da seta; abaixo disso ele ganha a linha inteira. */
+const MIN_TITLE = 12;
+
 /**
  * Esqueleto de toda tela: área segura, faixa de origem, título e conteúdo rolável
  * (necessário para fonte em 200%). O rodapé fica fixo embaixo.
@@ -46,6 +51,21 @@ export function Screen({
 }: ScreenProps) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const side = headerLeft ? 84 : 48;
+  const titleWidth = Math.min(width - 40, 640) - 2 * side - 2 * spacing.sm;
+  const longest = Math.max(...(title ?? '').split(/\s+/).map((word) => word.length));
+  const base = (title?.length ?? 0) > 12 || headerLeft != null ? 16 : 20;
+  // O Android parte a palavra que não cabe ("ABASTE/CIMENTO"): a letra diminui até ela caber.
+  const fit = (room: number) => Math.min(base, room / (longest * TITLE_ADVANCE * fontScale));
+  const separate = !!title && fit(titleWidth) < MIN_TITLE;
+  const titleSize = fit(separate ? Math.min(width - 40, 640) : titleWidth);
+  const titleFit = {
+    fontSize: titleSize,
+    lineHeight: Math.round(titleSize * 1.4),
+    letterSpacing: titleSize * 0.04,
+  };
+
   // Margens da área segura por JS, não pelo SafeAreaView nativo: no Android, ao voltar para
   // uma aba, o nativo às vezes ficava sem margem (faixa por cima da barra de status, tela vazia).
   // Sem provedor (testes de tela isolada): sem margens.
@@ -83,15 +103,12 @@ export function Screen({
                   headerLeft
                 )}
               </View>
-              {title ? (
+              {title && !separate ? (
                 <AppText
                   variant="title"
                   accessibilityRole="header"
-                  style={styles.title}
-                  // Palavra única não pode quebrar no meio ("DIAGNÓSTIC/O"): encolhe em uma linha.
-                  numberOfLines={title.includes(' ') ? 2 : 1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
+                  style={[styles.title, titleFit]}
+                  numberOfLines={title.includes(' ') ? 3 : 1}
                 >
                   {title}
                 </AppText>
@@ -102,6 +119,11 @@ export function Screen({
                 {headerRight}
               </View>
             </View>
+          ) : null}
+          {title && separate ? (
+            <AppText variant="title" accessibilityRole="header" style={[styles.center, titleFit]}>
+              {title}
+            </AppText>
           ) : null}
           {children}
         </View>
@@ -142,6 +164,7 @@ const useStyles = makeStyles(({ colors }) => ({
   side: { alignItems: 'flex-start', justifyContent: 'center' },
   sideRight: { alignItems: 'flex-end' },
   title: { flex: 1, textAlign: 'center' },
+  center: { textAlign: 'center' },
   flex: { flex: 1 },
   back: {
     minHeight: touch.minSize,

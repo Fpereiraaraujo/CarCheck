@@ -48,6 +48,8 @@ import type {
 import { CommandPolicy, ECU_REQUESTS } from '../policy/commands';
 import {
   errorCodeOf,
+  TransportError,
+  type Cancel,
   type CancelToken,
   type Clock,
   type Transport,
@@ -72,6 +74,9 @@ interface ReadyContext {
   expandedPilot: ExpandedPilotEvidence;
 }
 
+/** Prazo para o Bluetooth abrir. Os scanners lentos levam até uns 25 s, com nova tentativa. */
+export const LINK_TIMEOUT_MS = 45_000;
+
 /**
  * Sessão OBD (plano técnico, seção 7.7): conexão em etapas que não pulam umas às outras
  * e verificação. A origem dos dados vem do transporte.
@@ -85,6 +90,9 @@ export class ObdSession {
   private ready: ReadyContext | null = null;
   private busy = false;
   private purchaseReadOnly = false;
+  private modulesBlocked = false;
+  /** Tentativa de conexão em curso: a próxima espera ela terminar de verdade. */
+  private attempt: Promise<void> = Promise.resolve();
   /** Fechamento do Bluetooth depois de um erro: a próxima conexão espera ele terminar. */
   private closing: Promise<void> = Promise.resolve();
   private readonly offTransport: Unsubscribe;
@@ -117,6 +125,15 @@ export class ObdSession {
     return true;
   }
 
+  /**
+   * Fecha, sem volta nesta sessão, tudo que fala com airbag, ABS e câmbio: descoberta, leitura e
+   * apagar (ADR 0026). A versão da loja usa isto; a fila também recusa esses comandos.
+   */
+  blockModules(): void {
+    this.modulesBlocked = true;
+    this.queue?.blockModules();
+  }
+
   state(): ConnectionState {
     return this.current;
   }
@@ -142,11 +159,20 @@ export class ObdSession {
   async connect(deviceId: string, token: CancelToken): Promise<ConnectionState> {
     const device = this.devices.find((d) => d.id === deviceId);
     if (!device) return this.fail('NO_DEVICE_FOUND');
+    // Cancelou e tentou de novo: a tentativa velha, ao terminar, fecharia o link da nova.
+    const previous = this.attempt;
+    let release: () => void = () => undefined;
+    this.attempt = new Promise<void>((resolve) => (release = resolve));
+    await previous;
+    if (token.cancelled) {
+      release();
+      return this.current;
+    }
     this.busy = true;
     try {
       await this.closing;
       try {
-        await this.transport.connect(deviceId);
+        await this.openLink(deviceId);
       } catch (error) {
         return this.fail(errorCodeOf(error, 'ADAPTER_INCOMPATIBLE'));
       }
@@ -156,6 +182,7 @@ export class ObdSession {
       this.queue?.close();
       this.queue = new CommandQueue(this.transport, this.clock, this.timeouts.commandMs);
       if (this.purchaseReadOnly) this.queue.restrictToReadOnly();
+      if (this.modulesBlocked) this.queue.blockModules();
       this.protocol = new Elm327Protocol(this.queue, this.timeouts);
 
       const init = await this.protocol.initialize(token);
@@ -241,6 +268,35 @@ export class ObdSession {
       });
     } finally {
       this.busy = false;
+      release();
+    }
+  }
+
+  /** Abre o Bluetooth com prazo: o Android às vezes nunca responde ao pedido de conexão. */
+  private async openLink(deviceId: string): Promise<void> {
+    let expired = false;
+    let cancelTimer: Cancel = () => undefined;
+    const link = this.transport.connect(deviceId);
+    const timeout = new Promise<never>((_, reject) => {
+      cancelTimer = this.clock.schedule(LINK_TIMEOUT_MS, () => {
+        expired = true;
+        reject(new TransportError('ADAPTER_NOT_RESPONDING'));
+      });
+    });
+    try {
+      await Promise.race([link, timeout]);
+    } catch (error) {
+      if (expired) {
+        this.closing = this.transport.disconnect().catch(() => undefined);
+        // Abriu depois do prazo: ninguém vai usar, então não pode ficar aberto.
+        link.then(
+          () => (this.busy ? undefined : this.transport.disconnect()),
+          () => undefined,
+        );
+      }
+      throw error;
+    } finally {
+      cancelTimer();
     }
   }
 
@@ -331,6 +387,7 @@ export class ObdSession {
   async probeModules(token: CancelToken): Promise<ProbeOutcome | null> {
     if (
       this.purchaseReadOnly ||
+      this.modulesBlocked ||
       this.current.step !== 'READY' ||
       !this.ready ||
       !this.protocol ||
@@ -349,7 +406,7 @@ export class ObdSession {
         token,
       );
       if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
-      else if (!outcome.restored) this.fail('ADAPTER_NOT_RESPONDING');
+      else if ('restored' in outcome && !outcome.restored) this.fail('ADAPTER_NOT_RESPONDING');
       return outcome;
     } finally {
       this.busy = false;
@@ -366,7 +423,7 @@ export class ObdSession {
     return this.exclusive((ctx) => readMonitorTests(ctx, token));
   }
 
-  /** ADR 0026: execução de laboratório somente em transporte simulado, até revisão. */
+  /** ADR 0028: execução de laboratório somente em transporte simulado, até revisão. */
   async readExpandedSimulation(
     token: CancelToken,
     id: ExpandedPidId,
@@ -394,7 +451,7 @@ export class ObdSession {
 
   /** Procura airbag e ABS na linha K (ADR 0012). Sem voltar ao padrão, pede reconexão. */
   async probeKLine(token: CancelToken): Promise<KLineProbeOutcome | null> {
-    if (this.purchaseReadOnly) return null;
+    if (this.purchaseReadOnly || this.modulesBlocked) return null;
     const out = await this.exclusive((ctx) => probeKLine(ctx, token));
     if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
     return out;
@@ -405,7 +462,7 @@ export class ObdSession {
     token: CancelToken,
     module: ProbeModuleId,
   ): Promise<ModuleReadOutcome | null> {
-    if (this.purchaseReadOnly) return null;
+    if (this.purchaseReadOnly || this.modulesBlocked) return null;
     const out = await this.exclusive((ctx) => readModuleCodes(ctx, token, module));
     if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
     return out;
@@ -417,7 +474,7 @@ export class ObdSession {
     module: ProbeModuleId,
     protocol: ModuleProtocol,
   ): Promise<ModuleClearOutcome | null> {
-    if (this.purchaseReadOnly) return null;
+    if (this.purchaseReadOnly || this.modulesBlocked) return null;
     const out = await this.exclusive((ctx) => clearModuleCodes(ctx, token, module, protocol));
     if (out && 'restored' in out && !out.restored) this.fail('ADAPTER_NOT_RESPONDING');
     return out;
@@ -523,7 +580,7 @@ export class ObdSession {
   private abortConnect(): ConnectionState {
     this.queue?.close();
     this.queue = null;
-    void this.transport.disconnect();
+    this.closing = this.transport.disconnect().catch(() => undefined);
     return this.set({ step: 'IDLE' });
   }
 
