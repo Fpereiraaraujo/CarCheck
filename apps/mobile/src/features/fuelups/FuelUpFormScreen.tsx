@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Keyboard } from 'react-native';
+import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
 import { formatDate, formatThousands, nowMs } from '@/design-system/format';
+import { spacing } from '@/design-system/tokens';
 import { useTheme } from '@/design-system/theme';
 import { addExpense, FUEL_KINDS, type FuelKind } from '@/expenses/expenses';
 import { validateFuelUp, type FuelUpDraft } from '@/fuelups/fuelupForm';
@@ -71,11 +72,18 @@ export function FuelUpFormScreen() {
       onBack={goBack}
       testID="fuelup-form"
       footer={
-        <Button
-          label={odometer.question ? copy.odometerCheck.saveAnyway : f.save}
-          onPress={save}
-          testID="fuelup-save"
-        />
+        <View style={{ gap: spacing.sm }}>
+          {odometer.question ? (
+            <AppText accessibilityRole="alert" testID="odometer-question">
+              {odometer.question}
+            </AppText>
+          ) : null}
+          <Button
+            label={odometer.question ? copy.odometerCheck.saveAnyway : f.save}
+            onPress={save}
+            testID="fuelup-save"
+          />
+        </View>
       }
     >
       <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
@@ -144,11 +152,6 @@ export function FuelUpFormScreen() {
           maxLength={10}
           testID="fuelup-date"
         />
-        {odometer.question ? (
-          <AppText accessibilityRole="alert" testID="odometer-question">
-            {odometer.question}
-          </AppText>
-        ) : null}
         {error ? (
           <AppText
             accessibilityRole="alert"

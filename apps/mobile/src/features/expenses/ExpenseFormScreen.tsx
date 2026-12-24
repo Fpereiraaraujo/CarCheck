@@ -68,6 +68,11 @@ export function ExpenseFormScreen() {
       testID="expense-form"
       footer={
         <View style={styles.footer}>
+          {odometer.question ? (
+            <AppText accessibilityRole="alert" testID="odometer-question">
+              {odometer.question}
+            </AppText>
+          ) : null}
           <Button
             label={odometer.question ? copy.odometerCheck.saveAnyway : e.save}
             onPress={save}
@@ -145,11 +150,6 @@ export function ExpenseFormScreen() {
           maxLength={200}
           testID="expense-note"
         />
-        {odometer.question ? (
-          <AppText accessibilityRole="alert" testID="odometer-question">
-            {odometer.question}
-          </AppText>
-        ) : null}
         {error ? (
           <AppText
             accessibilityRole="alert"
