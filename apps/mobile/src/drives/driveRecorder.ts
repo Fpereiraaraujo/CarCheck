@@ -1,4 +1,4 @@
-import type { TripSample } from '@carcheck/obd-core';
+import { TRIP_READINGS, type LiveSnapshot, type TripSample } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 import type { ObdService } from '@/obd/ObdService';
@@ -6,7 +6,15 @@ import { scannerClaimed } from '@/obd/scannerLoops';
 import type { TripFuel } from '@/trip/fuel';
 
 import { DriveAccumulator } from './analysis';
-import { getDriveSettings, saveDrive, type DriveEnd, type DriveRecord } from './driveStore';
+import {
+  clearActiveDrive,
+  getDriveSettings,
+  recoverActiveDrive,
+  saveActiveDrive,
+  saveDrive,
+  type DriveEnd,
+  type DriveRecord,
+} from './driveStore';
 import { addPoint, type RoutePoint } from './route';
 
 /**
@@ -14,14 +22,19 @@ import { addPoint, type RoutePoint } from './route';
  * mesmas leituras do consumo) e percebe sozinho quando a viagem começa e termina. Enquanto
  * grava, nenhuma tela mostra números da viagem: o resumo aparece quando ela termina.
  *
- * Cede o scanner a qualquer outra leitura (Ao vivo, verificação, apagar, consumo, desempenho):
- * nesse tempo a viagem fica sem leitura e o trecho fica de fora da conta.
+ * Com o Ao vivo ou o HUD abertos, aproveita as leituras deles (ADR 0028). Cede o scanner às
+ * outras (verificação, apagar, consumo, desempenho): nesse tempo o trecho fica de fora da conta.
  */
 
 /** A partir desta velocidade a viagem começa. */
 export const START_KMH = 8;
-/** Motor desligado (rotação 0) por este tempo encerra a viagem. */
-export const ENGINE_OFF_MS = 15_000;
+/**
+ * Motor desligado (rotação 0) e carro parado por este tempo encerra a viagem. Maior que um
+ * semáforo: carros que desligam o motor sozinhos na parada não têm a viagem cortada em pedaços.
+ */
+export const ENGINE_OFF_MS = 90_000;
+/** De quanto em quanto tempo a viagem em curso é guardada, para não se perder se o app fechar. */
+export const CHECKPOINT_MS = 30_000;
 /** Parado por este tempo encerra a viagem (ex.: estacionou com o motor ligado). */
 export const LONG_STOP_MS = 5 * 60_000;
 /** Viagens mais curtas que isto não são guardadas. */
@@ -60,6 +73,10 @@ export interface RecorderDeps {
     onFix: (lat: number, lng: number, accuracy: number | null) => void,
   ) => Promise<(() => void) | null>;
   newId?: (now: number) => string;
+  /** O monitoramento está cuidando da conexão: uma queda curta não encerra a viagem. */
+  reconnecting?: () => boolean;
+  /** O carro ainda está na garagem? Removido no meio da viagem, ela não é guardada. */
+  hasCar?: (carId: string) => boolean;
 }
 
 let state: DriveState = { status: 'OFF' };
@@ -74,7 +91,7 @@ export function getDriveState(): DriveState {
   return state;
 }
 
-function subscribe(l: () => void) {
+export function subscribeDrive(l: () => void) {
   listeners.add(l);
   return () => {
     listeners.delete(l);
@@ -82,7 +99,23 @@ function subscribe(l: () => void) {
 }
 
 export function useDriveState(): DriveState {
-  return useSyncExternalStore(subscribe, getDriveState, getDriveState);
+  return useSyncExternalStore(subscribeDrive, getDriveState, getDriveState);
+}
+
+/** Leituras do Ao vivo mais velhas que isto não valem para a amostra da viagem. */
+const LIVE_FRESH_MS = 1_500;
+
+/** Amostra da viagem a partir de uma rodada do Ao vivo: só o que foi lido agora, nunca zero. */
+export function sampleFromLive(snapshot: LiveSnapshot): TripSample | null {
+  const values: TripSample['values'] = {};
+  let origin: TripSample['origin'] | null = null;
+  for (const key of TRIP_READINGS) {
+    const r = snapshot.readings[key];
+    if (r?.status !== 'OK' || snapshot.at - r.at > LIVE_FRESH_MS) continue;
+    values[key] = r.value;
+    origin = r.origin;
+  }
+  return origin ? { at: snapshot.at, origin, values } : null;
 }
 
 interface Active {
@@ -94,6 +127,9 @@ interface Active {
   stopGps: (() => void) | null;
   stoppedSince: number | null;
   engineOffSince: number | null;
+  savedAt: number;
+  /** Horário da última leitura: é até aí que se sabe da viagem. */
+  lastAt: number;
 }
 
 /** Um laço por serviço; o provedor cria e para. */
@@ -104,6 +140,7 @@ export class DriveRecorder {
   private wantStop = false;
   /** Desde quando nenhuma leitura mostra o motor girando nem o carro andando. */
   private restingSince: number | null = null;
+  private lastLiveAt: number | null = null;
 
   constructor(
     private readonly service: ObdService,
@@ -114,6 +151,7 @@ export class DriveRecorder {
   start(): Promise<void> {
     if (this.running) return Promise.resolve();
     this.running = true;
+    recoverActiveDrive(MIN_SAVE_KM);
     set({ status: 'WATCHING' });
     return this.loop();
   }
@@ -132,16 +170,14 @@ export class DriveRecorder {
 
   /** "Encerrar viagem". */
   endNow(): void {
-    this.wantStop = true;
+    // Sem viagem em curso, o pedido não pode sobrar para a próxima.
+    this.wantStop = this.active !== null;
   }
 
   private busy(): boolean {
     const s = this.service.getState();
     return (
-      (s.live.status !== 'IDLE' && s.live.status !== 'FAILED') ||
-      s.diagnostic.status === 'RUNNING' ||
-      s.clear.status === 'RUNNING' ||
-      scannerClaimed('drive')
+      s.diagnostic.status === 'RUNNING' || s.clear.status === 'RUNNING' || scannerClaimed('drive')
     );
   }
 
@@ -154,7 +190,9 @@ export class DriveRecorder {
       const ready = this.service.getState().connection.step === 'READY';
       if (!ready) {
         this.restingSince = null;
-        if (this.active) this.finish(this.lostReason());
+        // "Começar agora" vale para a conexão de agora, não para a próxima.
+        this.wantStart = false;
+        if (this.active && !this.deps.reconnecting?.()) this.finish(this.lostReason());
         await this.deps.wait(BUSY_GAP_MS);
         continue;
       }
@@ -171,16 +209,24 @@ export class DriveRecorder {
         continue;
       }
       if (this.busy()) {
-        await this.deps.wait(BUSY_GAP_MS);
+        await this.deps.wait(this.active ? RECORD_GAP_MS : BUSY_GAP_MS);
         continue;
       }
-      const out = await this.service.readTripSample();
-      if (!this.running) break;
-      if (out?.status === 'CONNECTION_LOST') {
-        if (this.active) this.finish(this.lostReason());
-      } else if (out?.status === 'OK') {
-        this.onSample(out.sample);
+      const { live } = this.service.getState();
+      if (live.status === 'RUNNING') {
+        const snapshot = live.snapshot;
+        if (snapshot && snapshot.at !== this.lastLiveAt) {
+          this.lastLiveAt = snapshot.at;
+          const sample = sampleFromLive(snapshot);
+          if (sample) this.onSample(sample);
+        }
+        await this.deps.wait(this.active ? RECORD_GAP_MS : BUSY_GAP_MS);
+        continue;
       }
+      const out = await this.service.readTripSample().catch(() => null);
+      if (!this.running) break;
+      // Queda da conexão: a próxima volta vê o estado e decide se encerra.
+      if (out?.status === 'OK') this.onSample(out.sample);
       await this.gap();
     }
   }
@@ -215,18 +261,29 @@ export class DriveRecorder {
     }
     const a = this.active;
     a.acc.push(s);
+    a.lastAt = s.at;
     a.stoppedSince = v === 0 ? (a.stoppedSince ?? s.at) : v === undefined ? a.stoppedSince : null;
     a.engineOffSince =
-      rpm === 0 ? (a.engineOffSince ?? s.at) : rpm === undefined ? a.engineOffSince : null;
+      // Híbridos andam com o motor desligado: só conta com o carro parado.
+      rpm === 0 && !((v ?? 0) > 0)
+        ? (a.engineOffSince ?? s.at)
+        : rpm === undefined && !((v ?? 0) > 0)
+          ? a.engineOffSince
+          : null;
     if (a.engineOffSince !== null && s.at - a.engineOffSince >= ENGINE_OFF_MS)
       this.finish('ENGINE_OFF');
     else if (!a.manual && a.stoppedSince !== null && s.at - a.stoppedSince >= LONG_STOP_MS)
       this.finish('LONG_STOP');
+    else if (s.at - a.savedAt >= CHECKPOINT_MS) {
+      a.savedAt = s.at;
+      if (this.keeps(a)) saveActiveDrive(this.recordOf(a, 'APP_CLOSED'));
+    }
   }
 
   private begin(s: TripSample): void {
     const manual = this.wantStart;
     this.wantStart = false;
+    this.wantStop = false;
     const ctx = this.deps.context();
     const acc = new DriveAccumulator(ctx.displacementL, ctx.fuel);
     acc.push(s);
@@ -239,6 +296,8 @@ export class DriveRecorder {
       stopGps: null,
       stoppedSince: null,
       engineOffSince: null,
+      savedAt: s.at,
+      lastAt: s.at,
     };
     this.active = active;
     set({ status: 'RECORDING', startedAt: s.at, manual });
@@ -254,18 +313,33 @@ export class DriveRecorder {
     }
   }
 
+  private keeps({ ctx }: Active): boolean {
+    return ctx.carId !== null && (this.deps.hasCar?.(ctx.carId) ?? true);
+  }
+
   private finish(end: DriveEnd): void {
     const a = this.active;
     if (!a) return;
     this.active = null;
     a.stopGps?.();
+    clearActiveDrive();
+    const record = this.recordOf(a, end);
+    if (record.km >= MIN_SAVE_KM && this.keeps(a)) {
+      saveDrive(record);
+      set({ status: 'SAVED', record });
+    } else set({ status: this.running ? 'WATCHING' : 'OFF' });
+  }
+
+  private recordOf(a: Active, end: DriveEnd): DriveRecord {
     const t = a.acc.totals();
     const now = this.deps.now();
-    const record: DriveRecord = {
+    return {
       id: this.deps.newId?.(now) ?? `drive-${now}`,
       carId: a.ctx.carId ?? 'default',
       startedAt: a.startedAt,
-      endedAt: now,
+      // Nunca a hora de agora: com o app congelado em segundo plano, a queda da conexão só é
+      // percebida horas depois. Motor desligado conta desde que desligou, não da confirmação.
+      endedAt: end === 'ENGINE_OFF' ? (a.engineOffSince ?? a.lastAt) : a.lastAt,
       km: t.km,
       movingMs: t.movingMs,
       idleMs: t.idleMs,
@@ -279,11 +353,8 @@ export class DriveRecorder {
       route: a.route.length >= 2 ? a.route : null,
       origin: t.origin,
       end,
+      ...(t.missedMs > 0 ? { missedMs: t.missedMs } : {}),
     };
-    if (record.km >= MIN_SAVE_KM && a.ctx.carId) {
-      saveDrive(record);
-      set({ status: 'SAVED', record });
-    } else set({ status: this.running ? 'WATCHING' : 'OFF' });
   }
 
   /** Depois de mostrar a viagem guardada, volta a "vigiando". */

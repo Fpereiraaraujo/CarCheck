@@ -144,6 +144,12 @@ const GROUPS: readonly {
         href: '/bateria',
         testID: 'garage-battery',
       },
+      {
+        icon: 'calendar-outline',
+        label: f.documents,
+        href: '/documentos',
+        testID: 'garage-documents',
+      },
       { icon: 'time-outline', label: f.history, href: '/historico', testID: 'garage-history' },
     ],
   },

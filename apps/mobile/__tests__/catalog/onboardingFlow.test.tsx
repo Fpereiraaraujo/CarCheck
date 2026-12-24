@@ -1,4 +1,5 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { BackHandler } from 'react-native';
 
 import { setBundledCatalogForTests } from '@/catalog/store';
 import { copy } from '@/copy/pt-BR';
@@ -8,6 +9,20 @@ import { getGarage } from '@/vehicle/vehicle';
 import { testPack } from './fixture';
 
 jest.setTimeout(30_000);
+jest.mock('react-native/Libraries/Utilities/BackHandler', () => {
+  const listeners = new Set<() => boolean>();
+  return {
+    __esModule: true,
+    default: {
+      exitApp: jest.fn(),
+      addEventListener: (_: string, l: () => boolean) => {
+        listeners.add(l);
+        return { remove: () => listeners.delete(l) };
+      },
+      press: () => [...listeners].reverse().some((l) => l()),
+    },
+  };
+});
 jest.mock('@/history/sqliteHistoryStore', () => ({ createSqliteHistoryStore: () => null }));
 
 const APP_DIR = './src/app';
@@ -51,6 +66,28 @@ describe('primeiro acesso: cadastro do carro pelo catálogo', () => {
     const car = getGarage().cars[0]!;
     expect(car).toMatchObject({ make: 'Kia', model: 'Cerato', year: 2011, version: 'Versão B' });
     expect(screen.getByTestId('home-vehicle')).toHaveTextContent('Kia Cerato', { exact: false });
+  });
+
+  it('voltar do Android volta um passo, sem perder a escolha nem fechar a tela', async () => {
+    setPreferencesForTests(new MemoryPreferences());
+    const router = await renderRouter(APP_DIR, { initialUrl: '/' });
+    await fireEvent.press(screen.getByTestId('setup-start'));
+    await fireEvent.press(screen.getByTestId('setup-make-kia'));
+    await fireEvent.press(screen.getByTestId('setup-model-kia-cerato'));
+    const press = async () => {
+      let handled = false;
+      await act(async () => {
+        handled = (BackHandler as unknown as { press: () => boolean }).press();
+      });
+      return handled;
+    };
+    expect(await press()).toBe(true);
+    expect(router.getPathname()).toBe('/boas-vindas');
+    expect(screen.getByTestId('setup-model-kia-cerato')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('setup-not-found'));
+    expect(screen.getByTestId('vehicle-model').props.value).toBe('Cerato');
+    expect(await press()).toBe(true);
+    expect(screen.getByTestId('setup-model-kia-cerato')).toBeTruthy();
   });
 
   it('não encontrei meu carro → manual com o que já foi escolhido', async () => {

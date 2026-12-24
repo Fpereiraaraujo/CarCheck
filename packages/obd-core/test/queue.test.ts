@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { CancelToken, CommandPolicy, CommandQueue } from '../src';
-import { TIMEOUT_SETTLE_MS } from '../src/elm327/queue';
+import { BREATHE_MS, TIMEOUT_SETTLE_MS } from '../src/elm327/queue';
 import {
   mintModuleServiceCommand,
   mintProbeCommand,
@@ -19,6 +19,33 @@ async function settle<T>(clock: TestClock, promise: Promise<T>, ms: number): Pro
 }
 
 describe('CommandQueue', () => {
+  it('respira antes do próximo comando depois de um tropeço', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => '41 0C 00 00\r\r>');
+    const queue = new CommandQueue(transport, clock);
+    queue.breathe();
+    const reply = queue.send(RPM, { timeoutMs: 100 });
+    await clock.advance(BREATHE_MS - 1);
+    expect(transport.written).toHaveLength(0);
+    expect((await settle(clock, reply, 60)).status).toBe('FRAME');
+    expect(transport.written).toHaveLength(1);
+  });
+
+  it('sem módulos: recusa a descoberta e o apagar de módulos, aceita leitura e modo 04', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => '44\r\r>');
+    const queue = new CommandQueue(transport, clock);
+    queue.blockModules();
+    for (const command of [
+      mintProbeCommand('HEADER_ABS'),
+      mintProbeCommand('PROTOCOL_KWP_FAST'),
+      mintModuleServiceCommand('CLEAR_DTC_UDS'),
+    ])
+      await expect(queue.send(command, { timeoutMs: 100 })).rejects.toThrow('allowlist');
+    const clear = queue.send(mintServiceCommand('CLEAR_DTCS'), { timeoutMs: 100 });
+    expect((await settle(clock, clear, 50)).status).toBe('FRAME');
+  });
+
   it('bloqueia comandos de serviço já enfileirados quando a inspeção passa a somente leitura', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => '41 0C 00 00\r\r>');

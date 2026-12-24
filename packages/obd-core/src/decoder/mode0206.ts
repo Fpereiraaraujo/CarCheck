@@ -1,5 +1,5 @@
 import type { EcuMessage } from './frames';
-import { decodeDtcBytes, PID_SPECS, type PidSpec } from './obd';
+import { decodeDtcBytes, isPlausible, PID_SPECS, type PidSpec } from './obd';
 
 /**
  * Decodificação dos modos 02 (quadro 00) e 06 (formato CAN), ADR 0013. Fontes: SAE J1979 /
@@ -44,7 +44,8 @@ export function decodeFreezeFramePid(messages: EcuMessage[], spec: PidSpec): num
     messages.filter((x) => x.data[0] === 0x42 && x.data[1] === spec.pid && x.data[2] === 0x00),
   );
   if (!m || m.data.length < 3 + spec.length) return null;
-  return spec.decode(m.data.slice(3, 3 + spec.length));
+  const value = spec.decode(m.data.slice(3, 3 + spec.length));
+  return isPlausible(spec, value) ? value : null;
 }
 
 export const FREEZE_FRAME_PIDS = [

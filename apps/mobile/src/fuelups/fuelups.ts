@@ -1,4 +1,11 @@
-import { MIN_COST_SPAN_KM, type Expense, type FuelKind } from '@/expenses/expenses';
+import type { DataOrigin } from '@carcheck/obd-core';
+
+import {
+  hasIncompleteFill,
+  MIN_COST_SPAN_KM,
+  type Expense,
+  type FuelKind,
+} from '@/expenses/expenses';
 
 /**
  * Abastecimentos: são os gastos de combustível (mesma lista dos Gastos, sem duplicar nada).
@@ -17,7 +24,7 @@ export interface FuelInterval {
   /** Soma paga nos abastecimentos do trecho (os de depois do primeiro tanque cheio). */
   costCents: number;
   costPerKmCents: number;
-  /** Combustível do trecho, se todos os abastecimentos dele foram do mesmo tipo. */
+  /** Combustível queimado no trecho, se foi de um tipo só. */
   fuel: FuelKind | null;
   endAt: number;
 }
@@ -63,9 +70,11 @@ export function fuelIntervals(fills: readonly Expense[]): FuelInterval[] {
     const toKm = e.km ?? 0;
     const km = toKm - fromKm;
     const liters = pending.reduce((sum, p) => sum + (p.liters ?? 0), 0);
-    if (km > 0 && liters > 0) {
+    if (km > 0 && liters > 0 && !hasIncompleteFill(fills, start, e)) {
       const costCents = pending.reduce((sum, p) => sum + p.amountCents, 0);
-      const kinds = new Set(pending.map((p) => p.fuelType ?? null));
+      // O trecho foi rodado com o que já estava no tanque: o tanque cheio do começo e os
+      // parciais do meio. O abastecimento que fecha só repõe, e pode ser do outro combustível.
+      const kinds = new Set([start, ...pending.slice(0, -1)].map((p) => p.fuelType ?? null));
       const only = kinds.size === 1 ? ([...kinds][0] ?? null) : null;
       out.push({
         endId: e.id,
@@ -111,6 +120,52 @@ export function summarizeFuel(fills: readonly Expense[]): FuelSummary {
     byFuel,
     intervals,
   };
+}
+
+/**
+ * Consumo estimado pelo scanner, juntando as medições e o diário de viagens (os dois nunca leem ao
+ * mesmo tempo). Só viagem real com km/l calculado, com peso pela distância. O consumo sai do km/l de
+ * cada uma: numa viagem com falhas, a distância total e o combustível medido não casam.
+ */
+export function scannerEstimate(
+  trips: readonly { km: number; kmPerL: number | null; origin: DataOrigin }[],
+): number | null {
+  let km = 0;
+  let liters = 0;
+  for (const t of trips) {
+    if (t.origin !== 'REAL' || t.kmPerL === null || !(t.kmPerL > 0)) continue;
+    km += t.km;
+    liters += t.km / t.kmPerL;
+  }
+  return km > 1 && liters > 0 ? km / liters : null;
+}
+
+export const DROP_MIN_TANKS = 3;
+export const DROP_WINDOW = 6;
+export const DROP_MIN_KM = 150;
+export const DROP_RATIO = 0.15;
+/** Queda maior que isto é registro errado (litros ou km), não consumo. */
+export const DROP_MAX_RATIO = 0.6;
+
+/**
+ * O último trecho rendeu bem menos que os anteriores com o mesmo combustível? Só com pelo menos
+ * três trechos para comparar: um tanque sozinho varia muito.
+ */
+export function consumptionDrop(
+  intervals: readonly FuelInterval[],
+): { last: number; usual: number; ratio: number } | null {
+  const last = intervals.at(-1);
+  if (!last || last.fuel === null || last.km < DROP_MIN_KM) return null;
+  const before = intervals
+    .slice(0, -1)
+    .filter((i) => i.fuel === last.fuel)
+    .slice(-DROP_WINDOW);
+  if (before.length < DROP_MIN_TANKS) return null;
+  const usual = before.reduce((s, i) => s + i.km, 0) / before.reduce((s, i) => s + i.liters, 0);
+  const ratio = 1 - last.kmPerL / usual;
+  return ratio >= DROP_RATIO && ratio <= DROP_MAX_RATIO
+    ? { last: last.kmPerL, usual, ratio }
+    : null;
 }
 
 /** Referência de mercado quando ainda não há consumo real dos dois combustíveis. */

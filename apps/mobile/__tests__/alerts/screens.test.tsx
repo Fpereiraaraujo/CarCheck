@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { enqueueBanners, clearBanners } from '@/alerts/bannerQueue';
 import { applyObservations } from '@/alerts/engine';
@@ -6,7 +6,7 @@ import { commitAlertsState, getAlertsState, resetAlertsForTests } from '@/alerts
 import { EMPTY_STATE, type Observation } from '@/alerts/types';
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
-import { AlertBanner } from '@/features/alerts/AlertBanner';
+import { AlertBanner, alreadyOnScreen, WARNING_BANNER_MS } from '@/features/alerts/AlertBanner';
 import { AlertDetailScreen } from '@/features/alerts/AlertDetailScreen';
 import { AlertSettingsScreen } from '@/features/alerts/AlertSettingsScreen';
 import { NotificationCenterScreen } from '@/features/alerts/NotificationCenterScreen';
@@ -18,6 +18,7 @@ const mockPush = jest.fn();
 let mockLive: object = { status: 'IDLE' };
 let mockId = '';
 jest.mock('expo-router', () => ({
+  usePathname: () => '/',
   useRouter: () => ({ push: mockPush }),
   useLocalSearchParams: () => ({ id: mockId }),
 }));
@@ -129,6 +130,35 @@ describe('telas da central', () => {
     await wrap(<AlertBanner />);
     expect(screen.getByText('Temperatura muito alta')).toBeTruthy();
     expect(screen.queryByTestId('alert-banner-see')).toBeNull();
+  });
+
+  it('aviso de atenção some sozinho e continua no sino; o crítico fica na tela', async () => {
+    jest.useFakeTimers();
+    try {
+      enqueueBanners(seed());
+      await wrap(<AlertBanner />);
+      await act(async () => jest.advanceTimersByTime(WARNING_BANNER_MS + 1));
+      expect(screen.getByText('Temperatura muito alta')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('alert-banner-dismiss'));
+      expect(screen.getByText('Combustível baixo')).toBeTruthy();
+      await act(async () => jest.advanceTimersByTime(WARNING_BANNER_MS + 1));
+      expect(screen.queryByText('Combustível baixo')).toBeNull();
+      expect(getAlertsState().alerts.some((a) => a.title === 'Combustível baixo')).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('não repete na tela que já mostra o mesmo; crítico aparece sempre', () => {
+    const code = { severity: 'warning', category: 'diagnostic' } as const;
+    expect(alreadyOnScreen(code, '/resultado')).toBe(true);
+    expect(alreadyOnScreen(code, '/')).toBe(false);
+    expect(alreadyOnScreen({ ...code, category: 'fuel' }, '/resultado')).toBe(false);
+    expect(alreadyOnScreen({ ...code, category: 'fuel' }, '/alertas')).toBe(true);
+    expect(alreadyOnScreen({ ...code, severity: 'critical' }, '/resultado')).toBe(false);
+    const due = { ...code, category: 'maintenance' as const, route: '/documentos' };
+    expect(alreadyOnScreen(due, '/documentos')).toBe(true);
+    expect(alreadyOnScreen(due, '/manutencao')).toBe(false);
   });
 
   it('configurações mudam o limite de combustível e desligam categorias', async () => {

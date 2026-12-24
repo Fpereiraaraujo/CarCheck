@@ -18,6 +18,8 @@ import { RouteMap } from './RouteMap';
 import { StyleBreakdown } from './StyleBreakdown';
 
 const d = copy.drives;
+/** Falhas curtas de leitura não mudam o resumo. */
+const MISSED_SHOWN_MS = 60_000;
 
 export function DriveDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -88,6 +90,11 @@ export function DriveDetailScreen() {
         {drive.fuelAssumed && drive.liters !== null ? (
           <AppText variant="caption" color={colors.textSecondary}>
             {d.fuelAssumed}
+          </AppText>
+        ) : null}
+        {(drive.missedMs ?? 0) >= MISSED_SHOWN_MS ? (
+          <AppText color={colors.textSecondary} testID="drive-missed">
+            {d.missed(d.duration(drive.missedMs ?? 0))}
           </AppText>
         ) : null}
         <AppText variant="caption" color={colors.textSecondary}>

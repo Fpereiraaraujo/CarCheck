@@ -1,7 +1,11 @@
+import { forgetCarBattery } from '@/battery/batteryTest';
+import { forgetCarClears } from '@/dtcClear/clearLog';
+import { forgetCarDocuments } from '@/documents/documents';
 import { forgetCarExpenses } from '@/expenses/expenses';
 import { forgetCarChecks } from '@/history/checkCars';
 import { forgetCarAnalysis } from '@/intelligence/history';
 import { forgetCarLayout } from '@/features/live/liveLayout';
+import { forgetCarShape } from '@/features/xray/settings';
 import { forgetCar } from '@/maintenance/maintenance';
 import { refreshRemindersNow } from '@/maintenance/reminders';
 import { forgetCarAlertRules } from '@/obd/alertRules';
@@ -19,6 +23,7 @@ export function removeCarAndData(carId?: string): void {
   if (id) {
     forgetCar(id);
     forgetCarExpenses(id);
+    forgetCarDocuments(id);
     forgetCarLayout(id);
     forgetCarAlertRules(id);
     forgetCarRecordings(id);
@@ -27,6 +32,9 @@ export function removeCarAndData(carId?: string): void {
     forgetCarTrips(id);
     forgetCarDrives(id);
     forgetCarPerformance(id);
+    forgetCarBattery(id);
+    forgetCarClears(id);
+    forgetCarShape(id);
   }
   refreshRemindersNow();
 }

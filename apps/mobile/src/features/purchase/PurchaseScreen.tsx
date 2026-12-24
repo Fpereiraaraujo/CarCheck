@@ -93,6 +93,7 @@ function shareReport(report: NonNullable<ReturnType<typeof buildPurchaseReport>>
     buildPurchaseHtml(report, now),
     buildPurchaseText(report, now),
     p.reportTitle,
+    copy.pdfNames.purchase,
   );
 }
 

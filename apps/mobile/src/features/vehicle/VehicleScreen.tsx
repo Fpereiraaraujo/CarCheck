@@ -12,6 +12,8 @@ import { spacing } from '@/design-system/tokens';
 import { formatMoney, inPeriod, monthRange, useExpenses } from '@/expenses/expenses';
 import { carStatus, useMaintenance } from '@/maintenance/maintenance';
 import { refreshRemindersNow } from '@/maintenance/reminders';
+import { useDrives } from '@/drives/driveStore';
+import { estimateOdometer } from '@/drives/odometerEstimate';
 import { setOdometer, useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { vehicleDetails } from './vehicleText';
@@ -19,6 +21,7 @@ import { BrandMark } from '../vehicleSetup/BrandMark';
 import { removeCarAndData } from '../vehicleSetup/carActions';
 import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
 import { useGoBack } from '../shared/navigation';
+import { useOdometerCheck } from '../shared/useOdometerCheck';
 
 export { draftToVehicle } from '../vehicleSetup/VehicleForm';
 
@@ -120,14 +123,19 @@ function OdometerCard() {
   const car = useVehicle();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const drives = useDrives(car?.id ?? null);
+  const odometer = useOdometerCheck(car?.id ?? null);
   if (!car) return null;
+  const estimate = estimateOdometer(car, drives);
   const save = () => {
     const km = parseKm(text);
     if (typeof km !== 'number') {
+      odometer.clear();
       setError(copy.garage.badOdometer);
       return;
     }
     setError(null);
+    if (!odometer.confirm(km, nowMs())) return;
     Keyboard.dismiss(); // aberto, o teclado cobria a barra de abas
     setOdometer(km, nowMs());
     setText('');
@@ -143,11 +151,30 @@ function OdometerCard() {
           ? copy.garage.odometerAt(formatThousands(car.odometerKm), formatDate(car.odometerAt))
           : copy.garage.odometerNone}
       </AppText>
+      {estimate ? (
+        <>
+          <AppText testID="garage-odometer-estimate">
+            {copy.garage.odometerEstimate(
+              formatThousands(estimate.drivenKm),
+              formatThousands(estimate.km),
+            )}
+          </AppText>
+          <Button
+            label={copy.garage.odometerUseEstimate(formatThousands(estimate.km))}
+            variant="ghost"
+            onPress={() => setText(formatThousands(estimate.km))}
+            testID="garage-odometer-use-estimate"
+          />
+        </>
+      ) : null}
       <TextField
         label={copy.garage.odometerNew}
         hint={copy.garage.odometerHint}
         value={text}
-        onChangeText={setText}
+        onChangeText={(value) => {
+          odometer.clear();
+          setText(value);
+        }}
         keyboardType="number-pad"
         maxLength={9}
         testID="garage-odometer-input"
@@ -157,8 +184,13 @@ function OdometerCard() {
           {error}
         </AppText>
       ) : null}
+      {odometer.question ? (
+        <AppText accessibilityRole="alert" testID="odometer-question">
+          {odometer.question}
+        </AppText>
+      ) : null}
       <Button
-        label={copy.garage.odometerSave}
+        label={odometer.question ? copy.odometerCheck.saveAnyway : copy.garage.odometerSave}
         variant="secondary"
         disabled={!text.trim()}
         onPress={save}

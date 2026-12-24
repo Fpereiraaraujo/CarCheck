@@ -25,6 +25,7 @@ export const R: Record<ResourceKey, Resource> = {
   drives: { key: 'drives', icon: 'map-outline', href: '/viagens' },
   // A consulta da FIPE fica no laudo de compra.
   fipe: { key: 'fipe', icon: 'cash-outline', href: '/comprar' },
+  documents: { key: 'documents', icon: 'calendar-outline', href: '/documentos' },
   maintenance: { key: 'maintenance', icon: 'construct-outline', href: '/manutencao' },
   fuelup: { key: 'fuelup', icon: 'water-outline', href: '/abastecimentos' },
   purchase: { key: 'purchase', icon: 'pricetag-outline', href: '/comprar' },
@@ -45,7 +46,14 @@ export const R: Record<ResourceKey, Resource> = {
 
 /** Tudo que o app faz, por grupo (tela Recursos). Os 4 primeiros grupos seguem o desenho. */
 export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly Resource[] }[] = [
-  { group: 'health', items: [R.diagnostic, R.clear, R.modules] },
+  {
+    group: 'health',
+    // Na versão da loja a procura de módulos fica escondida, então o atalho também sai.
+    items:
+      process.env.EXPO_PUBLIC_CARCHECK_STORE === '1'
+        ? [R.diagnostic, R.clear]
+        : [R.diagnostic, R.clear, R.modules],
+  },
   { group: 'live', items: [R.live, R.performance, R.drives] },
   { group: 'money', items: [R.fipe, R.maintenance, R.fuelup] },
   { group: 'records', items: [R.purchase, R.history, R.battery] },
@@ -56,6 +64,7 @@ export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly R
       R.ai,
       R.consumption,
       R.expenses,
+      R.documents,
       R.alerts,
       R.style,
       R.recordings,

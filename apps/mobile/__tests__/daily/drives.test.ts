@@ -42,6 +42,16 @@ describe('análise da viagem', () => {
     expect(acc.totals().liters).toBeNull();
   });
 
+  it('tempo sem leitura fica anotado, porque a distância sai menor', () => {
+    const acc = new DriveAccumulator(1.6, 'GASOLINE');
+    acc.push(s(0, 60));
+    acc.push(s(1000, 60));
+    acc.push(s(181_000, 60)); // 3 min sem leitura
+    acc.push({ at: 182_000, origin: 'REAL', values: { ENGINE_RPM: 2000 } });
+    expect(acc.totals().missedMs).toBe(181_000);
+    expect(acc.totals().km).toBeCloseTo(60 / 3600, 5);
+  });
+
   it('estilo em palavras, normalizado pela distância', () => {
     const calm = { hardBrakes: 1, hardAccels: 0, highRpmMs: 0, longIdles: 0, idleMs: 0 };
     expect(rateStyle(calm, 30).rating).toBe('SMOOTH');

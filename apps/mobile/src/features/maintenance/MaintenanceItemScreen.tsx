@@ -8,7 +8,7 @@ import { AppText, Button, Card, Screen, StatusBadge, TextField } from '@/design-
 import { formatDate, formatThousands, nowMs, parseDate, parseKm } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
-import { addExpense, parseMoney } from '@/expenses/expenses';
+import { addExpense, parseMoney, useExpenses } from '@/expenses/expenses';
 import {
   getMaintenance,
   intervalOf,
@@ -26,9 +26,11 @@ import {
   type MaintenanceItemId,
 } from '@/maintenance/maintenance';
 import { refreshRemindersNow } from '@/maintenance/reminders';
-import { bumpOdometer, useVehicle, type Car } from '@/vehicle/vehicle';
+import { forecastByUsage, kmPerDay } from '@/maintenance/usage';
+import { bumpOdometer, getGarage, useVehicle, type Car } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
+import { useOdometerCheck } from '../shared/useOdometerCheck';
 import { intervalText, newRecordId, STATUS_TONE, statusLines } from './maintenanceText';
 
 const m = copy.maintenance;
@@ -87,6 +89,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
   const goBack = useGoBack();
   const confirmDestructive = useConfirmDestructive();
   const data = useMaintenance();
+  const expenses = useExpenses();
   const [now] = useState(nowMs);
   const carData = data.cars[car.id];
   const status = itemStatus(carData, item, car.odometerKm, now);
@@ -105,6 +108,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
   });
   const [recordError, setRecordError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const odometer = useOdometerCheck(car.id);
 
   const logs = data.logs.filter((l) => l.carId === car.id && l.items.includes(item));
 
@@ -135,10 +139,12 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
     const at = nowMs();
     const out = validateRecord(record, at);
     if ('error' in out) {
+      odometer.clear();
       setRecordError(out.error);
       return;
     }
     setRecordError(null);
+    if (!odometer.confirm(out.km, out.at)) return;
     Keyboard.dismiss();
     const id = newRecordId(at);
     recordService({ id, carId: car.id, items: [item], at: out.at, km: out.km, note: out.note });
@@ -154,15 +160,21 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
         fullTank: false,
         note: [m.items[item].name, out.note].filter(Boolean).join(' · '),
       });
-    bumpOdometer(car.id, out.km, at);
+    bumpOdometer(car.id, out.km, out.at);
     refreshRemindersNow();
     setRecord({ date: formatDate(at), km: '', cost: '', note: '' });
     // A situação fica no topo, fora da tela depois de rolar: repete aqui embaixo.
-    const after = itemStatus(getMaintenance().cars[car.id], item, car.odometerKm, at);
+    const after = itemStatus(
+      getMaintenance().cars[car.id],
+      item,
+      getGarage().cars.find((c) => c.id === car.id)?.odometerKm ?? car.odometerKm,
+      at,
+    );
     setNotice(m.recordedStatus(m.status[after.status]));
   };
 
-  const lines = statusLines(status);
+  const rate = kmPerDay(car, expenses, data.logs, now);
+  const lines = statusLines(status, forecastByUsage(status, car.odometerAt, rate, now), now);
   const hidden = isHidden(carData, item);
   const toggleHidden = () => {
     setItemHidden(car.id, item, !hidden);
@@ -197,8 +209,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           hint={m.recordDateHint}
           value={record.date}
           onChangeText={(date) => setRecord((r) => ({ ...r, date }))}
-          keyboardType="numbers-and-punctuation"
-          maxLength={10}
+          date
           testID="record-date"
         />
         <TextField
@@ -212,7 +223,10 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
               }
             : {})}
           value={record.km}
-          onChangeText={(km) => setRecord((r) => ({ ...r, km }))}
+          onChangeText={(km) => {
+            odometer.clear();
+            setRecord((r) => ({ ...r, km }));
+          }}
           keyboardType="number-pad"
           maxLength={9}
           testID="record-km"
@@ -233,6 +247,11 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           maxLength={200}
           testID="record-note"
         />
+        {odometer.question ? (
+          <AppText accessibilityRole="alert" testID="odometer-question">
+            {odometer.question}
+          </AppText>
+        ) : null}
         {recordError ? (
           <AppText accessibilityRole="alert" color={statusPalette.serious.foreground}>
             {recordError}
@@ -244,7 +263,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           </AppText>
         ) : null}
         <Button
-          label={m.recordSave}
+          label={odometer.question ? copy.odometerCheck.saveAnyway : m.recordSave}
           icon="checkmark-circle-outline"
           onPress={save}
           testID="record-save"

@@ -47,6 +47,13 @@ export function SettingsScreen() {
           onPress={() => router.push('/teste-scanner')}
           testID="settings-scanner-test"
         />
+        <NavRow
+          icon="shield-checkmark-outline"
+          title={s.rows.safety.title}
+          subtitle={s.rows.safety.subtitle}
+          onPress={() => router.push('/seguranca')}
+          testID="settings-safety"
+        />
       </Section>
 
       <Section title={s.sections.notices}>
@@ -63,6 +70,16 @@ export function SettingsScreen() {
           subtitle={s.rows.monitor.subtitle}
           onPress={() => router.push('/monitoramento')}
           testID="settings-monitor"
+        />
+      </Section>
+
+      <Section title={s.sections.data}>
+        <NavRow
+          icon="save-outline"
+          title={s.rows.backup.title}
+          subtitle={s.rows.backup.subtitle}
+          onPress={() => router.push('/copia')}
+          testID="settings-backup"
         />
       </Section>
 

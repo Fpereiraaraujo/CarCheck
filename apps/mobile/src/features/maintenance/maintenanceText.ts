@@ -17,8 +17,8 @@ export function intervalText(i: Interval): string {
   return m.interval(i.km !== null ? formatThousands(i.km) : null, i.months);
 }
 
-/** Linhas de detalhe de um item: última troca, quando vence e quanto falta. */
-export function statusLines(s: ItemStatus): string[] {
+/** Linhas de detalhe de um item: última troca, quando vence, quanto falta e a previsão pelo uso. */
+export function statusLines(s: ItemStatus, forecast: number | null = null, now = 0): string[] {
   if (!s.last) return [m.lastNone];
   const lines = [
     m.last(formatDate(s.last.at), s.last.km !== null ? formatThousands(s.last.km) : null),
@@ -41,6 +41,8 @@ export function statusLines(s: ItemStatus): string[] {
         : m.passedDays(-s.remainingDays),
   ].filter(Boolean);
   if (remaining.length) lines.push(remaining.join(' · '));
+  if (forecast !== null)
+    lines.push(forecast <= now ? m.forecastNow : m.forecast(formatDate(forecast)));
   return lines;
 }
 

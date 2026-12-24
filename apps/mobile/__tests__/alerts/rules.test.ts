@@ -4,6 +4,7 @@ import {
   chargingObservation,
   fuelObservation,
   levelWithHysteresis,
+  overchargeObservation,
   temperatureObservation,
   type LiveRuleContext,
 } from '@/alerts/rules/live';
@@ -94,6 +95,32 @@ describe('combustível', () => {
       NOW,
     );
     expect(r.fresh.map((a) => a.title)).toContain('Combustível muito baixo');
+  });
+});
+
+describe('carga em excesso', () => {
+  const run = (volts: number, rpm: number) => {
+    let s = EMPTY_STATE;
+    const fresh = [];
+    for (let t = 0; t <= 60_000; t += 5000) {
+      const o = overchargeObservation(
+        ctx({ CONTROL_MODULE_VOLTAGE: ok(volts, 'volt'), ENGINE_RPM: ok(rpm, 'rpm') }, t, s),
+      )!;
+      const r = applyObservations(s, [o], t);
+      s = r.state;
+      fresh.push(...r.fresh);
+    }
+    return fresh.map((f) => f.title);
+  };
+
+  it('avisa uma vez acima de 15,5 V com o motor ligado', () => {
+    expect(run(15.9, 1500)).toEqual(['Tensão alta demais com o motor ligado']);
+  });
+
+  it('carga normal, motor parado e sistema de 24 V não avisam', () => {
+    expect(run(14.6, 1500)).toEqual([]);
+    expect(run(15.9, 0)).toEqual([]);
+    expect(run(27.8, 1500)).toEqual([]);
   });
 });
 

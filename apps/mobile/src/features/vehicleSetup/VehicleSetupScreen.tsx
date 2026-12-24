@@ -29,10 +29,11 @@ import {
   picked,
   previousStep,
   PROGRESS_STEPS,
+  toManual,
   vehicleFromSelection,
   type WizardState,
 } from './wizard';
-import { useGoBack } from '../shared/navigation';
+import { useGoBack, useSystemBack } from '../shared/navigation';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -87,7 +88,13 @@ export function VehicleSetupScreen({
     preferences().set('onboarding.done', '1');
     router.replace('/');
   };
-  const toManual = () => setState((st) => ({ ...st, step: 'manual' }));
+  useSystemBack(() => {
+    const prev = previousStep(state, welcome);
+    if (!prev) return false;
+    setSaveError(null);
+    setState(prev);
+    return true;
+  });
 
   const title =
     state.step === 'welcome'
@@ -139,7 +146,7 @@ export function VehicleSetupScreen({
       label={s.notFound}
       variant="ghost"
       icon="create-outline"
-      onPress={toManual}
+      onPress={() => setState(toManual)}
       accessibilityHint={s.notFoundHint}
       testID="setup-not-found"
     />

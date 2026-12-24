@@ -1,7 +1,7 @@
-import type { ClearOutcome, DiagnosticResult } from '@carcheck/obd-core';
+import type { ClearOutcome, DiagnosticResult, FreezeFrameOutcome } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -17,10 +17,12 @@ import {
 } from '@/design-system/components';
 import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { recordClear } from '@/dtcClear/clearLog';
+import { recordClear, type ClearedFreezeFrame } from '@/dtcClear/clearLog';
 import { useObd } from '@/obd/ObdProvider';
-import { getGarage } from '@/vehicle/vehicle';
+import { canMoveWithEngineOff } from '@/vehicle/powertrain';
+import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
+import { FreezeFrameValues } from '../shared/FreezeFrameValues';
 import { useGoBack } from '../shared/navigation';
 
 /** O que o modo 04 apaga: guardados e pendentes. Permanentes só a central apaga. */
@@ -39,6 +41,7 @@ const OUTCOME_TONE: Record<ClearOutcome['status'], StatusTone> = {
   CLEARED: 'ok',
   ENGINE_RUNNING: 'attention',
   MOVING: 'attention',
+  CHARGING: 'attention',
   ENGINE_STATE_UNKNOWN: 'attention',
   REFUSED: 'attention',
   NO_REPLY: 'attention',
@@ -90,9 +93,15 @@ export function ClearCodesScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const confirm = useConfirmDestructive();
+  const car = useVehicle();
   const { state, service } = useObd();
   const [ignition, setIgnition] = useState(false);
   const [understood, setUnderstood] = useState(false);
+  const [freezeRead, setFreezeRead] = useState<FreezeFrameOutcome | null>(null);
+  const [freezeBusy, setFreezeBusy] = useState(false);
+  /** Por que a foto não veio (sem resposta não é o mesmo que "não há foto"). */
+  const [freezeProblem, setFreezeProblem] = useState<string | null>(null);
+  const freeze = useRef<ClearedFreezeFrame | null>(null);
   const c = copy.clearCodes;
   const result = state.lastResult;
   const ready = state.connection.step === 'READY';
@@ -106,9 +115,34 @@ export function ClearCodesScreen() {
       at: cleared.at,
       origin: cleared.origin,
       codes: result ? clearableCodes(result).clearable.map((d) => d.code) : [],
-      carId: getGarage().activeId,
+      carId: result?.context ? result.context.vehicleId : getGarage().activeId,
+      ...(freeze.current ? { freeze: freeze.current } : {}),
     });
   }, [cleared, result]);
+
+  // Apagar some com a foto da falha na central. Lida só no toque (ADR 0013), antes de apagar.
+  const hasStored = result?.dtcs.some((d) => d.states.includes('STORED')) ?? false;
+  const keepFreeze = async () => {
+    setFreezeBusy(true);
+    const out = await service.readFreezeFrame().catch(() => null);
+    freeze.current = out?.status === 'DONE' ? { dtc: out.dtc, values: out.values } : null;
+    setFreezeRead(out);
+    const t = copy.centralTests;
+    setFreezeProblem(
+      out === null
+        ? t.busy
+        : out.status === 'CONNECTION_LOST'
+          ? t.connectionLost
+          : out.status === 'CANCELLED'
+            ? t.cancelled
+            : out.status === 'NONE'
+              ? t.freeze.none
+              : out.status === 'UNSUPPORTED'
+                ? t.freeze.unsupported
+                : null,
+    );
+    setFreezeBusy(false);
+  };
 
   // Ao sair da tela, o próximo acesso começa do zero.
   useEffect(() => () => service.resetClear(), [service]);
@@ -198,7 +232,10 @@ export function ClearCodesScreen() {
     );
   }
 
-  if (!result || !ready) {
+  // Só com a verificação desta conexão e do carro em uso (ADR 0011): depois de reconectar ou trocar
+  // de carro, os códigos na tela podem não ser os que seriam apagados.
+  const checkedCar = result?.context ? result.context.vehicleId : (car?.id ?? null);
+  if (!result || !ready || !state.checkedNow || checkedCar !== (car?.id ?? null)) {
     return (
       <Screen title={c.title} origin={state.origin} onBack={goBack} testID="clear-screen">
         <Card testID="clear-need-check">
@@ -207,6 +244,25 @@ export function ClearCodesScreen() {
           </AppText>
           <AppText color={colors.textSecondary}>{c.needCheckBody}</AppText>
           <Button label={c.needCheckAction} onPress={checkAgain} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  // Rotação 0 não prova que um híbrido está desligado (ADR 0026).
+  if (canMoveWithEngineOff(car)) {
+    return (
+      <Screen title={c.title} origin={state.origin} onBack={goBack} testID="clear-screen">
+        <Card testID="clear-hybrid">
+          <AppText variant="subtitle" accessibilityRole="header">
+            {c.hybridTitle}
+          </AppText>
+          <AppText color={colors.textSecondary}>{c.hybridBody}</AppText>
+          <Button
+            label={c.hybridAction}
+            variant="secondary"
+            onPress={() => router.push('/garagem')}
+          />
         </Card>
       </Screen>
     );
@@ -253,7 +309,7 @@ export function ClearCodesScreen() {
         {clearable.map((d) => (
           <View key={`${d.ecu ?? '-'}:${d.code}`} style={styles.code}>
             <AppText variant="bodyStrong">{d.code}</AppText>
-            <AppText style={styles.flex}>{copy.fault.explain(d.code)?.title ?? ''}</AppText>
+            <AppText style={styles.meaning}>{copy.fault.explain(d.code)?.title ?? ''}</AppText>
             <StatusBadge
               tone={d.states.includes('STORED') ? 'attention' : 'info'}
               label={copy.dtcStates[d.states.includes('STORED') ? 'STORED' : 'PENDING'].label}
@@ -266,6 +322,28 @@ export function ClearCodesScreen() {
           </AppText>
         ) : null}
       </Card>
+      {hasStored ? (
+        <Card testID="clear-freeze">
+          <SectionTitle icon="camera-outline">{copy.centralTests.freeze.title}</SectionTitle>
+          <AppText color={colors.textSecondary}>
+            {freezeRead?.status === 'DONE' ? c.freezeSaved : c.freezeOffer}
+          </AppText>
+          {freezeRead?.status === 'DONE' ? (
+            <FreezeFrameValues dtc={freezeRead.dtc} values={freezeRead.values} />
+          ) : (
+            <>
+              {freezeProblem ? <AppText accessibilityRole="alert">{freezeProblem}</AppText> : null}
+              <Button
+                label={freezeBusy ? c.freezeReading : c.freezeKeep}
+                variant="secondary"
+                disabled={freezeBusy}
+                onPress={() => void keepFreeze()}
+                testID="clear-freeze-keep"
+              />
+            </>
+          )}
+        </Card>
+      ) : null}
       <Card>
         <SectionTitle icon="information-circle-outline">{c.beforeTitle}</SectionTitle>
         <BulletList items={c.before} />
@@ -301,6 +379,7 @@ function OtherLights() {
 
 const useStyles = makeStyles(({ colors }) => ({
   flex: { flex: 1 },
+  meaning: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
   center: { textAlign: 'center' },
   footer: { gap: spacing.sm },
   pressed: { opacity: 0.7 },
@@ -313,6 +392,7 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   code: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.sm,

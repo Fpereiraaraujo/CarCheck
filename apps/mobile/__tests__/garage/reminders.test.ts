@@ -1,10 +1,12 @@
 import * as Notifications from 'expo-notifications';
 
 import { copy } from '@/copy/pt-BR';
+import type { Expense } from '@/expenses/expenses';
 import { type MaintenanceData } from '@/maintenance/maintenance';
 import {
   disableReminders,
   enableReminders,
+  refreshRemindersOnLaunch,
   planReminders,
   remindersEnabled,
 } from '@/maintenance/reminders';
@@ -65,6 +67,7 @@ describe('avisos de manutenção', () => {
         at: at(2027, 3, 3, 9),
         title: copy.maintenance.reminderTitle(copy.maintenance.items.BATTERY.name, 7),
         body: copy.maintenance.reminderBody('Kia Cerato 2011'),
+        late: false,
       },
     ]);
   });
@@ -120,6 +123,43 @@ describe('avisos de manutenção', () => {
     expect(remindersEnabled()).toBe(false);
     expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalled();
     expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
+
+  it('item por km: avisa pela previsão do ritmo de uso, dizendo que é previsão', () => {
+    // 3.000 km em 60 dias = 50 km/dia. Velas aos 51.000 km: faltam 1.000 km = 20 dias.
+    const d = data({ SPARK_PLUGS: { at: at(2024, 1, 1), km: 11_000 } });
+    const fill = { carId: 'a', at: NOW - 60 * 86_400_000, km: 47_000 } as Expense;
+    const plan = planReminders(garage, d, NOW, 7, [fill]);
+    expect(plan).toHaveLength(1);
+    expect(plan[0]).toMatchObject({
+      id: 'carcheck-maint-a-SPARK_PLUGS',
+      at: at(2026, 12, 28, 9),
+      body: copy.maintenance.reminderUsageBody('Kia Cerato 2011'),
+      late: false,
+    });
+    expect(planReminders(garage, d, NOW)).toEqual([]);
+  });
+
+  it('na abertura recoloca o que se perdeu, sem repetir o atrasado que já tocou', async () => {
+    const prefs = new MemoryPreferences();
+    setPreferencesForTests(prefs);
+    prefs.set('reminders', '1');
+    prefs.set('garage', JSON.stringify(garage));
+    prefs.set(
+      'maintenance',
+      JSON.stringify(
+        data({
+          BATTERY: { at: at(2024, 12, 18), km: null }, // atrasado: já teria tocado
+          BRAKE_FLUID: { at: at(2025, 6, 1), km: null },
+        }),
+      ),
+    );
+    refreshRemindersOnLaunch(NOW);
+    await new Promise((r) => setTimeout(r, 0));
+    const ids = jest
+      .mocked(Notifications.scheduleNotificationAsync)
+      .mock.calls.map(([r]) => r.identifier);
+    expect(ids).toEqual(['carcheck-maint-a-BRAKE_FLUID']);
   });
 
   it('permissão negada: não liga', async () => {

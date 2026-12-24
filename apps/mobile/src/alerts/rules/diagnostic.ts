@@ -2,6 +2,7 @@ import type { DiagnosticResult } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
 import { explainDtc } from '@/copy/dtcCatalog';
+import { isCleanCheck } from '@/obd/cleanCheck';
 
 import { openKeys } from '../engine';
 import type { AlertsState, Observation } from '../types';
@@ -32,7 +33,9 @@ export function diagnosticObservations(
   const out: Observation[] = [];
   const base = { carId, origin: result.origin, at: result.finishedAt };
   const codes = result.dtcs.length;
-  const incomplete = result.assessment.incomplete.length > 0;
+  // "Nenhum código" só com leitura completa; interrompida também é incompleta.
+  const incomplete =
+    result.assessment.incomplete.length > 0 || (codes === 0 && !isCleanCheck(result));
   out.push({
     ...base,
     key: `diagnostic.done:${carId}:${result.id}`,

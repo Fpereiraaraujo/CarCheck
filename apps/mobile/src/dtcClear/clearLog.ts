@@ -1,4 +1,4 @@
-import type { DataOrigin } from '@carcheck/obd-core';
+import { FREEZE_FRAME_PIDS, type DataOrigin, type FreezeFramePid } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 import { preferences } from '@/preferences/preferences';
@@ -15,11 +15,30 @@ export interface ClearRecord {
   origin: DataOrigin;
   /** Carro da garagem que estava ativo (null sem carro cadastrado). */
   carId: string | null;
+  /** Foto da falha lida antes de apagar (o apagar some com ela na central). */
+  freeze?: ClearedFreezeFrame;
+}
+
+export interface ClearedFreezeFrame {
+  dtc: string;
+  values: Partial<Record<FreezeFramePid, number>>;
 }
 
 export const MAX_CLEAR_RECORDS = 50;
 const ORIGINS: readonly DataOrigin[] = ['SIMULATED', 'REPLAY', 'REAL'];
 const CODE = /^[PCBU][0-9A-F]{4}$/;
+
+function parseFreeze(raw: unknown): ClearedFreezeFrame | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { dtc, values } = raw as { dtc?: unknown; values?: Record<string, unknown> };
+  if (typeof dtc !== 'string' || !CODE.test(dtc)) return null;
+  const out: ClearedFreezeFrame['values'] = {};
+  for (const pid of FREEZE_FRAME_PIDS) {
+    const value = values?.[pid];
+    if (typeof value === 'number' && Number.isFinite(value)) out[pid] = value;
+  }
+  return { dtc, values: out };
+}
 
 /** Lê sem confiar: entrada estranha some, código fora do formato é descartado. */
 export function parseClearLog(json: string | null): ClearRecord[] {
@@ -37,7 +56,14 @@ export function parseClearLog(json: string | null): ClearRecord[] {
         ? (v.codes as unknown[]).filter((c): c is string => typeof c === 'string' && CODE.test(c))
         : [];
       const carId = typeof v.carId === 'string' && v.carId.length <= 100 ? v.carId : null;
-      out.push({ at: v.at, codes, origin: v.origin as DataOrigin, carId });
+      const freeze = parseFreeze(v.freeze);
+      out.push({
+        at: v.at,
+        codes,
+        origin: v.origin as DataOrigin,
+        carId,
+        ...(freeze ? { freeze } : {}),
+      });
     }
     return out.sort((a, b) => b.at - a.at).slice(0, MAX_CLEAR_RECORDS);
   } catch {
@@ -63,6 +89,14 @@ export function recordClear(record: ClearRecord): void {
   for (const l of listeners) l();
 }
 
+/** Carro removido da garagem: o registro de apagar dele também sai. */
+export function forgetCarClears(carId: string): void {
+  const kept = current().filter((r) => r.carId !== carId);
+  if (kept.length === current().length) return;
+  preferences().set('dtc.clears', JSON.stringify(kept));
+  for (const l of listeners) l();
+}
+
 export function getClears(): ClearRecord[] {
   return current();
 }
@@ -79,12 +113,57 @@ export function clearsBetween(
 /** Até quanto tempo antes da verificação o app avisa "você apagou os códigos". */
 export const CLEAR_NOTE_WINDOW_MS = 6 * 60 * 60 * 1000;
 
-/** O apagar que explica uma verificação: o mais recente nas 6 h antes de ela começar. */
+/**
+ * O apagar que explica uma verificação: o mais recente nas 6 h antes de ela começar, com a mesma
+ * origem (demonstração não explica carro real) e, quando se sabe, no mesmo carro.
+ */
 export function clearBefore(
   records: readonly ClearRecord[],
-  startedAt: number,
+  check: { startedAt: number; origin: DataOrigin; carId?: string | null },
 ): ClearRecord | null {
-  return clearsBetween(records, startedAt - CLEAR_NOTE_WINDOW_MS, startedAt)[0] ?? null;
+  const { startedAt, origin, carId = null } = check;
+  return (
+    clearsBetween(records, startedAt - CLEAR_NOTE_WINDOW_MS, startedAt).find(
+      (r) => r.origin === origin && (carId === null || r.carId === null || r.carId === carId),
+    ) ?? null
+  );
+}
+
+export interface ReturnedCode {
+  code: string;
+  /** Quantas vezes o app apagou este código neste carro antes da verificação. */
+  times: number;
+  lastClearedAt: number;
+}
+
+/**
+ * Códigos que o app já apagou neste carro e que estão de novo na verificação: apagar não resolveu.
+ * Só o permanente não conta: ele não some ao apagar, então não "voltou". Registro sem carro só vale
+ * para verificação sem carro: não dá para dizer de quem era.
+ */
+export function returnedCodes(
+  records: readonly ClearRecord[],
+  check: {
+    startedAt: number;
+    origin: DataOrigin;
+    carId: string | null;
+    dtcs: readonly { code: string; states: readonly string[] }[];
+  },
+): ReturnedCode[] {
+  const mine = records.filter(
+    (r) => r.origin === check.origin && r.carId === check.carId && r.at < check.startedAt,
+  );
+  const present = new Set(
+    check.dtcs
+      .filter((d) => d.states.includes('STORED') || d.states.includes('PENDING'))
+      .map((d) => d.code),
+  );
+  return [...present].flatMap((code) => {
+    const clears = mine.filter((r) => r.codes.includes(code)).map((r) => r.at);
+    return clears.length
+      ? [{ code, times: clears.length, lastClearedAt: Math.max(...clears) }]
+      : [];
+  });
 }
 
 function subscribe(l: () => void) {

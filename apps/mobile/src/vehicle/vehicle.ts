@@ -262,7 +262,9 @@ export function setOdometer(km: number, at: number, carId?: string): void {
 export function bumpOdometer(carId: string, km: number | null, at: number): void {
   if (km === null) return;
   const car = currentGarage().cars.find((c) => c.id === carId);
-  if (car && (car.odometerKm === null || km > car.odometerKm)) setOdometer(km, at, carId);
+  // Lançamento de um dia passado: a data é a dele, sem voltar a da última quilometragem.
+  if (car && (car.odometerKm === null || km > car.odometerKm))
+    setOdometer(km, Math.max(at, car.odometerAt ?? 0), carId);
 }
 
 function subscribe(l: () => void) {

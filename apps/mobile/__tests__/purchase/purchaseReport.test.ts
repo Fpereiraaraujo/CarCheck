@@ -55,6 +55,22 @@ describe('laudo de compra', () => {
     expect(text).not.toMatch(FORBIDDEN);
   });
 
+  it('central contou mais km que o painel: ponto importante; dentro da folga ou sem km, nada', async () => {
+    const result = await resultOf('sem-falhas'); // 12.400 km desde a limpeza
+    const found = (odometerKm: number | null) =>
+      buildPurchaseReport(result, { ...CAR, odometerKm }, {}).findings.find((f) =>
+        f.text.startsWith('A central do motor contou'),
+      );
+    expect(found(9_000)).toEqual({
+      tone: 'serious',
+      source: 'SCANNER',
+      text: p.findings.odometerMismatch('12.400 km', '9.000'),
+    });
+    expect(found(12_350)).toBeUndefined();
+    expect(found(58_200)).toBeUndefined();
+    expect(found(null)).toBeUndefined();
+  });
+
   it('código permanente e luz acesa são pontos importantes, no topo', async () => {
     const report = buildPurchaseReport(await resultOf('permanente'), CAR, {});
     expect(report.findings[0]?.tone).toBe('serious');

@@ -30,6 +30,7 @@ import {
   type VehicleContext,
   type Intent,
 } from '@/intelligence/context';
+import { evidenceText } from '@/intelligence/evidenceText';
 import { useObd } from '@/obd/ObdProvider';
 import { useMoving } from '@/obd/useMoving';
 import { useSensorLog } from '@/obd/sensorLog';
@@ -88,8 +89,7 @@ export function AiScreen() {
           analysis.summary,
           ...analysis.findings,
           ...context.evidence.map(
-            (e) =>
-              `${e.label}: ${e.value ?? copy.common.unavailable} ${e.unit ?? ''} · ${evidenceDescription(e)}`,
+            (e) => `${e.label}: ${evidenceText(e)} · ${evidenceDescription(e)}`,
           ),
           ...context.limitations,
         ].join('\n')
@@ -151,11 +151,7 @@ export function AiScreen() {
             {context.evidence.map((e) => (
               <View key={e.id} style={styles.details}>
                 <AppText variant="bodyStrong">{e.label}</AppText>
-                <AppText color={colors.textSecondary}>
-                  {e.value === null
-                    ? copy.common.unavailable
-                    : `${String(e.value)} ${e.unit ?? ''}`.trim()}
-                </AppText>
+                <AppText color={colors.textSecondary}>{evidenceText(e)}</AppText>
                 <AppText variant="caption" color={colors.textSecondary}>
                   {evidenceDescription(e)}
                 </AppText>

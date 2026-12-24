@@ -114,7 +114,10 @@ export function createLiveObdService(deps: ObdDependencies = defaultDependencies
   if (!transport) return new UnavailableObdService();
   // Grava a conversa (só memória, até a próxima conexão) para a tela "Testar o scanner".
   const recorder = new ConversationRecorder(transport, systemClock);
-  return new SessionObdService(new ObdSession(recorder, systemClock), 'LIVE', {
+  const session = new ObdSession(recorder, systemClock);
+  // Versão da loja: airbag, ABS e câmbio fechados no núcleo, não só escondidos na tela (ADR 0026).
+  if (process.env.EXPO_PUBLIC_CARCHECK_STORE === '1') session.blockModules();
+  return new SessionObdService(session, 'LIVE', {
     recorder,
     store: preferencesConversationStore,
     onDispose: () => transport.dispose(),

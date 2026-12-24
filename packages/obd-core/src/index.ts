@@ -23,7 +23,12 @@ export {
   isConcluded,
   type AssessmentInput,
 } from './diagnostic/assessment';
-export { CLEAR_TIMEOUT_MS, type ClearOutcome } from './diagnostic/clear';
+export {
+  CHARGING_VOLTS,
+  CLEAR_TIMEOUT_MS,
+  type ClearOutcome,
+  type SafetyRefusal,
+} from './diagnostic/clear';
 export { type FreezeFrameOutcome } from './diagnostic/freezeFrame';
 export {
   decodeKwpCodes,
@@ -100,7 +105,7 @@ export {
   type LiveRequest,
   type LiveSnapshot,
 } from './diagnostic/live';
-export { ObdSession, type VoltageOutcome } from './session/ObdSession';
+export { LINK_TIMEOUT_MS, ObdSession, type VoltageOutcome } from './session/ObdSession';
 export {
   ConversationRecorder,
   MAX_RX_CHARS_PER_STEP,

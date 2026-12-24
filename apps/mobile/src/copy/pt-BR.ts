@@ -185,6 +185,8 @@ export const copy = {
     mil: 'Luz de injeção',
     codes: 'Códigos de falha',
     noCodes: 'Nenhum código lido nas consultas que responderam.',
+    codesUnread:
+      'Leitura incompleta: nem todas as consultas de falhas responderam. Isso não quer dizer que não há falhas.',
     readings: 'Leituras',
     incomplete: 'Consultas não concluídas',
     readiness: 'Autotestes da central',
@@ -372,23 +374,27 @@ export const copy = {
   /** Central de alertas (19/12/2026). */
   notifications: {
     channels: {
-      'alertas-falhas': 'Falhas e luz de injeção',
-      'alertas-combustivel': 'Combustível',
-      'alertas-temperatura': 'Temperatura do motor',
-      'alertas-eletrica': 'Sistema elétrico',
-      'alertas-limites': 'Seus limites de sensor',
-      'alertas-conexao': 'Conexão com o scanner',
+      'alertas-criticos': 'Críticos: pare o carro',
+      'alertas-falhas-v2': 'Falhas e luz de injeção',
+      'alertas-combustivel-v2': 'Combustível',
+      'alertas-temperatura-v2': 'Temperatura do motor',
+      'alertas-eletrica-v2': 'Sistema elétrico',
+      'alertas-limites-v2': 'Seus limites de sensor',
+      'alertas-conexao-v2': 'Conexão com o scanner',
+      viagens: 'Resumo das viagens',
       manutencao: 'Lembretes de manutenção',
       avisos: 'Avisos do RaioX Motor',
       monitoramento: 'Monitoramento em andamento',
     },
     channelDescriptions: {
-      'alertas-falhas': 'Novos códigos de falha e luz de injeção acesa.',
-      'alertas-combustivel': 'Nível de combustível baixo, lido da central do carro.',
-      'alertas-temperatura': 'Temperatura do líquido de arrefecimento alta.',
-      'alertas-eletrica': 'Tensão baixa com o motor ligado.',
-      'alertas-limites': 'Limites que você definiu nos sensores.',
-      'alertas-conexao': 'Scanner desconectado e monitoramento encerrado.',
+      'alertas-criticos': 'Superaquecimento do motor. Vibração mais forte.',
+      'alertas-falhas-v2': 'Novos códigos de falha e luz de injeção acesa.',
+      'alertas-combustivel-v2': 'Nível de combustível baixo, lido da central do carro.',
+      'alertas-temperatura-v2': 'Temperatura do líquido de arrefecimento alta.',
+      'alertas-eletrica-v2': 'Tensão baixa com o motor ligado.',
+      'alertas-limites-v2': 'Limites que você definiu nos sensores.',
+      'alertas-conexao-v2': 'Scanner desconectado e monitoramento encerrado.',
+      viagens: 'Distância, tempo e consumo quando a viagem termina.',
       manutencao: 'Lembretes programados de manutenção.',
       avisos: 'Avisos enviados pelo RaioX Motor pela internet.',
       monitoramento: 'Notificação fixa enquanto o RaioX Motor lê o carro em segundo plano.',
@@ -423,13 +429,15 @@ export const copy = {
       'Alguns celulares (Samsung, Xiaomi e outros) fecham apps em segundo plano para economizar bateria. Se o monitoramento parar sozinho, deixe o RaioX Motor "Sem restrições" em Bateria.',
     batterySettings: 'Abrir configurações de bateria',
     readsWhat:
-      'Lê só da lista permitida (modo 01): velocidade, rotação, temperatura, tensão, combustível e luz de injeção. Nada é enviado à internet e nada é escrito no carro.',
+      'O app só lê: velocidade, rotação, temperatura, tensão, combustível e luz de injeção. Nada é enviado à internet e nada é escrito no carro.',
     ended: {
       USER: 'Você parou o monitoramento.',
       NOTIFICATION: 'Parado pela notificação.',
       APP_CLOSED: 'O app foi fechado, então o monitoramento parou.',
       DISCONNECTED: 'O scanner desconectou. O monitoramento parou e nada foi simulado.',
       NO_DATA: 'O carro parou de responder (provavelmente foi desligado). Monitoramento encerrado.',
+      ENGINE_OFF:
+        'O motor ficou desligado por 10 minutos com a ignição ligada. O monitoramento parou para não gastar a bateria do carro.',
       START_FAILED: 'O Android não deixou começar o monitoramento em segundo plano.',
     },
     notification: {
@@ -438,6 +446,8 @@ export const copy = {
       text: (car: string) => (car ? `${car} · alertas ligados` : 'Alertas ligados'),
       textAt: (car: string, time: string) =>
         car ? `${car} · última leitura às ${time}` : `Última leitura às ${time}`,
+      driving: (time: string) => `Gravando a viagem desde ${time} · alertas ligados`,
+      reconnecting: 'O scanner caiu. Tentando conectar de novo…',
       stop: 'Parar',
     },
     homeChip: 'Monitorando em segundo plano',
@@ -473,6 +483,7 @@ export const copy = {
       sensor: 'Seus limites',
       maintenance: 'Manutenção',
       connection: 'Conexão',
+      trip: 'Viagens',
       service: 'Avisos do RaioX Motor',
     },
     severity: {
@@ -560,6 +571,12 @@ export const copy = {
         body: (v: string) =>
           `A central informou ${v} com o motor funcionando por mais de 30 segundos. Pode indicar que a bateria não está sendo carregada.`,
       },
+      overcharge: {
+        title: 'Tensão alta demais com o motor ligado',
+        body: (v: string) =>
+          `A central informou ${v} com o motor funcionando por mais de 30 segundos. Pode indicar carga em excesso, que estraga a bateria e a parte elétrica. Procure um eletricista.`,
+        note: 'Referência genérica para sistemas de 12 V: acima de 15,5 V. Não é a faixa do fabricante. Confirme com um multímetro.',
+      },
       note: 'Uma leitura de tensão não basta para condenar bateria ou alternador. 12,8 V é uma referência genérica para sistemas de 12 V. Use o teste de bateria e confirme com um eletricista.',
     },
     sensor: {
@@ -611,6 +628,13 @@ export const copy = {
       },
       closed: 'Registrada uma nova troca ou ajustado o intervalo.',
     },
+    documents: {
+      soon: (name: string) => `${name}: vencimento próximo`,
+      overdue: (name: string) => `${name}: data vencida`,
+      passed: (date: string) => `A data anotada era ${date}. Se já resolveu, atualize no app.`,
+      note: 'Data anotada por você. O app não consulta o Detran nem a seguradora.',
+      closed: 'Data atualizada ou removida.',
+    },
     connection: {
       lost: {
         title: 'Conexão com o scanner perdida',
@@ -619,6 +643,14 @@ export const copy = {
     },
     monitorStopped: {
       title: 'Monitoramento encerrado',
+      lost: 'O scanner desconectou no caminho',
+    },
+    drive: {
+      title: 'Viagem gravada',
+      body: (km: string, time: string, kmPerL: string | null) =>
+        kmPerL ? `${km} em ${time} · ${kmPerL} estimado` : `${km} em ${time}`,
+      minutes: (h: number, m: number) =>
+        h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`,
     },
     native: {
       channel: 'Alertas do carro',
@@ -630,6 +662,7 @@ export const copy = {
         'Escolha o que o RaioX Motor acompanha. Leituras do carro só acontecem com o scanner conectado: com o app aberto ou no monitoramento em segundo plano. Com o scanner desligado chegam só os lembretes de manutenção e os avisos do RaioX Motor.',
       sections: {
         car: 'Leituras do carro',
+        driving: 'Com o carro andando',
         maintenance: 'Manutenção',
         delivery: 'Como avisar',
       },
@@ -648,11 +681,17 @@ export const copy = {
       kmOption: (km: string) => `${km} km antes`,
       daysOption: (d: number) => (d === 0 ? 'Na data' : `${d} dias antes`),
       connection: 'Conexão do scanner',
+      drivingWatch: 'Continuar lendo ao dirigir',
+      drivingWatchHint:
+        'Quando o scanner conecta, o app segue lendo mesmo com o mapa aberto ou a tela apagada. Uma notificação fixa mostra que está ligado.',
+      tripSummary: 'Resumo quando a viagem termina',
       native: 'Notificações do celular',
       nativeHint:
         'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',
       nativeDenied:
         'O Android não deu permissão. Libere as notificações do RaioX Motor nas configurações do celular.',
+      nativeBlocked:
+        'Ligado aqui, mas o Android está bloqueando as notificações do app. Com o app fora da tela, nenhum alerta vai chegar.',
       nativeUnavailable: 'Este build do app não tem notificações. Instale a versão mais nova.',
       remote: 'Avisos do RaioX Motor (pela internet)',
       remoteHint:
@@ -668,8 +707,7 @@ export const copy = {
       sound: 'Som',
       vibration: 'Vibração',
       soundHint: 'O volume e o modo silencioso do celular continuam valendo.',
-      pending:
-        'Ainda não disponível: resumo semanal, vencimento de documentos e anexos nas manutenções.',
+      pending: 'Ainda não disponível: resumo semanal e anexos nas manutenções.',
     },
   },
 
@@ -731,16 +769,22 @@ export const copy = {
       look: 'Aparência',
       scanner: 'Scanner',
       notices: 'Avisos',
+      data: 'Seus dados',
       help: 'Ajuda',
     },
     rows: {
       autoConnect: { title: 'Conectar sozinho', subtitle: 'Liga no scanner ao abrir o app' },
       scannerTest: { title: 'Testar o scanner', subtitle: 'Confere se o adaptador responde' },
+      safety: {
+        title: 'Segurança do scanner',
+        subtitle: 'Estado do carro, encerrar a conexão e retirar',
+      },
       alerts: { title: 'Alertas e notificações', subtitle: 'Limites, lembretes e avisos' },
       monitor: {
         title: 'Monitoramento em segundo plano',
         subtitle: 'Continua lendo com o app minimizado',
       },
+      backup: { title: 'Cópia de segurança', subtitle: 'Guardar tudo num arquivo ou restaurar' },
       help: { title: 'Como usar e dúvidas', subtitle: 'Passo a passo, glossário e perguntas' },
       privacy: { title: 'Privacidade', subtitle: 'O que fica no celular e o que sai dele' },
     },
@@ -979,11 +1023,15 @@ export const copy = {
 
   history: {
     title: 'Histórico',
+    failed:
+      'Não deu para acessar o histórico agora. Isso não quer dizer que ele está vazio. Veja se o celular tem espaço livre.',
+    retry: 'Tentar de novo',
     intro: 'As verificações ficam guardadas só neste celular. Nada é enviado para a internet.',
     empty: 'Nenhuma verificação guardada ainda. Depois da primeira, ela aparece aqui.',
     loading: 'Carregando…',
     codes: (n: number) => (n === 1 ? '1 código de falha' : `${n} códigos de falha`),
     noCodes: 'Nenhum código lido',
+    codesUnread: 'Nem todas as consultas de falhas responderam',
     simulated: 'Simulado',
     open: (when: string) => `Abrir verificação de ${when}`,
     clear: 'Apagar todo o histórico',
@@ -1095,7 +1143,7 @@ export const copy = {
     fuels: { GASOLINE: 'Gasolina', ETHANOL: 'Etanol' },
     diesel: 'Carro a diesel: o app ainda não estima consumo de diesel.',
     noDisplacement:
-      'Este carro não informa o fluxo de ar. Para estimar, cadastre a motorização (ex.: 1.6) em Dados do carro.',
+      'Se o carro não informar o fluxo de ar, o app precisa da motorização (ex.: 1.6) para estimar. Cadastre em Dados do carro.',
     noCar: 'Cadastre o carro na Garagem para guardar as medições.',
     start: 'Começar a medir',
     notConnected: 'Conecte o scanner para medir.',
@@ -1119,7 +1167,10 @@ export const copy = {
       STOPPED: null,
       DISCONNECTED: 'A conexão com o scanner caiu: o resultado vai até esse ponto.',
       UNAVAILABLE: 'O scanner parou de responder: o resultado vai até esse ponto.',
+      ENGINE_OFF: 'O motor ficou parado por 5 minutos e a medição foi encerrada sozinha.',
     },
+    missed: (time: string) =>
+      `Ficaram ${time} sem leitura completa, fora da conta. A distância real pode ser maior.`,
     again: 'Medir outra viagem',
     historyTitle: 'Viagens medidas',
     historyItem: (date: string, km: string, kmPerL: string) => `${date} · ${km} · ${kmPerL}`,
@@ -1131,10 +1182,13 @@ export const copy = {
       'Registre cada abastecimento. Com dois tanques cheios, o app calcula o consumo real do seu carro (km/l) e quanto você gasta de combustível por km.',
     add: 'Registrar abastecimento',
     formTitle: 'Novo abastecimento',
+    editTitle: 'Corrigir abastecimento',
+    edit: 'Corrigir',
     needCar: 'Cadastre o carro na Garagem para registrar abastecimentos.',
     date: 'Data',
     km: 'Km do painel',
     kmHint: 'O número do hodômetro na hora de abastecer',
+    kmLast: (km: string) => `O número do hodômetro agora. Último registro: ${km} km`,
     liters: 'Litros',
     price: 'Preço por litro',
     priceHint: 'Ex.: 5,89 (pode deixar vazio se preencher o total)',
@@ -1161,6 +1215,11 @@ export const copy = {
     notEnough:
       'Ainda não dá para calcular: registre dois abastecimentos de tanque cheio com o km do painel.',
     costShort: 'O custo por km aparece depois de 500 km registrados entre tanques cheios.',
+    dropTitle: 'O último tanque rendeu menos',
+    dropBody: (last: string, usual: string, pct: string) =>
+      `Fez ${last} km/l, ${pct}% abaixo da sua média recente de ${usual} km/l com o mesmo combustível.`,
+    dropTips:
+      'Mais trânsito, ar-condicionado ou um tanque que não encheu até o automático já explicam. Se repetir no próximo, confira a calibragem dos pneus e o filtro de ar, e faça uma verificação com o scanner.',
     byFuel: (fuel: string, kml: string) => `${fuel}: ${kml} km/l`,
     estimateCompare: (kml: string) => `Estimativa do scanner nas viagens: ${kml} km/l`,
     listTitle: 'Abastecimentos registrados',
@@ -1246,6 +1305,8 @@ export const copy = {
     consumption: 'Consumo (estimado)',
     noFuel: 'Sem estimativa de consumo nesta viagem (o carro não mandou as leituras necessárias).',
     fuelAssumed: 'Carro flex sem abastecimento registrado: a estimativa considerou gasolina.',
+    missed: (time: string) =>
+      `Ficaram ${time} sem leitura (outra tela usava o scanner ou ele não respondeu). A distância real pode ser maior.`,
     estimateNote:
       'Consumo estimado pela central (pode errar uns 15%). O real vem dos abastecimentos.',
     routeTitle: 'Caminho',
@@ -1257,6 +1318,7 @@ export const copy = {
       LONG_STOP: 'Terminou depois de 5 minutos parado.',
       DISCONNECTED: 'A conexão com o scanner caiu: a viagem vai até esse ponto.',
       STOPPED: 'Encerrada por você.',
+      APP_CLOSED: 'O app foi fechado no meio: a viagem vai até o último ponto guardado.',
     },
     remove: 'Apagar viagem',
     removeTitle: 'Apagar esta viagem?',
@@ -1344,6 +1406,7 @@ export const copy = {
     lastCheck: 'Último diagnóstico',
     noCheck: 'Nenhuma verificação ainda',
     checkOk: (when: string) => `${when} · sem códigos de falha`,
+    checkPartial: (when: string) => `${when} · leitura incompleta`,
     checkFaults: (when: string, n: number) =>
       `${when} · ${n === 1 ? '1 código de falha' : `${n} códigos de falha`}`,
     nextService: 'Próxima manutenção',
@@ -1353,6 +1416,8 @@ export const copy = {
     serviceDays: (item: string, days: number) =>
       `${item}: em ${days === 1 ? '1 dia' : `${days} dias`}`,
     serviceSoon: (item: string) => `${item}: chegando`,
+    documentOverdue: (name: string) => `${name}: data vencida`,
+    documentToday: (name: string) => `${name}: vence hoje`,
     alerts: (n: number) => (n === 0 ? 'Nenhum alerta' : n === 1 ? '1 alerta' : `${n} alertas`),
     simulated: 'dados simulados',
     updated: (when: string) => `Atualizado ${when}`,
@@ -1384,6 +1449,7 @@ export const copy = {
       GAVE_UP: 'Scanner não encontrado. Ligue o carro e toque para tentar.',
       NO_SCANNER: 'Conecte o scanner uma vez e, nas próximas, o app conecta sozinho.',
     },
+    checkMoving: 'Checagem rápida só com o carro parado. Quando parar, toque em Verificar.',
     checkOk: 'Checagem rápida: nenhum código de falha registrado.',
     checkFaults: (n: number) =>
       n === 1 ? 'Checagem rápida: 1 código de falha.' : `Checagem rápida: ${n} códigos de falha.`,
@@ -1477,7 +1543,16 @@ export const copy = {
     },
   },
 
+  /** Nome dos arquivos compartilhados: sem acento nem espaço, para abrir em qualquer celular. */
+  pdfNames: {
+    diagnostic: 'raiox-motor-verificacao',
+    purchase: 'raiox-motor-laudo',
+    carRecord: 'raiox-motor-caderneta',
+  },
+
   battery: {
+    lostInCrank:
+      'O scanner desligou durante a partida. Isso pode acontecer quando a tensão cai muito. Repita o teste e, se acontecer de novo, meça a bateria numa oficina.',
     title: 'Bateria e partida',
     intro:
       'Com o scanner conectado, o app mede a tensão da bateria em três momentos. O ideal é o carro estar parado há pelo menos uma hora.',
@@ -1540,16 +1615,26 @@ export const copy = {
     nothingBody:
       'A última verificação não achou códigos guardados nem pendentes e a luz da injeção está apagada.',
     codesTitle: 'Vai ser apagado',
+    freezeOffer:
+      'O carro guarda os valores dos sensores no instante da falha, e apagar some com eles. Guarde uma cópia para mostrar ao mecânico.',
+    freezeKeep: 'Guardar antes de apagar',
+    freezeReading: 'Lendo...',
+    freezeSaved: 'Cópia pronta. Depois de apagar, ela aparece na próxima verificação.',
+    freezeKept: 'Guardada antes de apagar',
     permanentNote: (codes: string) =>
       `Permanentes (${codes}) não somem com este comando: a própria central apaga depois de confirmar o conserto, rodando alguns dias.`,
     beforeTitle: 'Antes de apagar',
     before: [
       'Apagar não conserta nada. Se o defeito continua, a luz acende de novo depois de alguns trajetos.',
       'Os autotestes do carro voltam a zero. Por alguns dias de uso ele aparece como "não pronto", o que é normal.',
-      'Só a luz da injeção (motor) é apagada aqui. Airbag, ABS e outras luzes ficam em outros módulos e vêm numa próxima versão.',
+      'Só a luz da injeção (motor) é apagada aqui. Airbag, ABS e outras luzes ficam em outros módulos e não são apagadas por esta tela.',
       'Anote ou compartilhe os códigos antes, se for levar a um mecânico.',
     ],
-    checkIgnition: 'A ignição está ligada e o motor está desligado',
+    checkIgnition: 'O motor está desligado, a ignição ligada e o freio de mão puxado',
+    hybridTitle: 'Não disponível para este carro',
+    hybridBody:
+      'Pelo cadastro, o carro é híbrido, elétrico ou desliga o motor sozinho nas paradas. Nele, motor parado não quer dizer carro desligado, e o app não consegue confirmar que é seguro apagar. Procure uma oficina. Se o cadastro estiver errado, corrija na Garagem.',
+    hybridAction: 'Ver a Garagem',
     checkUnderstand: 'Entendi que apagar não conserta o defeito',
     action: 'Apagar códigos',
     confirmTitle: 'Apagar os códigos do motor?',
@@ -1572,7 +1657,11 @@ export const copy = {
       },
       ENGINE_STATE_UNKNOWN: {
         title: 'Não deu para confirmar que o motor está desligado',
-        body: 'O carro não informou a rotação. Por segurança o app não apagou nada. Desligue o motor, ligue só a ignição e tente de novo.',
+        body: 'O carro não informou a rotação ou a velocidade. Por segurança o app não apagou nada. Desligue o motor, ligue só a ignição e tente de novo.',
+      },
+      CHARGING: {
+        title: 'O carro parece ligado',
+        body: 'A bateria está sendo carregada, como acontece com o motor ligado, num híbrido ou com o Start-Stop. Desligue o carro, espere um minuto, ligue só a ignição e tente de novo. Nada foi apagado.',
       },
       REFUSED: {
         title: 'O carro recusou',
@@ -1594,6 +1683,13 @@ export const copy = {
     checkAgain: 'Verificar de novo',
     tryAgain: 'Tentar de novo',
     back: 'Voltar',
+    returnedTitle: 'Voltou depois de apagado',
+    returned: (code: string, when: string, times: number) =>
+      times === 1
+        ? `${code}: apagado em ${when} e registrado de novo.`
+        : `${code}: já apagado ${times} vezes, a última em ${when}, e registrado de novo.`,
+    returnedHint:
+      'Se nada foi consertado, o defeito continua. Apagar outra vez não resolve: mostre este código a um mecânico.',
     resultNote: (when: string) =>
       `Você apagou os códigos com este celular às ${when}. Os autotestes zerados são esperados.`,
     otherLightsTitle: 'Airbag, ABS e outras luzes',
@@ -1915,6 +2011,8 @@ export const copy = {
         `${incomplete} autotestes suportados ainda não terminaram. As condições necessárias podem não ter sido atendidas, inclusive após manutenção ou reinício. Solicite nova verificação e avaliação profissional.`,
       counterObserved: (since: string) =>
         `Contadores desde a limpeza da memória de falhas informados pela central: ${since}. O significado depende do veículo e do contexto de manutenção.`,
+      odometerMismatch: (counted: string, odometer: string) =>
+        `A central do motor contou ${counted}, mais que os ${odometer} km informados do painel. O painel ou a central podem ter sido trocados ou alterados: peça uma explicação e uma vistoria antes de fechar negócio.`,
       incomplete: (what: string) => `Não foi possível ler: ${what}. O laudo fica incompleto.`,
       interrupted: 'A verificação não chegou ao fim. O laudo fica incompleto.',
       distanceWithMil: (km: string) =>
@@ -1952,6 +2050,10 @@ export const copy = {
     odometerSave: 'Salvar quilometragem',
     odometerAt: (km: string, when: string) => `${km} km, informado em ${when}`,
     odometerNone: 'Ainda não informada',
+    odometerEstimate: (driven: string, km: string) =>
+      `Pelo diário de viagens, você rodou pelo menos ${driven} km desde então. O painel deve mostrar cerca de ${km} km ou mais. Confira antes de salvar.`,
+    odometerUseEstimate: (km: string) => `Preencher com ${km} km`,
+    odometerUpdate: 'Atualizar quilometragem',
     badOdometer: 'Digite só números (até 9.999.999 km).',
     maintenanceCard: 'Manutenção',
     maintenanceSummary: (overdue: number, soon: number, unknown: number) =>
@@ -2047,10 +2149,14 @@ export const copy = {
     removeLogTitle: 'Remover este registro?',
     removeLogBody: 'O registro sai do histórico. O gasto lançado em Gastos continua lá.',
     remindersTitle: 'Avisos no celular',
-    remindersBody: `Um aviso ${7} dias antes da data de cada item, às 9h. Os avisos por km dependem de você atualizar a quilometragem.`,
+    remindersBody:
+      'Um aviso às 9h, alguns dias antes de cada item vencer. Para os itens por km, o app calcula pelo seu ritmo de uso: mantenha a quilometragem atualizada.',
     remindersOn: 'Avisos ligados',
     remindersOff: 'Ligar avisos',
     remindersTurnOff: 'Desligar avisos',
+    remindersBlocked:
+      'Os avisos estão ligados aqui, mas o Android está bloqueando as notificações do app. Nenhum aviso vai chegar.',
+    remindersAllow: 'Liberar notificações',
     remindersDenied:
       'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > RaioX Motor > Notificações.',
     remindersUnavailable: 'Esta versão do app ainda não tem avisos. Atualize o app.',
@@ -2058,6 +2164,52 @@ export const copy = {
     reminderTitle: (item: string, days: number) =>
       `${item}: ${days <= 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`}`,
     reminderBody: (car: string) => `${car}. Abra o RaioX Motor para ver os detalhes.`,
+    reminderUsageTitle: (item: string) => `${item}: deve vencer em breve`,
+    reminderUsageBody: (car: string) =>
+      `${car}. Previsão pelo seu ritmo de uso. Confira a quilometragem no painel.`,
+    forecast: (when: string) => `Pelo seu ritmo de uso, deve vencer por volta de ${when}`,
+    forecastNow: 'Pelo seu ritmo de uso, já pode ter vencido. Confira a quilometragem no painel.',
+  },
+
+  documents: {
+    title: 'Vencimentos',
+    intro:
+      'Anote quando vence cada um e o app avisa antes. Só a data fica no celular: nada de placa ou número de documento.',
+    needCar: 'Cadastre um carro em Meu carro para anotar os vencimentos.',
+    items: { IPVA: 'IPVA', LICENSING: 'Licenciamento', INSURANCE: 'Seguro' },
+    notInformed: 'Sem data',
+    dueDate: (name: string) => `Vencimento: ${name}`,
+    badDate: 'Use uma data válida (dd/mm/aaaa).',
+    save: 'Salvar data',
+    change: 'Mudar data',
+    remove: 'Não acompanhar',
+    renew: (when: string) => `Resolvido. Próximo: ${when}`,
+    remindersBody:
+      'Um aviso às 9h alguns dias antes e outro no dia do vencimento. Vale também para a manutenção.',
+  },
+
+  odometerCheck: {
+    question: (km: string, other: string, when: string) =>
+      `${km} km está certo? Em ${when} o registro era ${other} km. Confira o painel e corrija, ou toque de novo para salvar assim.`,
+    saveAnyway: 'Salvar assim mesmo',
+  },
+
+  carRecord: {
+    title: 'Caderneta do carro',
+    body: 'Um PDF com os serviços anotados e as verificações feitas, para levar à oficina ou mostrar na venda. Os valores pagos não entram.',
+    share: 'Gerar PDF',
+    busy: 'Gerando…',
+    generated: (when: string) => `Gerada em ${when}`,
+    odometer: (km: string, when: string) => `${km} km em ${when}`,
+    servicesTitle: 'Serviços e peças',
+    noServices: 'Nenhum serviço anotado.',
+    checksTitle: 'Verificações com o scanner',
+    noChecks: 'Nenhuma verificação guardada.',
+    codes: (codes: string) => `Códigos encontrados: ${codes}`,
+    noCodes: 'Leitura completa, sem códigos de falha nesse dia',
+    incomplete: 'Leitura incompleta',
+    disclaimer:
+      'Serviços e quilometragem foram anotados pelo dono no RaioX Motor e não foram conferidos por oficina. As verificações mostram só o que o carro respondeu ao scanner no dia. Este documento não é laudo nem garantia.',
   },
 
   expenses: {
@@ -2091,6 +2243,8 @@ export const copy = {
     empty: 'Nenhum gasto anotado ainda.',
     listTitle: 'Lançamentos',
     formTitle: 'Novo gasto',
+    editTitle: 'Corrigir gasto',
+    edit: 'Corrigir',
     category: 'Tipo',
     amount: 'Valor (R$)',
     amountHint: 'Ex.: 189,90',
@@ -2117,10 +2271,129 @@ export const copy = {
     kmValue: (km: string) => `${km} km`,
   },
 
+  notFound: {
+    title: 'Tela não encontrada',
+    body: 'Este atalho não existe mais nesta versão do app.',
+    home: 'Ir para o Início',
+  },
+  crash: {
+    title: 'Esta tela parou de funcionar',
+    body: 'Foi um defeito do app, não do seu carro. Seus registros continuam guardados neste celular.',
+    driving: 'Se você estiver dirigindo, deixe para depois.',
+    retry: 'Tentar de novo',
+    share: 'Enviar detalhes do erro',
+  },
+
+  backup: {
+    title: 'Cópia de segurança',
+    saveTitle: 'Guardar uma cópia',
+    saveBody:
+      'Seus registros ficam só neste celular. Se você trocar de aparelho ou desinstalar o app, eles se perdem. Guarde o arquivo no Google Drive, no e-mail ou onde preferir.',
+    save: 'Guardar cópia',
+    saveFailed: 'Não deu para criar o arquivo. Tente de novo.',
+    historyFailed:
+      'Não deu para ler as verificações agora, e a cópia sairia sem elas. Tente de novo em alguns segundos.',
+    restoreFailed:
+      'Não deu para gravar as verificações da cópia. Seus registros continuam como estavam. Libere espaço no celular e tente de novo.',
+    restoreTitle: 'Restaurar',
+    restoreBody:
+      'Escolha o arquivo da cópia. Antes de trocar qualquer coisa, o app mostra o que tem nele.',
+    choose: 'Escolher arquivo',
+    chooseOther: 'Escolher outro arquivo',
+    found: (when: string) => `Cópia de ${when}`,
+    cars: (n: number) => (n === 1 ? '1 carro' : `${n} carros`),
+    checks: (n: number) => (n === 1 ? '1 verificação' : `${n} verificações`),
+    expenses: (n: number) => (n === 1 ? '1 gasto' : `${n} gastos`),
+    restore: 'Restaurar esta cópia',
+    restoreAction: 'Restaurar',
+    undoAction: 'Desfazer',
+    confirmTitle: 'Restaurar a cópia?',
+    confirmBody: (date: string) =>
+      `Carros, manutenções, gastos, viagens e ajustes voltam a ser os de ${date}. O que você registrou depois sai da tela, mas dá para desfazer aqui. As verificações da cópia se somam às atuais.`,
+    undo: (date: string) => `Desfazer a restauração de ${date}`,
+    undoTitle: 'Desfazer a restauração?',
+    undoBody:
+      'Voltam os registros de antes da restauração. O que você anotou depois dela se perde. As verificações trazidas pela cópia continuam no histórico.',
+    inUse:
+      'O scanner está em uso agora (viagem, medição ou monitoramento). Encerre a conexão e tente de novo.',
+    reopen: 'Pronto. Feche o app por completo e abra de novo para ver os dados.',
+    problems: {
+      NOT_A_BACKUP: 'Este arquivo não é uma cópia do RaioX Motor.',
+      NEWER_VERSION: 'Esta cópia foi feita numa versão mais nova do app. Atualize e tente de novo.',
+      TOO_BIG: 'O arquivo é grande demais para ser uma cópia do RaioX Motor.',
+      UNREADABLE: 'Não deu para abrir o arquivo.',
+    },
+    contentsTitle: 'O que vai no arquivo',
+    contents: [
+      'Vai: carros, manutenções, gastos, abastecimentos, verificações, viagens, medições e ajustes.',
+      'Não vai: o traçado das viagens no mapa, as avaliações de carros à venda, as conversas com a RaioX AI e o scanner salvo.',
+      'O arquivo não tem senha. Quem tiver acesso a ele consegue ler os registros.',
+    ],
+  },
+
+  safety: {
+    title: 'Segurança do scanner',
+    nowTitle: 'Agora',
+    connection: 'Conexão',
+    connected: (name: string) => `Conectado: ${name}`,
+    notConnected: 'Nenhum scanner conectado',
+    car: 'Carro',
+    power: {
+      MOVING: 'Andando',
+      ENGINE_ON: 'Motor ligado',
+      READY_TO_DRIVE: 'Motor parado, mas o carro parece ligado (bateria carregando)',
+      ENGINE_OFF: 'Ignição ligada, motor desligado',
+      UNKNOWN: 'O carro não informou o suficiente para dizer',
+    },
+    voltage: 'Tensão na tomada do scanner',
+    volts: (v: number) => `${Number(v).toFixed(1).replace('.', ',')} V`,
+    noVoltage: 'Este scanner não informou a tensão',
+    checkedAt: (time: string) => `Lido às ${time}`,
+    check: 'Conferir agora',
+    checking: 'Conferindo…',
+    checkFailed: 'Não deu para ler agora. Tente de novo em alguns segundos.',
+    end: 'Encerrar conexão agora',
+    connect: 'Conectar ao scanner',
+    parkedTitle: 'Vai deixar o carro parado?',
+    parkedBody:
+      'Não sabemos quanto o seu scanner consome com o carro desligado, porque isso depende do aparelho. Se o carro for ficar parado por mais de um dia, retire o scanner.',
+    unplug: [
+      'Estacione, desligue o motor e tire a chave da ignição.',
+      'Toque em "Encerrar conexão agora".',
+      'Puxe o scanner reto, segurando pelo corpo dele, sem torcer.',
+      'Fora do carro, ninguém por perto consegue se conectar a ele.',
+    ],
+    protectTitle: 'O que o app faz para proteger o carro',
+    protect: [
+      'Só envia pedidos de uma lista fechada. Todo o resto é bloqueado antes de sair do celular.',
+      'Só apaga códigos depois de confirmar que o motor está desligado e o carro parado.',
+      'Para de perguntar quando o carro é desligado ou quando a rede dele dá erro.',
+      'Fecha o Bluetooth quando o app fica fora da tela sem nada para ler.',
+    ],
+    eventsTitle: 'Últimas interrupções',
+    noEvents: 'Nenhuma até agora.',
+    unstableTitle: 'O scanner falhou várias vezes nesta semana',
+    unstableBody:
+      'Na hora da partida isso pode ser normal, porque a tensão cai. Fora dela, pode ser mau contato na tomada ou defeito do aparelho: com o carro parado, retire e encaixe de novo. Se continuar, pare de usar este scanner.',
+    shareEvents: 'Compartilhar registro',
+    shareTitle: 'Registro de interrupções do RaioX Motor',
+    simulated: (when: string) => `${when} · simulação`,
+    events: {
+      VEHICLE_OFF: 'O carro foi desligado e o app desconectou',
+      BUS_FAULT: 'A rede do carro deu erro e o app parou',
+      ADAPTER_RESET: 'O scanner reiniciou sozinho',
+      ADAPTER_NOT_RESPONDING: 'O scanner parou de responder',
+      CONNECTION_LOST: 'A conexão com o scanner caiu',
+      IDLE_CLOSED: 'O app desconectou por falta de uso',
+    },
+    strange:
+      'Se o carro apresentar qualquer comportamento estranho, pare em local seguro, desligue o motor e retire o scanner. Se continuar, procure uma oficina.',
+  },
+
   probe: {
     title: 'Airbag, ABS e câmbio (Kia/Hyundai)',
     intro:
-      'Teste só de leitura: o app procura esses módulos no endereço usado pela Kia/Hyundai e pede a lista de falhas. Nada é apagado. Depois, compartilhe a gravação abaixo para a gente montar a leitura completa.',
+      'Teste só de leitura, com o motor desligado e a ignição ligada: o app procura esses módulos no endereço usado pela Kia/Hyundai e pede a lista de falhas. Nada é apagado. Depois, compartilhe a gravação abaixo para a gente montar a leitura completa.',
     action: 'Procurar módulos',
     running: 'Procurando…',
     modules: { ABS: 'Freio ABS', SRS: 'Airbag', TCM: 'Câmbio automático' },
@@ -2132,6 +2405,14 @@ export const copy = {
     },
     restoreFailed: 'O scanner ficou num estado incerto. Conecte de novo antes de continuar.',
     cancelled: 'Cancelado.',
+    refused: {
+      ENGINE_RUNNING: 'O motor está ligado. Desligue, deixe só a ignição ligada e tente de novo.',
+      MOVING: 'O carro está andando. Este teste só roda com o carro parado e o motor desligado.',
+      CHARGING:
+        'O carro parece ligado: a bateria está sendo carregada. Desligue, espere um minuto, ligue só a ignição e tente de novo.',
+      ENGINE_STATE_UNKNOWN:
+        'O carro não confirmou que está parado e com o motor desligado. Por segurança, nada foi procurado.',
+    },
     kline: {
       title: 'Procurar na linha K',
       intro:
@@ -2323,6 +2604,7 @@ export const copy = {
       drives: 'Viagens',
       fipe: 'Tabela FIPE',
       maintenance: 'Manutenção',
+      documents: 'Vencimentos',
       fuelup: 'Abastecer',
       purchase: 'Comprar usado',
       history: 'Histórico',
@@ -2943,6 +3225,11 @@ export const copy = {
   fault: {
     screenTitle: 'Detalhes da falha',
     heading: (system: string) => `Falha registrada em ${system}`,
+    readAt: (when: string) => `Verificação de ${when}`,
+    trackFirst: (checks: number) =>
+      `Primeira vez que este código aparece. ${checks === 2 ? 'A verificação anterior não tinha' : `As ${Number(checks) - 1} verificações anteriores não tinham`}.`,
+    trackSeen: (seen: number, checks: number, first: string) =>
+      `Apareceu em ${seen} de ${checks} verificações deste carro. A primeira foi em ${first}.`,
     noCatalog:
       'Ainda não temos a explicação deste código no aplicativo. Mostre-o a um mecânico de confiança.',
     whatToDoTitle: 'O que fazer',
