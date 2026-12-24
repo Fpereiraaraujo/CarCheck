@@ -23,8 +23,10 @@ export const CAPTIONS: Cue[] = [
 /** Avisos de honestidade: ficam nas duas versões, com ou sem legendas. */
 export const NOTES: Cue[] = [
   { from: at(3, 'rotação'), to: CUT.hidden - 0.2, text: 'Animação ilustrativa. Código de exemplo.' },
+  { from: CUT.hidden + 0.3, to: CUT.scanner - 0.6, text: 'Valores demonstrativos.', top: 225 },
   { from: CUT.scanner + 0.4, to: CUT.xray - 0.65, text: 'Scanner conceitual. Valores demonstrativos.', dark: true, top: 1650 },
   { from: CUT.xray + 0.2, to: CUT.live - 0.1, text: 'Raio-X com exemplo simulado.' },
   { from: CUT.live + 0.5, to: CUT.ai - 0.15, text: 'Dados demonstrativos. As leituras variam conforme o veículo.', dark: true, top: 1650 },
   { from: CUT.ai + 0.7, to: CUT.closing - 0.1, text: 'Possíveis causas, não é diagnóstico. Não substitui um mecânico.', top: 1626, plate: true },
+  { from: CUT.closing + 0.3, to: at(11, 'entender') + 0.25, text: 'Imagens e valores demonstrativos.' },
 ];
