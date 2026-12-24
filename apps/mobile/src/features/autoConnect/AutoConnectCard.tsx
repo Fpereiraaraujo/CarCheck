@@ -59,7 +59,13 @@ export function AutoConnectCard() {
           <ActivityIndicator color={colors.accent} />
         ) : (
           <Ionicons
-            name={check ? (check.faults > 0 ? 'alert-circle' : 'checkmark-circle') : 'bluetooth'}
+            name={
+              check
+                ? check.faults > 0 || check.partial
+                  ? 'alert-circle'
+                  : 'checkmark-circle'
+                : 'bluetooth'
+            }
             size={22}
             color={check && check.faults > 0 ? statusPalette.attention.foreground : colors.accent}
           />
@@ -75,8 +81,12 @@ export function AutoConnectCard() {
           ) : null}
           {check ? (
             <AppText color={colors.textSecondary} testID="auto-connect-check">
-              {check.faults > 0 ? a.checkFaults(check.faults) : a.checkOk}
-              {check.partial ? ` ${a.checkPartial}` : ''}
+              {[
+                check.faults > 0 ? a.checkFaults(check.faults) : check.partial ? null : a.checkOk,
+                check.partial ? a.checkPartial : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
             </AppText>
           ) : null}
         </View>

@@ -3,6 +3,7 @@ import { NativeModules, TurboModuleRegistry } from 'react-native';
 
 import { activeAlerts, useAlertsState } from '@/alerts/store';
 import { copy } from '@/copy/pt-BR';
+import { isCleanCheck } from '@/obd/cleanCheck';
 import { nowMs } from '@/design-system/format';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
@@ -57,6 +58,7 @@ export function WidgetSync() {
         ? {
             at: last.finishedAt,
             faults: new Set(last.dtcs.map((d) => d.code)).size,
+            clean: isCleanCheck(last),
             simulated: last.origin === 'SIMULATED',
           }
         : null,

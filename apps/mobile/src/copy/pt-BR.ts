@@ -185,6 +185,8 @@ export const copy = {
     mil: 'Luz de injeção',
     codes: 'Códigos de falha',
     noCodes: 'Nenhum código lido nas consultas que responderam.',
+    codesUnread:
+      'Leitura incompleta: nem todas as consultas de falhas responderam. Isso não quer dizer que não há falhas.',
     readings: 'Leituras',
     incomplete: 'Consultas não concluídas',
     readiness: 'Autotestes da central',
@@ -1001,6 +1003,7 @@ export const copy = {
     loading: 'Carregando…',
     codes: (n: number) => (n === 1 ? '1 código de falha' : `${n} códigos de falha`),
     noCodes: 'Nenhum código lido',
+    codesUnread: 'Nem todas as consultas de falhas responderam',
     simulated: 'Simulado',
     open: (when: string) => `Abrir verificação de ${when}`,
     clear: 'Apagar todo o histórico',
@@ -1362,6 +1365,7 @@ export const copy = {
     lastCheck: 'Último diagnóstico',
     noCheck: 'Nenhuma verificação ainda',
     checkOk: (when: string) => `${when} · sem códigos de falha`,
+    checkPartial: (when: string) => `${when} · leitura incompleta`,
     checkFaults: (when: string, n: number) =>
       `${when} · ${n === 1 ? '1 código de falha' : `${n} códigos de falha`}`,
     nextService: 'Próxima manutenção',

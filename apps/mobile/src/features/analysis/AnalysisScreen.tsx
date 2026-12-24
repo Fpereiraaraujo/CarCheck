@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { useBatteryTests } from '@/battery/batteryTest';
 import { copy } from '@/copy/pt-BR';
+import { isCleanCheck } from '@/obd/cleanCheck';
 import {
   AppText,
   Button,
@@ -229,11 +230,7 @@ function FaultsAnalysis({ result }: { result: DiagnosticResult }) {
   const styles = useStyles();
   const router = useRouter();
   const n = result.dtcs.length;
-  const clean =
-    n === 0 &&
-    result.assessment.completeness === 'COMPLETE' &&
-    result.assessment.execution === 'COMPLETED' &&
-    result.assessment.severity === 'NO_CODES_DETECTED';
+  const clean = isCleanCheck(result);
   return (
     <>
       <Card style={styles.hero} testID="analysis-faults">

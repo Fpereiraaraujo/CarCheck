@@ -49,6 +49,29 @@ describe('widget da tela inicial', () => {
     expect(l.alerts).toBe('1 alerta');
   });
 
+  it('só diz "sem códigos" quando a verificação leu tudo', () => {
+    const now = new Date(2026, 11, 19, 10).getTime();
+    const line = (clean?: boolean) =>
+      widgetLines(
+        {
+          carName: 'Kia',
+          lastCheck: {
+            at: now,
+            faults: 0,
+            simulated: false,
+            ...(clean === undefined ? {} : { clean }),
+          },
+          service: null,
+          alerts: 0,
+        },
+        now,
+      ).check;
+    expect(line(true)).toMatch(/sem códigos/);
+    expect(line(false)).toMatch(/leitura incompleta/);
+    // Resumo guardado por uma versão antiga: não sabe, então não afirma.
+    expect(line()).toMatch(/leitura incompleta/);
+  });
+
   it('só regrava quando muda', () => {
     const s = { carName: 'X', lastCheck: null, service: null, alerts: 0 };
     expect(writeSnapshot(s)).toBe(true);

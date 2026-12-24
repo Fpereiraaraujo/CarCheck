@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { isCleanCheck } from '@/obd/cleanCheck';
 import { AppText, BrandMark, Button, Card, Screen, StatTile } from '@/design-system/components';
 import { formatShortWhen, nowMs } from '@/design-system/format';
 import { Appear, ScalePressable } from '@/design-system/motion';
@@ -33,12 +34,7 @@ import { HomeDial } from './HomeDial';
 export function faultCount(result: DiagnosticResult | null): string {
   if (!result) return '—';
   if (result.dtcs.length > 0) return String(result.dtcs.length);
-  const { assessment } = result;
-  return assessment.completeness === 'COMPLETE' &&
-    assessment.execution === 'COMPLETED' &&
-    assessment.severity === 'NO_CODES_DETECTED'
-    ? '0'
-    : '—';
+  return isCleanCheck(result) ? '0' : '—';
 }
 
 const chipOf = (card: SystemCard) => ({ label: card.chip, tone: card.tone });

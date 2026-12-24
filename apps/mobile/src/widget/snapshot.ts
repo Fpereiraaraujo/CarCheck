@@ -9,7 +9,13 @@ import { preferences } from '@/preferences/preferences';
  */
 export interface WidgetSnapshot {
   carName: string | null;
-  lastCheck: { at: number; faults: number; simulated: boolean } | null;
+  lastCheck: {
+    at: number;
+    faults: number;
+    /** A verificação leu tudo e não achou código. Ausente em resumos antigos: não afirma. */
+    clean?: boolean;
+    simulated: boolean;
+  } | null;
   service: {
     item: string;
     status: ItemStatus['status'];
@@ -70,7 +76,9 @@ export function widgetLines(s: WidgetSnapshot | null, now: number): WidgetLines 
   const check = s.lastCheck
     ? s.lastCheck.faults > 0
       ? w.checkFaults(formatShortWhen(s.lastCheck.at, now), s.lastCheck.faults)
-      : w.checkOk(formatShortWhen(s.lastCheck.at, now))
+      : s.lastCheck.clean
+        ? w.checkOk(formatShortWhen(s.lastCheck.at, now))
+        : w.checkPartial(formatShortWhen(s.lastCheck.at, now))
     : w.noCheck;
   let service: string = w.noService;
   const sv = s.service;

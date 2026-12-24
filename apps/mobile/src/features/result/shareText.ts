@@ -1,6 +1,7 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
+import { isCleanCheck } from '@/obd/cleanCheck';
 import { sortBySeriousness, type LightsAnswer } from '@/dashboard/dashboardLights';
 import { formatDateTime, formatReading } from '@/design-system/format';
 
@@ -58,7 +59,8 @@ export function buildShareText(
   }
 
   lines.push('', `${copy.share.codes}:`);
-  if (result.dtcs.length === 0) lines.push(copy.share.noCodes);
+  if (result.dtcs.length === 0)
+    lines.push(isCleanCheck(result) ? copy.share.noCodes : copy.share.codesUnread);
   for (const dtc of result.dtcs) {
     const states = dtc.states.map((s) => copy.dtcStates[s].label.toLowerCase()).join(', ');
     const title = copy.fault.explain(dtc.code)?.title;

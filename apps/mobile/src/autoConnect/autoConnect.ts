@@ -1,6 +1,7 @@
 import type { ConnectionState, DiagnosticResult } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
+import { isCleanCheck } from '@/obd/cleanCheck';
 import type { ObdService, ObdViewState } from '@/obd/ObdService';
 import { preferences } from '@/preferences/preferences';
 
@@ -58,7 +59,12 @@ export interface QuickCheck {
 
 export function summarizeCheck(result: DiagnosticResult, partial: boolean): QuickCheck {
   const codes = new Set(result.dtcs.map((d) => d.code));
-  return { at: result.finishedAt, resultId: result.id, faults: codes.size, partial };
+  return {
+    at: result.finishedAt,
+    resultId: result.id,
+    faults: codes.size,
+    partial: partial || (codes.size === 0 && !isCleanCheck(result)),
+  };
 }
 
 // ---------- Preferências ----------

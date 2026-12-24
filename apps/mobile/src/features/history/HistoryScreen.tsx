@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { isCleanCheck } from '@/obd/cleanCheck';
 import { AppText, Button, Card, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatDateTime } from '@/design-system/format';
@@ -55,7 +56,9 @@ function HistoryItem({
         <AppText color={colors.textSecondary}>
           {result.dtcs.length > 0
             ? `${copy.history.codes(result.dtcs.length)}: ${result.dtcs.map((d) => d.code).join(', ')}`
-            : copy.history.noCodes}
+            : isCleanCheck(result)
+              ? copy.history.noCodes
+              : copy.history.codesUnread}
         </AppText>
       </View>
       <Ionicons
