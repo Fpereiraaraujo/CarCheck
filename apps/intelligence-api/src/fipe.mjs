@@ -29,6 +29,9 @@ export function brlMinor(text) {
   return amount;
 }
 
+/** A lista de tabelas vem como "dezembro/2026" e a cotação como "dezembro de 2026": sai uma forma só. */
+export const monthLabel = (text) => text.trim().replace(/\s*\/\s*/, ' de ');
+
 function options(raw, pattern) {
   if (!Array.isArray(raw) || raw.length > 10000) throw new MarketPriceError('INVALID_RESPONSE');
   return raw.map((entry) => {
@@ -53,7 +56,7 @@ function references(raw) {
       !validText(entry.month, 40)
     )
       throw new MarketPriceError('INVALID_RESPONSE');
-    return { code: entry.code, name: entry.month };
+    return { code: entry.code, name: monthLabel(entry.month) };
   });
 }
 
@@ -80,7 +83,7 @@ function price(raw, yearId, referenceId, at, expectedCode = null) {
     fuel: raw.fuel,
     description: `${raw.brand} ${raw.model}`,
     referenceId,
-    referenceMonth: raw.referenceMonth,
+    referenceMonth: monthLabel(raw.referenceMonth),
     valueMinor: brlMinor(raw.price),
     retrievedAt: at,
     currency: 'BRL',

@@ -31,6 +31,11 @@ import {
   type VehicleContext,
   type Intent,
 } from '@/intelligence/context';
+import {
+  forgetAccessCode,
+  rememberAccessCode,
+  useSavedAccessCode,
+} from '@/intelligence/accessCode';
 import { evidenceText } from '@/intelligence/evidenceText';
 import { useObd } from '@/obd/ObdProvider';
 import { useMoving } from '@/obd/useMoving';
@@ -39,6 +44,7 @@ import { useVehicle } from '@/vehicle/vehicle';
 import { useTripState, useTrips } from '@/trip/tripRecorder';
 import { carStatus, useMaintenance } from '@/maintenance/maintenance';
 
+import { AccessCodeField } from '@/features/shared/AccessCodeField';
 import { HeaderIcons } from '@/features/shared/HeaderIcons';
 import { SettingsButton } from '@/features/settings/SettingsButton';
 import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
@@ -320,7 +326,8 @@ export function Conversation({
   const a = copy.ai.intelligence;
   const url = gatewayUrl();
   const part = focusedPart(focus);
-  const [token, setToken] = useState('');
+  const [typed, setTyped] = useState('');
+  const token = useSavedAccessCode() || typed.trim();
   const [question, setQuestion] = useState(
     focus === 'purchase'
       ? copy.purchase.aiQuestion
@@ -353,7 +360,7 @@ export function Conversation({
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
   async function ask() {
-    if (!url || !token.trim() || !question.trim() || abort.current) return;
+    if (!url || !token || !question.trim() || abort.current) return;
     const controller = new AbortController();
     abort.current = controller;
     const timer = setTimeout(() => controller.abort(), 25000);
@@ -387,13 +394,16 @@ export function Conversation({
         controller.signal,
       );
       if (!controller.signal.aborted) {
+        rememberAccessCode(token);
         setMessages((prior) =>
           [...prior, { question: submitted, answer, evidence: context.evidence }].slice(-10),
         );
         setQuestion('');
       }
     } catch (error) {
-      setNotice(error instanceof Error && error.message === 'LIMIT' ? a.quota : a.failure);
+      const code = error instanceof Error ? error.message : '';
+      if (code === 'UNAUTHORIZED') forgetAccessCode();
+      setNotice(code === 'LIMIT' ? a.quota : code === 'UNAUTHORIZED' ? a.badCode : a.failure);
     } finally {
       clearTimeout(timer);
       abort.current = null;
@@ -407,17 +417,13 @@ export function Conversation({
         <AppText color={colors.textSecondary}>{a.notConfigured}</AppText>
       ) : (
         <>
-          <TextField
-            label={a.accessCode}
-            hint={a.accessHint}
-            secureTextEntry
-            value={token}
-            onChangeText={(value) => {
+          <AccessCodeField
+            value={typed}
+            onChange={(value) => {
               abort.current?.abort();
               setMessages([]);
-              setToken(value);
+              setTyped(value);
             }}
-            autoCapitalize="none"
           />
           {messages.map(({ question: asked, answer, evidence }, index) => (
             <View key={`${answer.requestId}:${index}`} style={styles.details}>
@@ -508,7 +514,7 @@ export function Conversation({
           <Button
             label={busy ? a.processing : a.send}
             onPress={() => void ask()}
-            disabled={busy || !token.trim() || !question.trim()}
+            disabled={busy || !token || !question.trim()}
             testID="ai-send"
           />
           {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}

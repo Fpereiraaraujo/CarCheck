@@ -25,6 +25,8 @@ Para uma build interna, defina `EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT=1` e `EXPO_PUB
 
 Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC Windows. O script cria o túnel ADB reverso, solicita a chave da OpenAI de forma mascarada e fornece um código de acesso aleatório a ser informado no aplicativo. Mantenha a janela aberta enquanto testa. As consultas externas ocorrem quando a pessoa envia a pergunta com consentimento. O gateway escuta somente no computador local.
 
+Para não digitar as chaves a cada teste, crie `.env.pilot` na raiz do repositório (o git ignora `.env.*`), com uma linha por valor: `OPENAI_API_KEY=...`, `CARCHECK_PILOT_CODE=...` (código de acesso fixo, 16 caracteres ou mais) e, se quiser, `CARCHECK_FIPE_TOKEN` e `CARCHECK_HISTORY_ZAPCAR_KEY`. O app guarda o código no celular depois que o servidor o aceita, e o mesmo código vale para IA, FIPE e histórico.
+
 ## Contratos
 
 - `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.

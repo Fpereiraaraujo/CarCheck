@@ -28,6 +28,10 @@ export interface FipeReference {
   currency: 'BRL';
 }
 
+/** A tabela usa 32000 no lugar do ano para carro zero km. */
+export const yearLabel = (text: string | number): string =>
+  String(text).replace(/^32000\b/, 'Zero km');
+
 export interface FipeBinding {
   brandId: string;
   modelId: string;
