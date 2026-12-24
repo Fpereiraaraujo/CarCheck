@@ -10,5 +10,7 @@ export function at(i: number, w: string): number {
   if (!hit) throw new Error(`marcador ausente: frase ${i}, "${w}"`);
   return hit[1];
 }
+/** Início da palavra de ordem `n` (a partir de 0), para as que mudam com o roteiro, como o nome do produto. */
+export const nth = (i: number, n: number) => PHRASES[i]!.palavras[n]![1];
 export const start = (i: number) => PHRASES[i]!.inicio;
 export const end = (i: number) => PHRASES[i]!.fim;

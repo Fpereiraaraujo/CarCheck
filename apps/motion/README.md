@@ -41,6 +41,12 @@ node ferramentas/modelos.mjs pasta                # modelos 3D em GLB
 
 As cenas leem os mesmos marcadores, então imagem e som acompanham a voz. Python precisa de `numpy` e `scipy`, além do `ffmpeg`.
 
+## Trocar o nome do produto
+
+`python ferramentas/marca.py "NovoNome" [simbolo.png]` refaz a estampa do scanner, as telas do app, as letras 3D, a legenda e a capa. A voz é à parte: grave de novo só as frases que dizem o nome.
+
+Quadros em que o nome não aparece, e que não precisam ser refeitos: 0-432, 556-709, 797-808 e 871-898.
+
 ## Pastas
 
 | Pasta | O que tem |

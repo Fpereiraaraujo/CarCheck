@@ -11,6 +11,7 @@ import { spring } from '../motion/springs';
 import type { FilmScene } from '../motion/stage';
 import { labelGeometry, Type } from '../motion/typography';
 import { BRAND } from '../theme/colors';
+import marca from '../theme/marca.json';
 import { backdrop, Rig } from '../theme/lighting';
 import { brandFill, flat } from '../theme/materials';
 import type { Ctx } from './context';
@@ -44,7 +45,7 @@ export function aiExplanation({ envs, assets }: Ctx): FilmScene {
     scene.add(c);
     return { c, d };
   });
-  const header = new Type('CARCHECK AI', { cut: 'MI', size: 0.8, material: brandFill(BRAND.indigo, BRAND.coral, -3, 3) });
+  const header = new Type(`${marca.nome.toUpperCase()} AI`, { cut: 'MI', size: 0.8, material: brandFill(BRAND.indigo, BRAND.coral, -3, 3) });
   header.fit(6.4);
   const hs = header.scale.x;
   scene.add(header);

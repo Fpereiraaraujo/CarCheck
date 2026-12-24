@@ -13,6 +13,7 @@ import { ring, spring } from '../motion/springs';
 import type { FilmScene } from '../motion/stage';
 import { labelGeometry, Type } from '../motion/typography';
 import { BRAND } from '../theme/colors';
+import marca from '../theme/marca.json';
 import { backdrop, Rig, shadowFloor } from '../theme/lighting';
 import { brandFill, flat } from '../theme/materials';
 import type { Ctx } from './context';
@@ -52,7 +53,7 @@ export function brandClosing({ envs, assets }: Ctx): FilmScene {
   const e1 = new Type('É', { cut: 'XB', size: 2, material: flat(white) });
   const cuidar = new Type('CUIDAR.', { cut: 'XB', size: 2, material: brandFill(BRAND.coral, BRAND.orange, -4, 4) });
   cuidar.fit(8.2);
-  const brand = new Type('CARCHECK', { cut: 'MI', size: 1.3, material: flat(0xffffff) });
+  const brand = new Type(marca.nome.toUpperCase(), { cut: 'MI', size: 1.3, material: flat(0xffffff) });
   brand.fit(7.7);
   const l1 = new Type('Conheça seu carro', { cut: 'NM', size: 0.8, material: flat(white) });
   const l2 = new Type('de verdade.', { cut: 'NB', size: 0.8, material: brandFill(BRAND.coral, BRAND.orange, -2, 2) });

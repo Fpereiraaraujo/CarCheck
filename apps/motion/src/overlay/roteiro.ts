@@ -1,5 +1,6 @@
 import { at, end, start } from '../audio/markers';
 import { CUT } from '../audio/timeline';
+import marca from '../theme/marca.json';
 
 /** Trecho 2D por cima do filme. `dark` = texto escuro, para cenas claras. */
 export interface Cue { from: number; to: number; text: string; dark?: boolean; top?: number; plate?: boolean }
@@ -9,7 +10,7 @@ export const CAPTIONS: Cue[] = [
   { from: start(1), to: at(1, 'mesmo') - 0.05, text: 'Mas será que conhece', dark: true },
   { from: at(1, 'acontece') + 0.12, to: end(1) + 0.1, text: 'mesmo o que acontece dentro dele?', dark: true },
   { from: start(6), to: at(6, 'que') - 0.05, text: 'Seu carro tem informações' },
-  { from: start(7), to: at(7, 'esses') + 0.1, text: 'O CarCheck transforma esses dados', dark: true },
+  { from: start(7), to: at(7, 'esses') + 0.1, text: `O ${marca.nome} transforma esses dados`, dark: true },
   { from: start(8), to: end(8) + 0.25, text: 'Veja seu veículo por dentro,' },
   { from: start(9), to: at(9, 'em') + 0.05, text: 'acompanhe informações', dark: true },
   { from: start(10), to: at(10, 'com') - 0.05, text: 'e entenda possíveis falhas' },

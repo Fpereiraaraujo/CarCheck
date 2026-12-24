@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { at } from '../audio/markers';
+import { at, nth } from '../audio/markers';
 import { CUT } from '../audio/timeline';
 import { buildSwarm } from '../components/DataSwarm';
 import { buildProduct } from '../components/ProductModel';
@@ -65,7 +65,7 @@ export function scannerReveal({ envs, assets, portal }: Ctx, next: () => FilmSce
   const con = new Type('CONHECIMENTO', { cut: 'CB', size: 2, material: brandFill(BRAND.indigo, BRAND.coral, -3.6, 3.8) });
   scene.add(dados, con);
 
-  const T0 = CUT.scanner, tCar = at(7, 'carcheck'), tTr = at(7, 'transforma'), tDa = at(7, 'dados'), tCo = at(7, 'conhecimento'), END = CUT.xray;
+  const T0 = CUT.scanner, tCar = nth(7, 1), tTr = at(7, 'transforma'), tDa = at(7, 'dados'), tCo = at(7, 'conhecimento'), END = CUT.xray;
   const SNAP = tTr + 0.755; // cai na batida da trilha
 
   return {

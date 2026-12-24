@@ -24,6 +24,7 @@ def at(i, w):
 F = [f["inicio"] for f in M["frases"]]
 # Mesmos cortes de src/audio/timeline.ts.
 CUT = [0, F[1] - 0.05, F[2] - 0.15, F[6] - 0.2, F[7] - 0.15, F[8] - 0.2, F[9] - 0.05, F[10], F[11] - 0.05]
+NOME = M["frases"][7]["palavras"][1][1]
 SNAP, LOGO, COME = at(7, "transforma") + 0.755, F[12] - 0.04, at(11, "ele") + 0.12
 B = 0.575  # duas batidas = distância entre as quatro palavras do motor (104 bpm)
 
@@ -138,9 +139,9 @@ for i in range(46):
 put("fx", impact(1.2, 70), at(6, "informações"), 0.42, send=0.2); put("fx", impact(0.8, 80), at(6, "nem"), 0.36); put("fx", impact(0.9, 66), at(6, "imagina"), 0.44)
 put("fx", whoosh(1.0, 0.97, 150, 9000), CUT[4] - 0.95, 0.75, send=0.1)
 # 5. Scanner: nasce, abre, e o encaixe é o golpe mais forte do filme.
-put("fx", impact(2.0, 100), CUT[4] + 0.02, 0.6, send=0.3); W(at(7, "carcheck") + 0.1, 0.35, -0.4)
+put("fx", impact(2.0, 100), CUT[4] + 0.02, 0.6, send=0.3); W(NOME + 0.1, 0.35, -0.4)
 for i in range(4):
-    put("fx", click(), at(7, "carcheck") + 0.06 + i * 0.07, 0.24, pan=i / 2 - 0.75, send=0.4)
+    put("fx", click(), NOME + 0.06 + i * 0.07, 0.24, pan=i / 2 - 0.75, send=0.4)
 put("fx", riser(0.9), SNAP - 0.92, 0.36)
 put("fx", click(), SNAP - 0.01, 1.1, send=0.25); put("fx", impact(2.4, 118), SNAP, 0.9, send=0.25); put("fx", chime([81, 88], 1.4), SNAP + 0.06, 0.16, send=0.6)
 for i in range(9):
