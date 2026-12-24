@@ -135,7 +135,10 @@ describe('medição da viagem', () => {
     expect(now).toBe(122_000 + 300_000);
     if (s.status !== 'DONE') return;
     expect(unmeasuredMs(s.record)).toBeLessThan(60_000);
-    expect(unmeasuredMs({ ...s.record, measuredMs: 60_000 })).toBe(now - 60_000);
+    expect(unmeasuredMs({ ...s.record, measuredMs: 60_000 })).toBe(62_000);
+    // Os 5 minutos de espera não contam: a medição vai até o motor desligar.
+    expect(s.record.endedAt).toBe(122_000);
+    expect(s.record.measuredMs).toBeLessThanOrEqual(122_000);
   });
 
   it('conexão caída encerra com o que já foi medido', async () => {

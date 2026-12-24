@@ -108,6 +108,8 @@ interface Active {
   stoppedSince: number | null;
   engineOffSince: number | null;
   savedAt: number;
+  /** Horário da última leitura: é até aí que se sabe da viagem. */
+  lastAt: number;
 }
 
 /** Um laço por serviço; o provedor cria e para. */
@@ -233,6 +235,7 @@ export class DriveRecorder {
     }
     const a = this.active;
     a.acc.push(s);
+    a.lastAt = s.at;
     a.stoppedSince = v === 0 ? (a.stoppedSince ?? s.at) : v === undefined ? a.stoppedSince : null;
     a.engineOffSince =
       // Híbridos andam com o motor desligado: só conta com o carro parado.
@@ -268,6 +271,7 @@ export class DriveRecorder {
       stoppedSince: null,
       engineOffSince: null,
       savedAt: s.at,
+      lastAt: s.at,
     };
     this.active = active;
     set({ status: 'RECORDING', startedAt: s.at, manual });
@@ -303,7 +307,9 @@ export class DriveRecorder {
       id: this.deps.newId?.(now) ?? `drive-${now}`,
       carId: a.ctx.carId ?? 'default',
       startedAt: a.startedAt,
-      endedAt: now,
+      // Nunca a hora de agora: com o app congelado em segundo plano, a queda da conexão só é
+      // percebida horas depois. Motor desligado conta desde que desligou, não da confirmação.
+      endedAt: end === 'ENGINE_OFF' ? (a.engineOffSince ?? a.lastAt) : a.lastAt,
       km: t.km,
       movingMs: t.movingMs,
       idleMs: t.idleMs,
