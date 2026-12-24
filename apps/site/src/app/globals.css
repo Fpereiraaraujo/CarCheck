@@ -1,31 +1,32 @@
 @import 'tailwindcss';
 
-/* Claro por padrão. `.dark` troca as mesmas cores: branco e marinho são os dois lados da linha da logo. */
+/* Marinho por padrão, como o app. `.light` troca as mesmas cores: só no lado da lataria e no formulário de compra. */
 @theme {
+  --color-night: #0e1235;
+  --color-deep: #141947;
+  --color-card: #20266b;
+  --color-line: #343b85;
+  --color-ink: #ffffff;
+  --color-soft: #b3b9ec;
+  --color-coral: #ff5a66;
+  --color-amber: #ffb52e;
+  --font-sans: var(--font-exo), system-ui, sans-serif;
+  --font-title: var(--font-michroma), var(--font-exo), sans-serif;
+}
+.light {
   --color-night: #ffffff;
   --color-deep: #f3f4f8;
   --color-card: #e8eaf2;
   --color-line: #d5d8e4;
   --color-ink: #0e1235;
   --color-soft: #575d7d;
-  --color-coral: #ff5a66;
   --color-amber: #a33a00;
-  --font-sans: var(--font-exo), system-ui, sans-serif;
-  --font-title: var(--font-michroma), var(--font-exo), sans-serif;
-}
-.dark {
-  --color-night: #0e1235;
-  --color-deep: #11154a;
-  --color-card: #20266b;
-  --color-line: #3b429b;
-  --color-ink: #ffffff;
-  --color-soft: #b3b9ec;
-  --color-amber: #ffb52e;
-  background: var(--color-night);
+  color-scheme: light;
   color: var(--color-ink);
 }
 
 html {
+  color-scheme: dark;
   scroll-behavior: smooth;
   scroll-padding-top: 64px;
 }
@@ -131,6 +132,8 @@ summary {
   top: 0;
   height: 100svh;
   overflow: hidden;
+  /* O dedo arrasta a linha para os lados e continua rolando a página. */
+  touch-action: pan-y;
 }
 .hero-side,
 .hero-copy {
@@ -176,7 +179,7 @@ summary {
   position: absolute;
   inset: 0 auto 0 var(--x);
   width: 3px;
-  margin-left: -1.5px;
+  margin-left: -3px;
   background: var(--color-coral);
 }
 .hero-copy {
@@ -259,7 +262,7 @@ summary {
   }
 }
 
-/* Seções claras sobem de leve quando entram na tela. Sem suporte, já aparecem prontas. */
+/* Títulos sobem de leve quando entram na tela. Sem suporte, já aparecem prontas. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .rise {
@@ -543,6 +546,7 @@ summary {
   width: 100%;
   border: 7px solid #05071a;
   border-radius: 48px;
+  outline: 1.5px solid #4a529f;
 }
 
 .field {

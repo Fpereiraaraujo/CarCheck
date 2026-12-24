@@ -131,7 +131,7 @@ export function Checkout({ mode }: { mode: StoreMode }) {
         <p className="mt-4 text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
       </div>
 
-      <div className="rounded-3xl bg-night p-5 min-[360px]:p-6 md:p-9">
+      <div className="light rounded-3xl bg-night p-5 min-[360px]:p-6 md:p-9">
         {mode === 'demo' || mode === 'test' ? (
           <p className="mb-6 rounded-2xl bg-deep px-4 py-3 font-semibold">
             {mode === 'demo'
@@ -196,12 +196,12 @@ export function Checkout({ mode }: { mode: StoreMode }) {
             />
             <Field name="street" label="Rua" auto="address-line1" error={errors.street} />
           </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_2fr]">
+          <div className="grid grid-cols-[1fr_1.6fr] gap-4 sm:grid-cols-[1fr_2fr] sm:gap-5">
             <Field name="number" label="Número" error={errors.number} />
-            <Field name="complement" label="Complemento (se tiver)" auto="address-line2" />
+            <Field name="complement" label="Complemento" auto="address-line2" />
           </div>
           <Field name="district" label="Bairro" auto="address-level3" error={errors.district} />
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[2fr_1fr]">
+          <div className="grid grid-cols-[1.6fr_1fr] gap-4 sm:grid-cols-[2fr_1fr] sm:gap-5">
             <Field name="city" label="Cidade" auto="address-level2" error={errors.city} />
             <Labeled name="state" label="Estado" error={errors.state}>
               <select
@@ -337,7 +337,7 @@ function PixPanel({
         Pague {brl(pix.totalCents)} com Pix
       </h3>
       {demo ? (
-        <div className="grid size-60 place-content-center rounded-2xl bg-deep p-6 text-lg font-semibold text-ink">
+        <div className="grid size-60 place-content-center rounded-2xl bg-deep p-6 text-lg font-semibold text-ink max-md:order-3 max-md:size-48">
           O QR Code do Pix aparece aqui
         </div>
       ) : (
@@ -346,16 +346,20 @@ function PixPanel({
           alt="QR Code do Pix"
           width={240}
           height={240}
-          className="size-60 rounded-2xl bg-white p-3"
+          className="size-60 rounded-2xl bg-white p-3 max-md:order-3 max-md:size-48"
         />
       )}
-      <p>
-        Abra o app do seu banco e aponte a câmera, ou copie o código e cole em{' '}
+      {/* No celular o código vem antes: ninguém aponta a câmera para a própria tela. */}
+      <p className="max-md:order-1">
+        <span className="max-md:hidden">
+          Abra o app do seu banco e aponte a câmera, ou copie o código e cole em{' '}
+        </span>
+        <span className="md:hidden">Copie o código, abra o app do seu banco e cole em </span>
         <strong>Pix copia e cola</strong>.
       </p>
       <button
         type="button"
-        className="cta w-full"
+        className="cta w-full max-md:order-1"
         onClick={() =>
           navigator.clipboard.writeText(pix.code).then(
             () => setCopied('ok'),
@@ -366,16 +370,16 @@ function PixPanel({
         {copied === 'ok' ? 'Código copiado' : 'Copiar código Pix'}
       </button>
       {copied === 'failed' ? (
-        <p className="w-full rounded-xl bg-deep p-3 text-left text-base break-all select-all">
+        <p className="w-full rounded-xl bg-deep p-3 text-left text-base break-all select-all max-md:order-1">
           {pix.code}
         </p>
       ) : null}
-      <p className="text-soft" role="timer">
+      <p className="text-soft max-md:order-2" role="timer">
         {seconds > 0
           ? `Vence em ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. A confirmação aparece aqui sozinha.`
           : 'Conferindo o pagamento…'}
       </p>
-      <div className="flex flex-wrap justify-center gap-3">
+      <div className="flex flex-wrap justify-center gap-3 max-md:order-4">
         {demo ? (
           <button type="button" className="chip" onClick={() => setStatus('paid')}>
             Simular pagamento

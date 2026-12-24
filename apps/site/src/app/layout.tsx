@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description,
   openGraph: { title, description, locale: 'pt_BR', type: 'website', images: '/compartilhar.jpg' },
 };
-export const viewport: Viewport = { themeColor: '#ffffff' };
+export const viewport: Viewport = { themeColor: '#0e1235' };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
