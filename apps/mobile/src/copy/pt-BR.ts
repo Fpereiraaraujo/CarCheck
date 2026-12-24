@@ -1872,7 +1872,7 @@ export const copy = {
     restartBody: 'Os dados e respostas deste candidato serão removidos do celular.',
     // Laudo (tela, texto e PDF)
     reportTitle: 'Laudo de compra (indicativo)',
-    reportFile: 'laudo-carcheck',
+    reportFile: 'laudo-raiox-motor',
     generatedAt: (when: string) => `Gerado em ${when}`,
     checkAt: (when: string) => `Verificação com o scanner em ${when}`,
     carUnknown: 'Carro não informado',

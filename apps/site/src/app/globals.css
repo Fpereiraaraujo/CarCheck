@@ -45,7 +45,7 @@ summary {
   line-height: 1.22;
   text-wrap: balance;
 }
-/* Branco sobre o degradê coral só passa no contraste com letra grande e negrito. */
+/* Branco sobre o coral só passa no contraste com letra grande e negrito. */
 @utility cta {
   display: inline-flex;
   align-items: center;
@@ -53,8 +53,7 @@ summary {
   min-height: 58px;
   padding: 12px 30px;
   border-radius: 99px;
-  background: linear-gradient(95deg, #f2475c, #f0603f);
-  box-shadow: 0 10px 34px #f2475c59;
+  background: #ff5a66;
   color: #fff;
   font-size: 1.2rem;
   font-weight: 700;
@@ -78,7 +77,7 @@ summary {
   font-weight: 600;
   &[aria-pressed='true'] {
     border-color: var(--color-coral);
-    background: #4a2350;
+    background: #2b2a5e;
   }
 }
 

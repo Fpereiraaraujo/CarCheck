@@ -61,7 +61,7 @@ export function FaultScreen() {
   const explanation = copy.fault.explain(dtc.code);
   return (
     <Screen
-      title={copy.fault.heading(copy.dtcSystems[dtc.system])}
+      title={copy.fault.screenTitle}
       origin={result.origin}
       onBack={goBack}
       testID="fault-screen"
@@ -88,6 +88,9 @@ export function FaultScreen() {
               {explanation.title}
             </AppText>
           ) : null}
+          <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
+            {copy.fault.heading(copy.dtcSystems[dtc.system])}
+          </AppText>
         </View>
         {partsForDtc(dtc.code).length ? (
           <Button

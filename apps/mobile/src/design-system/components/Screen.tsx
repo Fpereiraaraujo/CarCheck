@@ -88,7 +88,8 @@ export function Screen({
                   variant="title"
                   accessibilityRole="header"
                   style={styles.title}
-                  numberOfLines={2}
+                  // Palavra única não pode quebrar no meio ("DIAGNÓSTIC/O"): encolhe em uma linha.
+                  numberOfLines={title.includes(' ') ? 2 : 1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
                 >
