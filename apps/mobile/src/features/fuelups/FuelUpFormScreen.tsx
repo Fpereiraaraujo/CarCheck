@@ -7,6 +7,7 @@ import { formatDate, nowMs } from '@/design-system/format';
 import { useTheme } from '@/design-system/theme';
 import { addExpense, FUEL_KINDS, type FuelKind } from '@/expenses/expenses';
 import { validateFuelUp, type FuelUpDraft } from '@/fuelups/fuelupForm';
+import { refreshRemindersNow } from '@/maintenance/reminders';
 import { bumpOdometer, useVehicle, vehicleName, type Fuel } from '@/vehicle/vehicle';
 
 import { newRecordId } from '../maintenance/maintenanceText';
@@ -53,7 +54,8 @@ export function FuelUpFormScreen() {
     }
     Keyboard.dismiss();
     addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
-    bumpOdometer(car.id, out.expense.km, now);
+    bumpOdometer(car.id, out.expense.km, out.expense.at);
+    refreshRemindersNow();
     goBack();
   };
 

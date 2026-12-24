@@ -9,6 +9,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
 import { useDrives } from '@/drives/driveStore';
 import { estimateOdometer } from '@/drives/odometerEstimate';
+import { useExpenses } from '@/expenses/expenses';
 import {
   carStatus,
   getMaintenance,
@@ -22,6 +23,7 @@ import {
   remindersEnabled,
   type EnableOutcome,
 } from '@/maintenance/reminders';
+import { forecastByUsage, kmPerDay } from '@/maintenance/usage';
 import { getGarage, useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
@@ -39,6 +41,7 @@ export function MaintenanceScreen() {
   const data = useMaintenance();
   const [now] = useState(nowMs);
   const drives = useDrives(car?.id ?? null);
+  const expenses = useExpenses();
 
   if (!car)
     return (
@@ -51,6 +54,7 @@ export function MaintenanceScreen() {
     );
 
   const items = carStatus(data.cars[car.id], car.odometerKm, now);
+  const rate = kmPerDay(car, expenses, data.logs, now);
   const estimate = estimateOdometer(car, drives);
   const hiddenItems = MAINTENANCE_ITEMS.filter((i) => isHidden(data.cars[car.id], i));
   return (
@@ -84,7 +88,7 @@ export function MaintenanceScreen() {
       ) : null}
       {items.map((s) => {
         const name = m.items[s.item].name;
-        const lines = statusLines(s);
+        const lines = statusLines(s, forecastByUsage(s, car.odometerAt, rate, now), now);
         return (
           <Pressable
             key={s.item}

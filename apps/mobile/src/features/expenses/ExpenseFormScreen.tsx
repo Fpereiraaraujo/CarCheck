@@ -7,6 +7,7 @@ import { formatDate, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { addExpense, EXPENSE_CATEGORIES } from '@/expenses/expenses';
+import { refreshRemindersNow } from '@/maintenance/reminders';
 import { bumpOdometer, useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { newRecordId } from '../maintenance/maintenanceText';
@@ -50,7 +51,8 @@ export function ExpenseFormScreen() {
     }
     Keyboard.dismiss();
     addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
-    bumpOdometer(car.id, out.expense.km, now);
+    bumpOdometer(car.id, out.expense.km, out.expense.at);
+    refreshRemindersNow();
     goBack();
   };
 

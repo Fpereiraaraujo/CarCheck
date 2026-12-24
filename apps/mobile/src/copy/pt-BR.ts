@@ -2078,7 +2078,8 @@ export const copy = {
     removeLogTitle: 'Remover este registro?',
     removeLogBody: 'O registro sai do histórico. O gasto lançado em Gastos continua lá.',
     remindersTitle: 'Avisos no celular',
-    remindersBody: `Um aviso ${7} dias antes da data de cada item, às 9h. Os avisos por km dependem de você atualizar a quilometragem.`,
+    remindersBody:
+      'Um aviso às 9h, alguns dias antes de cada item vencer. Para os itens por km, o app calcula pelo seu ritmo de uso: mantenha a quilometragem atualizada.',
     remindersOn: 'Avisos ligados',
     remindersOff: 'Ligar avisos',
     remindersTurnOff: 'Desligar avisos',
@@ -2089,6 +2090,11 @@ export const copy = {
     reminderTitle: (item: string, days: number) =>
       `${item}: ${days <= 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`}`,
     reminderBody: (car: string) => `${car}. Abra o RaioX Motor para ver os detalhes.`,
+    reminderUsageTitle: (item: string) => `${item}: deve vencer em breve`,
+    reminderUsageBody: (car: string) =>
+      `${car}. Previsão pelo seu ritmo de uso. Confira a quilometragem no painel.`,
+    forecast: (when: string) => `Pelo seu ritmo de uso, deve vencer por volta de ${when}`,
+    forecastNow: 'Pelo seu ritmo de uso, já pode ter vencido. Confira a quilometragem no painel.',
   },
 
   expenses: {
