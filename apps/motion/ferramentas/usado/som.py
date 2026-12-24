@@ -149,11 +149,11 @@ for i in range(16):
     put("fx", blip(88 - i, 0.06), PLUG + 0.2 + i * 0.045, 0.07, pan=np.sin(i * 2) * 0.6, send=0.4)
 W(BOARD, 0.5, 0.2, 1.0)
 # 5. O celular: cada cartão pousa com um toque.
-POP = at(3, "dados") + 0.15
+POP = at(3, "dados") - 0.1
 hit(BOARD + 0.1, 0.4, 76, 1.2)
-for i, d in enumerate((0, 0.32, 0.62)):
+for i, d in enumerate((0, 0.45, 0.95)):
     W(POP + d + 0.1, 0.24, (0.5, -0.5, 0.5)[i], 0.5); put("fx", blip((76, 81, 84)[i], 0.25), POP + d + 0.16, 0.2, pan=(0.4, -0.5, 0.5)[i], send=0.6); put("fx", click(), POP + d + 0.14, 0.2)
-hit(at(3, "veículo") + 0.2, 0.6, 88, 1.6); W(AI - 0.12, 0.6, 0.0, 0.9)
+hit(at(3, "veículo") + 0.15, 0.6, 88, 1.6); W(AI - 0.12, 0.6, 0.0, 0.9)
 # 6. RaioX AI: códigos soltos se arrumam, a região acende, a explicação se desdobra.
 for i in range(20):
     put("fx", blip(66 + (i * 7) % 23, 0.05), AI - 0.05 + i * 0.028, 0.06, pan=np.sin(i * 3), send=0.6)

@@ -90,7 +90,7 @@ export function scannerConnection(ctx: Ctx): FilmScene {
       const out = ease(t, plug - 0.38, plug - 0.02, leave);
       const g = spring(t - tInv - 0.14, 1.8, 0.6) * (1 - out);
       inv.setWeight(ease(t, tInv + 0.14, tInv + 0.7, travel));
-      const w = 9.0 / inv.width;
+      const w = 8.2 / inv.width;
       inv.position.set(0, 4.75, -4); inv.scale.set(w, Math.max(0.0001, w * 1.75 * g), 1); inv.visible = g > 0.004;
       antes.position.set(0, -3.75, 1.5); comprar.position.set(0, -4.95, 1.5);
       const lo = ease(t, plug + 0.05, plug + 0.4, leave);

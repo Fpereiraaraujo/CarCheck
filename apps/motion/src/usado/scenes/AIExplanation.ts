@@ -72,7 +72,7 @@ export function aiExplanation(ctx: Ctx): FilmScene {
       big.visible = bk > 0.01 && up < 0.99;
 
       // Motor do Raio-X com a região do código em destaque, depois recua e dá lugar à explicação.
-      const show = spring(t - tMe + 0.25, 1.4, 0.7), rec = ease(t, tIn - 0.25, tIn + 0.35, travel);
+      const show = spring(t - tMe + 0.42, 1.4, 0.7), rec = ease(t, tIn - 0.25, tIn + 0.35, travel);
       car.engine(t * 5, 0.16 * ease(t, tMe, tAt, smooth) * (1 - rec), 1);
       car.only((id) => ENGINE.has(id));
       motor.scale.setScalar(Math.max(0.001, show * lerp(8.2, 5.4, rec)));

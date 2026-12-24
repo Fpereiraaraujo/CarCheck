@@ -27,8 +27,8 @@ export function inspectionDashboard(ctx: Ctx): FilmScene {
 
   const cards = [
     { c: cropCard(tex.diag!, { rect: [0.046, 0.074, 0.957, 0.205], radius: 0.05 }, 6.7), at: [0.1, 0.9, 2.2], ry: 0.1, side: 1, d: 0 },
-    { c: cropCard(live[0]!, { rect: [0.15, 0.118, 0.85, 0.384], radius: 0.05 }, 4.3), at: [-1.45, -2.35, 1.2], ry: 0.26, side: -1, d: 0.32 },
-    { c: cropCard(tex.diag!, { rect: [0.046, 0.29, 0.957, 0.571], radius: 0.05 }, 5.1), at: [1.0, -4.2, 2.6], ry: -0.18, side: 1, d: 0.62 },
+    { c: cropCard(live[0]!, { rect: [0.15, 0.118, 0.85, 0.384], radius: 0.05 }, 4.3), at: [-1.45, -2.35, 1.2], ry: 0.26, side: -1, d: 0.45 },
+    { c: cropCard(tex.diag!, { rect: [0.046, 0.29, 0.957, 0.571], radius: 0.05 }, 5.1), at: [1.0, -4.2, 2.6], ry: -0.18, side: 1, d: 0.95 },
   ] as const;
   for (const k of cards) scene.add(k.c);
 
@@ -39,7 +39,7 @@ export function inspectionDashboard(ctx: Ctx): FilmScene {
   const total = SEG * RAD * 6;
 
   const B = CUT.board, tDa = at(3, 'dados'), tVe = at(3, 'veículo'), tEnd = end(3), END = CUT.ai;
-  const POP = tDa + 0.15;
+  const POP = tDa - 0.1;
   return {
     scene, rig, bloom: 0.25,
     update(t) {
@@ -63,7 +63,7 @@ export function inspectionDashboard(ctx: Ctx): FilmScene {
       chart.geometry.setDrawRange(0, Math.floor(total * ease(t, POP + 0.1, tEnd + 0.7, smooth) / 48) * 48);
       chart.position.y = 0.4;
 
-      const M0 = tVe + 0.05;
+      const M0 = tVe;
       const out = ease(t, END - 0.4, END - 0.08, leave);
       mais.position.set(0, 6.15, 0); mais.scale.setScalar(1.05);
       mais.each((c, n) => { const k = ease(t, M0 + stagger(c.i, n, 0.03), M0 + 0.35 + stagger(c.i, n, 0.03), settle); c.o.position.y = -(1 - k) * 1.3 + out * 1.4; });

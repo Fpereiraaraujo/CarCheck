@@ -48,7 +48,7 @@ export function brandClosing(ctx: Ctx): FilmScene {
 
   const symbol = mesh(scene, card(4.6, 4.6, 0.01), new THREE.MeshBasicMaterial({ map: ctx.assets.tex.simbolo!, transparent: true }), [0, 0, 0], [0, 0, 0], false);
   const brand = new Type(marca.nome.toUpperCase(), { cut: 'MI', size: 1.3, material: flat(0xffffff) });
-  brand.fit(6.9);
+  brand.fit(6.6);
   const line = new Type('Seu carro, por dentro.', { cut: 'EX', size: 0.8, material: flat(white) });
   line.fit(5.6);
   scene.add(brand, line);
@@ -116,7 +116,7 @@ export function brandClosing(ctx: Ctx): FilmScene {
       const q = spring(t - logo - 1.0, 1.9, 0.58);
       cta.position.set(0, -5.65, 3); cta.scale.set(Math.max(0.001, q * 0.9), Math.max(0.001, q * 0.9), 1); cta.visible = q > 0.01;
       return {
-        pos: [track(t, [[T0 - 0.1, 3], [body, -0.8, smooth], [logo, 0.6, smooth], [D, -0.5, smooth]]), track(t, [[T0 - 0.05, -7], [T0 + 0.5, 3.4, settle], [logo - 0.3, 3.2], [logo + 0.4, 1.2, travel]]), track(t, [[T0 - 0.1, GRID - 6], [body, GRID, smooth], [logo - 0.3, GRID - 1, smooth], [logo + 0.3, GRID + 0.4, travel], [D, GRID - 0.6, smooth]])],
+        pos: [track(t, [[T0 - 0.1, 1.1], [body, -0.8, smooth], [logo, 0.6, smooth], [D, -0.5, smooth]]), track(t, [[T0 - 0.05, -7], [T0 + 0.5, 3.4, settle], [logo - 0.3, 3.2], [logo + 0.4, 1.2, travel]]), track(t, [[T0 - 0.1, GRID - 1], [body, GRID, smooth], [logo - 0.3, GRID - 1, smooth], [logo + 0.3, GRID + 0.4, travel], [D, GRID - 0.6, smooth]])],
         look: [0, track(t, [[T0 - 0.05, -5], [T0 + 0.5, 0.5, settle], [logo + 0.4, 0.1, travel]]), 0],
         roll: 0.012 * ring(t - body, 5, 8),
         lens: 0.2,

@@ -57,7 +57,7 @@ export function appearanceReveal(ctx: Ctx, inside: () => FilmScene): FilmScene {
       const grow = ease(t, B - 0.62, B, heavy);
       const pull = ease(t, A - 0.6, A + 0.62, settle);
       const r = lerp(lerp(11, 1.95, pull), 15, grow);
-      const x = track(t, [[A, 0], [A + 0.62, -2.1, settle], [tN, -1.95, smooth], [tCo + 0.1, 1.95, travel], [tTu + 0.25, -1.1, travel], [B - 0.5, 1.3, travel], [B, 0, smooth]]);
+      const x = track(t, [[A, 0], [A + 0.62, -2.1, settle], [tN, -1.35, smooth], [tCo + 0.1, 1.95, travel], [tTu + 0.25, -1.1, travel], [B - 0.5, 1.3, travel], [B, 0, smooth]]);
       const y = track(t, [[A, 0.9], [A + 0.62, -0.1, settle], [tN, -0.15], [tCo + 0.1, 0.1, smooth], [tTu + 0.25, 4.6, travel], [B - 0.5, 4.3, smooth], [B, 1, travel]]);
       L.g.position.set(x, y, 5);
       L.g.scale.setScalar(r);
