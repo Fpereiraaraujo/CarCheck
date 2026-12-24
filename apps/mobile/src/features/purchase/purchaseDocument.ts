@@ -157,7 +157,7 @@ export function buildPurchaseText(report: PurchaseReport, generatedAt: number): 
     ...marketLines(report, generatedAt),
     p.scope,
     p.disclaimer,
-    report.resultId ? p.footer(report.resultId) : `CarCheck · ${report.ruleVersion}`,
+    report.resultId ? p.footer(report.resultId) : `RaioX Motor · ${report.ruleVersion}`,
   );
   return lines.join('\n');
 }
@@ -280,6 +280,6 @@ ${report.notes ? `<h2>${e(p.notes)}</h2><p>${e(maskIdentifiers(report.notes))}</
     .map((line) => `<p>${e(line)}</p>`)
     .join('')}
 <div class="disclaimer"><p>${e(p.scope)}</p><p>${e(p.disclaimer)}</p></div>
-<p class="footer">${e(report.resultId ? p.footer(report.resultId) : `CarCheck · ${report.ruleVersion}`)}</p>
+<p class="footer">${e(report.resultId ? p.footer(report.resultId) : `RaioX Motor · ${report.ruleVersion}`)}</p>
 </body></html>`;
 }

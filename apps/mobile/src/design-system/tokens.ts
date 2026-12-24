@@ -1,6 +1,6 @@
 /**
- * Tokens do design system do CarCheck (M1).
- * Tema claro e escuro (segue o celular). Identidade roxo-índigo (substitui o azul da D7, pedido do Fernando em 15/12), estados sempre com ícone + texto + cor.
+ * Tokens do design system do RaioX Motor.
+ * Tema claro e escuro (segue o celular). Identidade minimalista aprovada em 23/12: marinho, branco e coral, sem degradê. Estados sempre com ícone + texto + cor.
  * Pares de contraste verificados em __tests__/design-system/contrast.test.ts.
  */
 
@@ -8,32 +8,32 @@ import type Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 
 export const lightColors = {
-  background: '#F6F5FF',
+  background: '#F5F6FB',
   surface: '#FFFFFF',
-  surfaceMuted: '#EFEDFB',
-  border: '#DCD8F5',
+  surfaceMuted: '#ECEEF8',
+  border: '#D5D9EE',
 
-  text: '#14112B',
-  textSecondary: '#4E4A6B',
+  text: '#0E1235',
+  textSecondary: '#474C74',
   textOnPrimary: '#FFFFFF',
 
   /** Fundo dos botões principais (texto branco por cima). */
-  primary: '#5B3DF5',
-  primaryPressed: '#4A2DE0',
-  primarySoft: '#EAE5FF',
-  /** Roxo para texto, ícone e borda sobre fundo e cartão (links, botões secundários). */
-  accent: '#5235E8',
+  primary: '#1A2070',
+  primaryPressed: '#0E1235',
+  primarySoft: '#E4E7F7',
+  /** Coral escuro para texto, ícone e borda sobre fundo e cartão (links, botões secundários). */
+  accent: '#C2263C',
   /** Degradê do cartão de destaque do Início; texto branco ou `onPrimarySoft` por cima. */
-  heroStart: '#5B3DF5',
-  heroEnd: '#3A1FB8',
-  /** Texto secundário sobre o roxo (contraste verificado nas duas pontas do degradê). */
-  onPrimarySoft: '#E4DEFF',
+  heroStart: '#1A2070',
+  heroEnd: '#0E1235',
+  /** Texto secundário sobre o marinho (contraste verificado nas duas pontas do degradê). */
+  onPrimarySoft: '#D9DBFF',
   /** Brilho dos cartões de destaque. */
-  glow: '#5B3DF5',
+  glow: '#1A2070',
   /** Luz difusa no topo das telas (por cima do `background`). */
-  backdrop: 'radial-gradient(circle at 50% 0%, #E4DCFF 0%, #F6F5FF 55%)',
+  backdrop: 'radial-gradient(circle at 50% 0%, #F5F6FB 0%, #F5F6FB 100%)',
 
-  focus: '#5235E8',
+  focus: '#C2263C',
   /** Ciano técnico: dados ao vivo e gráficos. */
   telemetry: '#0E7490',
 };
@@ -54,7 +54,7 @@ export const darkColors: Palette = {
   textSecondary: '#9AA1DA',
   textOnPrimary: '#FFFFFF',
 
-  /** Coral do botão principal (o botão grande ainda leva degradê; ver `ctaGradient`). */
+  /** Coral do botão principal (o botão grande usa `ctaGradient`). */
   primary: '#F2475C',
   primaryPressed: '#E0435A',
   primarySoft: '#3B2A5E',
@@ -62,17 +62,19 @@ export const darkColors: Palette = {
   heroStart: '#2A2F86',
   heroEnd: '#3B1D5C',
   onPrimarySoft: '#D9DBFF',
-  glow: '#FF5A5F',
-  backdrop: 'radial-gradient(ellipse at 50% 22%, #232A7A 0%, #1A1F5E 38%, #0E1235 100%)',
+  glow: '#FF5A66',
+  backdrop: 'radial-gradient(ellipse at 50% 22%, #181D55 0%, #0E1235 78%)',
 
   focus: '#FF8A65',
   telemetry: '#62D6FF',
 };
 
-/** Degradê coral do botão "Verificar meu carro" e do arco dos medidores. */
-export const ctaGradient = 'linear-gradient(90deg, #FF4E63 0%, #FF8A5B 100%)';
-export const arcStart = '#FF3D5A';
-export const arcEnd = '#FF9A6B';
+/** Coral da marca, na linha do símbolo. */
+export const brandCoral = '#FF5A66';
+/** O mesmo coral, liso: botão "Verificar meu carro" e arco dos medidores. */
+export const ctaGradient = 'linear-gradient(90deg, #FF5A66 0%, #FF5A66 100%)';
+export const arcStart = '#FF5A66';
+export const arcEnd = '#FF5A66';
 /** Fundo da barra de abas (um tom abaixo do fundo). */
 export const tabBarColor = '#11154A';
 

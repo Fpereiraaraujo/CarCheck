@@ -1,5 +1,5 @@
 /** Tudo que muda na loja fica aqui: preço, frete, dados da empresa e do scanner. Em centavos. */
-export const SCANNER = { name: 'Scanner CarCheck', priceCents: 8990, maxQuantity: 5 };
+export const SCANNER = { name: 'Scanner RaioX Motor', priceCents: 8990, maxQuantity: 5 };
 export const AI_PLAN = { priceCents: 1499, period: 'por mês' };
 
 interface Settings {

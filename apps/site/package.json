@@ -2,7 +2,7 @@
   "name": "@carcheck/site",
   "version": "0.1.0",
   "private": true,
-  "description": "Site de vendas do CarCheck: demonstração em 3D e compra do scanner por Pix.",
+  "description": "Site de vendas do RaioX Motor: demonstração em 3D e compra do scanner por Pix.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

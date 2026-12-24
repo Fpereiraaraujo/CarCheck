@@ -7,7 +7,7 @@ import './globals.css';
 const exo = Exo_2({ subsets: ['latin'], weight: ['400', '600', '700'], variable: '--font-exo' });
 const michroma = Michroma({ subsets: ['latin'], weight: '400', variable: '--font-michroma' });
 
-const title = 'CarCheck: seu carro fala, agora você entende';
+const title = 'RaioX Motor: seu carro fala, agora você entende';
 const description =
   'Scanner Bluetooth e app grátis para Android. Veja em 3D onde está a falha do seu carro, com explicação em português simples.';
 

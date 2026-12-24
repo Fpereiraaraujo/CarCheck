@@ -1,5 +1,6 @@
 export { ActionTile } from './ActionTile';
 export { AppText } from './AppText';
+export { BrandMark } from './BrandMark';
 export { BulletList } from './BulletList';
 export { Button } from './Button';
 export { Card } from './Card';

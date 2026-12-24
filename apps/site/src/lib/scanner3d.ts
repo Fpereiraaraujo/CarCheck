@@ -77,13 +77,13 @@ function brand() {
     if (!g) return;
     g.clearRect(0, 0, 1024, 256);
     g.fillStyle = '#f3f4ff';
-    g.font = `82px ${family}`;
+    g.font = `70px ${family}`;
     g.textAlign = 'center';
-    g.fillText('CARCHECK', 512, 157);
+    g.fillText('RAIOX MOTOR', 512, 157);
     texture.needsUpdate = true;
   };
   draw();
-  void document.fonts.load(`82px ${family}`, 'CARCHECK').then(draw, () => undefined);
+  void document.fonts.load(`70px ${family}`, 'RAIOX MOTOR').then(draw, () => undefined);
   return texture;
 }
 

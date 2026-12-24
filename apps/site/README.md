@@ -1,4 +1,4 @@
-# Site de vendas do CarCheck
+# Site de vendas do RaioX Motor
 
 Uma página: o scanner em 3D abre, encaixa e acorda o carro 3D do app (`packages/car-xray`) conforme a rolagem. Depois vêm a comparação com o scanner genérico, telas, planos, laudo, compra por Pix e dúvidas.
 
@@ -44,4 +44,4 @@ Prefira uma chave restrita (`rk_`) com permissão só para PaymentIntents. O Pix
 - Testar o Pix no ambiente de teste da Stripe com uma chave de verdade.
 - Preencher `store.ts` e trocar o scanner ilustrativo pelo aparelho vendido.
 - Link do app para baixar.
-- Assinatura da CarCheck AI: depende do servidor da IA publicado e de conta de usuário.
+- Assinatura da RaioX AI: depende do servidor da IA publicado e de conta de usuário.

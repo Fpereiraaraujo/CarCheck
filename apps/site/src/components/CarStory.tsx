@@ -256,7 +256,7 @@ export function CarStory() {
           className="stage-view scanner-view"
           ref={device}
           role="img"
-          aria-label="Scanner CarCheck em 3D. Com a rolagem, ele abre e encaixa no carro."
+          aria-label="Scanner RaioX Motor em 3D. Com a rolagem, ele abre e encaixa no carro."
           style={
             scanner === 'ready'
               ? undefined
@@ -289,7 +289,7 @@ export function CarStory() {
             <span className="block">Seu carro fala.</span> Agora você entende.
           </h1>
           <p className="text-lg text-soft md:text-xl">
-            O scanner CarCheck encaixa no carro, e o app mostra em 3D onde está o problema.
+            O scanner RaioX Motor encaixa no carro, e o app mostra em 3D onde está o problema.
           </p>
           <a className="cta" href="#comprar">
             Comprar por {brl(SCANNER.priceCents)}

@@ -31,7 +31,7 @@ const PLANS = [
     ],
   },
   {
-    name: 'CarCheck AI',
+    name: 'RaioX AI',
     price: brl(AI_PLAN.priceCents),
     period: AI_PLAN.period,
     note: 'Opcional. Abre em breve',
@@ -103,7 +103,7 @@ const QUESTIONS: { q: string; a: string }[] = [
   },
   {
     q: 'Preciso assinar alguma coisa?',
-    a: `Não. O app é grátis e o scanner funciona sem mensalidade. Só a CarCheck AI é paga, por ${brl(AI_PLAN.priceCents)} ${AI_PLAN.period}, e ela é opcional.`,
+    a: `Não. O app é grátis e o scanner funciona sem mensalidade. Só a RaioX AI é paga, por ${brl(AI_PLAN.priceCents)} ${AI_PLAN.period}, e ela é opcional.`,
   },
   {
     q: 'Qual é o prazo de entrega?',
@@ -121,17 +121,39 @@ const QUESTIONS: { q: string; a: string }[] = [
   },
 ];
 
+/** Símbolo da marca: o X cortado pela linha do raio-x. */
+function Mark() {
+  return (
+    <svg viewBox="66 86 380 340" className="h-6 w-7 shrink-0" aria-hidden="true">
+      <path d="M100 96h84l72 106 72-106h84L314 240H198z" fill="#fff" />
+      <path
+        d="M198 272 100 416h84l72-106 72 106h84L314 272"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="18"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <path d="M76 256h360" stroke="#ff5a66" strokeWidth="18" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function Home() {
   const mode = storeMode(process.env.STRIPE_SECRET_KEY);
   return (
     <>
       <header className="sticky top-0 z-10 bg-night/85 backdrop-blur-md">
         <nav className="wrap flex h-16 items-center gap-3 md:gap-7">
-          <a href="#topo" className="mr-auto font-title text-lg">
-            CARCHECK
+          <a
+            href="#topo"
+            className="mr-auto flex items-center gap-2.5 whitespace-nowrap font-title text-sm sm:text-lg"
+          >
+            <Mark />
+            RAIOX MOTOR
           </a>
           <a className="hidden py-2 font-semibold hover:text-coral md:block" href="#diferenca">
-            Por que o CarCheck
+            Por que o RaioX Motor
           </a>
           <a className="hidden py-2 font-semibold hover:text-coral md:block" href="#recursos">
             O que vem em cada um
@@ -169,7 +191,7 @@ export default function Home() {
                 className="absolute inset-0 size-full object-cover"
               />
               <figcaption className="relative text-lg font-bold">
-                Scanner CarCheck com o app
+                Scanner RaioX Motor com o app
               </figcaption>
               <p className="relative -mx-7 -mb-7 bg-linear-to-t from-deep from-55% to-transparent px-7 pt-16 pb-7 text-lg">
                 <strong className="block text-2xl">O cilindro 3 está falhando</strong>
@@ -182,7 +204,7 @@ export default function Home() {
               <tr>
                 <td />
                 <th scope="col">Genérico</th>
-                <th scope="col">CarCheck</th>
+                <th scope="col">RaioX Motor</th>
               </tr>
             </thead>
             <tbody>
@@ -199,12 +221,12 @@ export default function Home() {
             </tbody>
           </table>
           <p className="mt-6 max-w-3xl text-soft">
-            Comparação do scanner CarCheck com o nosso app e de um adaptador OBD2 genérico com um
+            Comparação do scanner RaioX Motor com o nosso app e de um adaptador OBD2 genérico com um
             aplicativo simples de leitura de códigos. Existem aplicativos mais completos. Exemplo
             com dados simulados.
           </p>
           <a className="cta mt-8" href="#comprar">
-            Quero o CarCheck por {brl(SCANNER.priceCents)}
+            Quero o RaioX Motor por {brl(SCANNER.priceCents)}
           </a>
         </section>
 
@@ -305,7 +327,7 @@ export default function Home() {
 
       <footer className="border-t border-line bg-deep">
         <div className="wrap grid gap-2 py-10 text-soft">
-          <p className="font-title text-ink">CARCHECK</p>
+          <p className="font-title text-ink">RAIOX MOTOR</p>
           {SETTINGS.legalName && SETTINGS.cnpj ? (
             <p>
               {SETTINGS.legalName}, CNPJ {SETTINGS.cnpj}
