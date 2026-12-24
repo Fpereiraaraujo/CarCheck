@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   // Fora do Google enquanto a compra é demonstração ou teste.
   robots: { index: storeMode(process.env.STRIPE_SECRET_KEY) === 'live' },
 };
-export const viewport: Viewport = { themeColor: '#0e1235' };
+export const viewport: Viewport = { themeColor: '#0a0d27' };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

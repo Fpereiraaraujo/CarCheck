@@ -2,8 +2,9 @@ import { DEFAULT_SHAPE, type PartId } from '@carcheck/car-xray';
 import { BODIES } from '@carcheck/car-xray/web/bodies';
 import { buildBody } from '@carcheck/car-xray/web/body';
 import { disposeTree } from '@carcheck/car-xray/web/kit';
-import { buildMachine } from '@carcheck/car-xray/web/machine';
+import { buildMachine, type MachineInput } from '@carcheck/car-xray/web/machine';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Radiografia do carro da abertura: o mesmo desenho do app, com material de raio-x, e a câmera que
@@ -128,6 +129,60 @@ function film(
   });
 }
 
+const REST: MachineInput = {
+  dt: 0,
+  crank: 0,
+  turnsPerSecond: 1,
+  heat: null,
+  charge: null,
+  fuel: null,
+  throttle: null,
+  misfire: [1],
+  explode: 0,
+  spotlight: null,
+};
+
+/** Junta em uma malha por material tudo o que não se mexe com o motor: são 5 vezes menos desenhos por quadro. */
+function joinStill(root: THREE.Group, turnTo: (crank: number) => void) {
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh)
+      meshes.push(o as THREE.Mesh);
+  });
+  const moving = new Set<THREE.Mesh>();
+  const first = new Map<THREE.Mesh, THREE.Matrix4>();
+  for (const crank of [0, 1.1, 2.9, 5.3, 8.2]) {
+    turnTo(crank);
+    root.updateMatrixWorld(true);
+    for (const m of meshes) {
+      const was = first.get(m);
+      if (!was) first.set(m, m.matrixWorld.clone());
+      else if (!was.equals(m.matrixWorld)) moving.add(m);
+    }
+  }
+  const groups = new Map<THREE.Material, THREE.Mesh[]>();
+  for (const m of meshes) {
+    if (moving.has(m)) continue;
+    const material = m.material as THREE.Material;
+    groups.set(material, [...(groups.get(material) ?? []), m]);
+  }
+  for (const [material, group] of groups) {
+    const joined = mergeGeometries(
+      group.map((m) => {
+        const whole = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        for (const name of Object.keys(whole.attributes))
+          if (name !== 'position' && name !== 'normal') whole.deleteAttribute(name);
+        return whole.applyMatrix4(m.matrixWorld);
+      }),
+    );
+    for (const m of group) {
+      m.removeFromParent();
+      m.geometry.dispose();
+    }
+    root.add(new THREE.Mesh(joined, material));
+  }
+}
+
 function buildCar(shared: Record<string, THREE.IUniform>) {
   const ice = '#a9beff';
   const shell = film('#7a94ff', 0.006, 0.72, 3.3, 0, shared);
@@ -169,6 +224,7 @@ function buildCar(shared: Record<string, THREE.IUniform>) {
   cylinder.position.copy(CHAMBER);
   root.add(cylinder);
   root.add(body.root, machine.root);
+  joinStill(root, (crank) => machine.update({ ...REST, crank }));
   return { root, machine, shell, glass, seat, tyre, wheel, line, engine, other };
 }
 
@@ -264,7 +320,8 @@ export function createDive(
   host.append(canvas);
 
   const options = { type: THREE.HalfFloatType, depthBuffer: false };
-  const filmed = new THREE.WebGLRenderTarget(1, 1, { ...options, samples: 4 });
+  const samples = devicePixelRatio >= 2 ? 2 : 4;
+  const filmed = new THREE.WebGLRenderTarget(1, 1, { ...options, samples });
   const floor = new THREE.WebGLRenderTarget(1, 1, options);
   const shared = { uLit: { value: 0 } };
   const car = buildCar(shared);
@@ -346,10 +403,7 @@ export function createDive(
 
   const draw = () => {
     const e = aim();
-    car.machine.update({
-      dt: 0, crank, turnsPerSecond: 1, heat: null, charge: null, fuel: null, throttle: null,
-      misfire: [1], explode: 0, spotlight: null,
-    }); // prettier-ignore
+    car.machine.update({ ...REST, crank });
     const mirror = 1 - smoothstep(e, 0.25, 0.6);
     (look.uFloorOn as THREE.IUniform).value = mirror;
     shared.uLit.value = 0;

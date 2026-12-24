@@ -21,7 +21,7 @@ export function Footer() {
         </ul>
       </div>
       {/* O nome como na logo: cheio em cima, só o contorno embaixo, com a linha no meio. */}
-      <p className="wordmark" aria-label="RaioX Motor">
+      <p className="wordmark" role="img" aria-label="RaioX Motor">
         <span aria-hidden>RAIOX MOTOR</span>
         <span aria-hidden>RAIOX MOTOR</span>
       </p>
