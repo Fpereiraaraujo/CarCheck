@@ -406,7 +406,10 @@ export const copy = {
     screenTitle: 'Monitoramento',
     intro:
       'Com o scanner conectado, o RaioX Motor continua lendo temperatura, tensão, combustível e a luz de injeção com o app minimizado ou a tela bloqueada, e avisa por notificação.',
-    start: 'Monitorar em segundo plano',
+    startTitle: 'Receba avisos com a tela apagada',
+    startBody:
+      'O app continua lendo os sensores e avisa por notificação quando um limite é passado.',
+    start: 'Começar a monitorar',
     stop: 'Parar monitoramento',
     running: 'Monitorando',
     runningSince: (time: string) => `Desde ${time}`,
@@ -811,6 +814,8 @@ export const copy = {
       connected: 'Scanner conectado',
       disconnected: 'Scanner desconectado',
       noCar: 'Cadastre ou selecione um veículo para analisar.',
+      emptyTitle: 'Verifique o carro primeiro',
+      emptyBody: 'Depois da leitura, o app explica aqui o que encontrou, em português simples.',
       noReading:
         'Ainda não há leitura real com vínculo confirmado a este veículo. Faça uma nova verificação.',
       historyOnly:

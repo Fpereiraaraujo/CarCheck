@@ -75,6 +75,7 @@ export function MonitorScreen() {
   const lastEnd = monitor.status === 'OFF' ? monitor.lastEnd : null;
 
   const idle = !running && !ready && !state.purchaseInspection;
+  const canStart = !running && ready && !state.purchaseInspection;
 
   return (
     <Screen title={m.screenTitle} onBack={goBack} testID="monitor-screen">
@@ -84,7 +85,18 @@ export function MonitorScreen() {
           <Button label={m.connect} icon="bluetooth" onPress={() => router.push('/conexao')} />
         </EmptyState>
       ) : null}
-      {idle && !lastEnd && !failed ? null : (
+      {canStart ? (
+        <EmptyState icon="eye-outline" title={m.startTitle} body={m.startBody}>
+          <Button
+            label={m.start}
+            icon="pulse-outline"
+            disabled={starting}
+            onPress={() => void start()}
+            testID="monitor-start"
+          />
+        </EmptyState>
+      ) : null}
+      {(idle || canStart) && !lastEnd && !failed ? null : (
         <Card>
           {running ? (
             <>
@@ -114,14 +126,6 @@ export function MonitorScreen() {
             </>
           ) : state.purchaseInspection ? (
             <AppText>{copy.purchase.inspectionAlert}</AppText>
-          ) : ready ? (
-            <Button
-              label={m.start}
-              icon="pulse-outline"
-              disabled={starting}
-              onPress={() => void start()}
-              testID="monitor-start"
-            />
           ) : null}
           {!running && lastEnd ? (
             <AppText color={colors.textSecondary} testID="monitor-ended">
