@@ -7,32 +7,44 @@ import type { AlertCategory, AlertSeverity } from '@/alerts/types';
  * crie um id novo e apague o antigo em LEGACY_CHANNELS.
  */
 export type ChannelId =
+  | 'alertas-criticos'
   | 'alertas-falhas'
   | 'alertas-combustivel'
   | 'alertas-temperatura'
   | 'alertas-eletrica'
   | 'alertas-limites'
   | 'alertas-conexao'
+  | 'viagens'
   | 'manutencao'
   | 'avisos'
   | 'monitoramento';
 
-export type ChannelImportance = 'HIGH' | 'DEFAULT' | 'LOW';
+export type ChannelImportance = 'MAX' | 'HIGH' | 'DEFAULT' | 'LOW';
 
 export interface ChannelSpec {
   id: ChannelId;
   importance: ChannelImportance;
   /** Mostrar o conteúdo na tela de bloqueio (nada pessoal: só o carro e o alerta). */
   lockscreen: 'PUBLIC' | 'PRIVATE';
+  /** Vibração própria (pausa, vibra, pausa...), para reconhecer sem olhar o celular. */
+  vibration?: number[];
 }
 
 export const CHANNELS: readonly ChannelSpec[] = [
+  // Superaquecimento: pede para parar o carro, então precisa ser percebido dirigindo.
+  {
+    id: 'alertas-criticos',
+    importance: 'MAX',
+    lockscreen: 'PUBLIC',
+    vibration: [0, 600, 250, 600, 250, 600],
+  },
   { id: 'alertas-temperatura', importance: 'HIGH', lockscreen: 'PUBLIC' },
   { id: 'alertas-falhas', importance: 'HIGH', lockscreen: 'PUBLIC' },
   { id: 'alertas-eletrica', importance: 'HIGH', lockscreen: 'PUBLIC' },
   { id: 'alertas-combustivel', importance: 'DEFAULT', lockscreen: 'PUBLIC' },
   { id: 'alertas-limites', importance: 'DEFAULT', lockscreen: 'PUBLIC' },
   { id: 'alertas-conexao', importance: 'DEFAULT', lockscreen: 'PUBLIC' },
+  { id: 'viagens', importance: 'DEFAULT', lockscreen: 'PRIVATE' },
   { id: 'manutencao', importance: 'DEFAULT', lockscreen: 'PRIVATE' },
   { id: 'avisos', importance: 'DEFAULT', lockscreen: 'PRIVATE' },
   // Notificação fixa do serviço em primeiro plano; o módulo nativo também cria este canal.
@@ -50,11 +62,12 @@ const BY_CATEGORY: Record<AlertCategory, ChannelId> = {
   sensor: 'alertas-limites',
   connection: 'alertas-conexao',
   maintenance: 'manutencao',
+  trip: 'viagens',
   service: 'avisos',
 };
 
-export function channelFor(category: AlertCategory): ChannelId {
-  return BY_CATEGORY[category];
+export function channelFor(category: AlertCategory, severity?: AlertSeverity): ChannelId {
+  return severity === 'critical' ? 'alertas-criticos' : BY_CATEGORY[category];
 }
 
 /** Críticos furam o limite de quantidade (ver gate.ts). */

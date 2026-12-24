@@ -423,7 +423,7 @@ export class ObdSession {
     return this.exclusive((ctx) => readMonitorTests(ctx, token));
   }
 
-  /** ADR 0028: execução de laboratório somente em transporte simulado, até revisão. */
+  /** ADR 0101: execução de laboratório somente em transporte simulado, até revisão. */
   async readExpandedSimulation(
     token: CancelToken,
     id: ExpandedPidId,

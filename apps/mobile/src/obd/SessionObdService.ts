@@ -286,7 +286,7 @@ export class SessionObdService implements ObdService {
     const token = new CancelToken();
     this.token = token;
     return this.track(
-      this.liveRun
+      Promise.all([this.liveRun, this.readRun])
         .then(() => this.session.probeModules(token))
         .then((out) => {
           this.checkpoint();
@@ -313,28 +313,26 @@ export class SessionObdService implements ObdService {
   }
 
   readTripSample(): Promise<TripSampleOutcome | null> {
-    return this.exclusiveRead((token) => this.session.readTripSample(token));
+    return this.exclusiveRead((token) => this.session.readTripSample(token), true);
   }
 
   readSpeedSample(): Promise<TripSampleOutcome | null> {
-    return this.exclusiveRead((token) => this.session.readSpeedSample(token));
+    return this.exclusiveRead((token) => this.session.readSpeedSample(token), true);
   }
 
   readWatchRound(slot: number): Promise<WatchOutcome | null> {
-    const s = this.state;
-    if (
-      s.purchaseInspection ||
-      s.connection.step !== 'READY' ||
-      s.diagnostic.status === 'RUNNING' ||
-      s.clear.status === 'RUNNING' ||
-      s.live.status === 'RUNNING'
-    )
-      return Promise.resolve(null);
+    if (!this.canRead() || this.state.live.status === 'RUNNING') return Promise.resolve(null);
     const token = new CancelToken();
-    const out = this.session.readWatch(token, slot).then((value) => {
-      this.checkpoint();
-      return value;
-    });
+    const out = this.readRun
+      .then(() =>
+        this.canRead() && this.state.live.status !== 'RUNNING'
+          ? this.session.readWatch(token, slot)
+          : null,
+      )
+      .then((value) => {
+        this.checkpoint();
+        return value;
+      });
     return this.track(out);
   }
 
@@ -347,20 +345,33 @@ export class SessionObdService implements ObdService {
     return out;
   }
 
-  /** Leitura avulsa: para o Ao vivo, espera a rodada terminar e confere a conexão no fim. */
-  private exclusiveRead<T>(run: (token: CancelToken) => Promise<T | null>): Promise<T | null> {
-    if (
-      this.state.purchaseInspection ||
-      this.state.connection.step !== 'READY' ||
-      this.state.diagnostic.status === 'RUNNING' ||
-      this.state.clear.status === 'RUNNING'
-    )
-      return Promise.resolve(null);
+  private canRead(): boolean {
+    const s = this.state;
+    return (
+      !s.purchaseInspection &&
+      s.connection.step === 'READY' &&
+      s.diagnostic.status !== 'RUNNING' &&
+      s.clear.status !== 'RUNNING'
+    );
+  }
+
+  /**
+   * Leitura avulsa: para o Ao vivo, espera a rodada dele e a leitura avulsa em curso. O
+   * monitoramento e o diário leem sozinhos o tempo todo: sem a espera, o pedido da pessoa
+   * encontrava o scanner ocupado. `background`: leitura curta de laço, que o "cancelar" da tela
+   * não deve atingir (senão ela tomaria o lugar da leitura longa que a pessoa quer parar).
+   */
+  private exclusiveRead<T>(
+    run: (token: CancelToken) => Promise<T | null>,
+    background = false,
+  ): Promise<T | null> {
+    if (!this.canRead()) return Promise.resolve(null);
     this.stopLive();
     const token = new CancelToken();
-    this.token = token;
-    const out = this.liveRun
-      .then(() => run(token))
+    if (!background) this.token = token;
+    const out = Promise.all([this.liveRun, this.readRun])
+      // Enquanto esperava, pode ter começado uma verificação ou a inspeção de outro carro.
+      .then(() => (this.canRead() && !token.cancelled ? run(token) : null))
       .then((value) => {
         this.checkpoint();
         return value;
@@ -379,7 +390,9 @@ export class SessionObdService implements ObdService {
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
-    return this.track(this.liveRun.then(() => this.session.readBatteryVoltage(token)));
+    return this.track(
+      Promise.all([this.liveRun, this.readRun]).then(() => this.session.readBatteryVoltage(token)),
+    );
   }
 
   resetClear(): void {
@@ -400,7 +413,8 @@ export class SessionObdService implements ObdService {
     this.update({ live: { status: 'RUNNING', snapshot: null } });
     // Parar e voltar logo (trocar de tela): a rodada anterior ainda pode estar no scanner.
     // A nova leitura espera ela terminar em vez de encontrar a sessão ocupada e desistir.
-    const previous = this.liveRun;
+    // O mesmo vale para uma rodada do monitoramento ou do diário em curso.
+    const previous = Promise.all([this.liveRun, this.readRun]);
     // Erro inesperado: encerra esta leitura. Sem isto a corrente ficaria quebrada e o Ao vivo não
     // voltaria mais até reabrir o app.
     this.liveRun = previous

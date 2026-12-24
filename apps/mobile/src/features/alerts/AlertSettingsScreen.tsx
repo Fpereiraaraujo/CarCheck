@@ -138,6 +138,24 @@ export function AlertSettingsScreen() {
         />
       </Section>
 
+      <Section title={t.sections.driving}>
+        <SwitchRow
+          label={t.drivingWatch}
+          value={s.drivingWatch}
+          onChange={toggle('drivingWatch')}
+          id="drivingWatch"
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          {t.drivingWatchHint}
+        </AppText>
+        <SwitchRow
+          label={t.tripSummary}
+          value={s.tripSummary}
+          onChange={toggle('tripSummary')}
+          id="tripSummary"
+        />
+      </Section>
+
       <Section title={t.sections.maintenance}>
         <SwitchRow
           label={t.maintenanceSoon}

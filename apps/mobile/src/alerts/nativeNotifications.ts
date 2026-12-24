@@ -15,6 +15,9 @@ import type { Alert } from './types';
  */
 export const ALERT_NOTIFICATION_PREFIX = 'carcheck-alert-';
 
+/** Coral da marca, no ícone da barra. */
+const NOTIFICATION_COLOR = '#FF5A66';
+
 type NotificationsModule = typeof import('expo-notifications');
 
 export function loadNotifications(): NotificationsModule | null {
@@ -31,11 +34,13 @@ export type NativeOutcome = 'ENABLED' | 'DENIED' | 'UNAVAILABLE';
 export type PermissionState = 'GRANTED' | 'DENIED' | 'UNDETERMINED' | 'UNAVAILABLE';
 
 function importanceOf(N: NotificationsModule, spec: ChannelSpec) {
-  return spec.importance === 'HIGH'
-    ? N.AndroidImportance.HIGH
-    : spec.importance === 'LOW'
-      ? N.AndroidImportance.LOW
-      : N.AndroidImportance.DEFAULT;
+  return spec.importance === 'MAX'
+    ? N.AndroidImportance.MAX
+    : spec.importance === 'HIGH'
+      ? N.AndroidImportance.HIGH
+      : spec.importance === 'LOW'
+        ? N.AndroidImportance.LOW
+        : N.AndroidImportance.DEFAULT;
 }
 
 /**
@@ -56,6 +61,7 @@ export async function ensureChannels(sound = true): Promise<boolean> {
             ? N.AndroidNotificationVisibility.PUBLIC
             : N.AndroidNotificationVisibility.PRIVATE,
         showBadge: false,
+        ...(spec.vibration ? { enableVibrate: true, vibrationPattern: spec.vibration } : {}),
         ...(sound && spec.importance !== 'LOW' ? {} : { sound: null }),
       });
     }
@@ -146,14 +152,17 @@ export async function showNativeAlert(
         body: copy.alerts.native.body(carName, alert.body),
         data: { url: `/alertas/${alert.id}`, alertId: alert.id, source: 'local' },
         sound,
+        color: NOTIFICATION_COLOR,
         priority:
           alert.severity === 'critical'
             ? N.AndroidNotificationPriority.MAX
-            : N.AndroidNotificationPriority.HIGH,
+            : alert.severity === 'warning'
+              ? N.AndroidNotificationPriority.HIGH
+              : N.AndroidNotificationPriority.DEFAULT,
         // Para não ficar só na barra: a central é o histórico.
         autoDismiss: true,
       },
-      trigger: { channelId: channelFor(alert.category) },
+      trigger: { channelId: channelFor(alert.category, alert.severity) },
     });
     return true;
   } catch {
