@@ -40,7 +40,8 @@ type Phase =
   | { step: 'RESTING' }
   | { step: 'READY'; resting: number[] }
   | { step: 'CRANKING'; resting: number[] }
-  | { step: 'DONE'; evaluation: BatteryEvaluation }
+  /** `lost`: o scanner caiu no meio da partida (tensão baixa costuma reiniciar o aparelho). */
+  | { step: 'DONE'; evaluation: BatteryEvaluation; lost: boolean }
   | { step: 'UNAVAILABLE' };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -78,8 +79,9 @@ export function BatteryScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
-  const history = useBatteryTests();
   const vehicle = useVehicle();
+  // Só os testes do carro em uso.
+  const history = useBatteryTests().filter((r) => r.carId === (vehicle?.id ?? null));
   const [phase, setPhase] = useState<Phase>({ step: 'INTRO' });
   const alive = useRef(true);
   const origin = useRef<DataOrigin | null>(null);
@@ -151,10 +153,14 @@ export function BatteryScreen() {
     }
     setPhase({ step: 'CRANKING', resting });
     const samples: number[] = [];
+    let lost = false;
     const end = nowMs() + CRANK_WINDOW_MS;
     while (alive.current && nowMs() < end) {
       const v = await readOnce();
-      if (v === 'STOP') break;
+      if (v === 'STOP') {
+        lost = service.getState().connection.step !== 'READY';
+        break;
+      }
       if (v !== null) samples.push(v);
       else await wait(100);
     }
@@ -170,7 +176,7 @@ export function BatteryScreen() {
       origin: origin.current,
       carId: testCar.current,
     });
-    setPhase({ step: 'DONE', evaluation });
+    setPhase({ step: 'DONE', evaluation, lost });
   };
 
   const footer = (() => {
@@ -249,6 +255,11 @@ export function BatteryScreen() {
       {phase.step === 'DONE' ? (
         <Card testID="battery-result">
           <SectionTitle icon="pulse-outline">{b.resultTitle}</SectionTitle>
+          {phase.lost ? (
+            <AppText accessibilityRole="alert" testID="battery-lost">
+              {b.lostInCrank}
+            </AppText>
+          ) : null}
           <MeasureRow label={b.rows.resting} measure={phase.evaluation.resting} />
           <MeasureRow label={b.rows.crank} measure={phase.evaluation.crank} />
           <MeasureRow label={b.rows.charging} measure={phase.evaluation.charging} />
@@ -265,7 +276,11 @@ export function BatteryScreen() {
           <SectionTitle icon="time-outline">{b.lastTitle}</SectionTitle>
           {history.slice(0, 5).map((r) => (
             <View key={r.at} style={styles.historyRow}>
-              <AppText style={styles.flex}>{formatDateTime(r.at)}</AppText>
+              <AppText style={styles.flex}>
+                {r.origin === 'REAL'
+                  ? formatDateTime(r.at)
+                  : copy.safety.simulated(formatDateTime(r.at))}
+              </AppText>
               <AppText color={colors.textSecondary}>
                 {[r.resting.volts, r.crank.volts, r.charging.volts]
                   .map((v) => (v === null ? '—' : b.volts(v)))

@@ -17,6 +17,8 @@ export interface WidgetSnapshot {
     simulated: boolean;
   } | null;
   service: {
+    /** IPVA, licenciamento ou seguro. Ausente: item de manutenção. */
+    kind?: 'DOCUMENT';
     item: string;
     status: ItemStatus['status'];
     remainingKm: number | null;
@@ -83,7 +85,9 @@ export function widgetLines(s: WidgetSnapshot | null, now: number): WidgetLines 
   let service: string = w.noService;
   const sv = s.service;
   if (sv) {
-    if (sv.status === 'OVERDUE') service = w.serviceOverdue(sv.item);
+    if (sv.kind === 'DOCUMENT' && sv.status === 'OVERDUE') service = w.documentOverdue(sv.item);
+    else if (sv.kind === 'DOCUMENT' && sv.remainingDays === 0) service = w.documentToday(sv.item);
+    else if (sv.status === 'OVERDUE') service = w.serviceOverdue(sv.item);
     else if (sv.remainingKm !== null && sv.remainingKm >= 0)
       service = w.serviceKm(sv.item, formatThousands(sv.remainingKm));
     else if (sv.remainingDays !== null && sv.remainingDays >= 0)
