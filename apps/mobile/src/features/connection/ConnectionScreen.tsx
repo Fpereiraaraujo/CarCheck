@@ -9,6 +9,7 @@ import {
   AppText,
   Button,
   Card,
+  EmptyState,
   IconBadge,
   ErrorState,
   ProgressBar,
@@ -134,18 +135,17 @@ export function ConnectionScreen() {
 
   if (phase === 'instructions') {
     body = (
-      <Card glow>
-        <View style={styles.illustration}>
-          <IconBadge name="bluetooth" size={96} />
-        </View>
-        <AppText>{copy.connection.instructionsIntro}</AppText>
+      <View style={styles.instructions}>
+        <EmptyState icon="bluetooth" title={copy.connection.instructionsIntro} />
         {copy.connection.instructions.map((line, index) => (
           <View key={line} style={styles.instruction}>
-            <AppText variant="bodyStrong" color={colors.accent}>{`${index + 1}.`}</AppText>
+            <AppText variant="bodyStrong" color={colors.accent}>
+              {String(index + 1)}
+            </AppText>
             <AppText style={styles.flex}>{line}</AppText>
           </View>
         ))}
-      </Card>
+      </View>
     );
     footer = (
       <Button label={copy.connection.instructionsDone} onPress={() => setPhase('permission')} />
@@ -154,15 +154,11 @@ export function ConnectionScreen() {
     // IDLE no meio do fluxo: a conexão foi encerrada e nada está sendo procurado. Oferece procurar
     // de novo em vez de girar para sempre.
     body = (
-      <Card glow>
-        <View style={styles.illustration}>
-          <IconBadge name="shield-checkmark-outline" size={96} />
-        </View>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.connection.permissionTitle}
-        </AppText>
-        <AppText color={colors.textSecondary}>{copy.connection.permissionBody}</AppText>
-      </Card>
+      <EmptyState
+        icon="shield-checkmark-outline"
+        title={copy.connection.permissionTitle}
+        body={copy.connection.permissionBody}
+      />
     );
     footer = (
       <Button
@@ -261,13 +257,15 @@ export function ConnectionScreen() {
         {ready ? <AppText color={colors.textSecondary}>{copy.connection.readyBody}</AppText> : null}
         <Card>
           <StepList steps={steps} />
-        </Card>
-        <Card testID="connection-progress">
-          <ProgressBar
-            done={done}
-            total={steps.length}
-            label={`${copy.connection.progressLabel}: ${copy.connection.progressCount(done, steps.length)}`}
-          />
+          {!ready ? (
+            <View testID="connection-progress">
+              <ProgressBar
+                done={done}
+                total={steps.length}
+                label={`${copy.connection.progressLabel}: ${copy.connection.progressCount(done, steps.length)}`}
+              />
+            </View>
+          ) : null}
         </Card>
         {!ready ? (
           <AppText variant="caption" color={colors.textSecondary}>
@@ -408,6 +406,7 @@ function DeviceRow({
 }
 
 const useStyles = makeStyles(({ colors }) => ({
+  instructions: { gap: spacing.md },
   deviceRow: {
     minHeight: 64,
     flexDirection: 'row',
@@ -421,7 +420,6 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   deviceOther: { backgroundColor: 'transparent' },
   deviceHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  illustration: { alignItems: 'center', paddingVertical: spacing.sm },
   instruction: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
   scanning: {

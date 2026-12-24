@@ -2,7 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { ActionTile, AppText, Button, MetricTile, Screen } from '@/design-system/components';
+import { ActionTile, AppText, Button, Screen, StatRow } from '@/design-system/components';
 import { formatShortWhen, formatThousands, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -12,7 +12,7 @@ import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useVehicle } from '@/vehicle/vehicle';
 
-import { lastCheckPill, VehicleHero } from './VehicleHero';
+import { VehicleHero } from './VehicleHero';
 import { SettingsButton } from '../settings/SettingsButton';
 import { HeaderIcons } from '../shared/HeaderIcons';
 import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
@@ -29,7 +29,6 @@ export function GarageScreen() {
   const { state } = useObd();
   const lastResult = entries[0]?.result ?? null;
   const g = copy.garageHub;
-  const pill = lastCheckPill(lastResult);
   return (
     <Screen
       title={copy.tabs.garage}
@@ -56,25 +55,23 @@ export function GarageScreen() {
         <AppText variant="section" accessibilityRole="header">
           {g.overview}
         </AppText>
-        <View style={styles.grid}>
-          <MetricTile
-            icon="speedometer-outline"
-            label={g.mileage}
-            value={
-              vehicle?.odometerKm != null
-                ? `${formatThousands(vehicle.odometerKm)} km`
-                : g.mileageEmpty
-            }
-            testID="garage-mileage"
-          />
-          <MetricTile
-            icon="pulse-outline"
-            label={g.lastCheck}
-            value={lastResult ? formatShortWhen(lastResult.finishedAt, nowMs()) : g.lastCheckNone}
-            tone={lastResult ? pill.tone : 'neutral'}
-            testID="garage-last-check"
-          />
-        </View>
+        <StatRow
+          items={[
+            {
+              label: g.mileage,
+              value:
+                vehicle?.odometerKm != null
+                  ? `${formatThousands(vehicle.odometerKm)} km`
+                  : g.mileageEmpty,
+              testID: 'garage-mileage',
+            },
+            {
+              label: g.lastCheck,
+              value: lastResult ? formatShortWhen(lastResult.finishedAt, nowMs()) : g.lastCheckNone,
+              testID: 'garage-last-check',
+            },
+          ]}
+        />
         {vehicle?.odometerKm != null ? (
           <AppText variant="caption" color={colors.textSecondary}>
             {g.mileageSource}

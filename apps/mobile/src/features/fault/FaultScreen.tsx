@@ -81,7 +81,7 @@ export function FaultScreen() {
       onBack={goBack}
       testID="fault-screen"
     >
-      <Card glow testID="fault-meaning">
+      <View style={styles.hero} testID="fault-meaning">
         <View style={styles.top}>
           <IconBadge
             name="warning-outline"
@@ -130,7 +130,7 @@ export function FaultScreen() {
             testID="fault-xray"
           />
         ) : null}
-      </Card>
+      </View>
 
       <Card>
         <SectionTitle icon="information-circle-outline">{copy.fault.meaningTitle}</SectionTitle>
@@ -215,6 +215,7 @@ export function FaultScreen() {
 }
 
 const useStyles = makeStyles(() => ({
+  hero: { gap: spacing.lg, paddingVertical: spacing.sm },
   top: { alignItems: 'center', gap: spacing.sm },
   center: { textAlign: 'center' },
   codePill: {

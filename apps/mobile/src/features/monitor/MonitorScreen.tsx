@@ -1,14 +1,13 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Linking } from 'react-native';
 
 import {
-  notificationPermission,
   openNotificationSettings,
   requestNotificationPermission,
-  type PermissionState,
 } from '@/alerts/nativeNotifications';
 import { updateAlertSettings } from '@/alerts/settings';
+import { useNotificationPermission } from '@/alerts/useNotificationPermission';
 import { copy } from '@/copy/pt-BR';
 import {
   AppText,
@@ -50,22 +49,18 @@ export function MonitorScreen() {
   const { colors } = useTheme();
   const { state, service } = useObd();
   const monitor = useMonitorState();
-  const [permission, setPermission] = useState<PermissionState>('UNAVAILABLE');
+  const [permission, checkPermission] = useNotificationPermission();
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState(false);
   const native = monitorNative();
   const ready = state.connection.step === 'READY' && state.mode !== 'UNAVAILABLE';
-
-  useEffect(() => {
-    void notificationPermission().then(setPermission);
-  }, [monitor.status]);
 
   const start = async () => {
     setStarting(true);
     setFailed(false);
     const outcome = await requestNotificationPermission();
     if (outcome === 'ENABLED') updateAlertSettings({ native: true });
-    setPermission(await notificationPermission());
+    checkPermission();
     const started = await startMonitoring(service, appMonitorDeps);
     setFailed(started === 'START_FAILED');
     setStarting(false);

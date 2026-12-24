@@ -156,6 +156,10 @@ export function ExpenseFormScreen() {
                 variant="caption"
                 color={selected ? colors.text : colors.textSecondary}
                 style={styles.tileText}
+                // Palavra única encolhe em vez de partir ("Combustív/el").
+                numberOfLines={e.categoriesShort[c].includes(' ') ? 2 : 1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
               >
                 {e.categoriesShort[c]}
               </AppText>
@@ -233,7 +237,7 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: 2,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 2,
@@ -241,5 +245,5 @@ const useStyles = makeStyles(({ colors }) => ({
     backgroundColor: colors.surface,
   },
   tileOn: { borderColor: colors.primary },
-  tileText: { textAlign: 'center' },
+  tileText: { alignSelf: 'stretch', textAlign: 'center', fontSize: 12, lineHeight: 16 },
 }));
