@@ -430,6 +430,8 @@ export const copy = {
       APP_CLOSED: 'O app foi fechado, então o monitoramento parou.',
       DISCONNECTED: 'O scanner desconectou. O monitoramento parou e nada foi simulado.',
       NO_DATA: 'O carro parou de responder (provavelmente foi desligado). Monitoramento encerrado.',
+      ENGINE_OFF:
+        'O motor ficou desligado por 10 minutos com a ignição ligada. O monitoramento parou para não gastar a bateria do carro.',
       START_FAILED: 'O Android não deixou começar o monitoramento em segundo plano.',
     },
     notification: {
@@ -559,6 +561,12 @@ export const copy = {
         title: 'Tensão baixa com o motor ligado',
         body: (v: string) =>
           `A central informou ${v} com o motor funcionando por mais de 30 segundos. Pode indicar que a bateria não está sendo carregada.`,
+      },
+      overcharge: {
+        title: 'Tensão alta demais com o motor ligado',
+        body: (v: string) =>
+          `A central informou ${v} com o motor funcionando por mais de 30 segundos. Pode indicar carga em excesso, que estraga a bateria e a parte elétrica. Procure um eletricista.`,
+        note: 'Referência genérica para sistemas de 12 V: acima de 15,5 V. Não é a faixa do fabricante. Confirme com um multímetro.',
       },
       note: 'Uma leitura de tensão não basta para condenar bateria ou alternador. 12,8 V é uma referência genérica para sistemas de 12 V. Use o teste de bateria e confirme com um eletricista.',
     },
@@ -1263,6 +1271,7 @@ export const copy = {
       LONG_STOP: 'Terminou depois de 5 minutos parado.',
       DISCONNECTED: 'A conexão com o scanner caiu: a viagem vai até esse ponto.',
       STOPPED: 'Encerrada por você.',
+      APP_CLOSED: 'O app foi fechado no meio: a viagem vai até o último ponto guardado.',
     },
     remove: 'Apagar viagem',
     removeTitle: 'Apagar esta viagem?',

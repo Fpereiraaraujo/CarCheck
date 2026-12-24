@@ -37,6 +37,7 @@ export type PreferenceKey =
   | 'checks.car'
   | 'autoconnect.settings'
   | 'drives'
+  | 'drives.active'
   | 'drives.settings'
   | 'performance.runs'
   | 'widget.snapshot'

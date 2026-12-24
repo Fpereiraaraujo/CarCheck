@@ -11,7 +11,7 @@ import type { RoutePoint } from './route';
  * Diário de viagens (ADR 0017), guardado só no celular. O traçado (GPS) só existe quando a
  * pessoa ligou a opção; dá para apagar todos os traçados de uma vez.
  */
-export type DriveEnd = 'ENGINE_OFF' | 'LONG_STOP' | 'DISCONNECTED' | 'STOPPED';
+export type DriveEnd = 'ENGINE_OFF' | 'LONG_STOP' | 'DISCONNECTED' | 'STOPPED' | 'APP_CLOSED';
 
 export interface DriveRecord {
   id: string;
@@ -74,7 +74,13 @@ function parseRoute(v: unknown): RoutePoint[] | null {
 }
 
 const ORIGINS: readonly DataOrigin[] = ['SIMULATED', 'REPLAY', 'REAL'];
-const ENDS: readonly DriveEnd[] = ['ENGINE_OFF', 'LONG_STOP', 'DISCONNECTED', 'STOPPED'];
+const ENDS: readonly DriveEnd[] = [
+  'ENGINE_OFF',
+  'LONG_STOP',
+  'DISCONNECTED',
+  'STOPPED',
+  'APP_CLOSED',
+];
 
 export function parseDrives(json: string | null): DriveRecord[] {
   if (!json) return [];
@@ -142,18 +148,46 @@ export function saveDrive(record: DriveRecord): void {
   write([...mine, ...others.filter((d) => d.carId !== record.carId)]);
 }
 
+// ---------- Viagem em curso (sobrevive ao app fechar) ----------
+
+const ACTIVE_KEY = 'drives.active' as const;
+
+export function saveActiveDrive(record: DriveRecord): void {
+  preferences().set(ACTIVE_KEY, JSON.stringify([record]));
+}
+
+export function clearActiveDrive(): void {
+  if (preferences().get(ACTIVE_KEY) !== null) preferences().remove(ACTIVE_KEY);
+}
+
+/** O app fechou no meio de uma viagem: ela entra no diário até o último ponto guardado. */
+export function recoverActiveDrive(minKm: number): DriveRecord | null {
+  const [record] = parseDrives(preferences().get(ACTIVE_KEY));
+  clearActiveDrive();
+  if (!record || record.km < minKm) return null;
+  saveDrive(record);
+  return record;
+}
+
 export function removeDrive(id: string): void {
   write(getDrives().filter((d) => d.id !== id));
+}
+
+function clearActiveRoute(): void {
+  const [record] = parseDrives(preferences().get(ACTIVE_KEY));
+  if (record?.route) saveActiveDrive({ ...record, route: null });
 }
 
 /** Apaga todos os traçados de GPS (as viagens ficam, só sem o desenho). */
 export function clearRoutes(): void {
   const all = getDrives();
+  clearActiveRoute();
   if (all.some((d) => d.route)) write(all.map((d) => ({ ...d, route: null })));
 }
 
 export function forgetCarDrives(carId: string): void {
   const all = getDrives();
+  if (parseDrives(preferences().get(ACTIVE_KEY))[0]?.carId === carId) clearActiveDrive();
   if (all.some((d) => d.carId === carId)) write(all.filter((d) => d.carId !== carId));
 }
 

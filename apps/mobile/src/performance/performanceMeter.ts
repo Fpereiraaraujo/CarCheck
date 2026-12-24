@@ -94,7 +94,7 @@ export function armMeter(service: ObdService, options: MeterOptions): Promise<vo
 
   return (async () => {
     while (!my.cancelled) {
-      const out = await service.readSpeedSample();
+      const out = await service.readSpeedSample().catch(() => null);
       if (my.cancelled) break;
       if (out?.status === 'CONNECTION_LOST') return finish('DISCONNECTED');
       const v = out?.status === 'OK' ? out.sample.values.VEHICLE_SPEED : undefined;
@@ -133,7 +133,8 @@ export function armMeter(service: ObdService, options: MeterOptions): Promise<vo
       // Sem pausa: quanto mais leituras por segundo, mais preciso.
       await wait(0);
     }
-    releaseScanner('performance');
+    // Cancelada e já preparada de novo: o scanner agora é da medição nova.
+    if (token === null) releaseScanner('performance');
   })();
 }
 

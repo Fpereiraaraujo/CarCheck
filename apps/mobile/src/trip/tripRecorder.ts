@@ -100,7 +100,7 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
 
   return (async () => {
     while (!token.cancelled) {
-      const out = await service.readTripSample();
+      const out = await service.readTripSample().catch(() => null);
       if (token.cancelled) break;
       if (out === null) {
         if (++empty >= MAX_EMPTY_ROUNDS) return finish('UNAVAILABLE');

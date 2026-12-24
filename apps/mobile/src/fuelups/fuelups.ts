@@ -1,4 +1,9 @@
-import { MIN_COST_SPAN_KM, type Expense, type FuelKind } from '@/expenses/expenses';
+import {
+  hasIncompleteFill,
+  MIN_COST_SPAN_KM,
+  type Expense,
+  type FuelKind,
+} from '@/expenses/expenses';
 
 /**
  * Abastecimentos: são os gastos de combustível (mesma lista dos Gastos, sem duplicar nada).
@@ -63,7 +68,7 @@ export function fuelIntervals(fills: readonly Expense[]): FuelInterval[] {
     const toKm = e.km ?? 0;
     const km = toKm - fromKm;
     const liters = pending.reduce((sum, p) => sum + (p.liters ?? 0), 0);
-    if (km > 0 && liters > 0) {
+    if (km > 0 && liters > 0 && !hasIncompleteFill(fills, start, e)) {
       const costCents = pending.reduce((sum, p) => sum + p.amountCents, 0);
       const kinds = new Set(pending.map((p) => p.fuelType ?? null));
       const only = kinds.size === 1 ? ([...kinds][0] ?? null) : null;

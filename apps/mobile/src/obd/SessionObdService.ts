@@ -224,6 +224,11 @@ export class SessionObdService implements ObdService {
           lastResult: result,
         });
         this.options.onFinished?.(this.state);
+      })
+      .catch(() => {
+        // Erro inesperado: a tela volta ao início em vez de ficar "verificando" para sempre.
+        if (this.token === token && this.state.diagnostic.status === 'RUNNING')
+          this.update({ purchaseReadingFreezeFrame: false, diagnostic: { status: 'IDLE' } });
       });
   }
 
@@ -248,6 +253,13 @@ export class SessionObdService implements ObdService {
         this.update({
           clear: outcome ? { status: 'DONE', outcome } : { status: 'IDLE' },
         });
+      })
+      .catch(() => {
+        // Não dá para saber se apagou: diz isso e pede para verificar de novo, nunca "apagado".
+        if (this.state.clear.status === 'RUNNING')
+          this.update({
+            clear: { status: 'DONE', outcome: { status: 'NO_REPLY', at: this.clock.now() } },
+          });
       });
   }
 

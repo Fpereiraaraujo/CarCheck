@@ -13,6 +13,7 @@ import {
   summarize,
   type Expense,
 } from '@/expenses/expenses';
+import { fuelIntervals } from '@/fuelups/fuelups';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
@@ -73,6 +74,19 @@ describe('gastos: consumo e resumo', () => {
       fuel(11_000, 50, true), // 500 km com 50 l
     ];
     expect(averageConsumption(list)).toBeCloseTo(1000 / 90);
+  });
+
+  it('abastecimento sem litros ou sem km no meio: o trecho não vale (sairia econômico demais)', () => {
+    const day = (d: number, e: Expense) => ({ ...e, at: at(2026, 12, d) });
+    const base = [day(1, fuel(10_000, 40, true)), day(9, fuel(10_500, 25, true))];
+    const noKm = day(5, exp({ category: 'FUEL', liters: 20 }));
+    const noLiters = day(5, exp({ category: 'FUEL', km: 10_200 }));
+    expect(averageConsumption(base)).toBeCloseTo(20);
+    expect(averageConsumption([...base, noKm])).toBeNull();
+    expect(averageConsumption([...base, noLiters])).toBeNull();
+    expect(fuelIntervals([...base, noKm])).toEqual([]);
+    // Fora do trecho não atrapalha.
+    expect(averageConsumption([...base, { ...noKm, at: at(2026, 12, 12) }])).toBeCloseTo(20);
   });
 
   it('sem dois tanques cheios com km não inventa consumo', () => {
