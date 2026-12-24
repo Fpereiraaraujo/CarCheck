@@ -22,7 +22,7 @@ export const MAX_PROCESSED = 400;
 export const DEFAULT_COOLDOWN_MS = 30 * 60_000;
 
 /** Amostras mais afastadas que isto são de outro momento (app fechado, conexão que caiu). */
-export const PENDING_MAX_GAP_MS = 60_000;
+export const PENDING_MAX_GAP_MS = 120_000;
 
 export interface EngineResult {
   state: AlertsState;
