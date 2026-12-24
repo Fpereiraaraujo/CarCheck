@@ -16,7 +16,11 @@ jest.mock('@/alerts/nativeNotifications', () => ({
 }));
 jest.mock('@/maintenance/reminders', () => ({
   remindersEnabled: () => true,
-  enableReminders: () => Promise.resolve(mockOutcome),
+  enableReminders: () => {
+    // Concedeu: o Android passa a responder que a permissão existe.
+    if (mockOutcome === 'ENABLED') mockPermission = 'GRANTED';
+    return Promise.resolve(mockOutcome);
+  },
   disableReminders: () => Promise.resolve(),
 }));
 
