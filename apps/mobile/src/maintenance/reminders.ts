@@ -135,12 +135,25 @@ export function remindersEnabled(): boolean {
  * Tira os avisos do app e agenda de novo a partir do estado atual. Na abertura do app
  * (`onLaunch`), o atrasado que não estava agendado já tocou: não toca de novo a cada abertura.
  */
-export async function syncReminders(
+export function syncReminders(
   garage: Garage,
   data: MaintenanceData,
   now: number,
   onLaunch = false,
-) {
+): Promise<void> {
+  // Uma de cada vez: duas juntas poderiam reagendar um aviso que a outra acabou de tirar.
+  syncing = syncing.then(() => runSync(garage, data, now, onLaunch));
+  return syncing;
+}
+
+let syncing: Promise<void> = Promise.resolve();
+
+async function runSync(
+  garage: Garage,
+  data: MaintenanceData,
+  now: number,
+  onLaunch: boolean,
+): Promise<void> {
   const N = loadNotifications();
   if (!N) return;
   try {

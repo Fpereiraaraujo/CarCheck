@@ -15,6 +15,7 @@ import { forecastByUsage, kmPerDay } from '@/maintenance/usage';
 import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
+import { CarRecordCard } from './CarRecordCard';
 import { RemindersCard } from './RemindersCard';
 import { intervalText, STATUS_TONE, statusLines } from './maintenanceText';
 
@@ -125,6 +126,7 @@ export function MaintenanceScreen() {
           ))}
         </Card>
       ) : null}
+      <CarRecordCard car={car} />
       <RemindersCard body={m.remindersBody} />
     </Screen>
   );

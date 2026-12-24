@@ -120,6 +120,34 @@ export function summarizeFuel(fills: readonly Expense[]): FuelSummary {
   };
 }
 
+export const DROP_MIN_TANKS = 3;
+export const DROP_WINDOW = 6;
+export const DROP_MIN_KM = 150;
+export const DROP_RATIO = 0.15;
+/** Queda maior que isto é registro errado (litros ou km), não consumo. */
+export const DROP_MAX_RATIO = 0.6;
+
+/**
+ * O último trecho rendeu bem menos que os anteriores com o mesmo combustível? Só com pelo menos
+ * três trechos para comparar: um tanque sozinho varia muito.
+ */
+export function consumptionDrop(
+  intervals: readonly FuelInterval[],
+): { last: number; usual: number; ratio: number } | null {
+  const last = intervals.at(-1);
+  if (!last || last.fuel === null || last.km < DROP_MIN_KM) return null;
+  const before = intervals
+    .slice(0, -1)
+    .filter((i) => i.fuel === last.fuel)
+    .slice(-DROP_WINDOW);
+  if (before.length < DROP_MIN_TANKS) return null;
+  const usual = before.reduce((s, i) => s + i.km, 0) / before.reduce((s, i) => s + i.liters, 0);
+  const ratio = 1 - last.kmPerL / usual;
+  return ratio >= DROP_RATIO && ratio <= DROP_MAX_RATIO
+    ? { last: last.kmPerL, usual, ratio }
+    : null;
+}
+
 /** Referência de mercado quando ainda não há consumo real dos dois combustíveis. */
 export const ETHANOL_RULE_RATIO = 0.7;
 

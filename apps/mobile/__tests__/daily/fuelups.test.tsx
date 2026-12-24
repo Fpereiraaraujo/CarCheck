@@ -7,6 +7,7 @@ import { FuelUpsScreen } from '@/features/fuelups/FuelUpsScreen';
 import { validateFuelUp } from '@/fuelups/fuelupForm';
 import {
   completePrice,
+  consumptionDrop,
   fuelAdvice,
   fuelIntervals,
   parsePricePerLiter,
@@ -110,6 +111,15 @@ describe('abastecimentos', () => {
       fill(10_480, 30, 18_000, true, 'GASOLINE'),
     ]);
     expect(mixed[0]?.fuel).toBeNull();
+  });
+
+  it('avisa quando o último tanque rende bem menos, só com base para comparar', () => {
+    const tanks = (liters: number[], fuel: 'GASOLINE' | 'ETHANOL' = 'GASOLINE') =>
+      fuelIntervals(liters.map((l, i) => fill(10_000 + i * 400, l, 100, true, fuel)));
+    expect(consumptionDrop(tanks([40, 40, 40, 40, 52]))).toMatchObject({ usual: 10 });
+    expect(consumptionDrop(tanks([40, 40, 40, 40, 43]))).toBeNull(); // variação normal
+    expect(consumptionDrop(tanks([40, 40, 40, 52]))).toBeNull(); // poucos tanques
+    expect(consumptionDrop(tanks([40, 40, 40, 40, 200]))).toBeNull(); // registro errado
   });
 
   it('o tipo de combustível sobrevive à gravação', () => {

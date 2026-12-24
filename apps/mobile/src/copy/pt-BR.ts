@@ -1161,6 +1161,7 @@ export const copy = {
     date: 'Data',
     km: 'Km do painel',
     kmHint: 'O número do hodômetro na hora de abastecer',
+    kmLast: (km: string) => `O número do hodômetro agora. Último registro: ${km} km`,
     liters: 'Litros',
     price: 'Preço por litro',
     priceHint: 'Ex.: 5,89 (pode deixar vazio se preencher o total)',
@@ -1187,6 +1188,11 @@ export const copy = {
     notEnough:
       'Ainda não dá para calcular: registre dois abastecimentos de tanque cheio com o km do painel.',
     costShort: 'O custo por km aparece depois de 500 km registrados entre tanques cheios.',
+    dropTitle: 'O último tanque rendeu menos',
+    dropBody: (last: string, usual: string, pct: string) =>
+      `Fez ${last} km/l, ${pct}% abaixo da sua média recente de ${usual} km/l com o mesmo combustível.`,
+    dropTips:
+      'Mais trânsito, ar-condicionado ou um tanque que não encheu até o automático já explicam. Se repetir no próximo, confira a calibragem dos pneus e o filtro de ar, e faça uma verificação com o scanner.',
     byFuel: (fuel: string, kml: string) => `${fuel}: ${kml} km/l`,
     estimateCompare: (kml: string) => `Estimativa do scanner nas viagens: ${kml} km/l`,
     listTitle: 'Abastecimentos registrados',
@@ -1272,6 +1278,8 @@ export const copy = {
     consumption: 'Consumo (estimado)',
     noFuel: 'Sem estimativa de consumo nesta viagem (o carro não mandou as leituras necessárias).',
     fuelAssumed: 'Carro flex sem abastecimento registrado: a estimativa considerou gasolina.',
+    missed: (time: string) =>
+      `Ficaram ${time} sem leitura (outra tela usava o scanner ou ele não respondeu). A distância real pode ser maior.`,
     estimateNote:
       'Consumo estimado pela central (pode errar uns 15%). O real vem dos abastecimentos.',
     routeTitle: 'Caminho',
@@ -2200,6 +2208,30 @@ export const copy = {
       'Um aviso às 9h alguns dias antes e outro no dia do vencimento. Vale também para a manutenção.',
   },
 
+  odometerCheck: {
+    question: (km: string, other: string, when: string) =>
+      `${km} km está certo? Em ${when} o registro era ${other} km. Confira o painel e corrija, ou toque de novo para salvar assim.`,
+    saveAnyway: 'Salvar assim mesmo',
+  },
+
+  carRecord: {
+    title: 'Caderneta do carro',
+    body: 'Um PDF com os serviços anotados e as verificações feitas, para levar à oficina ou mostrar na venda. Os valores pagos não entram.',
+    share: 'Gerar PDF',
+    busy: 'Gerando…',
+    generated: (when: string) => `Gerada em ${when}`,
+    odometer: (km: string, when: string) => `${km} km em ${when}`,
+    servicesTitle: 'Serviços e peças',
+    noServices: 'Nenhum serviço anotado.',
+    checksTitle: 'Verificações com o scanner',
+    noChecks: 'Nenhuma verificação guardada.',
+    codes: (codes: string) => `Códigos encontrados: ${codes}`,
+    noCodes: 'Leitura completa, sem códigos de falha nesse dia',
+    incomplete: 'Leitura incompleta',
+    disclaimer:
+      'Serviços e quilometragem foram anotados pelo dono no RaioX Motor e não foram conferidos por oficina. As verificações mostram só o que o carro respondeu ao scanner no dia. Este documento não é laudo nem garantia.',
+  },
+
   expenses: {
     title: 'Gastos',
     intro: 'Anote o que gasta com o carro. Fica só no celular.',
@@ -2354,6 +2386,11 @@ export const copy = {
     ],
     eventsTitle: 'Últimas interrupções',
     noEvents: 'Nenhuma até agora.',
+    unstableTitle: 'O scanner falhou várias vezes nesta semana',
+    unstableBody:
+      'Na hora da partida isso pode ser normal, porque a tensão cai. Fora dela, pode ser mau contato na tomada ou defeito do aparelho: com o carro parado, retire e encaixe de novo. Se continuar, pare de usar este scanner.',
+    shareEvents: 'Compartilhar registro',
+    shareTitle: 'Registro de interrupções do RaioX Motor',
     simulated: (when: string) => `${when} · simulação`,
     events: {
       VEHICLE_OFF: 'O carro foi desligado e o app desconectou',
@@ -3206,6 +3243,11 @@ export const copy = {
   fault: {
     screenTitle: 'Detalhes da falha',
     heading: (system: string) => `Falha registrada em ${system}`,
+    readAt: (when: string) => `Verificação de ${when}`,
+    trackFirst: (checks: number) =>
+      `Primeira vez que este código aparece. ${checks === 2 ? 'A verificação anterior não tinha' : `As ${Number(checks) - 1} verificações anteriores não tinham`}.`,
+    trackSeen: (seen: number, checks: number, first: string) =>
+      `Apareceu em ${seen} de ${checks} verificações deste carro. A primeira foi em ${first}.`,
     noCatalog:
       'Ainda não temos a explicação deste código no aplicativo. Mostre-o a um mecânico de confiança.',
     whatToDoTitle: 'O que fazer',

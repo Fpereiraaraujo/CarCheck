@@ -274,12 +274,14 @@ export class SessionObdService implements ObdService {
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
-    return this.liveRun
-      .then(() => this.session.probeModules(token))
-      .then((out) => {
-        this.checkpoint();
-        return out;
-      });
+    return this.track(
+      this.liveRun
+        .then(() => this.session.probeModules(token))
+        .then((out) => {
+          this.checkpoint();
+          return out;
+        }),
+    );
   }
 
   probeKLine(): Promise<KLineProbeOutcome | null> {
@@ -317,10 +319,15 @@ export class SessionObdService implements ObdService {
       this.checkpoint();
       return value;
     });
-    this.readRun = out.then(
-      () => undefined,
-      () => undefined,
-    );
+    return this.track(out);
+  }
+
+  /**
+   * Toda leitura avulsa entra na espera da verificação e do apagar. Duas ao mesmo tempo contam as
+   * duas: sem isso, o pedido da pessoa encontrava o scanner ocupado e sumia sem aviso.
+   */
+  private track<T>(out: Promise<T>): Promise<T> {
+    this.readRun = Promise.allSettled([this.readRun, out]).then(() => undefined);
     return out;
   }
 
@@ -342,11 +349,7 @@ export class SessionObdService implements ObdService {
         this.checkpoint();
         return value;
       });
-    this.readRun = out.then(
-      () => undefined,
-      () => undefined,
-    );
-    return out;
+    return this.track(out);
   }
 
   readVoltage(): Promise<VoltageOutcome | null> {
@@ -360,7 +363,7 @@ export class SessionObdService implements ObdService {
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
-    return this.liveRun.then(() => this.session.readBatteryVoltage(token));
+    return this.track(this.liveRun.then(() => this.session.readBatteryVoltage(token)));
   }
 
   resetClear(): void {

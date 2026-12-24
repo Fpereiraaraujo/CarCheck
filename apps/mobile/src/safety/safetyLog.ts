@@ -84,6 +84,24 @@ export function interruptionOf(
   return KINDS.includes(kind) ? kind : 'CONNECTION_LOST';
 }
 
+export const UNSTABLE_WINDOW_MS = 7 * 86_400_000;
+export const UNSTABLE_COUNT = 3;
+
+/**
+ * O scanner reinicia, trava ou a rede do carro dá erro várias vezes na mesma semana: sinal de mau
+ * contato ou aparelho ruim. Conexão perdida não conta: é o que acontece ao sair de perto do carro
+ * ou tirar o scanner. Simulação também não.
+ */
+export function unstableScanner(events: readonly SafetyEvent[], now: number): boolean {
+  const drops = events.filter(
+    (e) =>
+      e.origin === 'REAL' &&
+      now - e.at <= UNSTABLE_WINDOW_MS &&
+      (e.kind === 'ADAPTER_RESET' || e.kind === 'ADAPTER_NOT_RESPONDING' || e.kind === 'BUS_FAULT'),
+  );
+  return drops.length >= UNSTABLE_COUNT;
+}
+
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => {

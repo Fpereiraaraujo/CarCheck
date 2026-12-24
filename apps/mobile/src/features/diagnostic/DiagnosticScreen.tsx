@@ -15,6 +15,7 @@ import {
 import { Radar } from '@/design-system/motion';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
+import { useKeepAwake } from '@/native/keepAwake';
 import { useObd } from '@/obd/ObdProvider';
 
 import { connectionErrorAction } from '../shared/connectionError';
@@ -25,6 +26,8 @@ export function DiagnosticScreen() {
   const router = useRouter();
   const { state, service } = useObd();
   const { diagnostic, connection } = state;
+  // Tela apagada para os temporizadores do Android e a verificação cai no meio.
+  useKeepAwake('carcheck-diagnostic', diagnostic.status === 'RUNNING');
   const goHome = () => router.replace('/');
 
   // Terminou: vai direto para o resultado, sem mostrar por um instante a tela de "conecte".
