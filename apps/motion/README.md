@@ -78,3 +78,13 @@ const x = track(t, [[0, -4], [1.2, 0, settle], [3, 0.5]]);  // posição por mar
 - Telas: capturas do próprio app com o simulador. Valores e o código P0301 são de exemplo; o scanner é um modelo conceitual.
 
 A narração cita a inteligência artificial. Publique só quando a IA do app estiver ligada para os clientes.
+
+## Campanha 03: "Bonito por fora. E por dentro?" (compra de usado)
+
+Fica inteira em `src/usado` (cenas, tempos, roteiro, composição `RaioXMotorUsedCar`) e `ferramentas/usado`; usa o palco, os modelos e a biblioteca de movimento da 02 sem alterá-los.
+
+1. Voz: `python ferramentas/usado/voz.py`. Som: `python ferramentas/usado/som.py`. SRT: `python ferramentas/usado/legendas.py <saída.srt>`.
+2. Fotos de conferência: `FILME=usado node ferramentas/quadros.mjs <pasta> 360 6 t=2.4,9.9`.
+3. Final no PC, com placa: `FILME=usado GPU=d3d11 CHROMIUM=<chrome.exe> node ferramentas/quadros.mjs public/quadros-usado 1080 48 0-975`, depois `node ferramentas/usado/entregar.mjs <pasta>`.
+
+As telas em `public/telas/usado` são capturas do app de 24/12 com o carro simulado. O exemplo é sempre P0301.
