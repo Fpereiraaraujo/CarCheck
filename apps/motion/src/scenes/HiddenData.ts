@@ -71,9 +71,9 @@ export function hiddenData({ envs, portal }: Ctx, next: () => FilmScene): FilmSc
       w2.setSpread(lerp(0.55, 0, ease(t, tQue - 0.08, tQue + 0.42, settle)));
       w2.each((c, n) => { const k = ease(t, tQue - 0.08 + stagger(c.i, n, 0.02, 'edges'), tQue + 0.25 + stagger(c.i, n, 0.02, 'edges'), settle); c.o.scale.set(1, Math.max(0.001, k * (1 - out)), 1); });
       w3.position.set(-3.7, -4.2, 1);
-      w3.each((c, n) => { const k = ease(t, tNem - 0.08 + stagger(c.i, n, 0.05), tNem + 0.25 + stagger(c.i, n, 0.05), settle); c.o.position.x -= (1 - k) * 9; c.o.scale.set(k > 0 ? 1 : 0.001, Math.max(0.001, 1 - out), 1); });
+      w3.each((c, n) => { const k = ease(t, tNem - 0.08 + stagger(c.i, n, 0.05), tNem + 0.25 + stagger(c.i, n, 0.05), settle); c.o.position.x -= (1 - k) * 9; c.o.scale.set(k > 0 ? 1 : 0.001, k > 0 ? Math.max(0.001, 1 - out) : 0.001, 1); });
       w4.position.set(0, -5.55, 1);
-      w4.each((c, n) => { const k = spring(t - tIma + 0.06 - stagger(c.i, n, 0.04), 2.2, 0.55); c.o.rotation.y = (1 - k) * 2.2; c.o.scale.set(k > 0.01 ? 1 : 0.001, Math.max(0.001, 1 - out), 1); });
+      w4.each((c, n) => { const k = spring(t - tIma + 0.06 - stagger(c.i, n, 0.04), 2.2, 0.55); c.o.rotation.y = (1 - k) * 2.2; c.o.scale.set(k > 0.01 ? 1 : 0.001, k > 0.01 ? Math.max(0.001, 1 - out) : 0.001, 1); });
 
       const o = ease(t, END - 0.34, END + 0.03, travel);
       iris.visible = o > 0;
