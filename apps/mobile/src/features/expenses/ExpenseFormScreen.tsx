@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, View, Pressable } from 'react-native';
 
@@ -15,15 +16,16 @@ import {
 import { formatDate, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
-import { addExpense, EXPENSE_CATEGORIES } from '@/expenses/expenses';
+import { addExpense, getExpenses, updateExpense, EXPENSE_CATEGORIES } from '@/expenses/expenses';
 import { refreshRemindersNow } from '@/maintenance/reminders';
+import { repairOdometer } from '@/vehicle/odometerDoubt';
 import { bumpOdometer, useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { newRecordId } from '../maintenance/maintenanceText';
 import { CATEGORY_ICONS } from './categoryIcons';
 import { useGoBack } from '../shared/navigation';
 import { useOdometerCheck } from '../shared/useOdometerCheck';
-import { validateExpense, type ExpenseDraft } from './expenseForm';
+import { draftFromExpense, validateExpense, type ExpenseDraft } from './expenseForm';
 
 const e = copy.expenses;
 
@@ -32,22 +34,31 @@ export function ExpenseFormScreen() {
   const styles = useStyles();
   const goBack = useGoBack();
   const car = useVehicle();
-  const [draft, setDraft] = useState<ExpenseDraft>(() => ({
-    category: null,
-    amount: '',
-    date: formatDate(nowMs()),
-    km: '',
-    liters: '',
-    fullTank: null,
-    note: '',
-  }));
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  // Com `id`, corrige um registro deste carro em vez de criar outro.
+  const [editing] = useState(
+    () => (id && getExpenses().find((x) => x.id === id && x.carId === car?.id)) || null,
+  );
+  const [draft, setDraft] = useState<ExpenseDraft>(() =>
+    editing
+      ? draftFromExpense(editing)
+      : {
+          category: null,
+          amount: '',
+          date: formatDate(nowMs()),
+          km: '',
+          liters: '',
+          fullTank: null,
+          note: '',
+        },
+  );
   const [error, setError] = useState<string | null>(null);
-  const odometer = useOdometerCheck(car?.id ?? null);
+  const odometer = useOdometerCheck(car?.id ?? null, editing);
   const update = (patch: Partial<ExpenseDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   if (!car)
     return (
-      <Screen title={e.formTitle} onBack={goBack} testID="expense-form">
+      <Screen title={editing ? e.editTitle : e.formTitle} onBack={goBack} testID="expense-form">
         <Card>
           <AppText>{e.needCar}</AppText>
         </Card>
@@ -63,17 +74,31 @@ export function ExpenseFormScreen() {
       return;
     }
     setError(null);
-    if (!odometer.confirm(out.expense.km, out.expense.at)) return;
+    // Mesmo dia: mantém a hora do registro.
+    const sameDay = editing !== null && formatDate(editing.at) === formatDate(out.expense.at);
+    const at = sameDay ? editing.at : out.expense.at;
+    if (!odometer.confirm(out.expense.km, at)) return;
     Keyboard.dismiss();
-    addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
-    bumpOdometer(car.id, out.expense.km, out.expense.at);
+    if (editing) {
+      // O tipo de combustível só aparece no formulário de abastecimento: não pode se perder aqui.
+      const fuelType = out.expense.category === 'FUEL' ? editing.fuelType : undefined;
+      updateExpense({
+        ...out.expense,
+        at,
+        id: editing.id,
+        carId: car.id,
+        ...(fuelType ? { fuelType } : {}),
+      });
+      repairOdometer(car.id, editing);
+    } else addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
+    bumpOdometer(car.id, out.expense.km, at);
     refreshRemindersNow();
     goBack();
   };
 
   return (
     <Screen
-      title={e.formTitle}
+      title={editing ? e.editTitle : e.formTitle}
       onBack={goBack}
       testID="expense-form"
       footer={

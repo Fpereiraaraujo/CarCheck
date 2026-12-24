@@ -126,7 +126,10 @@ export class SessionObdService implements ObdService {
       else if (connection.step === 'ADAPTER_RESPONDING')
         this.update({ connection, adapter: connection.adapter });
       else this.update({ connection });
-      if (connection.step !== 'READY') this.liveToken?.cancel();
+      if (connection.step !== 'READY') {
+        this.liveToken?.cancel();
+        if (this.state.checkedNow) this.update({ checkedNow: false });
+      }
     });
   }
 
@@ -222,6 +225,7 @@ export class SessionObdService implements ObdService {
             ? { status: 'FAILED', code: error, result }
             : { status: 'DONE', result },
           lastResult: result,
+          checkedNow: !error,
         });
         this.options.onFinished?.(this.state);
       })
@@ -252,6 +256,10 @@ export class SessionObdService implements ObdService {
       .then((outcome) => {
         this.update({
           clear: outcome ? { status: 'DONE', outcome } : { status: 'IDLE' },
+          // Apagado, ou talvez apagado: os códigos lidos antes já não valem.
+          ...(outcome?.status === 'CLEARED' || outcome?.status === 'NO_REPLY'
+            ? { checkedNow: false }
+            : {}),
         });
       })
       .catch(() => {
@@ -259,6 +267,7 @@ export class SessionObdService implements ObdService {
         if (this.state.clear.status === 'RUNNING')
           this.update({
             clear: { status: 'DONE', outcome: { status: 'NO_REPLY', at: this.clock.now() } },
+            checkedNow: false,
           });
       });
   }

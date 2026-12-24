@@ -52,6 +52,11 @@ export interface ObdViewState {
   connection: ConnectionState;
   diagnostic: DiagnosticRunState;
   lastResult: DiagnosticResult | null;
+  /**
+   * `lastResult` foi lido nesta conexão e nada foi apagado depois. Apagar códigos exige isto (ADR
+   * 0011): depois de reconectar, o scanner pode estar em outro carro.
+   */
+  checkedNow?: boolean;
   live: LiveState;
   clear: ClearRunState;
   /** O que o adaptador informou na última conexão (versão, tensão, cabeçalhos). */

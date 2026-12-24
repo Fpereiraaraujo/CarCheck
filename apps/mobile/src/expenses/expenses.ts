@@ -242,6 +242,18 @@ export function addExpense(e: Expense): void {
   write([e, ...current()].sort((a, b) => b.at - a.at));
 }
 
+/** Troca os dados de um gasto já registrado (mesmo id e mesmo carro). */
+export function updateExpense(e: Expense): void {
+  write(
+    current()
+      .map((x) => (x.id === e.id ? e : x))
+      .sort((a, b) => b.at - a.at),
+  );
+}
+
+/** Centavos → texto do campo de valor ("1234,50"). */
+export const amountText = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',');
+
 export function removeExpense(id: string): void {
   write(current().filter((e) => e.id !== id));
 }
