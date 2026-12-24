@@ -73,6 +73,17 @@ describe('gravação de sessão do Ao vivo', () => {
     expect(stored()[0]).toMatchObject({ end: 'LIMIT', endedAt: RECORDING_MAX_MS });
   });
 
+  it('scanner rápido: a gravação não perde o começo', () => {
+    start(0, 'car-a');
+    // 5 leituras por segundo durante 15 minutos.
+    for (let at = 200; at <= 15 * 60_000; at += 200)
+      feedRecording(snap(at, { ENGINE_RPM: ok(800, at) }));
+    stopRecording('USER', 15 * 60_000);
+    const rpm = stored()[0]?.samples.ENGINE_RPM;
+    expect(rpm).toHaveLength(4500);
+    expect(rpm?.[0]?.at).toBe(200);
+  });
+
   it('guarda no máximo as mais recentes, apaga uma e as do carro removido', () => {
     for (let i = 0; i < MAX_RECORDINGS + 2; i++) {
       start(i * 10_000, i % 2 ? 'car-b' : 'car-a');

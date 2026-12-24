@@ -38,6 +38,8 @@ export interface LiveRecording {
 export const MAX_RECORDINGS = 10;
 /** Gravação mais longa que isso para sozinha (cabe no celular e no limite por sensor). */
 export const RECORDING_MAX_MS = 20 * 60_000;
+/** Leituras por sensor: 10 por segundo durante o tempo máximo, para o começo não se perder. */
+export const RECORDING_CAP = 12_000;
 const KEY = 'live.recordings' as const;
 const VERSION = 1;
 
@@ -148,7 +150,7 @@ export function feedRecording(snapshot: LiveSnapshot): void {
     stopRecording('LIMIT', active.startedAt + RECORDING_MAX_MS);
     return;
   }
-  const log = recordSnapshot(active.log, snapshot);
+  const log = recordSnapshot(active.log, snapshot, RECORDING_CAP);
   if (log === active.log) return;
   active = { ...active, log };
   emit();

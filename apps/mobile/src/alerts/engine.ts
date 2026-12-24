@@ -21,6 +21,10 @@ export const MAX_PROCESSED = 400;
 /** Intervalo mínimo entre avisos do mesmo assunto que fechou e voltou (ex.: boia oscilando). */
 export const DEFAULT_COOLDOWN_MS = 30 * 60_000;
 
+/** Alerta crítico (superaquecimento) que fecha e volta: o silêncio é bem menor. */
+export const CRITICAL_COOLDOWN_MS = 5 * 60_000;
+const SEVERITY_RANK = { success: 0, info: 1, warning: 2, critical: 3 } as const;
+
 /** Amostras mais afastadas que isto são de outro momento (app fechado, conexão que caiu). */
 export const PENDING_MAX_GAP_MS = 120_000;
 
@@ -167,7 +171,12 @@ export function applyObservations(
         current &&
         current.archivedAt === undefined &&
         ep.lastNotifiedAt !== null &&
-        now - ep.lastNotifiedAt < cooldownMs;
+        // Voltou mais grave do que estava: avisa sempre, mesmo logo depois do outro aviso.
+        SEVERITY_RANK[obs.present.severity] <= SEVERITY_RANK[current.severity] &&
+        now - ep.lastNotifiedAt <
+          (obs.present.severity === 'critical'
+            ? Math.min(cooldownMs, CRITICAL_COOLDOWN_MS)
+            : cooldownMs);
       if (current && recent) {
         // Voltou logo depois de fechar: reabre o mesmo alerta, sem avisar de novo.
         const { resolvedAt: _r, ...rest } = current;

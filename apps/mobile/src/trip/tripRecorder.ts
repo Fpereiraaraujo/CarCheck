@@ -25,7 +25,7 @@ export interface TripRecord {
   measuredMs: number;
 }
 
-export type TripEnd = 'STOPPED' | 'DISCONNECTED' | 'UNAVAILABLE';
+export type TripEnd = 'STOPPED' | 'DISCONNECTED' | 'UNAVAILABLE' | 'ENGINE_OFF';
 
 export type TripState =
   | { status: 'IDLE' }
@@ -38,6 +38,11 @@ export const MAX_TRIPS_PER_CAR = 20;
 export const ROUND_GAP_MS = 300;
 /** Rodadas seguidas sem resposta antes de encerrar. */
 export const MAX_EMPTY_ROUNDS = 10;
+/**
+ * Motor parado por este tempo encerra sozinho: a pessoa esqueceu de encerrar, e continuar
+ * perguntando mantém a central acordada só com a bateria (ADR 0024). Folga para o start-stop.
+ */
+export const ENGINE_OFF_STOP_MS = 5 * 60_000;
 
 let state: TripState = { status: 'IDLE' };
 let run: { cancelled: boolean } | null = null;
@@ -77,6 +82,7 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
   let origin: DataOrigin = 'REAL';
   let empty = 0;
   let samples = 0;
+  let engineOffSince: number | null = null;
 
   const finish = (end: TripEnd) => {
     if (run === token) run = null;
@@ -115,6 +121,12 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
         samples++;
         // Só a contagem muda: a tela não mostra número nenhum enquanto mede.
         if (samples === 1) set({ status: 'RUNNING', startedAt, samples });
+        const { ENGINE_RPM: rpm, VEHICLE_SPEED: speed } = out.sample.values;
+        // Rotação sem resposta não prova motor desligado nem ligado: não muda a contagem.
+        if (rpm !== undefined)
+          engineOffSince = rpm === 0 && !speed ? (engineOffSince ?? out.sample.at) : null;
+        if (engineOffSince !== null && out.sample.at - engineOffSince >= ENGINE_OFF_STOP_MS)
+          return finish('ENGINE_OFF');
       }
       await wait(ROUND_GAP_MS);
     }
@@ -124,6 +136,11 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
 
 export function stopTrip(): void {
   if (run) run.cancelled = true;
+}
+
+/** Tempo da viagem que ficou fora da conta (sem leitura), em ms. */
+export function unmeasuredMs(r: TripRecord): number {
+  return Math.max(0, r.endedAt - r.startedAt - r.measuredMs);
 }
 
 export function resetTrip(): void {

@@ -1122,7 +1122,7 @@ export const copy = {
     fuels: { GASOLINE: 'Gasolina', ETHANOL: 'Etanol' },
     diesel: 'Carro a diesel: o app ainda não estima consumo de diesel.',
     noDisplacement:
-      'Este carro não informa o fluxo de ar. Para estimar, cadastre a motorização (ex.: 1.6) em Dados do carro.',
+      'Se o carro não informar o fluxo de ar, o app precisa da motorização (ex.: 1.6) para estimar. Cadastre em Dados do carro.',
     noCar: 'Cadastre o carro na Garagem para guardar as medições.',
     start: 'Começar a medir',
     notConnected: 'Conecte o scanner para medir.',
@@ -1146,7 +1146,10 @@ export const copy = {
       STOPPED: null,
       DISCONNECTED: 'A conexão com o scanner caiu: o resultado vai até esse ponto.',
       UNAVAILABLE: 'O scanner parou de responder: o resultado vai até esse ponto.',
+      ENGINE_OFF: 'O motor ficou parado por 5 minutos e a medição foi encerrada sozinha.',
     },
+    missed: (time: string) =>
+      `Ficaram ${time} sem leitura completa, fora da conta. A distância real pode ser maior.`,
     again: 'Medir outra viagem',
     historyTitle: 'Viagens medidas',
     historyItem: (date: string, km: string, kmPerL: string) => `${date} · ${km} · ${kmPerL}`,
@@ -2178,6 +2181,9 @@ export const copy = {
     remindersOn: 'Avisos ligados',
     remindersOff: 'Ligar avisos',
     remindersTurnOff: 'Desligar avisos',
+    remindersBlocked:
+      'Os avisos estão ligados aqui, mas o Android está bloqueando as notificações do app. Nenhum aviso vai chegar.',
+    remindersAllow: 'Liberar notificações',
     remindersDenied:
       'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > RaioX Motor > Notificações.',
     remindersUnavailable: 'Esta versão do app ainda não tem avisos. Atualize o app.',
@@ -2322,6 +2328,10 @@ export const copy = {
       'Seus registros ficam só neste celular. Se você trocar de aparelho ou desinstalar o app, eles se perdem. Guarde o arquivo no Google Drive, no e-mail ou onde preferir.',
     save: 'Guardar cópia',
     saveFailed: 'Não deu para criar o arquivo. Tente de novo.',
+    historyFailed:
+      'Não deu para ler as verificações agora, e a cópia sairia sem elas. Tente de novo em alguns segundos.',
+    restoreFailed:
+      'Não deu para gravar as verificações da cópia. Seus registros continuam como estavam. Libere espaço no celular e tente de novo.',
     restoreTitle: 'Restaurar',
     restoreBody:
       'Escolha o arquivo da cópia. Antes de trocar qualquer coisa, o app mostra o que tem nele.',

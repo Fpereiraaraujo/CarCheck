@@ -94,7 +94,6 @@ function Bullets({ items }: { items: readonly string[] }) {
 }
 
 export function ResultScreen() {
-  const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const { state, service } = useObd();
