@@ -62,7 +62,7 @@ describe('testar o scanner', () => {
     const [text, file] = jest.mocked(shareConversation).mock.calls[0]!;
     expect(text).toContain('"format":"carcheck-trace"');
     expect(text).toContain('"origin":"SIMULATED"');
-    expect(file).toMatch(/^carcheck-gravacao-\d{8}-\d{4}\.txt$/);
+    expect(file).toMatch(/^raiox-motor-gravacao-\d{8}-\d{4}\.txt$/);
 
     // Voltar sai do teste sem empilhar outra tela de conexão.
     await fireEvent.press(screen.getAllByRole('button', { name: copy.common.back }).at(-1)!);
