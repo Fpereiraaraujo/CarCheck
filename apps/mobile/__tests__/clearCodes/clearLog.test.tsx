@@ -30,6 +30,21 @@ describe('registro de apagar códigos (ADR 0011)', () => {
     expect(parseClearLog('lixo')).toEqual([]);
   });
 
+  it('foto da falha guardada volta igual; valor estranho sai, nunca vira zero', () => {
+    const json = JSON.stringify([
+      {
+        at: 1,
+        codes: ['P0301'],
+        origin: 'REAL',
+        freeze: { dtc: 'P0301', values: { COOLANT_TEMP: 92, ENGINE_RPM: 'x', OUTRO: 1 } },
+      },
+      { at: 2, codes: [], origin: 'REAL', freeze: { dtc: '<b>', values: {} } },
+    ]);
+    const [second, first] = parseClearLog(json);
+    expect(first?.freeze).toEqual({ dtc: 'P0301', values: { COOLANT_TEMP: 92 } });
+    expect(second?.freeze).toBeUndefined();
+  });
+
   it('explica a verificação feita até 6 h depois de apagar', () => {
     const records = [{ at: 1_000, codes: [], origin: 'REAL' as const, carId: 'carro' }];
     const check = (startedAt: number) => ({ startedAt, origin: 'REAL' as const });

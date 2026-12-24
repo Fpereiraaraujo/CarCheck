@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
+import { FreezeFrameValues } from '@/features/shared/FreezeFrameValues';
 import { getLights, useLights } from '@/dashboard/dashboardLights';
 import { clearBefore, useClears } from '@/dtcClear/clearLog';
 import {
@@ -413,6 +414,14 @@ export function ResultBody({
                 ))}
               </Card>
             </View>
+          ) : null}
+
+          {appClear?.freeze ? (
+            <Card testID="result-kept-freeze">
+              <SectionTitle icon="camera-outline">{copy.centralTests.freeze.title}</SectionTitle>
+              <AppText color={colors.textSecondary}>{copy.clearCodes.freezeKept}</AppText>
+              <FreezeFrameValues dtc={appClear.freeze.dtc} values={appClear.freeze.values} />
+            </Card>
           ) : null}
 
           {result.dtcs.length > 0 ? (

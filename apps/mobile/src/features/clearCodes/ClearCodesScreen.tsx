@@ -1,7 +1,7 @@
-import type { ClearOutcome, DiagnosticResult } from '@carcheck/obd-core';
+import type { ClearOutcome, DiagnosticResult, FreezeFrameOutcome } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -17,10 +17,11 @@ import {
 } from '@/design-system/components';
 import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { recordClear } from '@/dtcClear/clearLog';
+import { recordClear, type ClearedFreezeFrame } from '@/dtcClear/clearLog';
 import { useObd } from '@/obd/ObdProvider';
 import { getGarage } from '@/vehicle/vehicle';
 
+import { FreezeFrameValues } from '../shared/FreezeFrameValues';
 import { useGoBack } from '../shared/navigation';
 
 /** O que o modo 04 apaga: guardados e pendentes. Permanentes só a central apaga. */
@@ -94,6 +95,9 @@ export function ClearCodesScreen() {
   const { state, service } = useObd();
   const [ignition, setIgnition] = useState(false);
   const [understood, setUnderstood] = useState(false);
+  const [freezeRead, setFreezeRead] = useState<FreezeFrameOutcome | null>(null);
+  const [freezeBusy, setFreezeBusy] = useState(false);
+  const freeze = useRef<ClearedFreezeFrame | null>(null);
   const c = copy.clearCodes;
   const result = state.lastResult;
   const ready = state.connection.step === 'READY';
@@ -108,8 +112,19 @@ export function ClearCodesScreen() {
       origin: cleared.origin,
       codes: result ? clearableCodes(result).clearable.map((d) => d.code) : [],
       carId: getGarage().activeId,
+      ...(freeze.current ? { freeze: freeze.current } : {}),
     });
   }, [cleared, result]);
+
+  // Apagar some com a foto da falha na central. Lida só no toque (ADR 0013), antes de apagar.
+  const hasStored = result?.dtcs.some((d) => d.states.includes('STORED')) ?? false;
+  const keepFreeze = async () => {
+    setFreezeBusy(true);
+    const out = await service.readFreezeFrame().catch(() => null);
+    freeze.current = out?.status === 'DONE' ? { dtc: out.dtc, values: out.values } : null;
+    setFreezeRead(out);
+    setFreezeBusy(false);
+  };
 
   // Ao sair da tela, o próximo acesso começa do zero.
   useEffect(() => () => service.resetClear(), [service]);
@@ -267,6 +282,34 @@ export function ClearCodesScreen() {
           </AppText>
         ) : null}
       </Card>
+      {hasStored ? (
+        <Card testID="clear-freeze">
+          <SectionTitle icon="camera-outline">{copy.centralTests.freeze.title}</SectionTitle>
+          <AppText color={colors.textSecondary}>
+            {freezeRead?.status === 'DONE' ? c.freezeSaved : c.freezeOffer}
+          </AppText>
+          {freezeRead?.status === 'DONE' ? (
+            <FreezeFrameValues dtc={freezeRead.dtc} values={freezeRead.values} />
+          ) : (
+            <>
+              {freezeRead ? (
+                <AppText accessibilityRole="alert">
+                  {freezeRead.status === 'NONE'
+                    ? copy.centralTests.freeze.none
+                    : copy.centralTests.freeze.unsupported}
+                </AppText>
+              ) : null}
+              <Button
+                label={freezeBusy ? c.freezeReading : c.freezeKeep}
+                variant="secondary"
+                disabled={freezeBusy}
+                onPress={() => void keepFreeze()}
+                testID="clear-freeze-keep"
+              />
+            </>
+          )}
+        </Card>
+      ) : null}
       <Card>
         <SectionTitle icon="information-circle-outline">{c.beforeTitle}</SectionTitle>
         <BulletList items={c.before} />

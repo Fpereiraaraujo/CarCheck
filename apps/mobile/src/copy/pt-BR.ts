@@ -1563,6 +1563,12 @@ export const copy = {
     nothingBody:
       'A última verificação não achou códigos guardados nem pendentes e a luz da injeção está apagada.',
     codesTitle: 'Vai ser apagado',
+    freezeOffer:
+      'O carro guarda os valores dos sensores no instante da falha, e apagar some com eles. Guarde uma cópia para mostrar ao mecânico.',
+    freezeKeep: 'Guardar antes de apagar',
+    freezeReading: 'Lendo...',
+    freezeSaved: 'Cópia pronta. Depois de apagar, ela aparece na próxima verificação.',
+    freezeKept: 'Guardada antes de apagar',
     permanentNote: (codes: string) =>
       `Permanentes (${codes}) não somem com este comando: a própria central apaga depois de confirmar o conserto, rodando alguns dias.`,
     beforeTitle: 'Antes de apagar',

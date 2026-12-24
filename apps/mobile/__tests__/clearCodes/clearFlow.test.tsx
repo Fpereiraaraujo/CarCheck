@@ -53,6 +53,9 @@ describe('apagar a luz da injeção (ADR 0011)', () => {
     expect(screen.getByTestId('clear-codes')).toHaveTextContent(/P0301/);
     expect(screen.getByTestId('clear-codes')).toHaveTextContent(/P0171/);
     expect(screen.getByTestId('clear-action')).toBeDisabled();
+    // Apagar some com a foto da falha: o app lê e guarda antes.
+    await fireEvent.press(screen.getByTestId('clear-freeze-keep'));
+    await advanceUntil(() => screen.queryByTestId('freeze-done') !== null);
 
     await fireEvent.press(screen.getByTestId('clear-check-ignition'));
     expect(screen.getByTestId('clear-action')).toBeDisabled();
@@ -69,6 +72,8 @@ describe('apagar a luz da injeção (ADR 0011)', () => {
     await fireEvent.press(screen.getByTestId('clear-check-again'));
     await advanceUntil(() => screen.queryByTestId('result-cleared-by-app') !== null);
     expect(router.getPathname()).toBe('/resultado');
+    expect(getClears()[0]?.freeze?.dtc).toBe('P0301');
+    expect(screen.getByTestId('result-kept-freeze')).toHaveTextContent(/P0301/);
     expect(screen.queryByTestId('result-clear-codes')).toBeNull();
   });
 });

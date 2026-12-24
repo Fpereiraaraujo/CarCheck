@@ -1,5 +1,4 @@
 import {
-  FREEZE_FRAME_PIDS,
   type FreezeFrameOutcome,
   type MonitorTestResult,
   type MonitorTestsOutcome,
@@ -10,12 +9,11 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
-import { formatNumber, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
+import { FreezeFrameValues } from '@/features/shared/FreezeFrameValues';
 import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
-import { LIVE_UNITS } from '@/obd/sensorLog';
 
 const c = copy.centralTests;
 
@@ -36,40 +34,13 @@ function common(outcome: { status: string } | null): string | null {
 
 function FreezeFrameView({ outcome }: { outcome: FreezeFrameOutcome | null }) {
   const { colors } = useTheme();
-  const styles = useStyles();
   const generic = common(outcome);
   if (generic || !outcome) return <AppText color={colors.textSecondary}>{generic}</AppText>;
   if (outcome.status === 'NONE') return <AppText testID="freeze-none">{c.freeze.none}</AppText>;
   if (outcome.status === 'UNSUPPORTED')
     return <AppText testID="freeze-unsupported">{c.freeze.unsupported}</AppText>;
   if (outcome.status !== 'DONE') return null;
-  const rows = FREEZE_FRAME_PIDS.filter((p) => outcome.values[p] !== undefined);
-  return (
-    <View style={styles.list} testID="freeze-done">
-      <AppText variant="bodyStrong">{c.freeze.dtc(outcome.dtc)}</AppText>
-      {rows.length === 0 ? <AppText>{c.freeze.empty}</AppText> : null}
-      {rows.map((pid) => {
-        const unit = LIVE_UNITS[pid];
-        const value = outcome.values[pid] ?? 0;
-        const text = `${formatNumber(value, unit)} ${unitLabel(unit)}`.trim();
-        return (
-          <View
-            key={pid}
-            style={styles.row}
-            accessible
-            accessibilityLabel={`${copy.live.tiles[pid]}: ${text}`}
-            testID={`freeze-${pid}`}
-          >
-            <AppText style={styles.flex}>{copy.live.tiles[pid]}</AppText>
-            <AppText variant="bodyStrong">{text}</AppText>
-          </View>
-        );
-      })}
-      <AppText variant="caption" color={colors.textSecondary}>
-        {c.freeze.missing}
-      </AppText>
-    </View>
-  );
+  return <FreezeFrameValues dtc={outcome.dtc} values={outcome.values} />;
 }
 
 function TestRow({ test, index }: { test: MonitorTestResult; index: number }) {

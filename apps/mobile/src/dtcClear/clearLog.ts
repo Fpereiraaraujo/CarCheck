@@ -1,4 +1,4 @@
-import type { DataOrigin } from '@carcheck/obd-core';
+import { FREEZE_FRAME_PIDS, type DataOrigin, type FreezeFramePid } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 import { preferences } from '@/preferences/preferences';
@@ -15,11 +15,30 @@ export interface ClearRecord {
   origin: DataOrigin;
   /** Carro da garagem que estava ativo (null sem carro cadastrado). */
   carId: string | null;
+  /** Foto da falha lida antes de apagar (o apagar some com ela na central). */
+  freeze?: ClearedFreezeFrame;
+}
+
+export interface ClearedFreezeFrame {
+  dtc: string;
+  values: Partial<Record<FreezeFramePid, number>>;
 }
 
 export const MAX_CLEAR_RECORDS = 50;
 const ORIGINS: readonly DataOrigin[] = ['SIMULATED', 'REPLAY', 'REAL'];
 const CODE = /^[PCBU][0-9A-F]{4}$/;
+
+function parseFreeze(raw: unknown): ClearedFreezeFrame | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { dtc, values } = raw as { dtc?: unknown; values?: Record<string, unknown> };
+  if (typeof dtc !== 'string' || !CODE.test(dtc)) return null;
+  const out: ClearedFreezeFrame['values'] = {};
+  for (const pid of FREEZE_FRAME_PIDS) {
+    const value = values?.[pid];
+    if (typeof value === 'number' && Number.isFinite(value)) out[pid] = value;
+  }
+  return { dtc, values: out };
+}
 
 /** Lê sem confiar: entrada estranha some, código fora do formato é descartado. */
 export function parseClearLog(json: string | null): ClearRecord[] {
@@ -37,7 +56,14 @@ export function parseClearLog(json: string | null): ClearRecord[] {
         ? (v.codes as unknown[]).filter((c): c is string => typeof c === 'string' && CODE.test(c))
         : [];
       const carId = typeof v.carId === 'string' && v.carId.length <= 100 ? v.carId : null;
-      out.push({ at: v.at, codes, origin: v.origin as DataOrigin, carId });
+      const freeze = parseFreeze(v.freeze);
+      out.push({
+        at: v.at,
+        codes,
+        origin: v.origin as DataOrigin,
+        carId,
+        ...(freeze ? { freeze } : {}),
+      });
     }
     return out.sort((a, b) => b.at - a.at).slice(0, MAX_CLEAR_RECORDS);
   } catch {
