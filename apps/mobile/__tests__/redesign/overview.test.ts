@@ -85,7 +85,7 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
 });
 
 describe('recursos', () => {
-  it('não duplica as abas no Início e mantém os 23 recursos acessíveis', () => {
+  it('não duplica as abas no Início e mantém os 24 recursos acessíveis', () => {
     const main = HOME_FEATURES.map((f) => f.resource);
     expect(main.every((r) => !r.tab)).toBe(true);
     expect(main.map((r) => r.href)).toEqual(
@@ -93,7 +93,7 @@ describe('recursos', () => {
     );
     expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 3, 3, 3]);
     const all = RESOURCE_GROUPS.flatMap((g) => g.items);
-    expect(new Set(all.map((r) => r.key)).size).toBe(23);
+    expect(new Set(all.map((r) => r.key)).size).toBe(24);
     expect(all.find((r) => r.key === 'fuelup')?.href).toBe('/abastecimentos/novo');
     expect(all.filter((r) => matchesResource(r, 'diagnostico')).map((r) => r.key)).toContain(
       'diagnostic',

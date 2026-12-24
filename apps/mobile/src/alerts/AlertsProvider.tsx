@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { nowMs } from '@/design-system/format';
+import { getDocuments, useDocuments } from '@/documents/documents';
 import { getMaintenance, useMaintenance } from '@/maintenance/maintenance';
 import { useObd } from '@/obd/ObdProvider';
 import { appPushDeps, syncPush } from '@/notifications/push';
@@ -48,6 +49,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   const { service } = useObd();
   const garage = useGarage();
   const maintenance = useMaintenance();
+  const documents = useDocuments();
   const settings = useAlertSettings();
   const router = useRouter();
 
@@ -102,12 +104,19 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
 
   // Manutenção: ao abrir, quando a garagem ou a manutenção mudam, de hora em hora e ao voltar.
   useEffect(() => {
-    apply(onMaintenance(getAlertsState(), garage, maintenance, settings, nowMs()), true);
-  }, [garage, maintenance, settings]);
+    apply(onMaintenance(getAlertsState(), garage, maintenance, settings, nowMs(), documents), true);
+  }, [garage, maintenance, settings, documents]);
   useEffect(() => {
     const check = () =>
       apply(
-        onMaintenance(getAlertsState(), getGarage(), getMaintenance(), getAlertSettings(), nowMs()),
+        onMaintenance(
+          getAlertsState(),
+          getGarage(),
+          getMaintenance(),
+          getAlertSettings(),
+          nowMs(),
+          getDocuments(),
+        ),
       );
     const timer = setInterval(check, MAINTENANCE_RECHECK_MS);
     const sub = AppState.addEventListener('change', (s) => {

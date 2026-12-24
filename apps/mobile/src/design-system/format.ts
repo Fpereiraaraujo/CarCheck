@@ -108,6 +108,16 @@ export function parseDate(text: string, now: number): number | null {
   return d.getTime() <= endOfToday.getTime() ? d.getTime() : null;
 }
 
+/** Vencimento "dd/mm/aaaa": até 5 anos atrás ou à frente. null se inválido. */
+export function parseFutureDate(text: string, now: number): number | null {
+  const limit = new Date(now);
+  limit.setFullYear(limit.getFullYear() + 5);
+  const at = parseDate(text, limit.getTime());
+  const oldest = new Date(now);
+  oldest.setFullYear(oldest.getFullYear() - 5);
+  return at !== null && at >= oldest.getTime() ? at : null;
+}
+
 /** 12400 → "12.400". */
 export function formatThousands(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');

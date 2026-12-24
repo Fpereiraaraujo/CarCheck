@@ -49,6 +49,7 @@ export type RuleId =
   | 'diagnostic.done'
   | 'maintenance.due'
   | 'maintenance.done'
+  | 'document.due'
   | 'connection.lost';
 
 export interface Alert {

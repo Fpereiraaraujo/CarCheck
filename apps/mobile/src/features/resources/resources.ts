@@ -24,6 +24,7 @@ export const R: Record<ResourceKey, Resource> = {
   performance: { key: 'performance', icon: 'stopwatch-outline', href: '/desempenho' },
   drives: { key: 'drives', icon: 'map-outline', href: '/viagens' },
   fipe: { key: 'fipe', icon: 'cash-outline', href: '/fipe' },
+  documents: { key: 'documents', icon: 'calendar-outline', href: '/documentos' },
   maintenance: { key: 'maintenance', icon: 'construct-outline', href: '/manutencao' },
   fuelup: { key: 'fuelup', icon: 'water-outline', href: '/abastecimentos/novo' },
   purchase: { key: 'purchase', icon: 'pricetag-outline', href: '/comprar' },
@@ -55,7 +56,7 @@ export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly R
   { group: 'live', items: [R.live, R.hud, R.performance] },
   { group: 'travel', items: [R.drives, R.style, R.recordings] },
   { group: 'money', items: [R.fuelup, R.expenses, R.consumption] },
-  { group: 'care', items: [R.maintenance, R.alerts, R.monitor] },
+  { group: 'care', items: [R.maintenance, R.documents, R.alerts, R.monitor] },
   { group: 'records', items: [R.fipe, R.purchase, R.history] },
   { group: 'more', items: [R.ai, R.help] },
 ];

@@ -621,6 +621,13 @@ export const copy = {
       },
       closed: 'Registrada uma nova troca ou ajustado o intervalo.',
     },
+    documents: {
+      soon: (name: string) => `${name}: vencimento próximo`,
+      overdue: (name: string) => `${name}: data vencida`,
+      passed: (date: string) => `A data anotada era ${date}. Se já resolveu, atualize no app.`,
+      note: 'Data anotada por você. O app não consulta o Detran nem a seguradora.',
+      closed: 'Data atualizada ou removida.',
+    },
     connection: {
       lost: {
         title: 'Conexão com o scanner perdida',
@@ -678,8 +685,7 @@ export const copy = {
       sound: 'Som',
       vibration: 'Vibração',
       soundHint: 'O volume e o modo silencioso do celular continuam valendo.',
-      pending:
-        'Ainda não disponível: resumo semanal, vencimento de documentos e anexos nas manutenções.',
+      pending: 'Ainda não disponível: resumo semanal e anexos nas manutenções.',
     },
   },
 
@@ -2137,6 +2143,23 @@ export const copy = {
     forecastNow: 'Pelo seu ritmo de uso, já pode ter vencido. Confira a quilometragem no painel.',
   },
 
+  documents: {
+    title: 'Vencimentos',
+    intro:
+      'Anote quando vence cada um e o app avisa antes. Só a data fica no celular: nada de placa ou número de documento.',
+    needCar: 'Cadastre um carro em Meu carro para anotar os vencimentos.',
+    items: { IPVA: 'IPVA', LICENSING: 'Licenciamento', INSURANCE: 'Seguro' },
+    notInformed: 'Sem data',
+    dueDate: (name: string) => `Vencimento: ${name}`,
+    badDate: 'Use uma data válida (dd/mm/aaaa).',
+    save: 'Salvar data',
+    change: 'Mudar data',
+    remove: 'Não acompanhar',
+    renew: (when: string) => `Já resolvi, próximo em ${when}`,
+    remindersBody:
+      'Um aviso às 9h alguns dias antes e outro no dia do vencimento. Vale também para a manutenção.',
+  },
+
   expenses: {
     title: 'Gastos',
     intro: 'Anote o que gasta com o carro. Fica só no celular.',
@@ -2522,6 +2545,7 @@ export const copy = {
       drives: 'Viagens',
       fipe: 'Tabela FIPE',
       maintenance: 'Manutenção',
+      documents: 'Vencimentos',
       fuelup: 'Abastecer',
       purchase: 'Comprar usado',
       history: 'Histórico',

@@ -19,6 +19,7 @@ export type PreferenceKey =
   | 'garage'
   | 'maintenance'
   | 'expenses'
+  | 'documents'
   | 'reminders'
   | 'conversation.last'
   | 'appearance'

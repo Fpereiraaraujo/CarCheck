@@ -1,4 +1,5 @@
 import { forgetCarBattery } from '@/battery/batteryTest';
+import { forgetCarDocuments } from '@/documents/documents';
 import { forgetCarExpenses } from '@/expenses/expenses';
 import { forgetCarChecks } from '@/history/checkCars';
 import { forgetCarAnalysis } from '@/intelligence/history';
@@ -20,6 +21,7 @@ export function removeCarAndData(carId?: string): void {
   if (id) {
     forgetCar(id);
     forgetCarExpenses(id);
+    forgetCarDocuments(id);
     forgetCarLayout(id);
     forgetCarAlertRules(id);
     forgetCarRecordings(id);

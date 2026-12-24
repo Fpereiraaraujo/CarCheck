@@ -1,5 +1,6 @@
 import { getAlertSettings } from '@/alerts/settings';
 import { copy } from '@/copy/pt-BR';
+import { CAR_DOCUMENTS, getDocuments, type DocumentsData } from '@/documents/documents';
 import { getExpenses, type Expense } from '@/expenses/expenses';
 import { hasNativeModule } from '@/native/optionalModules';
 import { preferences } from '@/preferences/preferences';
@@ -81,6 +82,39 @@ export function planReminders(
   return out;
 }
 
+/**
+ * IPVA, licenciamento e seguro: um aviso alguns dias antes e outro no dia, às 9h. Mesmo prefixo dos
+ * avisos de manutenção: são refeitos e apagados juntos.
+ */
+export function planDocumentReminders(
+  garage: Garage,
+  data: DocumentsData,
+  now: number,
+  daysBefore: number = REMIND_DAYS_BEFORE,
+): PlannedReminder[] {
+  const out: PlannedReminder[] = [];
+  for (const car of garage.cars)
+    for (const document of CAR_DOCUMENTS) {
+      const dueAt = data[car.id]?.[document];
+      if (dueAt === undefined) continue;
+      for (const days of new Set([daysBefore, 0])) {
+        const d = new Date(dueAt);
+        d.setDate(d.getDate() - days);
+        d.setHours(REMIND_HOUR, 0, 0, 0);
+        if (d.getTime() <= now) continue;
+        out.push({
+          id: `${ID_PREFIX}${car.id}-${document}-${days}`,
+          url: '/documentos',
+          at: d.getTime(),
+          title: copy.maintenance.reminderTitle(copy.documents.items[document], days),
+          body: copy.maintenance.reminderBody(vehicleName(car)),
+          late: false,
+        });
+      }
+    }
+  return out;
+}
+
 type NotificationsModule = typeof import('expo-notifications');
 
 function loadNotifications(): NotificationsModule | null {
@@ -129,7 +163,10 @@ export async function syncReminders(
     });
     const lead = getAlertSettings().maintenanceDaysBefore;
     const had = new Set(scheduled.map((r) => r.identifier));
-    for (const r of planReminders(garage, data, now, lead, getExpenses())) {
+    for (const r of [
+      ...planReminders(garage, data, now, lead, getExpenses()),
+      ...planDocumentReminders(garage, getDocuments(), now, lead),
+    ]) {
       if (onLaunch && r.late && !had.has(r.id)) continue;
       await N.scheduleNotificationAsync({
         identifier: r.id,
