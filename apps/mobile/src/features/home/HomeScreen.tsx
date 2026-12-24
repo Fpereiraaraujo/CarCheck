@@ -64,6 +64,13 @@ export function HomeScreen() {
   const { width, height, fontScale } = useWindowDimensions();
   // O carro cede altura para o "Verificar" caber acima das abas em telas baixas e com letra
   // grande (o texto cresce, o carro encolhe na mesma proporção).
+  // Marca à esquerda, ícones à direita (IA, sino, ajustes): a letra da marca sai da largura que
+  // sobra (Michroma ~11,5 em para "RaioX Motor") e ela nunca passa por baixo do sino.
+  const brandSize = Math.min(
+    18,
+    (Math.min(width, 640) - 2 * (spacing.md + 4) - 3 * touch.minSize - 30 - 2 * spacing.sm) /
+      (11.5 * fontScale),
+  );
   const dial = Math.round(
     Math.min(width - 2 * spacing.md, (height * 0.36) / Math.max(1, fontScale), 300),
   );
@@ -109,15 +116,12 @@ export function HomeScreen() {
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">
       <Appear index={0} style={styles.topBar}>
-        <View style={styles.side}>
-          <HeaderIcons testID="home-ai-analyze" />
-        </View>
         <View style={styles.brandRow}>
           <BrandMark size={24} ink={colors.text} />
           <AppText
             variant="title"
             accessibilityRole="header"
-            style={styles.brand}
+            style={[styles.brand, { fontSize: brandSize, lineHeight: Math.round(brandSize * 1.4) }]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
@@ -125,9 +129,8 @@ export function HomeScreen() {
             {copy.common.appName}
           </AppText>
         </View>
-        <View style={[styles.side, styles.end]}>
-          <SettingsButton testID="home-settings" />
-        </View>
+        <HeaderIcons testID="home-ai-analyze" />
+        <SettingsButton testID="home-settings" />
       </Appear>
 
       <Appear index={1} style={styles.hero}>
@@ -248,16 +251,14 @@ const useStyles = makeStyles(() => ({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  side: { flex: 1, flexDirection: 'row' },
-  end: { justifyContent: 'flex-end' },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
-  brand: { fontSize: 16, letterSpacing: 1, flexShrink: 1 },
+  brand: { letterSpacing: 1, flexShrink: 1 },
   hero: { alignItems: 'center', marginTop: -spacing.sm },
   car: {
     alignItems: 'center',

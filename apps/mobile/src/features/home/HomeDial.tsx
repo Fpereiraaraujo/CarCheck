@@ -195,7 +195,11 @@ export function HomeDial({ size, active }: { size: number; active: boolean }) {
     opacity: beam.get() * Math.min(1, scan.get() * 10, (1 - scan.get()) * 10),
     transform: [{ translateX: scan.get() * w }],
   }));
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
+  const spin = useAnimatedStyle(() => ({
+    // A luz só corre pelo arco: some na abertura de baixo, onde passaria pelo nome do carro.
+    opacity: Math.min(1, Math.max(0, (Math.abs(turn.get() - 180) - 45) / 20)),
+    transform: [{ rotate: `${turn.get()}deg` }],
+  }));
   const float = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * breath.get() }] }));
 
   const image = { width: w, height: h };

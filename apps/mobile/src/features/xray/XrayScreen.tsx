@@ -498,7 +498,7 @@ export function XrayScreen() {
           <AppText
             variant="caption"
             color={colors.textSecondary}
-            numberOfLines={1}
+            numberOfLines={2}
             style={styles.centered}
             testID="xray-car"
           >
