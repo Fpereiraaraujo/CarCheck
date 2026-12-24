@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
+import { photosOnly } from '@/lib/load3d';
 import { brl, SCANNER } from '@/lib/store';
 
 import { Nav } from './Brand';
@@ -78,10 +79,10 @@ export function Hero({ open }: { open: boolean }) {
     // O 3D entra por cima da foto, quando o resto da página já apareceu.
     const start = () =>
       void import('@/lib/dive3d')
-        .then(({ createDive }) => {
+        .then(async ({ createDive }) => {
           if (gone) return;
           const tag = el.querySelector<HTMLElement>('.fault-tag');
-          dive = createDive(host, {
+          const made = await createDive(host, {
             still,
             onFrame: ({ x, y }) => tag?.style.setProperty('translate', `${x}px ${y}px`),
             onLost: () => {
@@ -90,13 +91,16 @@ export function Hero({ open }: { open: boolean }) {
               dive = null;
             },
           });
+          if (gone) return made.dispose();
+          dive = made;
           el.setAttribute('data-live', '');
           p = -1;
           wake();
           onScreen.observe(el);
         })
         .catch(() => undefined);
-    if (document.readyState === 'complete') start();
+    if (photosOnly()) gone = true;
+    else if (document.readyState === 'complete') start();
     else addEventListener('load', start, { once: true });
 
     el.addEventListener('pointermove', move);

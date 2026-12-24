@@ -194,7 +194,10 @@ function joinRigid(root: THREE.Group, turnTo: (crank: number) => void) {
   }
 }
 
-function buildCar(shared: Record<string, THREE.IUniform>) {
+/** Deixa o navegador atender toque e rolagem entre uma etapa pesada e outra. */
+const breathe = () => new Promise((done) => setTimeout(done));
+
+async function buildCar(shared: Record<string, THREE.IUniform>) {
   const ice = '#a9beff';
   const shell = film('#7a94ff', 0.006, 0.72, 3.3, 0, shared);
   const glass = film('#8fb4ff', 0.004, 0.4, 3.4, 0, shared);
@@ -209,7 +212,9 @@ function buildCar(shared: Record<string, THREE.IUniform>) {
 
   const root = new THREE.Group();
   const body = buildBody(BODIES.sedan);
+  await breathe();
   const machine = buildMachine(DEFAULT_SHAPE, BODIES.sedan);
+  await breathe();
   const [paint, window] = body.shells;
   const drop: THREE.Object3D[] = [];
   body.root.traverse((o) => {
@@ -321,7 +326,7 @@ function buildPrint() {
 
 const { lerp, smoothstep, degToRad } = THREE.MathUtils;
 
-export function createDive(
+export async function createDive(
   host: HTMLElement,
   {
     still = false,
@@ -333,7 +338,7 @@ export function createDive(
     /** O navegador tomou a placa de vídeo de volta: hora de mostrar as fotos. */
     onLost?(): void;
   },
-): Dive {
+): Promise<Dive> {
   const renderer = new THREE.WebGLRenderer({ alpha: false, powerPreference: 'high-performance' });
   // Sem cor em meia precisão, a soma das camadas estoura: ficam as fotos.
   if (!renderer.extensions.has('EXT_color_buffer_float')) {
@@ -341,16 +346,20 @@ export function createDive(
     throw new Error('sem EXT_color_buffer_float');
   }
   const canvas = renderer.domElement;
-  canvas.addEventListener('webglcontextlost', () => onLost?.());
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', () => {
+    lost = true;
+    onLost?.();
+  });
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-  host.append(canvas);
 
   const options = { type: THREE.HalfFloatType, depthBuffer: false };
   const samples = devicePixelRatio >= 2 ? 2 : 4;
   const filmed = new THREE.WebGLRenderTarget(1, 1, { ...options, samples });
   const floor = new THREE.WebGLRenderTarget(1, 1, options);
   const shared = { uLit: { value: 0 } };
-  const car = buildCar(shared);
+  const car = await buildCar(shared);
+  await breathe();
   const scene = new THREE.Scene();
   const turn = new THREE.Group();
   turn.add(car.root);
@@ -490,10 +499,32 @@ export function createDive(
     draw();
   };
   const resize = new ResizeObserver(() => {
+    if (host.clientWidth === width && host.clientHeight === height) return;
     size();
     draw();
   });
+  const dispose = () => {
+    cancelAnimationFrame(frame);
+    resize.disconnect();
+    disposeTree(car.root);
+    print.material.dispose();
+    filmed.dispose();
+    floor.dispose();
+    renderer.dispose();
+    canvas.remove();
+  };
+
   size();
+  // A placa de vídeo prepara os materiais em paralelo; desenhar antes disso trava a página.
+  renderer.setRenderTarget(filmed);
+  const film = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  await Promise.all([film, renderer.compileAsync(print.scene, flat)]);
+  if (lost) {
+    dispose();
+    throw new Error('contexto WebGL perdido');
+  }
+  host.append(canvas);
   draw();
   resize.observe(host);
   frame = requestAnimationFrame(loop);
@@ -511,15 +542,6 @@ export function createDive(
       last = performance.now();
       if (!paused) frame = requestAnimationFrame(loop);
     },
-    dispose() {
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      disposeTree(car.root);
-      print.material.dispose();
-      filmed.dispose();
-      floor.dispose();
-      renderer.dispose();
-      canvas.remove();
-    },
+    dispose,
   };
 }

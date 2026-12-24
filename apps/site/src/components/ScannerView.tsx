@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { photosOnly } from '@/lib/load3d';
+
 /** Scanner girando, com o desenho parado enquanto o 3D não chega ou se o aparelho não tiver WebGL. */
 export function ScannerView() {
   const host = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
+  const [show, setShow] = useState<'nothing' | 'photo' | '3d'>('nothing');
 
   useEffect(() => {
     const el = host.current;
@@ -21,12 +23,14 @@ export function ScannerView() {
         scanner?.pause(!visible);
         if (!visible || asked) return;
         asked = true;
+        setShow('photo');
+        if (photosOnly()) return;
         import('@/lib/scanner3d')
           .then(({ createScanner }) => {
             if (gone) return;
             scanner = createScanner(el);
             scanner.pause(!visible);
-            setReady(true);
+            setShow('3d');
           })
           .catch(() => undefined);
       },
@@ -46,7 +50,7 @@ export function ScannerView() {
       role="img"
       aria-label="Scanner RaioX Motor em 3D, um aparelho pequeno que encaixa na tomada de diagnóstico. Arraste para girar."
       className="scanner-view relative mx-auto my-6 aspect-[1.2] w-full max-w-130"
-      style={ready ? undefined : { backgroundImage: 'url(/scanner.webp)' }}
+      style={show === 'photo' ? { backgroundImage: 'url(/scanner.webp)' } : undefined}
     />
   );
 }

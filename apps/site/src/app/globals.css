@@ -406,7 +406,7 @@ summary {
 .stage-view {
   position: absolute;
   inset: 0;
-  background: url('/carro.webp') center / cover no-repeat;
+  background: center / cover no-repeat;
   mask-image: linear-gradient(#000 82%, transparent);
 }
 .stage canvas {

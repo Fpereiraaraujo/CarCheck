@@ -13,6 +13,7 @@ import type { Xray } from '@carcheck/car-xray/web/scene';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { XRAY_PARTS } from '../../../mobile/src/copy/xrayParts';
+import { beforeSeen, photosOnly } from '@/lib/load3d';
 import type { Scanner } from '@/lib/scanner3d';
 
 type Chapter = 'intro' | 'inside' | 'plug' | 'fault' | 'engine' | 'live';
@@ -71,7 +72,7 @@ export function CarStory() {
   const device = useRef<HTMLDivElement>(null);
   const revving = useRef(false);
   const [ready, setReady] = useState(false);
-  const [scanner, setScanner] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [scanner, setScanner] = useState<'waiting' | 'loading' | 'ready' | 'failed'>('waiting');
   const [docked, setDocked] = useState(false);
   const [onScreen, setOnScreen] = useState(true);
   const [chapter, setChapter] = useState<Chapter>('intro');
@@ -83,7 +84,7 @@ export function CarStory() {
   // Sem o scanner em 3D, o carro acorda pelo capítulo.
   const awake = scanner === 'ready' ? docked : !before;
 
-  // three.js só é baixado depois da página pronta; até lá (ou sem WebGL) aparece a foto do carro.
+  // Até o 3D ficar pronto (ou sem WebGL) aparece a foto do carro.
   useEffect(() => {
     const host = view.current;
     if (!host) return;
@@ -91,20 +92,25 @@ export function CarStory() {
     // A roda do mouse rola a página em vez de aproximar o carro.
     const keepScrolling = (e: WheelEvent) => e.stopPropagation();
     host.addEventListener('wheel', keepScrolling, { capture: true, passive: true });
-    import('@carcheck/car-xray/web/scene')
-      .then(({ createXray }) => {
-        if (gone) return;
-        const made = createXray(host, (e) => {
-          if (e.type === 'part') setPart(e.part as PartId | null);
-        });
-        made.labels(Object.fromEntries(PART_IDS.map((id) => [id, XRAY_PARTS[id].name])));
-        host.style.backgroundImage = 'none';
-        xray.current = made;
-        setReady(true);
-      })
-      .catch(() => undefined);
+    const cancel = beforeSeen(host, 250, () => {
+      host.style.backgroundImage = 'url(/carro.webp)';
+      if (photosOnly()) return;
+      import('@carcheck/car-xray/web/scene')
+        .then(({ createXray }) => {
+          if (gone) return;
+          const made = createXray(host, (e) => {
+            if (e.type === 'part') setPart(e.part as PartId | null);
+          });
+          made.labels(Object.fromEntries(PART_IDS.map((id) => [id, XRAY_PARTS[id].name])));
+          host.style.backgroundImage = 'none';
+          xray.current = made;
+          setReady(true);
+        })
+        .catch(() => undefined);
+    });
     return () => {
       gone = true;
+      cancel();
       host.removeEventListener('wheel', keepScrolling, { capture: true });
       xray.current?.dispose();
       xray.current = null;
@@ -135,19 +141,27 @@ export function CarStory() {
       made?.pause(!shown);
       setOnScreen(shown);
     });
-    import('@/lib/scanner3d')
-      .then(({ createScanner }) => {
-        if (gone) return;
-        made = createScanner(host, { labels: SCANNER_LABELS, onDock: setDocked });
-        follow();
-        visible.observe(host);
-        setScanner('ready');
-      })
-      .catch(() => setScanner('failed'));
+    const cancel = beforeSeen(host, 700, () => {
+      if (photosOnly()) {
+        setScanner('failed');
+        return;
+      }
+      setScanner('loading');
+      import('@/lib/scanner3d')
+        .then(({ createScanner }) => {
+          if (gone) return;
+          made = createScanner(host, { labels: SCANNER_LABELS, onDock: setDocked });
+          follow();
+          visible.observe(host);
+          setScanner('ready');
+        })
+        .catch(() => setScanner('failed'));
+    });
     addEventListener('scroll', follow, { passive: true });
     addEventListener('resize', follow);
     return () => {
       gone = true;
+      cancel();
       removeEventListener('scroll', follow);
       removeEventListener('resize', follow);
       visible.disconnect();
@@ -261,7 +275,7 @@ export function CarStory() {
           style={
             scanner === 'ready'
               ? undefined
-              : { backgroundImage: before ? 'url(/scanner.webp)' : 'none' }
+              : { backgroundImage: before && scanner !== 'waiting' ? 'url(/scanner.webp)' : 'none' }
           }
         />
         {picked ? (
