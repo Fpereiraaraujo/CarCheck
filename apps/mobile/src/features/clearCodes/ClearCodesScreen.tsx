@@ -254,7 +254,7 @@ export function ClearCodesScreen() {
         {clearable.map((d) => (
           <View key={`${d.ecu ?? '-'}:${d.code}`} style={styles.code}>
             <AppText variant="bodyStrong">{d.code}</AppText>
-            <AppText style={styles.flex}>{copy.fault.explain(d.code)?.title ?? ''}</AppText>
+            <AppText style={styles.meaning}>{copy.fault.explain(d.code)?.title ?? ''}</AppText>
             <StatusBadge
               tone={d.states.includes('STORED') ? 'attention' : 'info'}
               label={copy.dtcStates[d.states.includes('STORED') ? 'STORED' : 'PENDING'].label}
@@ -302,6 +302,7 @@ function OtherLights() {
 
 const useStyles = makeStyles(({ colors }) => ({
   flex: { flex: 1 },
+  meaning: { flexGrow: 1, flexShrink: 1, flexBasis: 150 },
   center: { textAlign: 'center' },
   footer: { gap: spacing.sm },
   pressed: { opacity: 0.7 },
@@ -314,6 +315,7 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   code: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.sm,

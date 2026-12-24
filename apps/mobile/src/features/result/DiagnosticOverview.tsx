@@ -290,7 +290,8 @@ export function AskAiCard({ onPress }: { onPress: () => void }) {
       <View style={styles.orb} importantForAccessibility="no-hide-descendants">
         <Ionicons name="sparkles" size={42} color="#FFFFFF" />
       </View>
-      <AppText variant="subtitle" style={styles.question}>
+      {/* O cartão é marinho nos dois temas: o texto é sempre branco. */}
+      <AppText variant="subtitle" color="#FFFFFF" style={styles.question}>
         {o.aiQuestion}
       </AppText>
       <AppText variant="bodyStrong" color="#FF7A7C" style={styles.link}>

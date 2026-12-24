@@ -14,8 +14,10 @@ import { useMoving } from '@/obd/useMoving';
 import { CATEGORY_ICON, SEVERITY_TONE } from './alertVisual';
 
 const b = copy.alerts.banner;
-/** Informativo some sozinho; atenção e crítico ficam até dispensar ou abrir. */
+/** Informativo e atenção somem sozinhos (seguem no sino); o crítico fica até dispensar ou abrir. */
 export const INFO_BANNER_MS = 4_000;
+/** Tempo de ler com calma, sem cobrir o botão de voltar para sempre. */
+export const WARNING_BANNER_MS = 12_000;
 /** Com o carro andando, só o crítico aparece, curto e sem exigir toque. */
 export const MOVING_BANNER_MS = 8_000;
 
@@ -38,7 +40,9 @@ export function AlertBanner() {
       ? MOVING_BANNER_MS
       : current.severity === 'info' || current.severity === 'success'
         ? INFO_BANNER_MS
-        : null
+        : current.severity === 'warning'
+          ? WARNING_BANNER_MS
+          : null
     : null;
   useEffect(() => {
     if (!id || autoHide === null) return;

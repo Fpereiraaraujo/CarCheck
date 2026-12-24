@@ -1565,7 +1565,7 @@ export const copy = {
     before: [
       'Apagar não conserta nada. Se o defeito continua, a luz acende de novo depois de alguns trajetos.',
       'Os autotestes do carro voltam a zero. Por alguns dias de uso ele aparece como "não pronto", o que é normal.',
-      'Só a luz da injeção (motor) é apagada aqui. Airbag, ABS e outras luzes ficam em outros módulos e vêm numa próxima versão.',
+      'Só a luz da injeção (motor) é apagada aqui. Airbag, ABS e outras luzes ficam em outros módulos e não são apagadas por esta tela.',
       'Anote ou compartilhe os códigos antes, se for levar a um mecânico.',
     ],
     checkIgnition: 'A ignição está ligada e o motor está desligado',
