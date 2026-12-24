@@ -18,6 +18,8 @@ A auditoria de 20/12 deixou abertos: "motor desligado" decidido só pela rotaç�
 8. **Tela "Segurança do scanner"** (Ajustes): estado do carro, tensão, encerrar conexão, como retirar e as últimas interrupções, guardadas só no celular.
 9. **Híbrido, elétrico ou Start-Stop no cadastro:** a tela de apagar fica fechada. Vale o que está escrito no cadastro; as conferências do item 1 continuam para todos.
 10. **"Conectar sozinho" e checagem rápida** começam desligados em instalação nova. Quem já usava um scanner fica como estava.
+11. **Faixa possível por leitura:** número que não existe na vida real (motor a 215 °C, módulo a 0 V, rotação de 16.383) vira leitura inválida, não medida. As faixas são largas de propósito para não esconder superaquecimento.
+12. **Respiro de 250 ms** antes do próximo comando depois de falta de resposta, resposta estragada ou erro da rede do carro.
 
 ## Consequências
 

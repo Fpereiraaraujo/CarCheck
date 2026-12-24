@@ -29,6 +29,9 @@ export type LostReason =
   | 'BUS_FAULT'
   | 'VEHICLE_OFF';
 
+/** Respiro depois de um tropeço (sem resposta, resposta estragada ou erro da rede do carro). */
+export const BREATHE_MS = 250;
+
 /** Folga depois do prazo, para eventos de dados que já chegaram e ainda não foram tratados. */
 export const TIMEOUT_SETTLE_MS = 50;
 
@@ -63,6 +66,8 @@ export class CommandQueue {
   /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
   private closedReason: LostReason | null = null;
   private resetSeen = false;
+  /** Antes deste instante nada é escrito. */
+  private quietUntil = 0;
   private readonly unsubscribe: Unsubscribe[];
 
   constructor(
@@ -94,6 +99,11 @@ export class CommandQueue {
     this.modulesBlocked = true;
   }
 
+  /** O próximo comando espera um pouco: insistir sem pausa piora adaptador ou rede com defeito. */
+  breathe(): void {
+    this.quietUntil = this.clock.now() + BREATHE_MS;
+  }
+
   close(reason: LostReason = 'CLOSED'): void {
     for (const off of this.unsubscribe) off();
     this.closedReason ??= reason;
@@ -117,6 +127,9 @@ export class CommandQueue {
     if (options.signal?.cancelled) return { status: 'CANCELLED' };
     if (!this.connected) return { status: 'DISCONNECTED' };
     await this.waitForDrain();
+    const quiet = this.quietUntil - this.clock.now();
+    if (quiet > 0 && this.connected)
+      await new Promise<void>((resolve) => void this.clock.schedule(quiet, resolve));
     if (options.signal?.cancelled) return { status: 'CANCELLED' };
     if (!this.connected) return { status: 'DISCONNECTED' };
 
