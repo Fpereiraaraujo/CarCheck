@@ -3,7 +3,7 @@ import { Keyboard } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
-import { formatDate, nowMs } from '@/design-system/format';
+import { formatDate, formatThousands, nowMs } from '@/design-system/format';
 import { useTheme } from '@/design-system/theme';
 import { addExpense, FUEL_KINDS, type FuelKind } from '@/expenses/expenses';
 import { validateFuelUp, type FuelUpDraft } from '@/fuelups/fuelupForm';
@@ -12,6 +12,7 @@ import { bumpOdometer, useVehicle, vehicleName, type Fuel } from '@/vehicle/vehi
 
 import { newRecordId } from '../maintenance/maintenanceText';
 import { useGoBack } from '../shared/navigation';
+import { useOdometerCheck } from '../shared/useOdometerCheck';
 
 const f = copy.fuelups;
 
@@ -26,7 +27,8 @@ export function FuelUpFormScreen() {
   const car = useVehicle();
   const [draft, setDraft] = useState<FuelUpDraft>(() => ({
     date: formatDate(nowMs()),
-    km: car?.odometerKm != null ? String(car.odometerKm) : '',
+    // Vazio de propósito: o km antigo já preenchido passava sem conferir e estragava o consumo.
+    km: '',
     liters: '',
     price: '',
     total: '',
@@ -34,6 +36,7 @@ export function FuelUpFormScreen() {
     fuel: defaultFuelKind(car?.fuel),
   }));
   const [error, setError] = useState<string | null>(null);
+  const odometer = useOdometerCheck(car?.id ?? null);
   const update = (patch: Partial<FuelUpDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   if (!car)
@@ -49,9 +52,12 @@ export function FuelUpFormScreen() {
     const now = nowMs();
     const out = validateFuelUp(draft, now);
     if ('error' in out) {
+      odometer.clear();
       setError(out.error);
       return;
     }
+    setError(null);
+    if (!odometer.confirm(out.expense.km, out.expense.at)) return;
     Keyboard.dismiss();
     addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
     bumpOdometer(car.id, out.expense.km, out.expense.at);
@@ -64,13 +70,19 @@ export function FuelUpFormScreen() {
       title={f.formTitle}
       onBack={goBack}
       testID="fuelup-form"
-      footer={<Button label={f.save} onPress={save} testID="fuelup-save" />}
+      footer={
+        <Button
+          label={odometer.question ? copy.odometerCheck.saveAnyway : f.save}
+          onPress={save}
+          testID="fuelup-save"
+        />
+      }
     >
       <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
       <Card>
         <TextField
           label={f.km}
-          hint={f.kmHint}
+          hint={car.odometerKm !== null ? f.kmLast(formatThousands(car.odometerKm)) : f.kmHint}
           value={draft.km}
           onChangeText={(km) => update({ km })}
           keyboardType="number-pad"
@@ -132,6 +144,11 @@ export function FuelUpFormScreen() {
           maxLength={10}
           testID="fuelup-date"
         />
+        {odometer.question ? (
+          <AppText accessibilityRole="alert" testID="odometer-question">
+            {odometer.question}
+          </AppText>
+        ) : null}
         {error ? (
           <AppText
             accessibilityRole="alert"

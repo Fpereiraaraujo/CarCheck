@@ -12,6 +12,7 @@ import { bumpOdometer, useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { newRecordId } from '../maintenance/maintenanceText';
 import { useGoBack } from '../shared/navigation';
+import { useOdometerCheck } from '../shared/useOdometerCheck';
 import { validateExpense, type ExpenseDraft } from './expenseForm';
 
 const e = copy.expenses;
@@ -31,6 +32,7 @@ export function ExpenseFormScreen() {
     note: '',
   }));
   const [error, setError] = useState<string | null>(null);
+  const odometer = useOdometerCheck(car?.id ?? null);
   const update = (patch: Partial<ExpenseDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   if (!car)
@@ -46,9 +48,12 @@ export function ExpenseFormScreen() {
     const now = nowMs();
     const out = validateExpense(draft, now);
     if ('error' in out) {
+      odometer.clear();
       setError(out.error);
       return;
     }
+    setError(null);
+    if (!odometer.confirm(out.expense.km, out.expense.at)) return;
     Keyboard.dismiss();
     addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
     bumpOdometer(car.id, out.expense.km, out.expense.at);
@@ -63,7 +68,11 @@ export function ExpenseFormScreen() {
       testID="expense-form"
       footer={
         <View style={styles.footer}>
-          <Button label={e.save} onPress={save} testID="expense-save" />
+          <Button
+            label={odometer.question ? copy.odometerCheck.saveAnyway : e.save}
+            onPress={save}
+            testID="expense-save"
+          />
         </View>
       }
     >
@@ -136,6 +145,11 @@ export function ExpenseFormScreen() {
           maxLength={200}
           testID="expense-note"
         />
+        {odometer.question ? (
+          <AppText accessibilityRole="alert" testID="odometer-question">
+            {odometer.question}
+          </AppText>
+        ) : null}
         {error ? (
           <AppText
             accessibilityRole="alert"

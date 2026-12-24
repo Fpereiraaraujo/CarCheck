@@ -1161,6 +1161,7 @@ export const copy = {
     date: 'Data',
     km: 'Km do painel',
     kmHint: 'O número do hodômetro na hora de abastecer',
+    kmLast: (km: string) => `O número do hodômetro agora. Último registro: ${km} km`,
     liters: 'Litros',
     price: 'Preço por litro',
     priceHint: 'Ex.: 5,89 (pode deixar vazio se preencher o total)',
@@ -1187,6 +1188,11 @@ export const copy = {
     notEnough:
       'Ainda não dá para calcular: registre dois abastecimentos de tanque cheio com o km do painel.',
     costShort: 'O custo por km aparece depois de 500 km registrados entre tanques cheios.',
+    dropTitle: 'O último tanque rendeu menos',
+    dropBody: (last: string, usual: string, pct: string) =>
+      `Fez ${last} km/l, ${pct}% abaixo da sua média recente de ${usual} km/l com o mesmo combustível.`,
+    dropTips:
+      'Mais trânsito, ar-condicionado ou um tanque que não encheu até o automático já explicam. Se repetir no próximo, confira a calibragem dos pneus e o filtro de ar, e faça uma verificação com o scanner.',
     byFuel: (fuel: string, kml: string) => `${fuel}: ${kml} km/l`,
     estimateCompare: (kml: string) => `Estimativa do scanner nas viagens: ${kml} km/l`,
     listTitle: 'Abastecimentos registrados',
@@ -2143,6 +2149,12 @@ export const copy = {
     renew: (when: string) => `Resolvido. Próximo: ${when}`,
     remindersBody:
       'Um aviso às 9h alguns dias antes e outro no dia do vencimento. Vale também para a manutenção.',
+  },
+
+  odometerCheck: {
+    question: (km: string, other: string, when: string) =>
+      `${km} km está certo? Em ${when} o registro era ${other} km. Confira o painel e corrija, ou toque de novo para salvar assim.`,
+    saveAnyway: 'Salvar assim mesmo',
   },
 
   carRecord: {

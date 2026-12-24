@@ -30,6 +30,7 @@ import { forecastByUsage, kmPerDay } from '@/maintenance/usage';
 import { bumpOdometer, getGarage, useVehicle, type Car } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
+import { useOdometerCheck } from '../shared/useOdometerCheck';
 import { intervalText, newRecordId, STATUS_TONE, statusLines } from './maintenanceText';
 
 const m = copy.maintenance;
@@ -107,6 +108,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
   });
   const [recordError, setRecordError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const odometer = useOdometerCheck(car.id);
 
   const logs = data.logs.filter((l) => l.carId === car.id && l.items.includes(item));
 
@@ -137,10 +139,12 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
     const at = nowMs();
     const out = validateRecord(record, at);
     if ('error' in out) {
+      odometer.clear();
       setRecordError(out.error);
       return;
     }
     setRecordError(null);
+    if (!odometer.confirm(out.km, out.at)) return;
     Keyboard.dismiss();
     const id = newRecordId(at);
     recordService({ id, carId: car.id, items: [item], at: out.at, km: out.km, note: out.note });
@@ -241,6 +245,11 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           maxLength={200}
           testID="record-note"
         />
+        {odometer.question ? (
+          <AppText accessibilityRole="alert" testID="odometer-question">
+            {odometer.question}
+          </AppText>
+        ) : null}
         {recordError ? (
           <AppText accessibilityRole="alert" color={statusPalette.serious.foreground}>
             {recordError}
@@ -252,7 +261,7 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
           </AppText>
         ) : null}
         <Button
-          label={m.recordSave}
+          label={odometer.question ? copy.odometerCheck.saveAnyway : m.recordSave}
           icon="checkmark-circle-outline"
           onPress={save}
           testID="record-save"
