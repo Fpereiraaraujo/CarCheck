@@ -423,7 +423,7 @@ export const copy = {
       'Alguns celulares (Samsung, Xiaomi e outros) fecham apps em segundo plano para economizar bateria. Se o monitoramento parar sozinho, deixe o RaioX Motor "Sem restrições" em Bateria.',
     batterySettings: 'Abrir configurações de bateria',
     readsWhat:
-      'Lê só da lista permitida (modo 01): velocidade, rotação, temperatura, tensão, combustível e luz de injeção. Nada é enviado à internet e nada é escrito no carro.',
+      'O app só lê: velocidade, rotação, temperatura, tensão, combustível e luz de injeção. Nada é enviado à internet e nada é escrito no carro.',
     ended: {
       USER: 'Você parou o monitoramento.',
       NOTIFICATION: 'Parado pela notificação.',
@@ -2128,6 +2128,11 @@ export const copy = {
     kmValue: (km: string) => `${km} km`,
   },
 
+  notFound: {
+    title: 'Tela não encontrada',
+    body: 'Este atalho não existe mais nesta versão do app.',
+    home: 'Ir para o Início',
+  },
   crash: {
     title: 'Esta tela parou de funcionar',
     body: 'Foi um defeito do app, não do seu carro. Seus registros continuam guardados neste celular.',
