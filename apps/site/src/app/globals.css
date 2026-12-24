@@ -805,34 +805,6 @@ summary {
   }
 }
 
-.wordmark {
-  position: relative;
-  margin: clamp(48px, 8vw, 110px) 0 clamp(32px, 5vw, 72px);
-  font-family: var(--font-title);
-  font-size: 9.3vw;
-  line-height: 1.05;
-  text-align: center;
-  white-space: nowrap;
-  > span {
-    display: block;
-    clip-path: inset(0 0 50% 0);
-  }
-  > :last-child {
-    position: absolute;
-    inset: 0;
-    color: transparent;
-    -webkit-text-stroke: max(1px, 0.13vw) var(--color-ink);
-    clip-path: inset(50% 0 0 0);
-  }
-  &::after {
-    content: '';
-    position: absolute;
-    inset: calc(50% - max(1px, 0.13vw)) 0 auto;
-    height: max(2px, 0.26vw);
-    background: var(--color-coral);
-  }
-}
-
 .field {
   display: grid;
   gap: 5px;

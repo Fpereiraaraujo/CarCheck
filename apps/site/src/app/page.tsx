@@ -199,7 +199,7 @@ export default function Home() {
 
         <section
           id="duvidas"
-          className="wrap grid gap-x-12 gap-y-10 pb-24 md:pb-44 lg:grid-cols-[1fr_2fr]"
+          className="wrap grid gap-x-12 gap-y-10 pb-20 md:pb-28 lg:grid-cols-[1fr_2fr]"
         >
           <h2 className="title">Dúvidas</h2>
           <div>
