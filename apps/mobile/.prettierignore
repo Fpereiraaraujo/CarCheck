@@ -1,0 +1,3 @@
+# O Prettier rodado daqui não lê o .prettierignore da raiz.
+src/features/xray/xrayHtml.generated.ts
+assets/catalog/catalog.json
