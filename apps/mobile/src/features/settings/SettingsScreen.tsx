@@ -73,6 +73,16 @@ export function SettingsScreen() {
         />
       </Section>
 
+      <Section title={s.sections.data}>
+        <NavRow
+          icon="save-outline"
+          title={s.rows.backup.title}
+          subtitle={s.rows.backup.subtitle}
+          onPress={() => router.push('/copia')}
+          testID="settings-backup"
+        />
+      </Section>
+
       <Section title={s.sections.help}>
         <NavRow
           icon="help-buoy-outline"

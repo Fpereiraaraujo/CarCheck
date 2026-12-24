@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import type Ionicons from '@expo/vector-icons/Ionicons';
+import { createContext, useContext, useState, type ComponentProps, type ReactNode } from 'react';
 import { Alert, Modal, Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -9,13 +10,18 @@ import { IconBadge } from './components/IconBadge';
 import { makeStyles, useTheme } from './theme';
 import { radius, spacing } from './tokens';
 
-type Confirm = (title: string, body: string, onConfirm: () => void) => void;
+/** Sem `action`, o botão diz "Apagar", com a lixeira. */
+interface ConfirmAction {
+  label: string;
+  icon: ComponentProps<typeof Ionicons>['name'];
+}
+type Confirm = (title: string, body: string, onConfirm: () => void, action?: ConfirmAction) => void;
 
 /** Sem provedor (testes de tela isolada), cai na janela padrão do sistema. */
-const nativeConfirm: Confirm = (title, body, onConfirm) =>
+const nativeConfirm: Confirm = (title, body, onConfirm, action) =>
   Alert.alert(title, body, [
     { text: copy.history.cancel, style: 'cancel' },
-    { text: copy.history.confirm, style: 'destructive', onPress: onConfirm },
+    { text: action?.label ?? copy.history.confirm, style: 'destructive', onPress: onConfirm },
   ]);
 
 const ConfirmContext = createContext<Confirm>(nativeConfirm);
@@ -29,6 +35,7 @@ interface Pending {
   title: string;
   body: string;
   onConfirm: () => void;
+  action: ConfirmAction;
 }
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
@@ -37,7 +44,14 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const close = () => setPending(null);
   return (
-    <ConfirmContext value={(title, body, onConfirm) => setPending({ title, body, onConfirm })}>
+    <ConfirmContext
+      value={(
+        title,
+        body,
+        onConfirm,
+        action = { label: copy.history.confirm, icon: 'trash-outline' },
+      ) => setPending({ title, body, onConfirm, action })}
+    >
       {children}
       <Modal
         visible={pending !== null}
@@ -57,7 +71,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           {pending ? (
             <View style={styles.dialog} accessibilityViewIsModal testID="confirm-dialog">
               <IconBadge
-                name="trash-outline"
+                name={pending.action.icon}
                 size={52}
                 color={statusPalette.serious.foreground}
                 background={statusPalette.serious.background}
@@ -70,9 +84,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               </AppText>
               <View style={styles.actions}>
                 <Button
-                  label={copy.history.confirm}
+                  label={pending.action.label}
                   variant="danger"
-                  icon="trash-outline"
+                  icon={pending.action.icon}
                   testID="confirm-yes"
                   onPress={() => {
                     const { onConfirm } = pending;

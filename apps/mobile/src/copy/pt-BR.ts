@@ -731,6 +731,7 @@ export const copy = {
       look: 'Aparência',
       scanner: 'Scanner',
       notices: 'Avisos',
+      data: 'Seus dados',
       help: 'Ajuda',
     },
     rows: {
@@ -745,6 +746,7 @@ export const copy = {
         title: 'Monitoramento em segundo plano',
         subtitle: 'Continua lendo com o app minimizado',
       },
+      backup: { title: 'Cópia de segurança', subtitle: 'Guardar tudo num arquivo ou restaurar' },
       help: { title: 'Como usar e dúvidas', subtitle: 'Passo a passo, glossário e perguntas' },
       privacy: { title: 'Privacidade', subtitle: 'O que fica no celular e o que sai dele' },
     },
@@ -2124,6 +2126,57 @@ export const copy = {
     itemDetail: (...parts: string[]) => parts.filter(Boolean).join(' · '),
     litersValue: (l: string) => `${l} l`,
     kmValue: (km: string) => `${km} km`,
+  },
+
+  crash: {
+    title: 'Esta tela parou de funcionar',
+    body: 'Foi um defeito do app, não do seu carro. Seus registros continuam guardados neste celular.',
+    driving: 'Se você estiver dirigindo, deixe para depois.',
+    retry: 'Tentar de novo',
+    share: 'Enviar detalhes do erro',
+  },
+
+  backup: {
+    title: 'Cópia de segurança',
+    saveTitle: 'Guardar uma cópia',
+    saveBody:
+      'Seus registros ficam só neste celular. Se você trocar de aparelho ou desinstalar o app, eles se perdem. Guarde o arquivo no Google Drive, no e-mail ou onde preferir.',
+    save: 'Guardar cópia',
+    saveFailed: 'Não deu para criar o arquivo. Tente de novo.',
+    restoreTitle: 'Restaurar',
+    restoreBody:
+      'Escolha o arquivo da cópia. Antes de trocar qualquer coisa, o app mostra o que tem nele.',
+    choose: 'Escolher arquivo',
+    chooseOther: 'Escolher outro arquivo',
+    found: (when: string) => `Cópia de ${when}`,
+    cars: (n: number) => (n === 1 ? '1 carro' : `${n} carros`),
+    checks: (n: number) => (n === 1 ? '1 verificação' : `${n} verificações`),
+    expenses: (n: number) => (n === 1 ? '1 gasto' : `${n} gastos`),
+    restore: 'Restaurar esta cópia',
+    restoreAction: 'Restaurar',
+    undoAction: 'Desfazer',
+    confirmTitle: 'Restaurar a cópia?',
+    confirmBody: (date: string) =>
+      `Carros, manutenções, gastos, viagens e ajustes voltam a ser os de ${date}. O que você registrou depois sai da tela, mas dá para desfazer aqui. As verificações da cópia se somam às atuais.`,
+    undo: (date: string) => `Desfazer a restauração de ${date}`,
+    undoTitle: 'Desfazer a restauração?',
+    undoBody:
+      'Voltam os registros de antes da restauração. O que você anotou depois dela se perde. As verificações trazidas pela cópia continuam no histórico.',
+    inUse:
+      'O scanner está em uso agora (viagem, medição ou monitoramento). Encerre a conexão e tente de novo.',
+    reopen: 'Pronto. Feche o app por completo e abra de novo para ver os dados.',
+    problems: {
+      NOT_A_BACKUP: 'Este arquivo não é uma cópia do RaioX Motor.',
+      NEWER_VERSION: 'Esta cópia foi feita numa versão mais nova do app. Atualize e tente de novo.',
+      TOO_BIG: 'O arquivo é grande demais para ser uma cópia do RaioX Motor.',
+      UNREADABLE: 'Não deu para abrir o arquivo.',
+    },
+    contentsTitle: 'O que vai no arquivo',
+    contents: [
+      'Vai: carros, manutenções, gastos, abastecimentos, verificações, viagens, medições e ajustes.',
+      'Não vai: o traçado das viagens no mapa, as avaliações de carros à venda, as conversas com a RaioX AI e o scanner salvo.',
+      'O arquivo não tem senha. Quem tiver acesso a ele consegue ler os registros.',
+    ],
   },
 
   safety: {

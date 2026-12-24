@@ -5,16 +5,16 @@
  */
 export const privacy = {
   title: 'Privacidade',
-  updated: 'Atualizada em 23 de dezembro de 2026',
+  updated: 'Atualizada em 24 de dezembro de 2026',
   summary:
     'O RaioX Motor não tem cadastro, não mostra anúncios e não envia os dados do seu carro para nós. As leituras e os registros ficam no seu celular.',
   sections: [
     {
       title: 'O que fica guardado no celular',
       items: [
-        'Os carros que você cadastra: marca, modelo, ano, motor, combustível e quilometragem. O app não pede placa, chassi nem o nome do dono.',
+        'Os carros que você cadastra: marca, modelo, ano, motor, combustível e quilometragem. O cadastro não pede placa, chassi nem o nome do dono.',
         'As verificações, as leituras do carro, as viagens, os alertas e os registros de quando a luz foi apagada.',
-        'O que você anota: manutenção, gastos, abastecimentos e a avaliação de um carro usado.',
+        'O que você anota: manutenção, gastos, abastecimentos e a avaliação de um carro usado. Nessa avaliação a placa é opcional.',
         'O nome e o endereço Bluetooth do último scanner usado, para conectar de novo.',
         'Suas preferências, como a aparência e os limites de alerta.',
       ],
@@ -23,7 +23,7 @@ export const privacy = {
       title: 'O que sai do celular',
       items: [
         'Nada sai sozinho. O RaioX Motor não usa serviço de estatística, de anúncio ou de rastreamento.',
-        'Quando você compartilha um relatório, uma planilha ou o teste do scanner, o arquivo vai para o aplicativo que você escolher.',
+        'Quando você compartilha um relatório, uma planilha, o teste do scanner ou uma cópia de segurança, o arquivo vai para o aplicativo que você escolher.',
         'Quando você toca em um link, como o da tabela FIPE ou o do gov.br, ele abre fora do app e vale a política daquele site.',
       ],
     },
@@ -40,7 +40,7 @@ export const privacy = {
       title: 'Por quanto tempo e como apagar',
       items: [
         'Os dados ficam até você apagar os registros no app, limpar os dados do RaioX Motor nas configurações do Android ou desinstalar o app.',
-        'O app fica fora do backup automático do Google. Ao desinstalar, os registros se perdem.',
+        'O app fica fora do backup automático do Google. Ao desinstalar, os registros se perdem, a não ser que você tenha guardado uma cópia de segurança. A cópia é um arquivo sem senha, que fica onde você escolher.',
         'Os dados ficam na área do Android reservada ao RaioX Motor, que outros aplicativos não acessam.',
       ],
     },

@@ -7,11 +7,15 @@ import { DriveProvider } from '@/drives/DriveProvider';
 import { ConfirmProvider } from '@/design-system/confirm';
 import { ThemeProvider, useTheme } from '@/design-system/theme';
 import { AlertBanner } from '@/features/alerts/AlertBanner';
+import { CrashScreen } from '@/features/shared/CrashScreen';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { useAppearance } from '@/preferences/appearance';
 import { SafetyWatcher } from '@/safety/SafetyWatcher';
 import { WidgetSync } from '@/widget/WidgetSync';
+
+/** Usada pelo expo-router quando uma tela quebra. */
+export const ErrorBoundary = CrashScreen;
 
 function ThemedStack() {
   const { scheme, colors } = useTheme();

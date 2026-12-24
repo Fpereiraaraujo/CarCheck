@@ -61,6 +61,12 @@ export class HistoryRepository {
     await this.refresh();
   };
 
+  /** Traz verificações de uma cópia de segurança. As que já existem ficam como estão. */
+  importEntries = async (entries: readonly HistoryEntry[]): Promise<void> => {
+    for (const e of entries) await this.store.add(e.result, e.savedAt);
+    await this.refresh();
+  };
+
   private async refresh(): Promise<void> {
     let entries: HistoryEntry[] = [];
     try {
@@ -77,6 +83,7 @@ export class HistoryRepository {
 interface HistoryContextValue extends Snapshot {
   remove: (id: string) => Promise<void>;
   clear: () => Promise<void>;
+  importEntries: (entries: readonly HistoryEntry[]) => Promise<void>;
 }
 
 const HistoryContext = createContext<HistoryRepository | null>(null);
@@ -116,5 +123,10 @@ export function useHistory(): HistoryContextValue {
     repository.getSnapshot,
     repository.getSnapshot,
   );
-  return { ...snapshot, remove: repository.remove, clear: repository.clear };
+  return {
+    ...snapshot,
+    remove: repository.remove,
+    clear: repository.clear,
+    importEntries: repository.importEntries,
+  };
 }

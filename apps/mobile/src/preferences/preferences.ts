@@ -44,7 +44,8 @@ export type PreferenceKey =
   | 'push.installation'
   | 'push.registration'
   | 'xray.settings'
-  | 'safety.log';
+  | 'safety.log'
+  | 'backup.undo';
 
 export class MemoryPreferences implements Preferences {
   private readonly values = new Map<string, string>();
