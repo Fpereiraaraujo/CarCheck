@@ -748,7 +748,6 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
     backgroundColor: 'rgba(255,90,95,0.12)',
     borderWidth: 1,
     borderColor: 'rgba(255,90,95,0.35)',
-    boxShadow: '0 0 30px rgba(255,90,95,0.25)',
   },
   roundSpacer: { width: 66, height: 66 },
   more: { gap: spacing.sm, marginTop: spacing.sm },

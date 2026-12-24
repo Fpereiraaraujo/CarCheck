@@ -19,12 +19,9 @@ function tabIcon(active: IconName, idle: IconName) {
     focused: boolean;
     size: number;
   }) {
-    // Aba ativa: ícone cheio, coral e com brilho (forma, cor e rótulo, nunca só cor).
+    // Aba ativa: ícone cheio e coral (forma, cor e rótulo, nunca só cor).
     return (
-      <View
-        testID={focused ? 'tab-active-pill' : undefined}
-        style={focused ? { boxShadow: '0 0 14px rgba(255,90,95,0.55)', borderRadius: 14 } : null}
-      >
+      <View testID={focused ? 'tab-active-pill' : undefined}>
         <Ionicons
           name={focused ? active : idle}
           color={typeof color === 'string' ? color : undefined}

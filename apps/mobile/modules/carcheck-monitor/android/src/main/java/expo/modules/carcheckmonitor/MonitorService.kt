@@ -41,7 +41,7 @@ class MonitorService : Service() {
       }
       else -> {
         current = Content(
-          title = intent?.getStringExtra(EXTRA_TITLE) ?: "CarCheck",
+          title = intent?.getStringExtra(EXTRA_TITLE) ?: "RaioX Motor",
           text = intent?.getStringExtra(EXTRA_TEXT) ?: "",
           stopLabel = intent?.getStringExtra(EXTRA_STOP) ?: "Parar",
           channelName = intent?.getStringExtra(EXTRA_CHANNEL) ?: "Monitoramento",
@@ -162,7 +162,7 @@ class MonitorService : Service() {
 
     @Volatile var running = false
     @Volatile var lastError: String? = null
-    @Volatile var current = Content("CarCheck", "", "Parar", "Monitoramento")
+    @Volatile var current = Content("RaioX Motor", "", "Parar", "Monitoramento")
 
     /** Avisa o módulo (e o JavaScript) que o serviço parou por fora: botão, app fechado, erro. */
     @Volatile var listener: ((String) -> Unit)? = null

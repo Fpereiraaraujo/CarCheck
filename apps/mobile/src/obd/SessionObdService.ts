@@ -431,7 +431,7 @@ export class SessionObdService implements ObdService {
     const date = new Date(this.clock.now()).toISOString().slice(0, 10);
     return recorder.toTrace(
       { id: 'scanner', name: this.lastDevice?.name ?? 'desconhecido' },
-      `Gravação do CarCheck ${date}`,
+      `Gravação do RaioX Motor ${date}`,
     );
   }
 

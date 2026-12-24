@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CarCheck",
+    "name": "RaioX Motor",
     "slug": "carcheck",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -12,7 +12,7 @@
       "package": "br.carcheck.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#3A1FB8",
+        "backgroundColor": "#0E1235",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -101,13 +101,13 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#6D4AFF"
+          "color": "#FF5A66"
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "O CarCheck usa a localização só para desenhar o traçado das suas viagens, quando você liga essa opção. Fica só no celular.",
+          "locationWhenInUsePermission": "O RaioX Motor usa a localização só para desenhar o traçado das suas viagens, quando você liga essa opção. Fica só no celular.",
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
         }
@@ -118,7 +118,7 @@
           "widgets": [
             {
               "name": "CarCheck",
-              "label": "CarCheck",
+              "label": "RaioX Motor",
               "description": "Próxima manutenção, último diagnóstico e alertas do seu carro",
               "minWidth": "250dp",
               "minHeight": "110dp",

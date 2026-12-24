@@ -1,66 +1,61 @@
-# Gera o ícone e a splash do app a partir do glifo car-sport do Ionicons (licença MIT).
-# Uso: python3 apps/mobile/scripts/make_icons.py apps/mobile
-import json, sys
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-root = sys.argv[1]
-nm = root + '/../../node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons'
-glyphs = json.load(open(nm + '/glyphmaps/Ionicons.json'))
-TTF = nm + '/Fonts/Ionicons.ttf'
-START, END = (0x5B, 0x3D, 0xF5), (0x2A, 0x14, 0x9A)
+"""Gera o ícone, a splash e o ícone de notificação do RaioX Motor.
 
-def gradient(size):
-    im = Image.new('RGB', (size, size))
-    px = im.load()
-    for y in range(size):
-        for x in range(size):
-            t = (x + y) / (2 * (size - 1))
-            px[x, y] = tuple(int(START[i] + (END[i] - START[i]) * t) for i in range(3))
-    return im
+Símbolo: um X cortado pela linha do raio-x, cheio em cima e só em contorno embaixo.
+Uso (na raiz do repositório): python3 apps/mobile/scripts/make_icons.py
+"""
 
-def glyph_layer(size, name, scale, color, offset=(0, 0)):
-    layer = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    font = ImageFont.truetype(TTF, int(size * scale))
-    d = ImageDraw.Draw(layer)
-    ch = chr(glyphs[name])
-    box = d.textbbox((0, 0), ch, font=font)
-    w, h = box[2] - box[0], box[3] - box[1]
-    x = (size - w) / 2 - box[0] + offset[0] * size
-    y = (size - h) / 2 - box[1] + offset[1] * size
-    d.text((x, y), ch, font=font, fill=color)
-    return layer
+from pathlib import Path
 
-def mark(size, scale, color, badge=True):
-    """Carro + selo de verificação: a marca do CarCheck."""
-    layer = glyph_layer(size, 'car-sport', scale, color, (0, -0.02))
-    if badge:
-        b = int(size * scale * 0.42)
-        cx, cy = int(size * (0.5 + scale * 0.36)), int(size * (0.5 + scale * 0.22))
-        d = ImageDraw.Draw(layer)
-        d.ellipse((cx - b // 2 - 8, cy - b // 2 - 8, cx + b // 2 + 8, cy + b // 2 + 8), fill=(0x3A, 0x1F, 0xB8, 255))
-        chk = glyph_layer(size, 'checkmark-circle', scale * 0.42, (0x6E, 0xE7, 0xB7, 255),
-                          ((cx - size / 2) / size, (cy - size / 2) / size))
-        layer = Image.alpha_composite(layer, chk)
-    return layer
+from PIL import Image, ImageDraw
 
-def rounded(im, radius):
-    m = Image.new('L', im.size, 0)
-    ImageDraw.Draw(m).rounded_rectangle((0, 0, im.size[0] - 1, im.size[1] - 1), radius, fill=255)
-    out = im.convert('RGBA'); out.putalpha(m); return out
+ROOT = Path(__file__).resolve().parents[3]
+MOBILE = ROOT / "apps/mobile/assets/images"
+SITE = ROOT / "apps/site/src/app"
 
-out = root + '/assets/images/'
-# Ícone principal (1024): fundo em degradê + marca branca.
-icon = gradient(1024).convert('RGBA')
-glow = mark(1024, 0.56, (255, 255, 255, 110)).filter(ImageFilter.GaussianBlur(28))
-icon = Image.alpha_composite(icon, glow)
-icon = Image.alpha_composite(icon, mark(1024, 0.56, (255, 255, 255, 255)))
-icon.convert('RGB').save(out + 'icon.png')
-# Ícone adaptativo do Android: fundo e frente separados (a frente fica na zona segura de 66%).
-gradient(512).save(out + 'android-icon-background.png')
-mark(512, 0.50, (255, 255, 255, 255)).save(out + 'android-icon-foreground.png')
-mono = glyph_layer(432, 'car-sport', 0.42, (255, 255, 255, 255))
-mono.save(out + 'android-icon-monochrome.png')
-# Splash: só a marca, sobre o fundo da splash (claro ou escuro).
-splash = mark(456, 0.8, (0x6D, 0x4A, 0xFF, 255))
-splash.save(out + 'splash-icon.png')
-rounded(icon, 220).resize((256, 256)).save('/tmp/iconwork/preview.png')
-print('ok')
+NAVY = (0x0E, 0x12, 0x35, 255)
+WHITE = (255, 255, 255, 255)
+CORAL = (0xFF, 0x5A, 0x66, 255)
+
+# Desenho numa grade de 512, com o centro em (256, 256).
+TOP = [(100, 96), (184, 96), (256, 202), (328, 96), (412, 96), (314, 240), (198, 240)]
+BOTTOM = [(198, 272), (100, 416), (184, 416), (256, 310), (328, 416), (412, 416), (314, 272)]
+LINE = [(76, 256), (436, 256)]
+SMOOTH = 4
+
+
+def mark(size: int, width: float, stroke: float = 15, line=CORAL) -> Image.Image:
+    """Símbolo centralizado e transparente; `width` é a parte da largura que ele ocupa."""
+    big = size * SMOOTH
+    scale = big * width / 372
+    image = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+
+    def place(points):
+        return [((x - 256) * scale + big / 2, (y - 256) * scale + big / 2) for x, y in points]
+
+    def trace(points, color):
+        radius = stroke * scale / 2
+        placed = place(points)
+        draw.line(placed, fill=color, width=round(radius * 2))
+        for x, y in placed:
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=color)
+
+    draw.polygon(place(TOP), fill=WHITE)
+    trace(BOTTOM, WHITE)
+    trace(LINE, line)
+    return image.resize((size, size), Image.LANCZOS)
+
+
+def on_navy(size: int, width: float) -> Image.Image:
+    return Image.alpha_composite(Image.new("RGBA", (size, size), NAVY), mark(size, width)).convert("RGB")
+
+
+on_navy(1024, 0.62).save(MOBILE / "icon.png")
+Image.new("RGB", (512, 512), NAVY[:3]).save(MOBILE / "android-icon-background.png")
+# Ícone adaptativo: tudo dentro da zona segura de 66%.
+mark(512, 0.46).save(MOBILE / "android-icon-foreground.png")
+mark(432, 0.46, line=WHITE).save(MOBILE / "android-icon-monochrome.png")
+mark(456, 0.9).save(MOBILE / "splash-icon.png")
+# O Android pinta a notificação de uma cor só: traço mais grosso para ler pequeno.
+mark(96, 0.86, stroke=24, line=WHITE).save(MOBILE / "notification-icon.png")
+on_navy(192, 0.68).save(SITE / "icon.png")

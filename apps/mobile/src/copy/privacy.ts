@@ -7,7 +7,7 @@ export const privacy = {
   title: 'Privacidade',
   updated: 'Atualizada em 23 de dezembro de 2026',
   summary:
-    'O CarCheck não tem cadastro, não mostra anúncios e não envia os dados do seu carro para nós. As leituras e os registros ficam no seu celular.',
+    'O RaioX Motor não tem cadastro, não mostra anúncios e não envia os dados do seu carro para nós. As leituras e os registros ficam no seu celular.',
   sections: [
     {
       title: 'O que fica guardado no celular',
@@ -22,7 +22,7 @@ export const privacy = {
     {
       title: 'O que sai do celular',
       items: [
-        'Nada sai sozinho. O CarCheck não usa serviço de estatística, de anúncio ou de rastreamento.',
+        'Nada sai sozinho. O RaioX Motor não usa serviço de estatística, de anúncio ou de rastreamento.',
         'Quando você compartilha um relatório, uma planilha ou o teste do scanner, o arquivo vai para o aplicativo que você escolher.',
         'Quando você toca em um link, como o da tabela FIPE ou o do gov.br, ele abre fora do app e vale a política daquele site.',
       ],
@@ -39,9 +39,9 @@ export const privacy = {
     {
       title: 'Por quanto tempo e como apagar',
       items: [
-        'Os dados ficam até você apagar os registros no app, limpar os dados do CarCheck nas configurações do Android ou desinstalar o app.',
+        'Os dados ficam até você apagar os registros no app, limpar os dados do RaioX Motor nas configurações do Android ou desinstalar o app.',
         'O app fica fora do backup automático do Google. Ao desinstalar, os registros se perdem.',
-        'Os dados ficam na área do Android reservada ao CarCheck, que outros aplicativos não acessam.',
+        'Os dados ficam na área do Android reservada ao RaioX Motor, que outros aplicativos não acessam.',
       ],
     },
     {
@@ -54,12 +54,12 @@ export const privacy = {
     {
       title: 'Idade e mudanças',
       items: [
-        'O CarCheck é feito para motoristas, maiores de 18 anos.',
+        'O RaioX Motor é feito para motoristas, maiores de 18 anos.',
         'Se uma versão nova passar a enviar algum dado, esta política muda antes, e o app pede sua autorização quando for o caso.',
         'A compra do scanner é feita no site, que tem as próprias regras para os dados do pedido.',
       ],
     },
   ],
-  contactTitle: 'Quem publica o CarCheck',
+  contactTitle: 'Quem publica o RaioX Motor',
   openOnline: 'Ver no site',
 } as const;

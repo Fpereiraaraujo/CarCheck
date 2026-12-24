@@ -1,5 +1,6 @@
 export { ActionTile } from './ActionTile';
 export { AppText } from './AppText';
+export { BrandMark } from './BrandMark';
 export { BulletList } from './BulletList';
 export { Button } from './Button';
 export { Card } from './Card';
@@ -25,7 +26,6 @@ export { StatusPill } from './StatusPill';
 export { StatusRow } from './StatusRow';
 export { StepList, type StepItem, type StepState } from './StepList';
 export { TextField } from './TextField';
-export { Starfield } from './Starfield';
 export { RoundIconButton } from './RoundIconButton';
 export { StatTile } from './StatTile';
 export { MoreInfo } from './MoreInfo';

@@ -103,7 +103,7 @@ export const copy = {
     exportFailed: 'Não foi possível compartilhar o arquivo. Tente novamente.',
     exportFallback: 'PDF indisponível neste aparelho; foi oferecido o relatório em texto.',
     expenseExport: 'Exportar gastos do período (CSV)',
-    expenseFileTitle: 'Gastos registrados no CarCheck',
+    expenseFileTitle: 'Gastos registrados no RaioX Motor',
     expenseColumns: ['Data', 'Categoria', 'Valor (R$)', 'Quilometragem (km)', 'Litros'],
     expenseExportNote:
       'Exporta somente os gastos lançados no período e carro selecionados, sem observações ou identificadores pessoais.',
@@ -124,7 +124,7 @@ export const copy = {
     ],
   },
   common: {
-    appName: 'CarCheck',
+    appName: 'RaioX Motor',
     back: 'Voltar',
     backHome: 'Voltar ao início',
     today: 'Hoje',
@@ -143,7 +143,7 @@ export const copy = {
   },
 
   onboarding: {
-    title: 'Bem-vindo ao CarCheck',
+    title: 'Bem-vindo ao RaioX Motor',
     intro: 'Antes de começar, três coisas importantes:',
     items: [
       {
@@ -179,7 +179,7 @@ export const copy = {
 
   share: {
     button: 'Compartilhar resultado',
-    heading: (when: string) => `CarCheck: verificação de ${when}`,
+    heading: (when: string) => `RaioX Motor: verificação de ${when}`,
     simulated: 'ATENÇÃO: DADOS SIMULADOS. Nenhum carro de verdade foi lido.',
     assessment: 'Avaliação',
     mil: 'Luz de injeção',
@@ -194,13 +194,13 @@ export const copy = {
     panelSource: '(informado por quem usa o app)',
     scope:
       'Leitura genérica OBD2 do motor e emissões. ABS, airbag, câmbio e outros módulos não foram consultados.',
-    footer: 'Gerado pelo app CarCheck. Não substitui a avaliação de um mecânico.',
+    footer: 'Gerado pelo app RaioX Motor. Não substitui a avaliação de um mecânico.',
   },
 
   live: {
     title: 'Dados ao vivo',
     open: 'Ver dados ao vivo',
-    screenTitle: 'CarCheck Live',
+    screenTitle: 'RaioX Live',
     modes: { ESSENTIAL: 'Essencial', SPORT: 'Esportivo', ADVANCED: 'Avançado' },
     modesLabel: 'Modo de visualização',
     statusLive: 'Ao vivo',
@@ -379,7 +379,7 @@ export const copy = {
       'alertas-limites': 'Seus limites de sensor',
       'alertas-conexao': 'Conexão com o scanner',
       manutencao: 'Lembretes de manutenção',
-      avisos: 'Avisos do CarCheck',
+      avisos: 'Avisos do RaioX Motor',
       monitoramento: 'Monitoramento em andamento',
     },
     channelDescriptions: {
@@ -390,19 +390,19 @@ export const copy = {
       'alertas-limites': 'Limites que você definiu nos sensores.',
       'alertas-conexao': 'Scanner desconectado e monitoramento encerrado.',
       manutencao: 'Lembretes programados de manutenção.',
-      avisos: 'Avisos enviados pelo CarCheck pela internet.',
-      monitoramento: 'Notificação fixa enquanto o CarCheck lê o carro em segundo plano.',
+      avisos: 'Avisos enviados pelo RaioX Motor pela internet.',
+      monitoramento: 'Notificação fixa enquanto o RaioX Motor lê o carro em segundo plano.',
     },
     permission: {
       denied:
-        'As notificações do CarCheck estão bloqueadas no Android. Os alertas continuam na central do app.',
+        'As notificações do RaioX Motor estão bloqueadas no Android. Os alertas continuam na central do app.',
       openSettings: 'Abrir configurações',
     },
   },
   monitor: {
     title: 'Monitoramento em segundo plano',
     intro:
-      'Com o scanner conectado, o CarCheck continua lendo temperatura, tensão, combustível e a luz de injeção com o app minimizado ou a tela bloqueada, e avisa por notificação.',
+      'Com o scanner conectado, o RaioX Motor continua lendo temperatura, tensão, combustível e a luz de injeção com o app minimizado ou a tela bloqueada, e avisa por notificação.',
     start: 'Monitorar em segundo plano',
     stop: 'Parar monitoramento',
     running: 'Monitorando',
@@ -420,7 +420,7 @@ export const copy = {
     permissionDenied:
       'Sem permissão de notificação: o monitoramento roda, mas os alertas só aparecem dentro do app.',
     battery:
-      'Alguns celulares (Samsung, Xiaomi e outros) fecham apps em segundo plano para economizar bateria. Se o monitoramento parar sozinho, deixe o CarCheck "Sem restrições" em Bateria.',
+      'Alguns celulares (Samsung, Xiaomi e outros) fecham apps em segundo plano para economizar bateria. Se o monitoramento parar sozinho, deixe o RaioX Motor "Sem restrições" em Bateria.',
     batterySettings: 'Abrir configurações de bateria',
     readsWhat:
       'Lê só da lista permitida (modo 01): velocidade, rotação, temperatura, tensão, combustível e luz de injeção. Nada é enviado à internet e nada é escrito no carro.',
@@ -433,8 +433,8 @@ export const copy = {
       START_FAILED: 'O Android não deixou começar o monitoramento em segundo plano.',
     },
     notification: {
-      title: 'CarCheck monitorando seu carro',
-      titleDemo: 'CarCheck: demonstração em andamento',
+      title: 'RaioX Motor monitorando seu carro',
+      titleDemo: 'RaioX Motor: demonstração em andamento',
       text: (car: string) => (car ? `${car} · alertas ligados` : 'Alertas ligados'),
       textAt: (car: string, time: string) =>
         car ? `${car} · última leitura às ${time}` : `Última leitura às ${time}`,
@@ -460,7 +460,7 @@ export const copy = {
     settings: 'Configurar alertas',
     empty: 'Nenhuma notificação por aqui.',
     emptyHint:
-      'O CarCheck avisa quando uma verificação ou o Ao vivo encontram algo, e quando uma manutenção se aproxima. Sem alertas não quer dizer que o carro está sem problemas.',
+      'O RaioX Motor avisa quando uma verificação ou o Ao vivo encontram algo, e quando uma manutenção se aproxima. Sem alertas não quer dizer que o carro está sem problemas.',
     emptyFiltered: 'Nenhuma notificação com esses filtros.',
     today: 'Hoje',
     yesterday: 'Ontem',
@@ -473,7 +473,7 @@ export const copy = {
       sensor: 'Seus limites',
       maintenance: 'Manutenção',
       connection: 'Conexão',
-      service: 'Avisos do CarCheck',
+      service: 'Avisos do RaioX Motor',
     },
     severity: {
       info: 'Informativo',
@@ -492,7 +492,7 @@ export const copy = {
       manual: 'Informado por você',
       calculated: 'Calculado pelo app',
       scheduled: 'Lembrete programado',
-      remote: 'Enviado pelo CarCheck',
+      remote: 'Enviado pelo RaioX Motor',
     },
     simulated: 'Dados simulados',
     demoCar: 'Demonstração',
@@ -627,7 +627,7 @@ export const copy = {
     settingsScreen: {
       title: 'Configurar alertas',
       intro:
-        'Escolha o que o CarCheck acompanha. Leituras do carro só acontecem com o scanner conectado: com o app aberto ou no monitoramento em segundo plano. Com o scanner desligado chegam só os lembretes de manutenção e os avisos do CarCheck.',
+        'Escolha o que o RaioX Motor acompanha. Leituras do carro só acontecem com o scanner conectado: com o app aberto ou no monitoramento em segundo plano. Com o scanner desligado chegam só os lembretes de manutenção e os avisos do RaioX Motor.',
       sections: {
         car: 'Leituras do carro',
         maintenance: 'Manutenção',
@@ -652,13 +652,13 @@ export const copy = {
       nativeHint:
         'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',
       nativeDenied:
-        'O Android não deu permissão. Libere as notificações do CarCheck nas configurações do celular.',
+        'O Android não deu permissão. Libere as notificações do RaioX Motor nas configurações do celular.',
       nativeUnavailable: 'Este build do app não tem notificações. Instale a versão mais nova.',
-      remote: 'Avisos do CarCheck (pela internet)',
+      remote: 'Avisos do RaioX Motor (pela internet)',
       remoteHint:
         'Novidades e avisos importantes do app. Nada da leitura do seu carro é enviado: o servidor só guarda o endereço de notificação deste celular.',
       remoteUnavailable: 'Este build não tem o Firebase configurado.',
-      remoteNoServer: 'Servidor do CarCheck não configurado neste build.',
+      remoteNoServer: 'Servidor do RaioX Motor não configurado neste build.',
       remoteError: 'Não foi possível falar com o servidor agora. O app tenta de novo depois.',
       androidChannels: 'Som e tela de bloqueio por tipo',
       androidChannelsHint:
@@ -753,7 +753,7 @@ export const copy = {
   },
 
   ai: {
-    title: 'CarCheck AI',
+    title: 'RaioX AI',
     limitations: 'Limites desta análise',
     badge: 'Em breve',
     intro:
@@ -769,7 +769,7 @@ export const copy = {
     notYet: 'Ainda não está disponível nesta versão do app. Nenhuma resposta aqui é inventada.',
     seeResult: 'Ver o último resultado',
     intelligence: {
-      homeTitle: 'CarCheck AI',
+      homeTitle: 'RaioX AI',
       homeHint: 'Entenda as leituras e os próximos cuidados do seu carro.',
       maintenanceOverdue: 'Prazo registrado vencido',
       maintenanceSoon: 'Prazo registrado próximo',
@@ -784,7 +784,7 @@ export const copy = {
       stoppedOnly: 'Use a conversa e a análise somente com o veículo parado.',
       analyze: 'Analisar meu veículo',
       localTitle: 'Análise local',
-      onlineTitle: 'Converse com a CarCheck AI',
+      onlineTitle: 'Converse com a RaioX AI',
       connected: 'Scanner conectado',
       disconnected: 'Scanner desconectado',
       noCar: 'Cadastre ou selecione um veículo para analisar.',
@@ -824,15 +824,15 @@ export const copy = {
         'A conversa ainda não está disponível nesta versão. A análise feita no celular funciona normalmente.',
       accessCode: 'Código de acesso à IA',
       accessHint:
-        'Use o código de acesso fornecido pelo servidor CarCheck. A chave da OpenAI fica no servidor.',
+        'Use o código de acesso fornecido pelo servidor RaioX Motor. A chave da OpenAI fica no servidor.',
       question: 'Sua pergunta',
       send: 'Perguntar',
       processing: 'Consultando a inteligência…',
       failure: 'Não conseguimos consultar a IA agora. A análise local está disponível.',
       quota: 'Limite de consultas ou orçamento atingido. A análise local continua disponível.',
       consent:
-        'Ao perguntar, você autoriza o serviço CarCheck a enviar esta pergunta e o contexto resumido do veículo à OpenAI. Não inclua placa, VIN, localização, nomes ou dados pessoais.',
-      explain: 'Entender com a CarCheck AI',
+        'Ao perguntar, você autoriza o serviço RaioX Motor a enviar esta pergunta e o contexto resumido do veículo à OpenAI. Não inclua placa, VIN, localização, nomes ou dados pessoais.',
+      explain: 'Entender com a RaioX AI',
       partCoverage: {
         codes: 'A central do motor registra códigos genéricos desta região.',
         otherModule: 'Quem vigia esta peça é outro módulo, fora desta verificação.',
@@ -867,7 +867,7 @@ export const copy = {
   },
 
   vehicleSetup: {
-    welcomeTitle: 'Bem-vindo ao CarCheck',
+    welcomeTitle: 'Bem-vindo ao RaioX Motor',
     welcomeIntro:
       'Vamos cadastrar seu carro em poucos toques. Fica salvo só neste celular: sem conta, sem placa, sem chassi.',
     welcomeStart: 'Cadastrar meu carro',
@@ -1338,7 +1338,7 @@ export const copy = {
     removeBody: 'Ela sai do histórico de desempenho.',
   },
   widget: {
-    label: 'CarCheck',
+    label: 'RaioX Motor',
     description: 'Próxima manutenção, último diagnóstico e alertas do seu carro',
     noCar: 'Toque para cadastrar o carro',
     lastCheck: 'Último diagnóstico',
@@ -1361,7 +1361,7 @@ export const copy = {
     title: 'Conectar sozinho',
     rowSubtitle: 'Liga no scanner ao abrir o app e faz a checagem',
     intro:
-      'Quando você abre o app (ou volta para ele), o CarCheck procura o último scanner que você usou e conecta sem precisar tocar em nada. Com o carro ligado, ele já faz a checagem rápida.',
+      'Quando você abre o app (ou volta para ele), o RaioX Motor procura o último scanner que você usou e conecta sem precisar tocar em nada. Com o carro ligado, ele já faz a checagem rápida.',
     enabled: 'Conectar sozinho ao abrir o app',
     quickCheck: 'Fazer a checagem rápida ao conectar',
     quickCheckHint:
@@ -1636,7 +1636,7 @@ export const copy = {
     historyLookupTest: 'Consultar histórico (teste, sem cobrança)',
     historyPlateNeeded: 'Preencha a placa do carro acima para consultar o histórico.',
     historyConsent: (provider: string) =>
-      `Autorizo enviar a placa ao fornecedor ${provider} só para esta consulta. O CarCheck não guarda a placa no servidor.`,
+      `Autorizo enviar a placa ao fornecedor ${provider} só para esta consulta. O RaioX Motor não guarda a placa no servidor.`,
     historyTestBadge: 'Ambiente de teste: resultado fictício, não vale para este carro.',
     historyTestPlates:
       'No teste, use placas fictícias: TST0001 (limpa), TST0002 (financiamento), TST0003 (bloqueio judicial), TST0004 (débitos), TST0404 (não encontrada). Roubo, leilão e km vêm sempre com o mesmo exemplo no teste.',
@@ -1736,7 +1736,7 @@ export const copy = {
       COMPLETED: 'Consultas planejadas concluídas',
     },
     noReadCodes: 'Códigos de falha não consultados.',
-    localAiTitle: 'CarCheck AI · análise local',
+    localAiTitle: 'RaioX AI · análise local',
     aiQuestion: 'Quais pontos merecem atenção antes da compra e o que falta verificar?',
     aiPurchaseTitle: 'Conversar sobre este candidato',
     localAiHint:
@@ -1872,7 +1872,7 @@ export const copy = {
     restartBody: 'Os dados e respostas deste candidato serão removidos do celular.',
     // Laudo (tela, texto e PDF)
     reportTitle: 'Laudo de compra (indicativo)',
-    reportFile: 'laudo-carcheck',
+    reportFile: 'laudo-raiox-motor',
     generatedAt: (when: string) => `Gerado em ${when}`,
     checkAt: (when: string) => `Verificação com o scanner em ${when}`,
     carUnknown: 'Carro não informado',
@@ -1934,7 +1934,7 @@ export const copy = {
       'Leitura genérica OBD2 do motor e das emissões. ABS, airbag, câmbio, quilometragem gravada nos módulos e histórico de leilão ou sinistro não foram consultados.',
     disclaimer:
       'Este laudo é um indicativo feito com um scanner OBD2 genérico e com o que o comprador conferiu. Não diz que o carro está bom ou seguro e não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
-    footer: (id: string) => `CarCheck · verificação ${id}`,
+    footer: (id: string) => `RaioX Motor · verificação ${id}`,
     km: (km: string, saturated: boolean) => (saturated ? `${km} km ou mais` : `${km} km`),
     engineTime: (hours: number, minutes: number, saturated: boolean) =>
       `${hours > 0 ? `${hours} h ` : ''}${minutes} min de motor ligado${saturated ? ' ou mais' : ''}`,
@@ -2052,12 +2052,12 @@ export const copy = {
     remindersOff: 'Ligar avisos',
     remindersTurnOff: 'Desligar avisos',
     remindersDenied:
-      'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > CarCheck > Notificações.',
+      'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > RaioX Motor > Notificações.',
     remindersUnavailable: 'Esta versão do app ainda não tem avisos. Atualize o app.',
     channelName: 'Manutenção',
     reminderTitle: (item: string, days: number) =>
       `${item}: ${days <= 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`}`,
-    reminderBody: (car: string) => `${car}. Abra o CarCheck para ver os detalhes.`,
+    reminderBody: (car: string) => `${car}. Abra o RaioX Motor para ver os detalhes.`,
   },
 
   expenses: {
@@ -2219,8 +2219,8 @@ export const copy = {
     runCheck: 'Fazer uma verificação completa',
     runCheckHint: 'A verificação também entra na gravação.',
     simulatedNote: 'Dados simulados: esta gravação não é de um carro de verdade.',
-    fileTitle: 'Gravação do CarCheck',
-    reportHeader: 'Gravação do CarCheck (teste do scanner)',
+    fileTitle: 'Gravação do RaioX Motor',
+    reportHeader: 'Gravação do RaioX Motor (teste do scanner)',
     reportOrigin: (origin: string) => `Origem: ${origin}`,
     reportApp: (version: string) => `Versão do app: ${version}`,
     reportJson: 'Gravação completa (para análise):',
@@ -2289,7 +2289,7 @@ export const copy = {
     faultsChip: { none: 'Nenhum', some: 'Ver quais', unknown: 'Não lido' },
     seeAll: 'Ver tudo',
     seeAllLabel: 'Ver tudo que o app faz',
-    askAi: 'Conversar com a CarCheck AI',
+    askAi: 'Conversar com a RaioX AI',
     faults: 'Falhas',
     faultsUnit: 'códigos',
     engine: 'Motor',
@@ -2327,7 +2327,7 @@ export const copy = {
       purchase: 'Comprar usado',
       history: 'Histórico',
       battery: 'Bateria',
-      ai: 'CarCheck AI',
+      ai: 'RaioX AI',
       consumption: 'Consumo',
       expenses: 'Gastos',
       alerts: 'Alertas',
@@ -2463,7 +2463,7 @@ export const copy = {
         cost: 'Quanto custa?',
         data: 'Que dados sustentam isso?',
       },
-      ai: 'Analisar com CarCheck AI',
+      ai: 'Analisar com RaioX AI',
       aiQuestion: (part: string, codes: string) =>
         codes
           ? `Explique a relação entre ${codes} e a peça ${part} no meu carro: evidências, causas possíveis, dados que faltam, gravidade e próximos passos.`
@@ -2963,7 +2963,7 @@ export const copy = {
     causesNote: 'São causas que costumam aparecer. Só um mecânico, examinando o carro, diz qual é.',
     manufacturerSpecific:
       'Este código é definido pela fabricante do carro, e o significado muda de marca para marca. Mostre-o a um mecânico que tenha o equipamento da marca.',
-    catalogNote: 'Explicação geral do CarCheck, ainda não revisada por mecânico.',
+    catalogNote: 'Explicação geral do RaioX Motor, ainda não revisada por mecânico.',
     explain: explainDtc,
     isManufacturerSpecific,
   },
@@ -2985,7 +2985,7 @@ export const copy = {
       },
       {
         q: 'O aplicativo mexe no meu carro?',
-        a: 'O CarCheck lê informações. A única mudança que ele faz é apagar a luz, e só quando você pede e confirma, com o motor desligado.',
+        a: 'O RaioX Motor lê informações. A única mudança que ele faz é apagar a luz, e só quando você pede e confirma, com o motor desligado.',
       },
       {
         q: 'Meus dados saem do celular?',

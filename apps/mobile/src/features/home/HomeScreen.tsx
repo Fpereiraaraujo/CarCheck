@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, StatTile } from '@/design-system/components';
+import { AppText, BrandMark, Button, Card, Screen, StatTile } from '@/design-system/components';
 import { formatShortWhen, nowMs } from '@/design-system/format';
 import { Appear, ScalePressable } from '@/design-system/motion';
 import { readingParts } from '@/design-system/readingParts';
@@ -110,9 +110,10 @@ export function HomeScreen() {
         <SettingsButton testID="home-settings" />
       </Appear>
 
-      <Appear index={0}>
+      <Appear index={0} style={styles.brandRow}>
+        <BrandMark size={30} ink={colors.text} />
         <AppText variant="title" accessibilityRole="header" style={styles.brand}>
-          CarCheck
+          {copy.common.appName}
         </AppText>
       </Appear>
 
@@ -240,7 +241,13 @@ const useStyles = makeStyles(() => ({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  brand: { textAlign: 'center', fontSize: 22, letterSpacing: 2 },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  brand: { fontSize: 20, letterSpacing: 1.5, flexShrink: 1 },
   hero: { alignItems: 'center', marginTop: -spacing.md },
   car: {
     alignItems: 'center',

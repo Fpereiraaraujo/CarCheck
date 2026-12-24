@@ -19,10 +19,7 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.sm,
     padding: spacing.lg,
     borderRadius: radius.lg,
-    // A cor sólida fica por baixo do degradê: se o degradê não for desenhado, o contraste vale.
     backgroundColor: colors.heroEnd,
-    backgroundImage: `linear-gradient(135deg, ${colors.heroStart}, ${colors.heroEnd})`,
-    boxShadow: `0 8px 24px ${colors.glow}55`,
     overflow: 'hidden',
   },
 }));

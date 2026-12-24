@@ -16,3 +16,5 @@ apps/mobile/src/features/xray/xrayHtml.generated.ts
 
 # Página gerada por apps/mobile/scripts/store/privacy.mjs
 docs/loja/politica-de-privacidade.html
+.next/
+next-env.d.ts

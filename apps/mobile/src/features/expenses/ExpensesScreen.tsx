@@ -137,7 +137,7 @@ export function ExpensesScreen() {
                 setExportFailed(false);
                 void shareConversation(
                   expenseCsv(list),
-                  `carcheck-gastos-${from}.csv`,
+                  `raiox-motor-gastos-${from}.csv`,
                   copy.benchmark.expenseFileTitle,
                   'text/csv',
                 )

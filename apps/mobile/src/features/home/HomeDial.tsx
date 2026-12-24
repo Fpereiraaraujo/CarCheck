@@ -200,10 +200,6 @@ export function HomeDial({ size, active }: { size: number; active: boolean }) {
   }));
   const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
   const float = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * breath.get() }] }));
-  const halo = useAnimatedStyle(() => ({
-    opacity: 0.35 + 0.65 * breath.get(),
-    transform: [{ scale: 0.96 + 0.06 * breath.get() }],
-  }));
 
   const image = { width: w, height: h };
   const still = reduced || !active;
@@ -214,19 +210,6 @@ export function HomeDial({ size, active }: { size: number; active: boolean }) {
       accessibilityElementsHidden
       testID="home-dial"
     >
-      <Animated.View
-        style={[
-          styles.halo,
-          {
-            left: size * 0.12,
-            top: size * 0.12,
-            width: size * 0.76,
-            height: size * 0.76,
-            borderRadius: size,
-          },
-          halo,
-        ]}
-      />
       <Ring size={size} />
       {still ? null : (
         <Animated.View style={[styles.layer, { width: size, height: size }, spin]}>
@@ -261,20 +244,18 @@ export function HomeDial({ size, active }: { size: number; active: boolean }) {
 
 const styles = StyleSheet.create({
   layer: { position: 'absolute', left: 0, top: 0 },
-  halo: { position: 'absolute', boxShadow: '0 0 46px rgba(255,78,99,0.55)' },
   window: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   beam: { position: 'absolute', left: -24, width: 48, alignItems: 'center' },
   beamGlow: {
     ...StyleSheet.absoluteFill,
     backgroundImage:
-      'linear-gradient(90deg, rgba(255,122,124,0) 0%, rgba(255,150,120,0.55) 50%, rgba(255,122,124,0) 100%)',
+      'linear-gradient(90deg, rgba(255,122,124,0) 0%, rgba(255,90,102,0.35) 50%, rgba(255,122,124,0) 100%)',
   },
   beamLine: {
     width: 2.5,
     flex: 1,
     borderRadius: 2,
-    backgroundColor: '#FFF1EA',
-    boxShadow: '0 0 12px #FF7A7C',
+    backgroundColor: '#FF5A66',
   },
   cta: {
     position: 'absolute',
@@ -287,7 +268,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: '#F2475C',
     backgroundImage: ctaGradient,
-    boxShadow: '0 4px 18px rgba(255,78,99,0.5)',
   },
   // 19 pt em negrito: branco sobre coral só passa no contraste como texto grande.
   ctaText: { fontSize: 19, lineHeight: 24, fontWeight: '700' },

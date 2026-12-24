@@ -49,7 +49,7 @@ function klineStatus(m: KLineModuleResult): 'FOUND' | 'REFUSED' | 'INIT_ERROR' |
 function fileName(): string {
   const d = new Date(nowMs());
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `carcheck-gravacao-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+  return `raiox-motor-gravacao-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
 }
 
 /** Primeiro teste com o scanner: o que o adaptador e o carro respondem + gravação. */

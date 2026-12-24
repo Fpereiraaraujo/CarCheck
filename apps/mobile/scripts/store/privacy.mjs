@@ -13,7 +13,7 @@ const html = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Política de privacidade do CarCheck</title>
+    <title>Política de privacidade do RaioX Motor</title>
     <style>
       body { margin: 0 auto; max-width: 42rem; padding: 2.5rem 1.25rem; font: 1.05rem/1.65 system-ui, sans-serif; color: #1b1f3b; background: #fff; }
       h1 { font-size: 1.8rem; line-height: 1.2; }
@@ -23,8 +23,8 @@ const html = `<!doctype html>
     </style>
   </head>
   <body>
-    <h1>Política de privacidade do CarCheck</h1>
-    <p class="date">${esc(privacy.updated)}. Vale para o aplicativo CarCheck para Android.</p>
+    <h1>Política de privacidade do RaioX Motor</h1>
+    <p class="date">${esc(privacy.updated)}. Vale para o aplicativo RaioX Motor para Android.</p>
     <p><strong>${esc(privacy.summary)}</strong></p>
 ${privacy.sections
   .map(

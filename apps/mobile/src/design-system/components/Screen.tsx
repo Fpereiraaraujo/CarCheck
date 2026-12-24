@@ -10,7 +10,6 @@ import { spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
 import { AppText } from './AppText';
 import { SimulatedDataBanner } from './SimulatedDataBanner';
-import { Starfield } from './Starfield';
 
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -45,7 +44,7 @@ export function Screen({
   headerRight,
   headerLeft,
 }: ScreenProps) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const styles = useStyles();
   // Margens da área segura por JS, não pelo SafeAreaView nativo: no Android, ao voltar para
   // uma aba, o nativo às vezes ficava sem margem (faixa por cima da barra de status, tela vazia).
@@ -64,7 +63,6 @@ export function Screen({
       ]}
       testID={testID}
     >
-      {scheme === 'dark' ? <Starfield /> : null}
       {origin ? <SimulatedDataBanner origin={origin} /> : null}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.inner}>
@@ -90,7 +88,8 @@ export function Screen({
                   variant="title"
                   accessibilityRole="header"
                   style={styles.title}
-                  numberOfLines={2}
+                  // Palavra única não pode quebrar no meio ("DIAGNÓSTIC/O"): encolhe em uma linha.
+                  numberOfLines={title.includes(' ') ? 2 : 1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
                 >
@@ -120,7 +119,6 @@ const useStyles = makeStyles(({ colors }) => ({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
-    backgroundImage: colors.backdrop,
   },
   content: {
     flexGrow: 1,

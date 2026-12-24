@@ -107,12 +107,11 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Pílula coral com brilho (estilo de 21/12). Rótulo de 19 pt em negrito: texto grande pela
+  // Pílula coral lisa. Rótulo de 19 pt em negrito: texto grande pela
   // WCAG, por isso o branco sobre o coral precisa de 3:1 (e não 4,5:1).
   primary: {
     minHeight: 60,
     borderRadius: radius.pill,
-    boxShadow: `0 12px 30px ${colors.glow}66`,
   },
   gradient: { backgroundImage: ctaGradient },
   primaryLabel: { fontSize: 19, lineHeight: 24, fontWeight: '700', letterSpacing: 0.3 },
