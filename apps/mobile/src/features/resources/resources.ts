@@ -23,11 +23,10 @@ export const R: Record<ResourceKey, Resource> = {
   liveShort: { key: 'liveShort', icon: 'speedometer-outline', href: '/ao-vivo', tab: true },
   performance: { key: 'performance', icon: 'stopwatch-outline', href: '/desempenho' },
   drives: { key: 'drives', icon: 'map-outline', href: '/viagens' },
-  // A consulta da FIPE fica no laudo de compra.
-  fipe: { key: 'fipe', icon: 'cash-outline', href: '/comprar' },
+  fipe: { key: 'fipe', icon: 'cash-outline', href: '/fipe' },
   documents: { key: 'documents', icon: 'calendar-outline', href: '/documentos' },
   maintenance: { key: 'maintenance', icon: 'construct-outline', href: '/manutencao' },
-  fuelup: { key: 'fuelup', icon: 'water-outline', href: '/abastecimentos' },
+  fuelup: { key: 'fuelup', icon: 'water-outline', href: '/abastecimentos/novo' },
   purchase: { key: 'purchase', icon: 'pricetag-outline', href: '/comprar' },
   history: { key: 'history', icon: 'time-outline', href: '/historico' },
   battery: { key: 'battery', icon: 'battery-half-outline', href: '/bateria' },
@@ -44,36 +43,22 @@ export const R: Record<ResourceKey, Resource> = {
   help: { key: 'help', icon: 'help-circle-outline', href: '/ajuda' },
 };
 
-/** Tudo que o app faz, por grupo (tela Recursos). Os 4 primeiros grupos seguem o desenho. */
 export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly Resource[] }[] = [
+  { group: 'health', items: [R.diagnostic, R.xray, R.battery] },
   {
-    group: 'health',
+    group: 'scanner',
     // Na versão da loja a procura de módulos fica escondida, então o atalho também sai.
     items:
       process.env.EXPO_PUBLIC_CARCHECK_STORE === '1'
-        ? [R.diagnostic, R.clear]
-        : [R.diagnostic, R.clear, R.modules],
+        ? [R.centralTests, R.clear]
+        : [R.modules, R.centralTests, R.clear],
   },
-  { group: 'live', items: [R.live, R.performance, R.drives] },
-  { group: 'money', items: [R.fipe, R.maintenance, R.fuelup] },
-  { group: 'records', items: [R.purchase, R.history, R.battery] },
-  {
-    group: 'more',
-    items: [
-      R.xray,
-      R.ai,
-      R.consumption,
-      R.expenses,
-      R.documents,
-      R.alerts,
-      R.style,
-      R.recordings,
-      R.hud,
-      R.centralTests,
-      R.monitor,
-      R.help,
-    ],
-  },
+  { group: 'live', items: [R.live, R.hud, R.performance] },
+  { group: 'travel', items: [R.drives, R.style, R.recordings] },
+  { group: 'money', items: [R.fuelup, R.expenses, R.consumption] },
+  { group: 'care', items: [R.maintenance, R.documents, R.alerts, R.monitor] },
+  { group: 'records', items: [R.fipe, R.purchase, R.history] },
+  { group: 'more', items: [R.ai, R.help] },
 ];
 
 export function resourceLabel(r: Resource): string {
@@ -88,5 +73,14 @@ export function matchesResource(r: Resource, query: string): boolean {
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
   const q = norm(query.trim());
-  return q === '' || norm(resourceLabel(r)).includes(q);
+  return (
+    q === '' ||
+    norm(
+      [
+        resourceLabel(r),
+        r.key === 'diagnostic' ? copy.tabs.diagnostic : '',
+        r.key === 'modules' ? copy.features.groups.scanner : '',
+      ].join(' '),
+    ).includes(q)
+  );
 }

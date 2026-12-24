@@ -1,3 +1,4 @@
+import { scalePosition } from '@/features/purchase/PurchaseParts';
 import {
   comparePrice,
   parseBrlMinor,
@@ -43,4 +44,11 @@ test('referência FIPE conserva código e ID de ano-combustível, com ausência 
   expect(parseFipeReference(price)).toEqual(price);
   expect(parseFipeReference({ ...price, modelYear: 2020 })).toBeNull();
   expect(parseFipeReference({ ...price, valueMinor: 0 })).toBeNull();
+});
+
+it('régua do preço: FIPE no meio e marcador preso nas pontas', () => {
+  expect(scalePosition(0)).toBe(0.5);
+  expect(scalePosition(-15)).toBe(0.25);
+  expect(scalePosition(-80)).toBe(0);
+  expect(scalePosition(300)).toBe(1);
 });

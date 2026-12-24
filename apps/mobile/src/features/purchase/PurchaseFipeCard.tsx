@@ -4,11 +4,13 @@ import { Linking, View } from 'react-native';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, TextField } from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
+import { makeStyles, useTheme } from '@/design-system/theme';
+import { radius, spacing } from '@/design-system/tokens';
 import { OptionList } from '@/features/vehicleSetup/OptionList';
 import { gatewayUrl, queryMarketPrices, type MarketPriceRequest } from '@/intelligence/client';
 import {
-  comparePrice,
   formatBrlMinor,
+  parseBrlMinor,
   parseFipeOptions,
   parseFipeReference,
   referenceFreshness,
@@ -16,6 +18,7 @@ import {
   type FipeOption,
   type FipeReference,
 } from './marketPrice';
+import { ListRow, MoneyField, PriceDifference, RowList } from './PurchaseParts';
 
 const p = copy.purchase;
 type Stage = 'references' | 'brands' | 'models' | 'years';
@@ -30,8 +33,10 @@ export function PurchaseFipeCard({
   price: number | null;
   year: number | null;
   binding: FipeBinding | null;
-  onBind: (binding: FipeBinding) => void;
+  onBind?: (binding: FipeBinding) => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const enabled = process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' && !!gatewayUrl();
   const storeAllowed = process.env.EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED === '1';
   const [token, setToken] = useState('');
@@ -48,7 +53,6 @@ export function PurchaseFipeCard({
   useEffect(() => () => active.current?.abort(), []);
   const displayed = quote ?? binding?.reference ?? null;
   const freshness = displayed ? referenceFreshness(displayed.referenceMonth, nowMs()) : null;
-  const difference = price !== null && displayed ? comparePrice(price, displayed.valueMinor) : null;
   const mismatch = quote !== null && year !== null && quote.modelYear !== year;
 
   async function load(request: MarketPriceRequest, next: Stage | null) {
@@ -113,88 +117,158 @@ export function PurchaseFipeCard({
   }
 
   return (
-    <Card testID="purchase-fipe">
-      <AppText variant="subtitle">{p.fipeTitle}</AppText>
-      {price !== null ? (
-        <AppText variant="bodyStrong">{p.declaredPrice(formatBrlMinor(price))}</AppText>
+    <View testID="purchase-fipe" style={styles.wrap}>
+      {enabled || displayed ? (
+        <Card>
+          <AppText variant="subtitle">{p.fipeTitle}</AppText>
+          {displayed ? (
+            <View style={styles.quote}>
+              <AppText variant="display">{formatBrlMinor(displayed.valueMinor)}</AppText>
+              <AppText>
+                {displayed.description} · {displayed.modelYear} · {displayed.fuel}
+              </AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {p.fipeCode(displayed.fipeCode)} · {displayed.referenceMonth}
+              </AppText>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {p.fipeSource} · {p.fipeLast} {formatDateTime(displayed.retrievedAt)}
+              </AppText>
+              {freshness === 'OLDER' ? (
+                <AppText>{p.fipeStale}</AppText>
+              ) : freshness === 'UNKNOWN' ? (
+                <AppText>{p.fipeCompetenceUnknown}</AppText>
+              ) : null}
+              {price !== null ? (
+                <PriceDifference asking={price} reference={displayed.valueMinor} />
+              ) : null}
+            </View>
+          ) : null}
+          {enabled ? (
+            <>
+              <TextField
+                label={copy.ai.intelligence.accessCode}
+                hint={copy.ai.intelligence.accessHint}
+                secureTextEntry
+                value={token}
+                onChangeText={(value) => setToken(value)}
+                autoCapitalize="none"
+              />
+              <Button
+                label={busy ? copy.ai.intelligence.processing : p.fipeSearch}
+                disabled={busy || !token.trim()}
+                onPress={() => {
+                  setQuote(null);
+                  void load({ action: 'references' }, 'references');
+                }}
+              />
+              {stage ? (
+                <OptionList
+                  key={stage}
+                  options={options.map((item) => ({ id: item.code, label: item.name }))}
+                  {...(stage === 'references' ? { searchLabel: p.fipeReference } : {})}
+                  onSelect={select}
+                  testID={`fipe-${stage}`}
+                />
+              ) : null}
+              {quote && mismatch ? <AppText>{p.fipeYearMismatch}</AppText> : null}
+              {quote && !storeAllowed ? <AppText>{p.fipeNoStorage}</AppText> : null}
+              {quote && storeAllowed && onBind ? (
+                <Button
+                  label={p.fipeConfirm}
+                  disabled={mismatch}
+                  onPress={() =>
+                    onBind({
+                      reference: quote,
+                      brandId: brand,
+                      modelId: model,
+                      verifiedAt: nowMs(),
+                    })
+                  }
+                />
+              ) : null}
+              {message ? <AppText accessibilityLiveRegion="polite">{message}</AppText> : null}
+            </>
+          ) : null}
+        </Card>
       ) : null}
-      {displayed ? (
-        <View>
-          <AppText variant="title">{formatBrlMinor(displayed.valueMinor)}</AppText>
-          <AppText>
-            {displayed.description} · {displayed.modelYear} · {displayed.fuel}
-          </AppText>
-          <AppText>
-            {p.fipeCode(displayed.fipeCode)} · {displayed.referenceMonth}
-          </AppText>
-          <AppText variant="caption">
-            {p.fipeSource} · {p.fipeLast} {formatDateTime(displayed.retrievedAt)}
-          </AppText>
-          {freshness === 'OLDER' ? (
-            <AppText>{p.fipeStale}</AppText>
-          ) : freshness === 'UNKNOWN' ? (
-            <AppText>{p.fipeCompetenceUnknown}</AppText>
-          ) : null}
-          {difference ? (
-            <AppText>
-              {p.fipeRelative[difference.relative]} ·{' '}
-              {p.fipeDifference(
-                formatBrlMinor(difference.differenceMinor),
-                `${difference.differencePercent.toFixed(2).replace('.', ',')}%`,
-              )}
-            </AppText>
-          ) : null}
-        </View>
-      ) : null}
-      {enabled ? (
-        <>
-          <TextField
-            label={copy.ai.intelligence.accessCode}
-            hint={copy.ai.intelligence.accessHint}
-            secureTextEntry
-            value={token}
-            onChangeText={(value) => setToken(value)}
-            autoCapitalize="none"
-          />
-          <Button
-            label={busy ? copy.ai.intelligence.processing : p.fipeSearch}
-            disabled={busy || !token.trim()}
-            onPress={() => {
-              setQuote(null);
-              void load({ action: 'references' }, 'references');
-            }}
-          />
-          {stage ? (
-            <OptionList
-              key={stage}
-              options={options.map((item) => ({ id: item.code, label: item.name }))}
-              {...(stage === 'references' ? { searchLabel: p.fipeReference } : {})}
-              onSelect={select}
-              testID={`fipe-${stage}`}
-            />
-          ) : null}
-          {quote && mismatch ? <AppText>{p.fipeYearMismatch}</AppText> : null}
-          {quote && !storeAllowed ? <AppText>{p.fipeNoStorage}</AppText> : null}
-          {quote && storeAllowed ? (
-            <Button
-              label={p.fipeConfirm}
-              disabled={mismatch}
-              onPress={() =>
-                onBind({ reference: quote, brandId: brand, modelId: model, verifiedAt: nowMs() })
-              }
-            />
-          ) : null}
-          {message ? <AppText accessibilityLiveRegion="polite">{message}</AppText> : null}
-        </>
-      ) : (
-        <AppText>{p.fipeUnavailable}</AppText>
-      )}
-      <AppText variant="caption">{p.fipeLimit}</AppText>
-      <Button
-        label={p.officialFipe}
-        variant="secondary"
-        onPress={() => void Linking.openURL('https://fipe.org.br/pt-br/indices/veiculos')}
-      />
-    </Card>
+      <RowList>
+        <ListRow
+          icon="search-outline"
+          title={p.officialFipe}
+          subtitle={p.officialFipeHint}
+          trailing="open-outline"
+          onPress={() => void Linking.openURL('https://fipe.org.br/pt-br/indices/veiculos')}
+        />
+      </RowList>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {p.fipeLimit}
+      </AppText>
+    </View>
   );
 }
+
+/** Preço pedido e valor FIPE digitados, com a diferença desenhada na régua. */
+export function FipeOffer({
+  asking,
+  onAsking,
+  askingTestID,
+  reference,
+  onReference,
+}: {
+  asking: string;
+  onAsking: (value: string) => void;
+  askingTestID: string;
+  reference: string;
+  onReference: (value: string) => void;
+}) {
+  const { colors, statusPalette } = useTheme();
+  const styles = useStyles();
+  const price = parseBrlMinor(asking);
+  const base = parseBrlMinor(reference);
+  const error =
+    price === 'INVALID' || base === 'INVALID'
+      ? p.badPrice
+      : price === 0 || base === 0
+        ? p.positivePrice
+        : null;
+  return (
+    <View style={styles.wrap}>
+      <PriceDifference
+        asking={typeof price === 'number' ? price : null}
+        reference={typeof base === 'number' ? base : null}
+        testID="fipe-difference"
+      />
+      <View style={styles.fields}>
+        <MoneyField
+          label={p.askingShort}
+          value={asking}
+          onChange={onAsking}
+          testID={askingTestID}
+        />
+        <View style={styles.divider} />
+        <MoneyField
+          label={p.referenceShort}
+          value={reference}
+          onChange={onReference}
+          testID="fipe-manual"
+        />
+      </View>
+      {error ? (
+        <AppText color={statusPalette.serious.foreground} accessibilityLiveRegion="polite">
+          {error}
+        </AppText>
+      ) : (
+        <AppText variant="caption" color={colors.textSecondary}>
+          {p.priceHint}
+        </AppText>
+      )}
+    </View>
+  );
+}
+
+const useStyles = makeStyles(({ colors }) => ({
+  wrap: { gap: spacing.md },
+  quote: { gap: spacing.xs },
+  fields: { borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden' },
+  divider: { height: 1, marginHorizontal: spacing.md + 4, backgroundColor: colors.border },
+}));

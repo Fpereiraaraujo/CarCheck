@@ -83,6 +83,7 @@ export function TripScreen() {
 
   const fixedFuel: TripFuel | null =
     car?.fuel === 'GASOLINE' ? 'GASOLINE' : car?.fuel === 'ETHANOL' ? 'ETHANOL' : null;
+  const [more, setMore] = useState(false);
   const [chosen, setChosen] = useState<TripFuel>(fixedFuel ?? 'GASOLINE');
   const fuel = fixedFuel ?? chosen;
   const diesel = car?.fuel === 'DIESEL';
@@ -127,11 +128,7 @@ export function TripScreen() {
   }
 
   return (
-    <Screen origin={state.origin} onBack={goBack} testID="trip-screen">
-      <AppText variant="title" accessibilityRole="header">
-        {t.title}
-      </AppText>
-
+    <Screen title={t.title} origin={state.origin} onBack={goBack} testID="trip-screen">
       {trip.status === 'DONE' ? (
         <Card testID="trip-done">
           <AppText variant="subtitle" accessibilityRole="header">
@@ -146,9 +143,7 @@ export function TripScreen() {
       ) : (
         <Card>
           <AppText>{t.intro}</AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {t.estimate}
-          </AppText>
+
           <AppText variant="caption" color={colors.textSecondary}>
             {t.setup}
           </AppText>
@@ -184,6 +179,16 @@ export function TripScreen() {
               <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
             </>
           )}
+          <Button
+            label={more ? copy.purchase.collapse : copy.purchase.guide}
+            variant="ghost"
+            onPress={() => setMore(!more)}
+          />
+          {more ? (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {t.estimate}
+            </AppText>
+          ) : null}
         </Card>
       )}
 
