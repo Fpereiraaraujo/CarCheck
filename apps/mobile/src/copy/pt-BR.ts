@@ -3183,6 +3183,10 @@ export const copy = {
     screenTitle: 'Detalhes da falha',
     heading: (system: string) => `Falha registrada em ${system}`,
     readAt: (when: string) => `Verificação de ${when}`,
+    trackFirst: (checks: number) =>
+      `Primeira vez que este código aparece. ${checks === 2 ? 'A verificação anterior não tinha' : `As ${Number(checks) - 1} verificações anteriores não tinham`}.`,
+    trackSeen: (seen: number, checks: number, first: string) =>
+      `Apareceu em ${seen} de ${checks} verificações deste carro. A primeira foi em ${first}.`,
     noCatalog:
       'Ainda não temos a explicação deste código no aplicativo. Mostre-o a um mecânico de confiança.',
     whatToDoTitle: 'O que fazer',

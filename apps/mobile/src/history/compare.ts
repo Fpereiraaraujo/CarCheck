@@ -17,6 +17,37 @@ function codesRead(result: DiagnosticResult): boolean {
   return answered('STORED_DTCS') && answered('PENDING_DTCS');
 }
 
+export interface CodeTrack {
+  /** Verificações em que o código apareceu, até esta. */
+  seen: number;
+  /** Verificações deste carro que leram os códigos (as que não leram não contam). */
+  checks: number;
+  firstAt: number;
+}
+
+/**
+ * Trajetória de um código neste carro até a verificação aberta. Só verificações da mesma origem que
+ * de fato leram os códigos. Com menos de duas não há história para contar.
+ */
+export function codeTrack(
+  code: string,
+  result: DiagnosticResult,
+  carEntries: readonly HistoryEntry[],
+): CodeTrack | null {
+  if (!codesRead(result)) return null;
+  const checks = [
+    result,
+    ...carEntries.map((e) => e.result).filter((r) => r.id !== result.id),
+  ].filter((r) => r.origin === result.origin && r.finishedAt <= result.finishedAt && codesRead(r));
+  const seen = checks.filter((r) => r.dtcs.some((d) => d.code === code));
+  if (checks.length < 2 || seen.length === 0) return null;
+  return {
+    seen: seen.length,
+    checks: checks.length,
+    firstAt: Math.min(...seen.map((r) => r.finishedAt)),
+  };
+}
+
 /** Baselines selecionáveis: só vínculo explícito com o mesmo veículo e origem. */
 export function eligibleComparisonEntries(
   result: DiagnosticResult,

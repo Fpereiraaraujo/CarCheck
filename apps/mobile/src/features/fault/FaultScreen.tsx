@@ -14,10 +14,11 @@ import {
   SectionTitle,
   StatusBadge,
 } from '@/design-system/components';
-import { formatDateTime } from '@/design-system/format';
+import { formatDate, formatDateTime } from '@/design-system/format';
 import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
+import { codeTrack } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useGarage } from '@/vehicle/vehicle';
@@ -69,6 +70,11 @@ export function FaultScreen() {
   }
 
   const explanation = copy.fault.explain(dtc.code);
+  // Carro em avaliação de compra não tem trajetória: as verificações guardadas são do carro da pessoa.
+  const sameCar =
+    result.context?.purchaseRequestAt == null &&
+    (result.context?.vehicleId ?? checkCars[result.id] ?? null) === garage.activeId;
+  const track = sameCar ? codeTrack(dtc.code, result, mine) : null;
   return (
     <Screen
       title={copy.fault.screenTitle}
@@ -104,6 +110,13 @@ export function FaultScreen() {
           <AppText variant="caption" color={colors.textSecondary} style={styles.center}>
             {copy.fault.readAt(formatDateTime(result.finishedAt))}
           </AppText>
+          {track ? (
+            <AppText style={styles.center} testID="fault-track">
+              {track.seen === 1
+                ? copy.fault.trackFirst(track.checks)
+                : copy.fault.trackSeen(track.seen, track.checks, formatDate(track.firstAt))}
+            </AppText>
+          ) : null}
         </View>
         {partsForDtc(dtc.code).length ? (
           <Button
