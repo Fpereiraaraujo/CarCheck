@@ -23,7 +23,8 @@ export interface AutoConnectSettings {
   quickCheck: boolean;
 }
 
-export const DEFAULT_AUTO_SETTINGS: AutoConnectSettings = { enabled: true, quickCheck: true };
+/** Desligado até a pessoa ligar: nada conversa com o carro sem ela pedir (ADR 0026). */
+export const DEFAULT_AUTO_SETTINGS: AutoConnectSettings = { enabled: false, quickCheck: false };
 
 /** Esperas entre as tentativas enquanto o app está aberto. Depois disso, desiste até reabrir. */
 /** Espera entre ficar pronto e começar a checagem rápida. */
@@ -83,6 +84,16 @@ export function parseAutoSettings(json: string | null): AutoConnectSettings {
   } catch {
     return DEFAULT_AUTO_SETTINGS;
   }
+}
+
+/**
+ * Antes o padrão era ligado. Na primeira abertura desta versão, quem já usava um scanner fica
+ * como estava; instalação nova começa desligada. Grava a escolha para não decidir de novo.
+ */
+export function settleAutoSettings(): void {
+  if (preferences().get(KEY) !== null) return;
+  const inUse = savedScanner() !== null;
+  setAutoSettings({ enabled: inUse, quickCheck: inUse });
 }
 
 const settingsListeners = new Set<() => void>();

@@ -10,7 +10,7 @@ import { AppState } from 'react-native';
 
 import { useObd } from '@/obd/ObdProvider';
 
-import { AutoConnectController, type AutoStatus } from './autoConnect';
+import { AutoConnectController, settleAutoSettings, type AutoStatus } from './autoConnect';
 
 const AutoContext = createContext<AutoConnectController | null>(null);
 
@@ -22,6 +22,7 @@ export function AutoConnectProvider({ children }: { children: ReactNode }) {
   const { service } = useObd();
   const controller = useMemo(() => new AutoConnectController(service), [service]);
   useEffect(() => {
+    settleAutoSettings();
     controller.wake();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') controller.wake();

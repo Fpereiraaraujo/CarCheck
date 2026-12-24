@@ -1,7 +1,9 @@
 import {
   AutoConnectController,
+  getAutoSettings,
   parseAutoSettings,
   setAutoSettings,
+  settleAutoSettings,
   type AutoStatus,
 } from '@/autoConnect/autoConnect';
 import { createSimulatedObdService } from '@/obd/createObdService';
@@ -21,16 +23,33 @@ describe('conectar sozinho', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     setPreferencesForTests(new MemoryPreferences());
+    setAutoSettings({ enabled: true, quickCheck: true });
   });
   afterEach(() => {
     service?.dispose();
     jest.useRealTimers();
   });
 
-  it('preferências: padrão ligado, JSON ruim volta ao padrão', () => {
-    expect(parseAutoSettings(null)).toEqual({ enabled: true, quickCheck: true });
-    expect(parseAutoSettings('{')).toEqual({ enabled: true, quickCheck: true });
-    expect(parseAutoSettings('{"enabled":false}')).toEqual({ enabled: false, quickCheck: true });
+  it('preferências: padrão desligado, JSON ruim volta ao padrão', () => {
+    expect(parseAutoSettings(null)).toEqual({ enabled: false, quickCheck: false });
+    expect(parseAutoSettings('{')).toEqual({ enabled: false, quickCheck: false });
+    expect(parseAutoSettings('{"enabled":true}')).toEqual({ enabled: true, quickCheck: false });
+  });
+
+  it('instalação nova começa desligada e continua assim depois do primeiro scanner', () => {
+    setPreferencesForTests(new MemoryPreferences());
+    settleAutoSettings();
+    expect(getAutoSettings()).toEqual({ enabled: false, quickCheck: false });
+    preferences().set('scanner.last', JSON.stringify({ id: 'a', name: 'OBDII' }));
+    settleAutoSettings();
+    expect(getAutoSettings()).toEqual({ enabled: false, quickCheck: false });
+  });
+
+  it('quem já usava um scanner fica como estava', () => {
+    setPreferencesForTests(new MemoryPreferences());
+    preferences().set('scanner.last', JSON.stringify({ id: 'a', name: 'OBDII' }));
+    settleAutoSettings();
+    expect(getAutoSettings()).toEqual({ enabled: true, quickCheck: true });
   });
 
   it('sem scanner salvo não conecta a nada', () => {

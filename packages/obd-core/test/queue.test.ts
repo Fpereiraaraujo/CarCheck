@@ -19,6 +19,21 @@ async function settle<T>(clock: TestClock, promise: Promise<T>, ms: number): Pro
 }
 
 describe('CommandQueue', () => {
+  it('sem módulos: recusa a descoberta e o apagar de módulos, aceita leitura e modo 04', async () => {
+    const clock = new TestClock();
+    const transport = new ScriptedTransport(clock, () => '44\r\r>');
+    const queue = new CommandQueue(transport, clock);
+    queue.blockModules();
+    for (const command of [
+      mintProbeCommand('HEADER_ABS'),
+      mintProbeCommand('PROTOCOL_KWP_FAST'),
+      mintModuleServiceCommand('CLEAR_DTC_UDS'),
+    ])
+      await expect(queue.send(command, { timeoutMs: 100 })).rejects.toThrow('allowlist');
+    const clear = queue.send(mintServiceCommand('CLEAR_DTCS'), { timeoutMs: 100 });
+    expect((await settle(clock, clear, 50)).status).toBe('FRAME');
+  });
+
   it('bloqueia comandos de serviço já enfileirados quando a inspeção passa a somente leitura', async () => {
     const clock = new TestClock();
     const transport = new ScriptedTransport(clock, () => '41 0C 00 00\r\r>');

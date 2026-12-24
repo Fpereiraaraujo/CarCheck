@@ -1,4 +1,4 @@
-import { AutoConnectController } from '@/autoConnect/autoConnect';
+import { AutoConnectController, setAutoSettings } from '@/autoConnect/autoConnect';
 import { DriveRecorder, resetDriveStateForTests } from '@/drives/driveRecorder';
 import { startMonitoring, resetMonitorForTests, type MonitorEnd } from '@/monitor/monitor';
 import { createSimulatedObdService } from '@/obd/createObdService';
@@ -89,6 +89,7 @@ describe('carro desligado com o app aberto', () => {
 
   it('com o app na tela tenta reconectar poucas vezes; fora da tela, nenhuma', async () => {
     preferences().set('scanner.last', JSON.stringify({ id: 'sim-obdii', name: 'OBDII' }));
+    setAutoSettings({ enabled: true, quickCheck: true });
     for (const asleep of [false, true]) {
       await connect();
       const scan = jest.spyOn(service, 'startScan').mockImplementation(() => undefined);

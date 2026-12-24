@@ -19,7 +19,8 @@ import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { recordClear, type ClearedFreezeFrame } from '@/dtcClear/clearLog';
 import { useObd } from '@/obd/ObdProvider';
-import { getGarage } from '@/vehicle/vehicle';
+import { canMoveWithEngineOff } from '@/vehicle/powertrain';
+import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
 import { FreezeFrameValues } from '../shared/FreezeFrameValues';
 import { useGoBack } from '../shared/navigation';
@@ -92,6 +93,7 @@ export function ClearCodesScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const confirm = useConfirmDestructive();
+  const car = useVehicle();
   const { state, service } = useObd();
   const [ignition, setIgnition] = useState(false);
   const [understood, setUnderstood] = useState(false);
@@ -223,6 +225,25 @@ export function ClearCodesScreen() {
           </AppText>
           <AppText color={colors.textSecondary}>{c.needCheckBody}</AppText>
           <Button label={c.needCheckAction} onPress={checkAgain} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  // Rotação 0 não prova que um híbrido está desligado (ADR 0026).
+  if (canMoveWithEngineOff(car)) {
+    return (
+      <Screen title={c.title} origin={state.origin} onBack={goBack} testID="clear-screen">
+        <Card testID="clear-hybrid">
+          <AppText variant="subtitle" accessibilityRole="header">
+            {c.hybridTitle}
+          </AppText>
+          <AppText color={colors.textSecondary}>{c.hybridBody}</AppText>
+          <Button
+            label={c.hybridAction}
+            variant="secondary"
+            onPress={() => router.push('/garagem')}
+          />
         </Card>
       </Screen>
     );

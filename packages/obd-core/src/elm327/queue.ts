@@ -59,6 +59,7 @@ export class CommandQueue {
   private tail: Promise<unknown> = Promise.resolve();
   private connected = true;
   private readOnly = false;
+  private modulesBlocked = false;
   /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
   private closedReason: LostReason | null = null;
   private resetSeen = false;
@@ -86,6 +87,11 @@ export class CommandQueue {
   /** Irreversível nesta fila: uma sessão de compra só aceita a allowlist de leitura. */
   restrictToReadOnly(): void {
     this.readOnly = true;
+  }
+
+  /** Irreversível nesta fila: nada de airbag, ABS ou câmbio (versão da loja, ADR 0026). */
+  blockModules(): void {
+    this.modulesBlocked = true;
   }
 
   close(reason: LostReason = 'CLOSED'): void {
@@ -116,6 +122,7 @@ export class CommandQueue {
 
     if (this.readOnly) CommandPolicy.assertAllowedLine(command.text);
     CommandPolicy.assertSendable(command);
+    if (this.modulesBlocked) CommandPolicy.assertNotModule(command);
 
     return new Promise<QueueResult>((resolve) => {
       let settled = false;

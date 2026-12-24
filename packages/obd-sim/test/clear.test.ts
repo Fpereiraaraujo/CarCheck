@@ -49,6 +49,25 @@ describe('apagar códigos (ADR 0011)', () => {
       status: 'CLEARED',
     });
   });
+  it('versão da loja: nada de airbag, ABS ou câmbio, nem depois de reconectar (ADR 0026)', async () => {
+    const { clock, transport, session } = await ready(findScenario('apagar-codigos'));
+    session.blockModules();
+    for (let round = 0; round < 2; round++) {
+      const before = transport.writtenLines.length;
+      expect(await session.probeModules(new CancelToken())).toBeNull();
+      expect(await session.probeKLine(new CancelToken())).toBeNull();
+      expect(await session.readModuleCodes(new CancelToken(), 'SRS')).toBeNull();
+      expect(await session.clearModuleCodes(new CancelToken(), 'SRS', 'KWP')).toBeNull();
+      expect(transport.writtenLines).toHaveLength(before);
+      await clock.drive(session.disconnect());
+      await clock.drive(session.scan());
+      await clock.drive(session.connect('sim-obdii', new CancelToken()));
+    }
+    // O motor continua funcionando igual.
+    expect(await clock.drive(session.clearTroubleCodes(new CancelToken()))).toMatchObject({
+      status: 'CLEARED',
+    });
+  });
   it('motor desligado e parado: confere rotação e velocidade, envia 04 uma vez e a central apaga', async () => {
     const { clock, transport, session } = await ready(findScenario('apagar-codigos'));
     const before = transport.writtenLines.length;

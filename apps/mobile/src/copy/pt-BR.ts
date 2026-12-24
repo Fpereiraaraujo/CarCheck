@@ -1578,7 +1578,11 @@ export const copy = {
       'Só a luz da injeção (motor) é apagada aqui. Airbag, ABS e outras luzes ficam em outros módulos e não são apagadas por esta tela.',
       'Anote ou compartilhe os códigos antes, se for levar a um mecânico.',
     ],
-    checkIgnition: 'A ignição está ligada e o motor está desligado',
+    checkIgnition: 'O motor está desligado, a ignição ligada e o freio de mão puxado',
+    hybridTitle: 'Não disponível para este carro',
+    hybridBody:
+      'Pelo cadastro, o carro é híbrido, elétrico ou desliga o motor sozinho nas paradas. Nele, motor parado não quer dizer carro desligado, e o app não consegue confirmar que é seguro apagar. Procure uma oficina. Se o cadastro estiver errado, corrija na Garagem.',
+    hybridAction: 'Ver a Garagem',
     checkUnderstand: 'Entendi que apagar não conserta o defeito',
     action: 'Apagar códigos',
     confirmTitle: 'Apagar os códigos do motor?',
