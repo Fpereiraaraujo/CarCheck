@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 import { Footer } from '@/components/Footer';
 import { Nav } from '@/components/Brand';
 import { ORDER_DATA, pending } from '@/lib/legal';
-import { SETTINGS } from '@/lib/store';
+import { currentMode, SETTINGS } from '@/lib/store';
 
 export const metadata: Metadata = {
   title: 'Privacidade | RaioX Motor',
@@ -35,7 +35,7 @@ export default function Privacy() {
   return (
     <>
       <header>
-        <Nav />
+        <Nav open={currentMode() !== 'closed'} />
       </header>
       <main className="wrap py-16 md:py-24">
         <div className="legal mx-auto" dangerouslySetInnerHTML={{ __html: appPolicy() }} />

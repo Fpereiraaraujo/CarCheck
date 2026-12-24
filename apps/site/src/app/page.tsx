@@ -5,7 +5,7 @@ import { Footer } from '@/components/Footer';
 import { Hero } from '@/components/Hero';
 import { TopBar } from '@/components/TopBar';
 import { ORDER_DATA, pending } from '@/lib/legal';
-import { AI_PLAN, brl, SCANNER, SETTINGS, storeMode } from '@/lib/store';
+import { AI_PLAN, brl, currentMode, SCANNER, SETTINGS } from '@/lib/store';
 
 const PLANS = [
   {
@@ -95,12 +95,13 @@ const QUESTIONS: { q: string; a: string }[] = [
 ];
 
 export default function Home() {
-  const mode = storeMode(process.env.STRIPE_SECRET_KEY);
+  const mode = currentMode();
+  const open = mode !== 'closed';
   return (
     <>
-      <TopBar />
+      <TopBar open={open} />
       <main id="topo">
-        <Hero />
+        <Hero open={open} />
         <CarStory />
 
         <section id="app">

@@ -24,7 +24,8 @@ const LINKS = [
   ['/#duvidas', 'Dúvidas'],
 ] as const;
 
-export function Nav() {
+/** `open`: as vendas já abriram (ou é demonstração). */
+export function Nav({ open }: { open: boolean }) {
   return (
     <nav className="wrap flex h-16 items-center gap-3 text-base md:gap-8">
       <a
@@ -43,8 +44,12 @@ export function Nav() {
           {name}
         </a>
       ))}
-      <a className="cta cta-small" href="/#comprar" aria-label={`Comprar o ${SCANNER.name}`}>
-        Comprar
+      <a
+        className="cta cta-small"
+        href="/#comprar"
+        aria-label={open ? `Comprar o ${SCANNER.name}` : 'Saber quando as vendas abrem'}
+      >
+        {open ? 'Comprar' : 'Avise-me'}
       </a>
     </nav>
   );

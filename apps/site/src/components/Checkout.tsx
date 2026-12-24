@@ -5,7 +5,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { ScannerView } from '@/components/ScannerView';
 import { parseOrder, STATES, type Order, type OrderErrors } from '@/lib/order';
 import type { PaymentStatus, PixCharge } from '@/lib/pix';
-import { brl, SCANNER, SETTINGS, type StoreMode, totalCents } from '@/lib/store';
+import { brl, INSTAGRAM, SCANNER, SETTINGS, type StoreMode, totalCents } from '@/lib/store';
 
 const SAVED = 'carcheck.pix';
 
@@ -141,12 +141,25 @@ export function Checkout({ mode }: { mode: StoreMode }) {
               : 'Ambiente de teste: nenhum pagamento é real.'}
           </p>
         ) : null}
+        {mode === 'closed' ? (
+          <div className="grid justify-items-start gap-5 py-2 md:py-6">
+            <h3 className="text-3xl font-semibold tracking-tight md:text-4xl">
+              As vendas abrem em breve
+            </h3>
+            <p className="text-lg">
+              Siga o {INSTAGRAM.name} no Instagram. A data da abertura vai ser avisada por lá.
+            </p>
+            <a className="cta w-full sm:w-auto" href={INSTAGRAM.url}>
+              Seguir {INSTAGRAM.name}
+            </a>
+          </div>
+        ) : null}
         {pix ? <PixPanel pix={pix} demo={mode === 'demo'} onRestart={() => keep(null)} /> : null}
         <form
           ref={form}
           noValidate
           onSubmit={submit}
-          hidden={pix !== null}
+          hidden={pix !== null || mode === 'closed'}
           className="grid grid-cols-1 gap-5"
         >
           <fieldset className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -244,12 +257,8 @@ export function Checkout({ mode }: { mode: StoreMode }) {
               {problem}
             </p>
           ) : null}
-          <button className="cta w-full" disabled={sending || mode === 'closed'}>
-            {mode === 'closed'
-              ? 'As vendas abrem em breve'
-              : sending
-                ? 'Gerando o Pix…'
-                : 'Pagar com Pix'}
+          <button className="cta w-full" disabled={sending}>
+            {sending ? 'Gerando o Pix…' : 'Pagar com Pix'}
           </button>
           <p className="text-soft">
             Pagamento processado pela Stripe. Você tem 7 dias depois de receber para desistir.

@@ -31,15 +31,16 @@ O modo depende de `STRIPE_SECRET_KEY` (veja `.env.example`) e é fixado no build
 | Chave                    | Modo            | O que acontece                                            |
 | ------------------------ | --------------- | --------------------------------------------------------- |
 | nenhuma                  | Demonstração    | Nada é cobrado nem enviado                                |
+| nenhuma, na Vercel no ar | Vendas fechadas | No lugar do formulário, convite para seguir no Instagram  |
 | `sk_test_`               | Teste           | Usa o ambiente de teste da Stripe. CPF de teste: só zeros |
-| `sk_live_`, dados vazios | Vendas fechadas | O botão fica desligado enquanto faltar algo em `store.ts` |
+| `sk_live_`, dados vazios | Vendas fechadas | O mesmo convite, enquanto faltar algo em `store.ts`       |
 | `sk_live_`, dados cheios | Real            | Cobra de verdade                                          |
 
 Prefira uma chave restrita (`rk_`) com permissão só para PaymentIntents. O Pix precisa estar ativado em Configurações › Formas de pagamento, no painel da Stripe.
 
 ## Vercel
 
-Projeto com a pasta raiz `apps/site`. O `vercel.json` instala só o que o site usa. Variáveis: `STRIPE_SECRET_KEY` (sem ela, a compra é demonstração) e `SITE_URL` quando houver domínio próprio. O site só aparece no Google com as vendas abertas.
+Projeto com a pasta raiz `apps/site`. O `vercel.json` instala só o que o site usa. Variáveis: `STRIPE_SECRET_KEY` (sem ela, as vendas aparecem como "em breve") e `SITE_URL` quando houver domínio próprio. O site só aparece no Google com as vendas abertas.
 
 ## Dependências
 

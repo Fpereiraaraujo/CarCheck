@@ -15,7 +15,7 @@ const ease = (t: number) => t * t * (3 - 2 * t);
  * atravessa o carro, a câmera entra no motor e a linha volta traduzindo o código para português.
  * `--x` é onde a linha está. Sem WebGL, as fotos fazem o mesmo caminho.
  */
-export function Hero() {
+export function Hero({ open }: { open: boolean }) {
   const root = useRef<HTMLElement>(null);
   const film = useRef<HTMLDivElement>(null);
 
@@ -132,14 +132,14 @@ export function Hero() {
         </span>
 
         <div className="hero-copy">
-          <Nav />
+          <Nav open={open} />
           <h1 className="hero-title">
             <span>Seu carro,</span> <span>por dentro.</span>
           </h1>
           <div className="hero-foot">
             <p>O scanner que mostra a falha no carro, em 3D e em português.</p>
             <a className="cta" href="#comprar">
-              Comprar por {brl(SCANNER.priceCents)}
+              {open ? 'Comprar' : 'Em breve'} por {brl(SCANNER.priceCents)}
             </a>
           </div>
         </div>

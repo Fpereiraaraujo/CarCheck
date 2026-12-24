@@ -2,7 +2,7 @@ import Stripe from 'stripe';
 
 import { parseOrder } from '@/lib/order';
 import { createPix, pixStatus } from '@/lib/pix';
-import { storeMode } from '@/lib/store';
+import { currentMode } from '@/lib/store';
 
 const failure = (message: string, status: number) => Response.json({ message }, { status });
 
@@ -20,7 +20,7 @@ function tooMany(ip: string): boolean {
 
 export async function POST(request: Request) {
   const key = process.env.STRIPE_SECRET_KEY;
-  const mode = storeMode(key);
+  const mode = currentMode();
   if (!key || mode === 'demo' || mode === 'closed') {
     return failure('As vendas ainda não abriram.', 503);
   }

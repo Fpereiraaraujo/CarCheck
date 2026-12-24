@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { isCpf, parseOrder } from '../src/lib/order';
 import { createPix, pixStatus } from '../src/lib/pix';
-import { SETTINGS, storeMode, totalCents } from '../src/lib/store';
+import { currentMode, SETTINGS, storeMode, totalCents } from '../src/lib/store';
 
 const form = {
   attempt: '5f0c2a4e-9d57-4c0e-8d0e-3a1b2c3d4e5f',
@@ -96,6 +96,13 @@ describe('loja', () => {
     expect(storeMode('sk_live_1', { ...full, anatel: null })).toBe('closed');
     expect(storeMode('sk_live_1', full)).toBe('live');
     expect(storeMode('rk_live_1', { ...full, cnpj: null })).toBe('closed');
+  });
+
+  it('site no ar sem chave não mostra o formulário de demonstração', () => {
+    expect(currentMode({ VERCEL_ENV: 'production' })).toBe('closed');
+    expect(currentMode({ VERCEL_ENV: 'preview' })).toBe('demo');
+    expect(currentMode({})).toBe('demo');
+    expect(currentMode({ VERCEL_ENV: 'production', STRIPE_SECRET_KEY: 'sk_test_1' })).toBe('test');
   });
 
   it('soma quantidade e frete', () => {

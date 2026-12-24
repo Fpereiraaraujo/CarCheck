@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Exo_2, Michroma } from 'next/font/google';
 import type { ReactNode } from 'react';
 
-import { storeMode } from '@/lib/store';
+import { currentMode } from '@/lib/store';
 
 import './globals.css';
 
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   description,
   openGraph: { title, description, locale: 'pt_BR', type: 'website', images: '/compartilhar.jpg' },
   // Fora do Google enquanto a compra é demonstração ou teste.
-  robots: { index: storeMode(process.env.STRIPE_SECRET_KEY) === 'live' },
+  robots: { index: currentMode() === 'live' },
 };
 export const viewport: Viewport = { themeColor: '#0a0d27' };
 

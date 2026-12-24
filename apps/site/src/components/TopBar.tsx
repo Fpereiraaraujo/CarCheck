@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { Nav } from './Brand';
 
 /** Barra que aparece quando o começo da abertura já passou; dentro dela, fica sem fundo. */
-export function TopBar() {
+export function TopBar({ open }: { open: boolean }) {
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
     const follow = () => {
@@ -25,7 +25,7 @@ export function TopBar() {
   }, []);
   return (
     <header ref={bar} className="topbar" data-away="">
-      <Nav />
+      <Nav open={open} />
     </header>
   );
 }

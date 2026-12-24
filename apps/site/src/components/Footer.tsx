@@ -1,4 +1,4 @@
-import { SETTINGS } from '@/lib/store';
+import { currentMode, INSTAGRAM, SETTINGS } from '@/lib/store';
 
 export function Footer() {
   const { legalName, cnpj, address, email, anatel } = SETTINGS;
@@ -8,7 +8,7 @@ export function Footer() {
         <p className="text-3xl font-semibold tracking-tight md:text-5xl">Seu carro, por dentro.</p>
         <ul className="flex flex-wrap gap-x-8">
           {[
-            ['https://www.instagram.com/raioxmotor', 'Instagram'],
+            [INSTAGRAM.url, 'Instagram'],
             ['/privacidade', 'Privacidade'],
             ...(email ? [[`mailto:${email}`, email]] : []),
           ].map(([href, name]) => (
@@ -30,7 +30,7 @@ export function Footer() {
           <p>
             {legalName}, CNPJ {cnpj}
           </p>
-        ) : (
+        ) : currentMode() === 'closed' ? null : (
           <p>Razão social, CNPJ, endereço e contato entram aqui antes da abertura das vendas.</p>
         )}
         {address ? <p>{address}</p> : null}
