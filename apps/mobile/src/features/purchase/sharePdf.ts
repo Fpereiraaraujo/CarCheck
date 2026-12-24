@@ -16,6 +16,10 @@ export async function shareReportPdf(
   html: string,
   fallbackText: string,
   dialogTitle: string,
+  /** Nome do arquivo que a outra pessoa recebe, sem a data e sem ".pdf". */
+  fileName: string,
+  /** Dia que vai no nome (hoje, se não disser). */
+  at = Date.now(),
 ): Promise<ShareOutcome> {
   if (!hasNativeModule('ExpoPrint') || !hasNativeModule('ExpoSharing'))
     return shareText(fallbackText);
@@ -32,7 +36,7 @@ export async function shareReportPdf(
   try {
     if (!(await Sharing.isAvailableAsync())) return shareText(fallbackText);
     const { uri } = await Print.printToFileAsync({ html, ...A4 });
-    await Sharing.shareAsync(uri, {
+    await Sharing.shareAsync(await named(uri, `${fileName}-${fileDate(at)}`), {
       mimeType: 'application/pdf',
       UTI: 'com.adobe.pdf',
       dialogTitle,
@@ -40,6 +44,27 @@ export async function shareReportPdf(
     return 'PDF';
   } catch {
     return 'FAILED';
+  }
+}
+
+/** "2026-12-24", para nome de arquivo (a barra não pode). */
+function fileDate(epochMs: number): string {
+  const d = new Date(epochMs);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** O expo-print dá um código como nome. Se não der para renomear, vale o arquivo como veio. */
+async function named(uri: string, fileName: string): Promise<string> {
+  if (!hasNativeModule('FileSystem')) return uri;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- módulo nativo opcional
+    const FS = require('expo-file-system') as typeof import('expo-file-system');
+    const target = new FS.File(FS.Paths.cache, `${fileName}.pdf`);
+    await new FS.File(uri).move(target, { overwrite: true });
+    return target.uri;
+  } catch {
+    return uri;
   }
 }
 

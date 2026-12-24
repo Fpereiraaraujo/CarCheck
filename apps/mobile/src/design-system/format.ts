@@ -119,6 +119,20 @@ export function parseDate(text: string, now: number): number | null {
   return d.getTime() <= endOfToday.getTime() ? d.getTime() : null;
 }
 
+/**
+ * Data sendo digitada: o teclado de números do Android não tem "/", então as barras entram
+ * sozinhas. Ao apagar, o texto fica como a pessoa deixou.
+ */
+export function typeDate(before: string, text: string): string {
+  if (text.length <= before.length) return text;
+  const digits = text
+    .replace(/^(\d)\D/, '0$1/')
+    .replace(/^(\d{2})\D?(\d)\D/, '$1/0$2/')
+    .replace(/\D/g, '')
+    .slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
+}
+
 /** Vencimento "dd/mm/aaaa": até 5 anos atrás ou à frente. null se inválido. */
 export function parseFutureDate(text: string, now: number): number | null {
   const limit = new Date(now);

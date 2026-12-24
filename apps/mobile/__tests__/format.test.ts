@@ -1,6 +1,7 @@
 import type { Reading } from '@carcheck/obd-core';
 
-import { formatDateTime, formatNumber, formatReading } from '@/design-system/format';
+import { formatDateTime, formatNumber, formatReading, typeDate } from '@/design-system/format';
+import { keyboardOverlap } from '@/design-system/useKeyboardSpace';
 
 const ok = (value: number, unit: 'celsius' | 'rpm' | 'volt'): Reading<number> => ({
   status: 'OK',
@@ -45,4 +46,25 @@ describe('formatação de leituras', () => {
   it('formata data e hora no padrão brasileiro', () => {
     expect(formatDateTime(new Date(2026, 11, 5, 9, 7).getTime())).toBe('05/12/2026 às 09:07');
   });
+});
+
+describe('data digitada no teclado de números', () => {
+  const typed = (keys: string) => [...keys].reduce((text, k) => typeDate(text, text + k), '');
+  it('põe as barras sozinha e aceita quem digita com barra', () => {
+    expect(typed('24122026')).toBe('24/12/2026');
+    expect(typed('241')).toBe('24/1');
+    expect(typeDate('', '1/2/2026')).toBe('01/02/2026');
+    expect(typeDate('1/03/2026', '13/03/2026')).toBe('13/03/2026');
+    expect(typed('241220269')).toBe('24/12/2026');
+  });
+  it('ao apagar não devolve o que a pessoa tirou', () => {
+    expect(typeDate('24/1', '24/')).toBe('24/');
+    expect(typeDate('24/', '24')).toBe('24');
+  });
+});
+
+it('teclado: só reserva o que cobre a tela', () => {
+  expect(keyboardOverlap(0, 800, 500)).toBe(300);
+  expect(keyboardOverlap(0, 500, 500)).toBe(0);
+  expect(keyboardOverlap(NaN, 800, 500)).toBe(0);
 });

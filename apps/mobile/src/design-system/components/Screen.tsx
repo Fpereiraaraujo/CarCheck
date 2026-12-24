@@ -8,6 +8,7 @@ import { copy } from '@/copy/pt-BR';
 
 import { spacing, touch } from '../tokens';
 import { makeStyles, useTheme } from '../theme';
+import { useKeyboardSpace } from '../useKeyboardSpace';
 import { AppText } from './AppText';
 import { SimulatedDataBanner } from './SimulatedDataBanner';
 
@@ -70,21 +71,30 @@ export function Screen({
   // uma aba, o nativo às vezes ficava sem margem (faixa por cima da barra de status, tela vazia).
   // Sem provedor (testes de tela isolada): sem margens.
   const insets = useContext(SafeAreaInsetsContext) ?? NO_INSETS;
+  const { root, scroll, space: keyboardSpace, onScroll, onLayout } = useKeyboardSpace();
   return (
     <View
+      ref={root}
       style={[
         styles.safeArea,
         {
           paddingTop: insets.top,
           paddingLeft: insets.left,
           paddingRight: insets.right,
-          paddingBottom: inTabs ? 0 : insets.bottom,
+          paddingBottom: Math.max(inTabs ? 0 : insets.bottom, keyboardSpace),
         },
       ]}
       testID={testID}
     >
       {origin ? <SimulatedDataBanner origin={origin} /> : null}
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scroll}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onLayout={onLayout}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.inner}>
           {onBack || title || headerRight || headerLeft ? (
             <View style={styles.header}>

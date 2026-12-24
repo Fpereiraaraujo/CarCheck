@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  Keyboard,
+  TextInput,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  View,
+} from 'react-native';
+
+/** Folga entre o campo e o teclado, para o texto digitado não encostar na borda. */
+const FIELD_MARGIN = 24;
+
+/** Quanto do teclado cobre uma área que começa em `y` e tem `height` (0 se não cobre). */
+export function keyboardOverlap(y: number, height: number, keyboardTop: number): number {
+  const overlap = y + height - keyboardTop;
+  return Number.isFinite(overlap) && height > 0 ? Math.max(0, overlap) : 0;
+}
+
+/**
+ * Com o app de borda a borda, o Android não encolhe a janela quando o teclado abre: ele fica por
+ * cima. Aqui a tela reserva o espaço do teclado e rola até o campo em que a pessoa digita.
+ */
+export function useKeyboardSpace() {
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offset = useRef(0);
+  const [space, setSpace] = useState(0);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      const top = e.endCoordinates.screenY;
+      root.current?.measureInWindow((_x, y, _w, h) => setSpace(keyboardOverlap(y, h, top)));
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setSpace(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    offset.current = e.nativeEvent.contentOffset.y;
+  }, []);
+
+  /** A área de rolagem mudou de tamanho: com o teclado aberto, o campo precisa aparecer. */
+  const onLayout = useCallback(() => {
+    if (space === 0) return;
+    requestAnimationFrame(() => {
+      const input = TextInput.State.currentlyFocusedInput();
+      const list = scroll.current;
+      if (!input || !list) return;
+      list.getNativeScrollRef()?.measureInWindow((_lx, listY, _lw, listH) => {
+        input.measureInWindow((_x, y, _w, h) => {
+          const hidden = y + h + FIELD_MARGIN - (listY + listH);
+          if (hidden > 0) list.scrollTo({ y: offset.current + hidden, animated: true });
+        });
+      });
+    });
+  }, [space]);
+
+  return { root, scroll, space, onScroll, onLayout };
+}
