@@ -18,6 +18,7 @@ import {
   SegmentedTabs,
   StatusPill,
   TimeChart,
+  EmptyState,
 } from '@/design-system/components';
 import { gaugeFraction } from '@/design-system/components/Gauge';
 import { formatNumber, formatShortWhen, nowMs, unitLabel } from '@/design-system/format';
@@ -293,7 +294,6 @@ export function AnalysisScreen() {
   const { foco } = useLocalSearchParams<{ foco?: string }>();
   const goBack = useGoBack();
   const router = useRouter();
-  const styles = useStyles();
   const { state, service } = useObd();
   const { entries } = useHistory();
   const vehicle = useVehicle();
@@ -355,12 +355,12 @@ export function AnalysisScreen() {
           />
         </>
       ) : (
-        <Card style={styles.hero} testID="analysis-empty">
-          <AppText variant="subtitle" style={styles.center}>
-            {a.emptyTitle}
-          </AppText>
-          <AppText style={styles.center}>{a.emptyBody}</AppText>
-        </Card>
+        <EmptyState
+          icon="analytics-outline"
+          title={a.emptyTitle}
+          body={a.emptyBody}
+          testID="analysis-empty"
+        />
       )}
       {last ? null : (
         <Button

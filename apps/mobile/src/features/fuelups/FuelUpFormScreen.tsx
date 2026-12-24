@@ -3,7 +3,15 @@ import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ChoiceChips,
+  MoneyField,
+  Screen,
+  TextField,
+} from '@/design-system/components';
 import { formatDate, formatThousands, nowMs } from '@/design-system/format';
 import { spacing } from '@/design-system/tokens';
 import { useTheme } from '@/design-system/theme';
@@ -98,8 +106,40 @@ export function FuelUpFormScreen() {
         </View>
       }
     >
-      <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
-      <Card>
+      <MoneyField
+        boxed
+        label={`${f.total} · ${vehicleName(car)}`}
+        value={draft.total}
+        onChange={(total) => update({ total })}
+        maxLength={12}
+        testID="fuelup-total"
+      />
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label={f.liters}
+              value={draft.liters}
+              onChangeText={(liters) => update({ liters })}
+              keyboardType="decimal-pad"
+              maxLength={7}
+              testID="fuelup-liters"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label={f.price}
+              value={draft.price}
+              onChangeText={(price) => update({ price })}
+              keyboardType="decimal-pad"
+              maxLength={6}
+              testID="fuelup-price"
+            />
+          </View>
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {f.twoOfThree}
+        </AppText>
         <TextField
           label={f.km}
           hint={car.odometerKm !== null ? f.kmLast(formatThousands(car.odometerKm)) : f.kmHint}
@@ -111,32 +151,6 @@ export function FuelUpFormScreen() {
           keyboardType="number-pad"
           maxLength={9}
           testID="fuelup-km"
-        />
-        <TextField
-          label={f.liters}
-          value={draft.liters}
-          onChangeText={(liters) => update({ liters })}
-          keyboardType="decimal-pad"
-          maxLength={7}
-          testID="fuelup-liters"
-        />
-        <TextField
-          label={f.price}
-          hint={f.priceHint}
-          value={draft.price}
-          onChangeText={(price) => update({ price })}
-          keyboardType="decimal-pad"
-          maxLength={6}
-          testID="fuelup-price"
-        />
-        <TextField
-          label={f.total}
-          hint={f.totalHint}
-          value={draft.total}
-          onChangeText={(total) => update({ total })}
-          keyboardType="decimal-pad"
-          maxLength={12}
-          testID="fuelup-total"
         />
         <ChoiceChips
           label={f.fullTank}

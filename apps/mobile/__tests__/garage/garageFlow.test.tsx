@@ -86,7 +86,8 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     await fireEvent.press(screen.getByTestId('garage-open-expenses'));
     expect(router.getPathname()).toBe('/gastos');
     expect(screen.getByTestId('expenses-total')).toHaveTextContent('R$ 189,90');
-    expect(screen.getByText(e.categories.MAINTENANCE)).toBeTruthy();
+    // Na divisão por tipo e no lançamento.
+    expect(screen.getAllByText(e.categories.MAINTENANCE)).toHaveLength(2);
   });
 
   it('abastecimento pelo formulário atualiza total, consumo e km do painel', async () => {
@@ -119,7 +120,7 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     expect(screen.getByTestId('expenses-consumption')).toHaveTextContent('12,5 km/l');
     expect(screen.getByTestId('expenses-cost-per-km')).toHaveTextContent('R$ 0,90');
     expect(screen.getAllByTestId('expense-item')).toHaveLength(2);
-    expect(screen.getAllByText(/^50\.[05]00 km · 40 l · tanque cheio$/)).toHaveLength(2);
+    expect(screen.getAllByText(/50\.[05]00 km · 40 l · tanque cheio$/)).toHaveLength(2);
     expect(getGarage().cars[0]?.odometerKm).toBe(50_500);
 
     await fireEvent.press(screen.getAllByRole('button', { name: e.remove })[0]!);

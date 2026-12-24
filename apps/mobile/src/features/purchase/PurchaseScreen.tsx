@@ -10,7 +10,9 @@ import {
   AppText,
   Button,
   Card,
+  ListRow,
   MoreInfo,
+  RowList,
   Screen,
   SegmentedTabs,
   StatusBadge,
@@ -62,7 +64,7 @@ import { PurchaseCatalogPicker } from './PurchaseCatalogPicker';
 import { PurchaseComparisonCard } from './PurchaseComparisonCard';
 import { FipeOffer, PurchaseFipeCard } from './PurchaseFipeCard';
 import { OfficialSources, PurchaseHistoryCard } from './PurchaseHistoryCard';
-import { AnswerOption, AnswerTrack, ConfirmRow, ListRow, RowList } from './PurchaseParts';
+import { AnswerOption, AnswerTrack, ConfirmRow } from './PurchaseParts';
 import { historyReportLines } from './vehicleHistory';
 import { Conversation } from '@/features/ai/AiScreen';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';

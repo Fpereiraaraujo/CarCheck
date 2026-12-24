@@ -90,6 +90,7 @@ describe('vencimentos do carro', () => {
   it('tela: anota a data, recusa data errada e renova para o ano seguinte', async () => {
     const id = newCar();
     await renderRouter('./src/app', { initialUrl: '/documentos' });
+    await fireEvent.press(screen.getByTestId('document-change-IPVA'));
     await fireEvent.changeText(screen.getByTestId('document-date-IPVA'), '31/02/2027');
     await fireEvent.press(screen.getByTestId('document-save-IPVA'));
     expect(getDocuments()).toEqual({});

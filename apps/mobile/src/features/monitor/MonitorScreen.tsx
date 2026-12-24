@@ -67,7 +67,7 @@ export function MonitorScreen() {
   const lastEnd = monitor.status === 'OFF' ? monitor.lastEnd : null;
 
   return (
-    <Screen title={m.title} onBack={goBack} testID="monitor-screen">
+    <Screen title={m.screenTitle} onBack={goBack} testID="monitor-screen">
       <MoreInfo text={[m.intro, m.readsWhat]} />
       <Card>
         {running ? (

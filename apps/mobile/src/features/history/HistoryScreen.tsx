@@ -4,7 +4,15 @@ import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { isCleanCheck } from '@/obd/cleanCheck';
-import { AppText, Button, Card, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  MoreInfo,
+  Screen,
+  StatusBadge,
+} from '@/design-system/components';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatDateTime } from '@/design-system/format';
 import { radius, spacing, touch } from '@/design-system/tokens';
@@ -97,9 +105,9 @@ export function HistoryScreen() {
       {!loaded ? (
         <AppText color={colors.textSecondary}>{copy.history.loading}</AppText>
       ) : entries.length === 0 && failed ? null : entries.length === 0 ? (
-        <Card>
-          <AppText color={colors.textSecondary}>{copy.history.empty}</AppText>
-        </Card>
+        <EmptyState icon="time-outline" title={copy.history.empty}>
+          <Button label={copy.home.checkCar} onPress={() => router.push('/conexao')} />
+        </EmptyState>
       ) : (
         <>
           {entries.map((entry) => (

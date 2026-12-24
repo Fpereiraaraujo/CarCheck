@@ -20,6 +20,7 @@ import {
   SectionTitle,
   SegmentedTabs,
   StatusBadge,
+  EmptyState,
 } from '@/design-system/components';
 import { formatDate, formatDateTime } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
@@ -134,13 +135,9 @@ export function ResultScreen() {
         headerLeft={<HeaderIcons testID="result-header-ai" />}
       >
         <ActiveCarChip car={resultCar} />
-        <Card>
-          <AppText variant="subtitle" accessibilityRole="header">
-            {copy.result.emptyTitle}
-          </AppText>
-          <AppText color={colors.textSecondary}>{copy.result.emptyBody}</AppText>
+        <EmptyState icon="scan-outline" title={copy.result.emptyTitle} body={copy.result.emptyBody}>
           <Button label={copy.home.checkCar} onPress={() => router.replace('/conexao')} />
-        </Card>
+        </EmptyState>
       </Screen>
     );
   }

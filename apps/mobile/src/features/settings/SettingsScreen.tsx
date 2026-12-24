@@ -3,7 +3,15 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ChoiceChips, NavRow, Screen } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ChoiceChips,
+  ListRow,
+  RowList,
+  Screen,
+} from '@/design-system/components';
 import { makeStyles } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useDemoScenario } from '@/obd/ObdProvider';
@@ -20,7 +28,7 @@ export function SettingsScreen() {
   const s = copy.settings;
   return (
     <Screen title={s.title} onBack={goBack} testID="settings-screen">
-      <Section title={s.sections.look}>
+      <Section title={s.sections.look} plain>
         <Card>
           <ChoiceChips
             label={copy.help.appearanceTitle}
@@ -33,21 +41,21 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.sections.scanner}>
-        <NavRow
+        <ListRow
           icon="bluetooth"
           title={s.rows.autoConnect.title}
           subtitle={s.rows.autoConnect.subtitle}
           onPress={() => router.push('/conectar-sozinho')}
           testID="settings-auto-connect"
         />
-        <NavRow
+        <ListRow
           icon="pulse-outline"
           title={s.rows.scannerTest.title}
           subtitle={s.rows.scannerTest.subtitle}
           onPress={() => router.push('/teste-scanner')}
           testID="settings-scanner-test"
         />
-        <NavRow
+        <ListRow
           icon="shield-checkmark-outline"
           title={s.rows.safety.title}
           subtitle={s.rows.safety.subtitle}
@@ -57,14 +65,14 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.sections.notices}>
-        <NavRow
+        <ListRow
           icon="notifications-outline"
           title={s.rows.alerts.title}
           subtitle={s.rows.alerts.subtitle}
           onPress={() => router.push('/alertas/configuracoes')}
           testID="settings-alerts"
         />
-        <NavRow
+        <ListRow
           icon="eye-outline"
           title={s.rows.monitor.title}
           subtitle={s.rows.monitor.subtitle}
@@ -74,7 +82,7 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.sections.data}>
-        <NavRow
+        <ListRow
           icon="save-outline"
           title={s.rows.backup.title}
           subtitle={s.rows.backup.subtitle}
@@ -84,14 +92,14 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.sections.help}>
-        <NavRow
+        <ListRow
           icon="help-buoy-outline"
           title={s.rows.help.title}
           subtitle={s.rows.help.subtitle}
           onPress={() => router.push('/ajuda')}
           testID="settings-help"
         />
-        <NavRow
+        <ListRow
           icon="lock-closed-outline"
           title={s.rows.privacy.title}
           subtitle={s.rows.privacy.subtitle}
@@ -111,14 +119,23 @@ export function SettingsScreen() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({
+  title,
+  plain = false,
+  children,
+}: {
+  title: string;
+  /** Conteúdo que já tem cartão próprio. */
+  plain?: boolean;
+  children: ReactNode;
+}) {
   const styles = useStyles();
   return (
     <View style={styles.section}>
-      <AppText variant="subtitle" accessibilityRole="header">
+      <AppText variant="section" accessibilityRole="header">
         {title}
       </AppText>
-      {children}
+      {plain ? children : <RowList>{children}</RowList>}
     </View>
   );
 }

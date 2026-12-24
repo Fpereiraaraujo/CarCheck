@@ -403,6 +403,7 @@ export const copy = {
   },
   monitor: {
     title: 'Monitoramento em segundo plano',
+    screenTitle: 'Monitoramento',
     intro:
       'Com o scanner conectado, o RaioX Motor continua lendo temperatura, tensão, combustível e a luz de injeção com o app minimizado ou a tela bloqueada, e avisa por notificação.',
     start: 'Monitorar em segundo plano',
@@ -1164,9 +1165,8 @@ export const copy = {
     kmLast: (km: string) => `O número do hodômetro agora. Último registro: ${km} km`,
     liters: 'Litros',
     price: 'Preço por litro',
-    priceHint: 'Ex.: 5,89 (pode deixar vazio se preencher o total)',
+    twoOfThree: 'Dos três (total, litros e preço), bastam os litros e um dos outros.',
     total: 'Total pago',
-    totalHint: 'Ex.: 200,00 (pode deixar vazio se preencher o preço)',
     fullTank: 'Encheu o tanque?',
     fullTankYes: 'Sim, até o automático',
     fullTankNo: 'Não, só uma parte',
@@ -1687,7 +1687,6 @@ export const copy = {
     positivePrice: 'Informe um valor maior que zero.',
     usePrice: 'Avaliar um usado',
     usePriceHint: 'Vistoria guiada, scanner e laudo em PDF',
-    currency: 'R$',
     askingShort: 'Preço pedido',
     referenceShort: 'Valor na tabela FIPE',
     fipeShort: 'FIPE',
@@ -2090,10 +2089,8 @@ export const copy = {
           ]
             .filter(Boolean)
             .join(' e ') + '.',
-    openMaintenance: 'Ver manutenção',
     expensesCard: 'Gastos',
     expensesMonth: (total: string) => `Neste mês: ${total}`,
-    openExpenses: 'Ver gastos',
   },
 
   maintenance: {
@@ -2104,6 +2101,10 @@ export const copy = {
       'Os intervalos sugeridos são genéricos, não do seu modelo. Ajuste cada um pelo manual do carro.',
     needCar: 'Cadastre um carro em Meu carro para acompanhar a manutenção.',
     needOdometer: 'Informe a quilometragem atual em Meu carro para o app contar os km.',
+    headOk: 'Tudo em dia',
+    headEmpty: 'Nada registrado ainda',
+    headSoon: (n: number) => (n === 1 ? '1 item perto de vencer' : `${n} itens perto de vencer`),
+    headOverdue: (n: number) => (n === 1 ? '1 item vencido' : `${n} itens vencidos`),
     status: {
       OK: 'Em dia',
       SOON: 'Perto de vencer',
@@ -2142,8 +2143,8 @@ export const copy = {
     passedDays: (days: number) => (days === 1 ? 'passou 1 dia' : `passou ${days} dias`),
     editTitle: (name: string) => name,
     intervalTitle: 'Intervalo',
-    intervalKm: 'A cada quantos km',
-    intervalMonths: 'A cada quantos meses',
+    intervalKm: 'Km',
+    intervalMonths: 'Meses',
     intervalHint: 'Deixe em branco o que não se aplica. O que vencer primeiro vale.',
     intervalSave: 'Salvar intervalo',
     intervalReset: 'Voltar à sugestão genérica',
@@ -2193,6 +2194,7 @@ export const copy = {
 
   documents: {
     title: 'Vencimentos',
+    tapToSet: 'Toque para informar a data',
     intro:
       'Anote quando vence cada um e o app avisa antes. Só a data fica no celular: nada de placa ou número de documento.',
     needCar: 'Cadastre um carro em Meu carro para anotar os vencimentos.',
@@ -2259,6 +2261,17 @@ export const copy = {
       WASH: 'Lavagem',
       OTHER: 'Outros',
     },
+    categoriesShort: {
+      FUEL: 'Combustível',
+      MAINTENANCE: 'Manutenção',
+      PARTS: 'Peças',
+      INSURANCE: 'Seguro',
+      TAXES: 'IPVA e taxas',
+      PARKING: 'Pedágio e vaga',
+      WASH: 'Lavagem',
+      OTHER: 'Outros',
+    },
+    amountShort: 'Valor',
     add: 'Adicionar gasto',
     empty: 'Nenhum gasto anotado ainda.',
     listTitle: 'Lançamentos',

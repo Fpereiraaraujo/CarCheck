@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, Screen } from '@/design-system/components';
+import { AppText, Button, Card, EmptyState, Screen, StatRow } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -34,16 +34,13 @@ export function DriveDetailScreen() {
   if (!drive || recording)
     return (
       <Screen title={d.detailTitle} onBack={goBack} testID="drive-detail">
-        <Card>
-          <AppText>{recording ? d.hiddenWhileDriving : d.empty}</AppText>
-        </Card>
+        <EmptyState icon="map-outline" title={recording ? d.hiddenWhileDriving : d.empty} />
       </Screen>
     );
 
   const total = drive.endedAt - drive.startedAt;
   const avg = drive.movingMs > 0 ? drive.km / (drive.movingMs / 3_600_000) : null;
   const rows: [string, string][] = [
-    [d.distance, d.km(drive.km)],
     [d.totalTime, d.duration(total)],
     [d.movingTime, d.duration(drive.movingMs)],
     [d.idleTime, d.duration(drive.idleMs)],
@@ -55,7 +52,10 @@ export function DriveDetailScreen() {
 
   return (
     <Screen title={d.detailTitle} origin={drive.origin} onBack={goBack} testID="drive-detail">
-      <AppText variant="bodyStrong">{formatDateTime(drive.startedAt)}</AppText>
+      <View style={styles.head}>
+        <AppText style={styles.number}>{d.km(drive.km)}</AppText>
+        <AppText color={colors.textSecondary}>{formatDateTime(drive.startedAt)}</AppText>
+      </View>
       {drive.origin === 'SIMULATED' ? (
         <AppText color={colors.textSecondary}>{d.simulated}</AppText>
       ) : null}
@@ -71,13 +71,8 @@ export function DriveDetailScreen() {
           )}
         </Card>
       ) : null}
-      <Card testID="drive-numbers">
-        {rows.map(([label, value]) => (
-          <View key={label} style={styles.row}>
-            <AppText style={styles.flex}>{label}</AppText>
-            <AppText variant="bodyStrong">{value}</AppText>
-          </View>
-        ))}
+      <View style={styles.numbers} testID="drive-numbers">
+        <StatRow items={rows.map(([label, value]) => ({ label, value }))} />
         {drive.liters === null ? (
           <AppText variant="caption" color={colors.textSecondary}>
             {d.noFuel}
@@ -100,7 +95,7 @@ export function DriveDetailScreen() {
         <AppText variant="caption" color={colors.textSecondary}>
           {d.ends[drive.end]}
         </AppText>
-      </Card>
+      </View>
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.drivingStyle.title}
@@ -122,6 +117,7 @@ export function DriveDetailScreen() {
 }
 
 const useStyles = makeStyles(() => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  flex: { flex: 1 },
+  head: { gap: 2 },
+  number: { fontSize: 40, lineHeight: 48, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  numbers: { gap: spacing.sm },
 }));

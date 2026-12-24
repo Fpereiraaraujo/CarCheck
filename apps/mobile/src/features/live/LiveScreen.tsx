@@ -17,6 +17,7 @@ import {
   Sparkline,
   RoundIconButton,
   StatTile,
+  EmptyState,
 } from '@/design-system/components';
 import { formatClock, formatNumber, formatReading, nowMs, unitLabel } from '@/design-system/format';
 import { readingParts } from '@/design-system/readingParts';
@@ -381,10 +382,9 @@ export function LiveScreen() {
     body = <ErrorState situation={live.code} onAction={() => router.push('/conexao')} />;
   } else if (!connected) {
     body = (
-      <Card>
-        <AppText>{copy.live.notConnected}</AppText>
+      <EmptyState icon="speedometer-outline" title={copy.live.notConnected}>
         <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
-      </Card>
+      </EmptyState>
     );
   } else {
     body = (

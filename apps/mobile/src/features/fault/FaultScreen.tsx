@@ -13,6 +13,7 @@ import {
   Screen,
   SectionTitle,
   StatusBadge,
+  EmptyState,
 } from '@/design-system/components';
 import { formatDate, formatDateTime } from '@/design-system/format';
 import { radius, spacing } from '@/design-system/tokens';
@@ -62,9 +63,7 @@ export function FaultScreen() {
   if (!result || !dtc) {
     return (
       <Screen title={copy.fault.screenTitle} origin={state.origin} onBack={goBack}>
-        <Card>
-          <AppText>{copy.fault.notFound}</AppText>
-        </Card>
+        <EmptyState icon="search-outline" title={copy.fault.notFound} />
       </Screen>
     );
   }

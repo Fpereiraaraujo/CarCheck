@@ -4,7 +4,16 @@ import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, IconBadge, Screen, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ListRow,
+  RowList,
+  Screen,
+  TextField,
+} from '@/design-system/components';
 import { formatDate, formatThousands, nowMs, parseKm } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -42,11 +51,11 @@ export function VehicleScreen() {
       {vehicle ? (
         <>
           <Appear index={0}>
-            <Card glow testID="vehicle-card">
+            <View testID="vehicle-card">
               <View style={styles.row}>
                 <BrandMark name={vehicle.make || vehicle.model} size={64} />
                 <View style={styles.flex}>
-                  <AppText variant="subtitle" accessibilityRole="header">
+                  <AppText variant="display" accessibilityRole="header">
                     {vehicleName(vehicle)}
                   </AppText>
                   {vehicle.version ? (
@@ -62,7 +71,7 @@ export function VehicleScreen() {
                   </AppText>
                 </View>
               </View>
-            </Card>
+            </View>
           </Appear>
           <Appear index={1}>
             <CarSwitcher />
@@ -72,22 +81,27 @@ export function VehicleScreen() {
           <AppText variant="caption" color={colors.textSecondary}>
             {v.intro}
           </AppText>
-          <Button
-            label={v.editCatalog}
-            variant="secondary"
-            icon="swap-horizontal-outline"
-            onPress={() => router.push({ pathname: '/veiculo/editar', params: { id: vehicle.id } })}
-            testID="vehicle-edit-catalog"
-          />
-          <Button
-            label={v.editManual}
-            variant="secondary"
-            icon="create-outline"
-            onPress={() =>
-              router.push({ pathname: '/veiculo/editar', params: { id: vehicle.id, manual: '1' } })
-            }
-            testID="vehicle-edit-manual"
-          />
+          <RowList>
+            <ListRow
+              icon="swap-horizontal-outline"
+              title={v.editCatalog}
+              onPress={() =>
+                router.push({ pathname: '/veiculo/editar', params: { id: vehicle.id } })
+              }
+              testID="vehicle-edit-catalog"
+            />
+            <ListRow
+              icon="create-outline"
+              title={v.editManual}
+              onPress={() =>
+                router.push({
+                  pathname: '/veiculo/editar',
+                  params: { id: vehicle.id, manual: '1' },
+                })
+              }
+              testID="vehicle-edit-manual"
+            />
+          </RowList>
           <Button
             label={v.remove}
             variant="ghost"
@@ -98,19 +112,14 @@ export function VehicleScreen() {
           />
         </>
       ) : (
-        <Card glow>
-          <IconBadge name="car-sport-outline" size={64} />
-          <AppText variant="subtitle" accessibilityRole="header">
-            {v.emptyTitle}
-          </AppText>
-          <AppText color={colors.textSecondary}>{v.emptyBody}</AppText>
+        <EmptyState icon="car-sport-outline" title={v.emptyTitle} body={v.emptyBody}>
           <Button
             label={v.add}
             icon="add-circle-outline"
             onPress={() => router.push('/veiculo/novo')}
             testID="vehicle-add"
           />
-        </Card>
+        </EmptyState>
       )}
     </Screen>
   );
@@ -177,20 +186,15 @@ function OdometerCard() {
           {error}
         </AppText>
       ) : null}
-      <Button
-        label={copy.garage.odometerSave}
-        variant="secondary"
-        disabled={!text.trim()}
-        onPress={save}
-        testID="garage-odometer-save"
-      />
+      {text.trim() ? (
+        <Button label={copy.garage.odometerSave} onPress={save} testID="garage-odometer-save" />
+      ) : null}
     </Card>
   );
 }
 
 /** Resumo de manutenção e gastos do carro ativo, com atalhos para as telas. */
 function GarageSummary() {
-  const { colors } = useTheme();
   const router = useRouter();
   const car = useVehicle();
   const maintenance = useMaintenance();
@@ -202,38 +206,24 @@ function GarageSummary() {
   const { from, to } = monthRange(now);
   const month = inPeriod(expenses, car.id, from, to).reduce((sum, e) => sum + e.amountCents, 0);
   return (
-    <>
-      <Card testID="garage-maintenance">
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.garage.maintenanceCard}
-        </AppText>
-        <AppText color={colors.textSecondary} testID="garage-maintenance-summary">
-          {copy.garage.maintenanceSummary(count('OVERDUE'), count('SOON'), count('UNKNOWN'))}
-        </AppText>
-        <Button
-          label={copy.garage.openMaintenance}
-          variant="secondary"
-          icon="construct-outline"
-          onPress={() => router.push('/manutencao')}
-          testID="garage-open-maintenance"
-        />
-      </Card>
-      <Card testID="garage-expenses">
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.garage.expensesCard}
-        </AppText>
-        <AppText color={colors.textSecondary} testID="garage-expenses-month">
-          {copy.garage.expensesMonth(formatMoney(month))}
-        </AppText>
-        <Button
-          label={copy.garage.openExpenses}
-          variant="secondary"
-          icon="wallet-outline"
-          onPress={() => router.push('/gastos')}
-          testID="garage-open-expenses"
-        />
-      </Card>
-    </>
+    <RowList>
+      <ListRow
+        icon="construct-outline"
+        title={copy.garage.maintenanceCard}
+        subtitle={copy.garage.maintenanceSummary(count('OVERDUE'), count('SOON'), count('UNKNOWN'))}
+        subtitleTestID="garage-maintenance-summary"
+        onPress={() => router.push('/manutencao')}
+        testID="garage-open-maintenance"
+      />
+      <ListRow
+        icon="wallet-outline"
+        title={copy.garage.expensesCard}
+        subtitle={copy.garage.expensesMonth(formatMoney(month))}
+        subtitleTestID="garage-expenses-month"
+        onPress={() => router.push('/gastos')}
+        testID="garage-open-expenses"
+      />
+    </RowList>
   );
 }
 

@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ListRow,
+  MoneyField,
+  RowList,
+  TextField,
+} from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
@@ -18,7 +26,7 @@ import {
   type FipeOption,
   type FipeReference,
 } from './marketPrice';
-import { ListRow, MoneyField, PriceDifference, RowList } from './PurchaseParts';
+import { PriceDifference } from './PurchaseParts';
 
 const p = copy.purchase;
 type Stage = 'references' | 'brands' | 'models' | 'years';
@@ -207,6 +215,13 @@ export function PurchaseFipeCard({
   );
 }
 
+/** Ao sair do campo, 39900 vira 39.900. */
+function tidy(value: string, onChange: (value: string) => void) {
+  const minor = parseBrlMinor(value);
+  if (typeof minor === 'number')
+    onChange(formatBrlMinor(minor).replace('R$ ', '').replace(/,00$/, ''));
+}
+
 /** Preço pedido e valor FIPE digitados, com a diferença desenhada na régua. */
 export function FipeOffer({
   asking,
@@ -243,6 +258,7 @@ export function FipeOffer({
           label={p.askingShort}
           value={asking}
           onChange={onAsking}
+          onBlur={() => tidy(asking, onAsking)}
           testID={askingTestID}
         />
         <View style={styles.divider} />
@@ -250,6 +266,7 @@ export function FipeOffer({
           label={p.referenceShort}
           value={reference}
           onChange={onReference}
+          onBlur={() => tidy(reference, onReference)}
           testID="fipe-manual"
         />
       </View>

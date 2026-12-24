@@ -1,16 +1,26 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, View, Pressable } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ChoiceChips,
+  MoneyField,
+  Screen,
+  TextField,
+} from '@/design-system/components';
 import { formatDate, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing } from '@/design-system/tokens';
 import { addExpense, EXPENSE_CATEGORIES } from '@/expenses/expenses';
 import { refreshRemindersNow } from '@/maintenance/reminders';
 import { bumpOdometer, useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { newRecordId } from '../maintenance/maintenanceText';
+import { CATEGORY_ICONS } from './categoryIcons';
 import { useGoBack } from '../shared/navigation';
 import { useOdometerCheck } from '../shared/useOdometerCheck';
 import { validateExpense, type ExpenseDraft } from './expenseForm';
@@ -90,24 +100,45 @@ export function ExpenseFormScreen() {
         </View>
       }
     >
-      <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
+      <MoneyField
+        boxed
+        label={`${e.amountShort} · ${vehicleName(car)}`}
+        value={draft.amount}
+        onChange={(amount) => update({ amount })}
+        maxLength={14}
+        testID="expense-amount"
+      />
+      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={e.category}>
+        {EXPENSE_CATEGORIES.map((c) => {
+          const selected = draft.category === c;
+          return (
+            <Pressable
+              key={c}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              accessibilityLabel={e.categories[c]}
+              onPress={() => update({ category: selected ? null : c })}
+              testID={`expense-category-${c}`}
+              style={[styles.tile, selected && styles.tileOn]}
+            >
+              <Ionicons
+                name={CATEGORY_ICONS[c]}
+                size={24}
+                color={selected ? colors.accent : colors.textSecondary}
+                importantForAccessibility="no"
+              />
+              <AppText
+                variant="caption"
+                color={selected ? colors.text : colors.textSecondary}
+                style={styles.tileText}
+              >
+                {e.categoriesShort[c]}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
       <Card>
-        <ChoiceChips
-          label={e.category}
-          options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: e.categories[c] }))}
-          value={draft.category}
-          onChange={(category) => update({ category })}
-          testID="expense-category"
-        />
-        <TextField
-          label={e.amount}
-          hint={e.amountHint}
-          value={draft.amount}
-          onChangeText={(amount) => update({ amount })}
-          keyboardType="decimal-pad"
-          maxLength={14}
-          testID="expense-amount"
-        />
         <TextField
           label={e.date}
           hint={copy.maintenance.recordDateHint}
@@ -167,6 +198,23 @@ export function ExpenseFormScreen() {
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(({ colors }) => ({
   footer: { gap: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '22%',
+    minHeight: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    backgroundColor: colors.surface,
+  },
+  tileOn: { borderColor: colors.primary },
+  tileText: { textAlign: 'center' },
 }));
