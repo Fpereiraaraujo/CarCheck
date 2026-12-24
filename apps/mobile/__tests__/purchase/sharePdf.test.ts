@@ -70,6 +70,17 @@ describe('compartilhar o laudo', () => {
     jest.dontMock('expo-file-system');
   });
 
+  it('geração travada: desiste e avisa, em vez de ficar em "Gerando…"', async () => {
+    jest.useFakeTimers();
+    jest.doMock('expo-print', () => ({ printToFileAsync: () => new Promise(() => undefined) }));
+    jest.doMock('expo-sharing', () => ({ isAvailableAsync: () => Promise.resolve(true) }));
+    const { shareReportPdf, PRINT_TIMEOUT_MS } = load();
+    const out = shareReportPdf('<html></html>', 'texto', 'Laudo', 'laudo');
+    await jest.advanceTimersByTimeAsync(PRINT_TIMEOUT_MS);
+    expect(await out).toBe('FAILED');
+    jest.useRealTimers();
+  });
+
   it('build antigo sem expo-print: compartilha o texto e não quebra', async () => {
     jest.doMock('expo-print', () => {
       throw new Error("Cannot find native module 'ExpoPrint'");

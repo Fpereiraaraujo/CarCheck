@@ -97,7 +97,10 @@ export function formatDate(epochMs: number): string {
  * com horário de verão). null se inválida, antes de 1990 ou depois de `now`.
  */
 export function parseDate(text: string, now: number): number | null {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  // Oito números sem barra ("24122026") também são uma data completa.
+  const m =
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim()) ??
+    /^(\d{2})(\d{2})(\d{4})$/.exec(text.trim());
   if (!m) return null;
   const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const d = new Date(year, month - 1, day, 12, 0, 0, 0);
