@@ -21,12 +21,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  simulator:
-    name: Compilar e abrir no simulador
+  build:
+    name: Compilar para o simulador
     if: ${{ !github.event.repository.private }}
     # Intel: a fila das máquinas Apple Silicon passou de 15 min e o GitHub cancelou o job duas vezes.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       EXPO_NO_TELEMETRY: '1'
     steps:
@@ -52,22 +52,42 @@ jobs:
             -derivedDataPath build ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
             || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -40 build.log; exit 1; }
           grep -nE "ble-serial.*warning:" build.log || true
-      - name: Abrir no simulador
-        working-directory: apps/mobile/ios
+      # tar guarda as permissões de execução, que o artefato perderia.
+      - name: Guardar o app compilado
+        working-directory: apps/mobile/ios/build/Build/Products/Release-iphonesimulator
+        run: tar czf "$RUNNER_TEMP/app.tgz" RaioXMotor.app
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: app-simulador
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 7
+
+  # Separado da compilação, que leva perto de 50 min: se só a abertura falhar, repete só ela.
+  open:
+    name: Abrir no simulador
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: app-simulador
+      - name: Abrir e fotografar a tela
         run: |
+          tar xzf app.tgz
           device=$(xcrun simctl list devices available | grep -m1 -E "iPhone" | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$device"
-          xcrun simctl bootstatus "$device" -b > /dev/null
-          xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/RaioXMotor.app
-          xcrun simctl launch "$device" br.carcheck.app
-          sleep 20
+          date; xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b | tail -3
+          date; xcrun simctl install "$device" RaioXMotor.app
+          date; xcrun simctl launch "$device" br.carcheck.app
+          sleep 60
           xcrun simctl io "$device" screenshot tela.png
           # O app precisa continuar aberto depois da abertura.
-          xcrun simctl spawn "$device" launchctl list | grep br.carcheck.app
+          date; xcrun simctl spawn "$device" launchctl list | grep br.carcheck.app
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
           name: tela-do-iphone
-          path: apps/mobile/ios/tela.png
+          path: tela.png
           if-no-files-found: ignore
           retention-days: 7
