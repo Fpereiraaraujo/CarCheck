@@ -88,6 +88,23 @@ describe('motor de alertas', () => {
     expect(better.state.alerts).toHaveLength(1);
   });
 
+  it('superaquecimento que volta avisa de novo, mesmo logo depois de outro aviso', () => {
+    const MIN = 60_000;
+    const hot = (at: number) =>
+      obs(2, at, { present: { title: 'Quente', body: '', severity: 'critical', source: 'ecu' } });
+    // Fechou como atenção e voltou como crítico em seguida.
+    let s = applyObservations(EMPTY_STATE, [obs(1, 0)], 0).state;
+    s = applyObservations(s, [obs(0, MIN)], MIN).state;
+    let r = applyObservations(s, [hot(2 * MIN)], 2 * MIN);
+    expect(r.fresh).toHaveLength(1);
+    // Crítico que oscila: silêncio curto, não de meia hora.
+    s = applyObservations(r.state, [obs(0, 3 * MIN)], 3 * MIN).state;
+    r = applyObservations(s, [hot(4 * MIN)], 4 * MIN);
+    expect(r.fresh).toHaveLength(0);
+    s = applyObservations(r.state, [obs(0, 5 * MIN)], 5 * MIN).state;
+    expect(applyObservations(s, [hot(8 * MIN)], 8 * MIN).fresh).toHaveLength(1);
+  });
+
   it('voltar logo depois de fechar reabre o mesmo alerta sem avisar; depois do intervalo, alerta novo', () => {
     let s = applyObservations(EMPTY_STATE, [obs(2, 0)], 0).state;
     s = applyObservations(s, [obs(0, 1000)], 1000).state;
