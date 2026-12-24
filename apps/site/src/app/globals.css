@@ -108,16 +108,14 @@ summary {
   position: fixed;
   z-index: 10;
   inset: 0 0 auto;
-  background: color-mix(in srgb, var(--color-night) 88%, transparent);
+  background: var(--color-night);
   color: var(--color-ink);
-  backdrop-filter: blur(14px);
   transition:
     translate 0.35s,
     visibility 0.35s,
     background 0.35s;
   &[data-clear] {
     background: none;
-    backdrop-filter: none;
   }
   &[data-away] {
     translate: 0 -100%;
@@ -133,7 +131,7 @@ summary {
   --dive: 0;
   --decode: 0;
   position: relative;
-  height: 500svh;
+  height: 420svh;
 }
 .hero-pin {
   position: sticky;
@@ -538,12 +536,12 @@ summary {
   flex-direction: column;
   align-items: flex-start;
   gap: 18px;
-  min-height: 74svh;
-  padding: 26px 20px 12svh;
+  min-height: 60svh;
+  padding: 26px 20px 8svh;
 }
 .chapter:first-of-type {
   min-height: auto;
-  padding-bottom: 16svh;
+  padding-bottom: 10svh;
 }
 
 /* Texto ao lado do 3D: computador e celular deitado. A mesma regra está em CarStory (SIDE_BY_SIDE). */
@@ -573,7 +571,7 @@ summary {
   .chapter,
   .chapter:first-of-type {
     width: min(1240px, 100% - 40px);
-    min-height: 100svh;
+    min-height: 84svh;
     margin-inline: auto;
     padding: 90px 0 40px;
     justify-content: center;
@@ -754,7 +752,7 @@ summary {
 .report {
   display: grid;
   gap: 48px;
-  padding-block: clamp(96px, 14vw, 176px);
+  padding-block: clamp(64px, 8vw, 96px);
   figure > img {
     width: 100%;
     height: auto;
@@ -796,7 +794,7 @@ summary {
     grid-template-columns: 1fr minmax(0, 1.75fr) 1fr;
     align-items: center;
     gap: 40px;
-    margin-top: 72px;
+    margin-top: 48px;
     > img {
       grid-column: 2;
       grid-row: 1;

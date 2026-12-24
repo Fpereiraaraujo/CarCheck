@@ -71,7 +71,7 @@ export function AppTour() {
   }, []);
 
   return (
-    <div className="tour" ref={root} style={{ height: `${STEPS.length * 85 + 40}svh` }}>
+    <div className="tour" ref={root} style={{ height: `${STEPS.length * 65 + 40}svh` }}>
       <div className="tour-pin">
         <ol className="tour-text">
           {STEPS.map((s, i) => (

@@ -105,14 +105,14 @@ export default function Home() {
         <CarStory />
 
         <section id="app">
-          <h2 className="title rise wrap pt-24 md:pt-44">Feito para quem não é mecânico</h2>
+          <h2 className="title rise wrap pt-12 md:pt-20">Feito para quem não é mecânico</h2>
           <AppTour />
         </section>
 
-        <section id="diferenca" className="bg-deep py-24 md:py-44">
+        <section id="diferenca" className="bg-deep py-16 md:py-24">
           <div className="wrap">
             <h2 className="title rise max-w-[14ch]">O que os genéricos não fazem</h2>
-            <table className="compare mt-12 md:mt-24">
+            <table className="compare mt-10 md:mt-14">
               <thead>
                 <tr>
                   <td />
@@ -157,7 +157,7 @@ export default function Home() {
           </figure>
         </section>
 
-        <section id="recursos" className="bg-deep py-24 md:py-44">
+        <section id="recursos" className="bg-deep py-16 md:py-24">
           <div className="wrap">
             <h2 className="title rise mx-auto max-w-[17ch] text-center">
               O app é grátis. Com o scanner, ele lê o seu carro.
@@ -165,8 +165,8 @@ export default function Home() {
             <div className="plans">
               <img
                 src="/conjunto.webp"
-                width={1500}
-                height={1594}
+                width={1300}
+                height={1621}
                 loading="lazy"
                 alt="Celular com o app aberto ao lado do scanner RaioX Motor."
               />
@@ -185,7 +185,7 @@ export default function Home() {
                 </article>
               ))}
             </div>
-            <p className="mx-auto mt-16 max-w-2xl text-center text-soft">
+            <p className="mx-auto mt-12 max-w-2xl text-center text-soft">
               <strong className="font-semibold text-ink">RaioX AI.</strong> Em breve, você também
               vai poder perguntar sobre o seu carro com as suas palavras. É opcional e vai custar{' '}
               {brl(AI_PLAN.priceCents)} {AI_PLAN.period}.
@@ -193,13 +193,13 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="comprar" className="py-24 md:py-40">
+        <section id="comprar" className="py-16 md:py-24">
           <Checkout mode={mode} />
         </section>
 
         <section
           id="duvidas"
-          className="wrap grid gap-x-12 gap-y-10 pb-20 md:pb-28 lg:grid-cols-[1fr_2fr]"
+          className="wrap grid gap-x-12 gap-y-8 pb-16 md:pb-20 lg:grid-cols-[1fr_2fr]"
         >
           <h2 className="title">Dúvidas</h2>
           <div>

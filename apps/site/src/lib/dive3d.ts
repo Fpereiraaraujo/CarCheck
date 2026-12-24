@@ -354,7 +354,7 @@ export async function createDive(
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
 
   const options = { type: THREE.HalfFloatType, depthBuffer: false };
-  const samples = devicePixelRatio >= 2 ? 2 : 4;
+  const samples = devicePixelRatio >= 1.5 ? 2 : 4;
   const filmed = new THREE.WebGLRenderTarget(1, 1, { ...options, samples });
   const floor = new THREE.WebGLRenderTarget(1, 1, options);
   const shared = { uLit: { value: 0 } };
@@ -373,7 +373,8 @@ export async function createDive(
 
   let width = 1;
   let height = 1;
-  let ratio = Math.min(devicePixelRatio, 2);
+  // Acima disso a diferença não aparece neste desenho e o custo por quadro quase dobra.
+  let ratio = Math.min(devicePixelRatio, 1.5);
   const size = () => {
     width = host.clientWidth || 1;
     height = host.clientHeight || 1;
