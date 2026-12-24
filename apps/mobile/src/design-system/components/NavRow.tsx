@@ -41,7 +41,7 @@ export function NavRow({
         />
       </View>
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={2}>
           {title}
         </AppText>
         {subtitle ? (
