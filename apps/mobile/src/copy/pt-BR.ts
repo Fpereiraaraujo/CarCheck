@@ -22,9 +22,13 @@ import type {
 } from '@carcheck/obd-core';
 
 import type { DashboardLight } from '@/dashboard/dashboardLights';
+import { bySystem } from '@/native/platform';
 
 import { explainDtc, isManufacturerSpecific } from './dtcCatalog';
-import { privacy } from './privacy';
+import { privacyFor } from './privacy';
+
+/** Nome do sistema nas frases que valem para os dois. */
+const system = bySystem({ android: 'Android', iphone: 'iPhone' });
 
 /**
  * Todos os textos exibidos ao usuário ficam aqui, para revisão em um só lugar.
@@ -396,17 +400,23 @@ export const copy = {
       monitoramento: 'Notificação fixa enquanto o RaioX Motor lê o carro em segundo plano.',
     },
     permission: {
-      denied:
-        'As notificações do RaioX Motor estão bloqueadas no Android. Os alertas continuam na central do app.',
+      denied: `As notificações do RaioX Motor estão bloqueadas no ${system}. Os alertas continuam na central do app.`,
       openSettings: 'Abrir configurações',
     },
   },
   monitor: {
     title: 'Monitoramento em segundo plano',
     screenTitle: 'Monitoramento',
-    intro:
-      'Com o scanner conectado, o RaioX Motor continua lendo temperatura, tensão, combustível e a luz de injeção com o app minimizado ou a tela bloqueada, e avisa por notificação.',
-    startTitle: 'Receba avisos com a tela apagada',
+    intro: bySystem({
+      android:
+        'Com o scanner conectado, o RaioX Motor continua lendo temperatura, tensão, combustível e a luz de injeção com o app minimizado ou a tela bloqueada, e avisa por notificação.',
+      iphone:
+        'Com o scanner conectado e o app aberto na tela, o RaioX Motor continua lendo temperatura, tensão, combustível e a luz de injeção, e avisa por notificação. Ao sair do app, o scanner desconecta em segundos.',
+    }),
+    startTitle: bySystem({
+      android: 'Receba avisos com a tela apagada',
+      iphone: 'Receba avisos com o app aberto',
+    }),
     startBody:
       'O app continua lendo os sensores e avisa por notificação quando um limite é passado.',
     start: 'Começar a monitorar',
@@ -419,10 +429,12 @@ export const copy = {
     demo: 'Demonstração: dados simulados, nenhum carro real está sendo lido.',
     needScanner: 'Conecte o scanner para monitorar. Sem scanner, nada é lido.',
     connect: 'Conectar o scanner',
-    foregroundOnly:
-      'Este build não tem o serviço de segundo plano: o monitoramento só funciona com o app aberto.',
-    startFailed:
-      'O Android não deixou começar o monitoramento em segundo plano. Abra o app e tente de novo com ele na tela.',
+    foregroundOnly: bySystem({
+      android:
+        'Este build não tem o serviço de segundo plano: o monitoramento só funciona com o app aberto.',
+      iphone: 'No iPhone, o monitoramento só funciona com o app aberto na tela.',
+    }),
+    startFailed: `O ${system} não deixou começar o monitoramento em segundo plano. Abra o app e tente de novo com ele na tela.`,
     permissionDenied:
       'Sem permissão de notificação: o monitoramento roda, mas os alertas só aparecem dentro do app.',
     battery:
@@ -438,7 +450,7 @@ export const copy = {
       NO_DATA: 'O carro parou de responder (provavelmente foi desligado). Monitoramento encerrado.',
       ENGINE_OFF:
         'O motor ficou desligado por 10 minutos com a ignição ligada. O monitoramento parou para não gastar a bateria do carro.',
-      START_FAILED: 'O Android não deixou começar o monitoramento em segundo plano.',
+      START_FAILED: `O ${system} não deixou começar o monitoramento em segundo plano.`,
     },
     notification: {
       title: 'RaioX Motor monitorando seu carro',
@@ -670,12 +682,14 @@ export const copy = {
       daysOption: (d: number) => (d === 0 ? 'Na data' : `${d} dias antes`),
       connection: 'Conexão do scanner',
       native: 'Notificações do celular',
-      nativeHint:
-        'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',
-      nativeDenied:
-        'O Android não deu permissão. Libere as notificações do RaioX Motor nas configurações do celular.',
-      nativeBlocked:
-        'Ligado aqui, mas o Android está bloqueando as notificações do app. Com o app fora da tela, nenhum alerta vai chegar.',
+      nativeHint: bySystem({
+        android:
+          'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',
+        iphone:
+          'Mostra os alertas importantes nas notificações do iPhone. O sistema pode pedir permissão.',
+      }),
+      nativeDenied: `O ${system} não deu permissão. Libere as notificações do RaioX Motor nas configurações do celular.`,
+      nativeBlocked: `Ligado aqui, mas o ${system} está bloqueando as notificações do app. Com o app fora da tela, nenhum alerta vai chegar.`,
       nativeUnavailable: 'Este build do app não tem notificações. Instale a versão mais nova.',
       remote: 'Avisos do RaioX Motor (pela internet)',
       remoteHint:
@@ -683,11 +697,19 @@ export const copy = {
       remoteUnavailable: 'Este build não tem o Firebase configurado.',
       remoteNoServer: 'Servidor do RaioX Motor não configurado neste build.',
       remoteError: 'Não foi possível falar com o servidor agora. O app tenta de novo depois.',
-      androidChannels: 'Som e tela de bloqueio por tipo',
-      androidChannelsHint:
-        'Abre as configurações do Android, onde cada tipo de alerta tem seu canal.',
+      androidChannels: bySystem({
+        android: 'Som e tela de bloqueio por tipo',
+        iphone: 'Som e tela de bloqueio',
+      }),
+      androidChannelsHint: bySystem({
+        android: 'Abre as configurações do Android, onde cada tipo de alerta tem seu canal.',
+        iphone: 'Abre os Ajustes do iPhone, onde você escolhe som e tela de bloqueio dos avisos.',
+      }),
       monitor: 'Monitoramento em segundo plano',
-      monitorHint: 'Continua lendo o carro com o app minimizado ou a tela bloqueada.',
+      monitorHint: bySystem({
+        android: 'Continua lendo o carro com o app minimizado ou a tela bloqueada.',
+        iphone: 'Continua lendo o carro enquanto o app estiver aberto na tela.',
+      }),
       sound: 'Som',
       vibration: 'Vibração',
       soundHint: 'O volume e o modo silencioso do celular continuam valendo.',
@@ -1421,7 +1443,7 @@ export const copy = {
     how: [
       'Só conecta ao scanner que você já conectou antes. Nenhum aparelho novo é usado sem o seu toque.',
       'Se o scanner não responder (carro desligado), tenta de novo algumas vezes enquanto o app estiver aberto.',
-      'Com o app fechado, nada é feito: o Android não deixa o app ligar o Bluetooth sozinho sem estar aberto.',
+      `Com o app fechado, nada é feito: o ${system} não deixa o app ligar o Bluetooth sozinho sem estar aberto.`,
     ],
     savedScanner: (name: string) => `Scanner salvo: ${name}`,
     noSavedScanner: 'Nenhum scanner salvo ainda. Conecte uma vez pela tela de conexão.',
@@ -2191,11 +2213,14 @@ export const copy = {
     remindersOn: 'Avisos ligados',
     remindersOff: 'Ligar avisos',
     remindersTurnOff: 'Desligar avisos',
-    remindersBlocked:
-      'Os avisos estão ligados aqui, mas o Android está bloqueando as notificações do app. Nenhum aviso vai chegar.',
+    remindersBlocked: `Os avisos estão ligados aqui, mas o ${system} está bloqueando as notificações do app. Nenhum aviso vai chegar.`,
     remindersAllow: 'Liberar notificações',
-    remindersDenied:
-      'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > RaioX Motor > Notificações.',
+    remindersDenied: bySystem({
+      android:
+        'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > RaioX Motor > Notificações.',
+      iphone:
+        'O iPhone não deu permissão para avisos. Libere em Ajustes > RaioX Motor > Notificações.',
+    }),
     remindersUnavailable: 'Esta versão do app ainda não tem avisos. Atualize o app.',
     channelName: 'Manutenção',
     reminderTitle: (item: string, days: number) =>
@@ -2862,10 +2887,16 @@ export const copy = {
     devicesHint: 'Toque no seu scanner. Só conectamos no aparelho que você escolher.',
     connectTo: (name: string) => `Conectar a ${name}`,
     lastUsed: (name: string) => `${name} (usado da última vez)`,
-    otherDevices: 'Outros aparelhos pareados',
+    otherDevices: bySystem({
+      android: 'Outros aparelhos pareados',
+      iphone: 'Outros aparelhos por perto',
+    }),
     lastUsedShort: 'Último scanner utilizado',
     likelyScanner: 'Parece um scanner OBD2',
-    otherDevice: 'Outro aparelho pareado',
+    otherDevice: bySystem({
+      android: 'Outro aparelho pareado',
+      iphone: 'Outro aparelho por perto',
+    }),
     found: 'Encontrado',
     inProgress: 'Conexão em andamento',
     progressLabel: 'Progresso da conexão',
@@ -3308,7 +3339,7 @@ export const copy = {
     isManufacturerSpecific,
   },
 
-  privacy,
+  privacy: privacyFor(bySystem({ android: 'android', iphone: 'iphone' })),
 
   help: {
     title: 'Ajuda',
@@ -3353,8 +3384,12 @@ export const copy = {
       'Espere a leitura terminar e veja o resultado. Se quiser, compartilhe com o seu mecânico.',
     ],
     scannerTitle: 'Que scanner usar?',
-    scannerBody:
-      'Um scanner OBD2 do tipo ELM327 com Bluetooth. Os dois tipos funcionam no Android. Bluetooth LE ("Bluetooth 4.0") aparece direto na lista do app. Bluetooth comum (o que pede senha) precisa ser pareado antes nas configurações de Bluetooth do celular; a senha costuma ser 1234 ou 0000. Scanners Wi-Fi ainda não funcionam.',
+    scannerBody: bySystem({
+      android:
+        'Um scanner OBD2 do tipo ELM327 com Bluetooth. Os dois tipos funcionam no Android. Bluetooth LE ("Bluetooth 4.0") aparece direto na lista do app. Bluetooth comum (o que pede senha) precisa ser pareado antes nas configurações de Bluetooth do celular; a senha costuma ser 1234 ou 0000. Scanners Wi-Fi ainda não funcionam.',
+      iphone:
+        'Um scanner OBD2 do tipo ELM327 com Bluetooth LE ("Bluetooth 4.0"), que diga no anúncio que funciona com iPhone (iOS). Ele aparece direto na lista do app, sem parear nos Ajustes. O modelo de Bluetooth comum, que pede senha 1234, não funciona no iPhone. Scanners Wi-Fi ainda não funcionam.',
+    }),
     glossaryTitle: 'O que cada leitura quer dizer',
     glossaryNote:
       'Valores típicos de referência. Eles variam de carro para carro; o manual do seu carro vale mais.',
@@ -3423,7 +3458,12 @@ export const copy = {
     },
     NO_DEVICE_FOUND: {
       title: 'Não encontramos o scanner',
-      body: 'Confira se ele está bem encaixado na porta OBD2 e se a ignição está ligada. Se o seu scanner pede senha, pareie antes nas configurações de Bluetooth do celular (a senha costuma ser 1234 ou 0000).',
+      body: bySystem({
+        android:
+          'Confira se ele está bem encaixado na porta OBD2 e se a ignição está ligada. Se o seu scanner pede senha, pareie antes nas configurações de Bluetooth do celular (a senha costuma ser 1234 ou 0000).',
+        iphone:
+          'Confira se ele está bem encaixado na porta OBD2 e se a ignição está ligada. No iPhone, só aparecem scanners Bluetooth LE ("Bluetooth 4.0"); o modelo que pede senha não funciona.',
+      }),
       action: 'Procurar de novo',
     },
     ADAPTER_INCOMPATIBLE: {

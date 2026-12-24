@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 
+import { isIphone } from '@/native/platform';
 import { loadNotifications } from '@/alerts/nativeNotifications';
 import { ALERT_CATEGORIES } from '@/alerts/types';
 import { preferences } from '@/preferences/preferences';
@@ -117,6 +118,8 @@ export interface PushDeps {
 
 /** Token FCM do aparelho, se o build tiver Firebase e a permissão estiver dada. */
 export async function deviceToken(): Promise<string | 'NO_FIREBASE' | 'NO_PERMISSION'> {
+  // No iPhone o token é da Apple, não do Firebase: o servidor atual não saberia usá-lo (ADR 0027).
+  if (isIphone) return 'NO_FIREBASE';
   const N = loadNotifications();
   if (!N) return 'NO_FIREBASE';
   try {

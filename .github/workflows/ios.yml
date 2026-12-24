@@ -1,0 +1,72 @@
+# Compila o app para o simulador do iPhone e confere que ele abre. Sem assinatura e sem conta da
+# Apple. Máquina com macOS é grátis só em repositório público: se ele virar privado, não roda.
+name: iPhone
+
+on:
+  push:
+    paths:
+      - .github/workflows/ios.yml
+      - apps/mobile/app.json
+      - apps/mobile/app.config.js
+      - apps/mobile/package.json
+      - apps/mobile/react-native.config.js
+      - apps/mobile/modules/ble-serial/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Compilar e abrir no simulador
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Gerar o projeto nativo
+        working-directory: apps/mobile
+        run: npx expo prebuild -p ios --no-install
+      - name: Instalar as dependências nativas
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Compilar (Release, simulador)
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -workspace RaioXMotor.xcworkspace -scheme RaioXMotor \
+            -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -40 build.log; exit 1; }
+          grep -nE "ble-serial.*warning:" build.log || true
+      - name: Abrir no simulador
+        working-directory: apps/mobile/ios
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -E "iPhone" | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b > /dev/null
+          xcrun simctl install "$device" build/Build/Products/Release-iphonesimulator/RaioXMotor.app
+          xcrun simctl launch "$device" br.carcheck.app
+          sleep 20
+          xcrun simctl io "$device" screenshot tela.png
+          # O app precisa continuar aberto depois da abertura.
+          xcrun simctl spawn "$device" launchctl list | grep br.carcheck.app
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: tela-do-iphone
+          path: apps/mobile/ios/tela.png
+          if-no-files-found: ignore
+          retention-days: 7
