@@ -166,12 +166,12 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
     expect(screen.getByTestId('live-gauges')).toBeTruthy();
-    expect(screen.getAllByLabelText(/^Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
     expect(screen.getByRole('button', { name: copy.live.resume })).toBeTruthy();
     // Parar congela a última leitura em vez de limpar a tela.
     expect(screen.getByTestId('live-frozen')).toBeTruthy();
-    expect(screen.getAllByLabelText(/^Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
     // Modos do guia visual: Esportivo e Avançado com os mesmos sensores (nenhum comando novo).
     await fireEvent.press(screen.getByTestId('live-modes-SPORT'));
     expect(screen.getByTestId('live-tile-THROTTLE_POS')).toBeTruthy();

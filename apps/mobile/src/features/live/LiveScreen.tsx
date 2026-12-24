@@ -43,6 +43,7 @@ import { ResourceGrid } from '../resources/ResourceGrid';
 import { HeaderIcons } from '../shared/HeaderIcons';
 import { LiveTile, shownValue } from './LiveTile';
 import { RecordingControl } from './RecordingControl';
+import { SpeedCluster } from './SpeedCluster';
 import { Tachometer } from './Tachometer';
 
 /** O que se usa dirigindo, à vista também sem scanner. */
@@ -187,8 +188,6 @@ export function LiveScreen() {
   const rpm = snapshot?.readings.ENGINE_RPM;
   const rpmShown = shownValue(rpm);
   const speed = snapshot?.readings.VEHICLE_SPEED;
-  const speedShown = shownValue(speed);
-  const speedText = speed ? formatReading(speed).text : copy.common.notRequested;
   const rpmText = rpm ? formatReading(rpm).text : copy.common.notRequested;
   // Sensores que fazem sentido aqui: base sempre; extras (ADR 0010) só se o carro tem.
   const available = shownLiveSensors(state, snapshot);
@@ -265,31 +264,14 @@ export function LiveScreen() {
       </Pressable>
     </View>
   );
-  /** Painel: velocidade no centro e a rotação no arco, como no carro. */
   const cluster = (
-    <View testID="live-gauges">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${copy.live.tiles.VEHICLE_SPEED}: ${speedText}. ${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
-        accessibilityHint={copy.sensor.details}
-        onPress={() => openSensor('ENGINE_RPM')}
-        testID="live-gauges-open"
-      >
-        <Tachometer
-          value={rpmShown?.value ?? null}
-          size={tachSize}
-          valueText={speedShown ? formatNumber(speedShown.value, speedShown.unit) : '—'}
-          unitText={speedShown || !speed ? copy.live.speedUnit : speedText}
-          subText={
-            rpmShown ? copy.live.rpmShort(formatNumber(rpmShown.value, rpmShown.unit)) : rpmText
-          }
-          caption={copy.live.rpmCaption}
-          stale={!running || (rpmShown?.stale ?? false)}
-          accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
-          testID="live-ENGINE_RPM"
-        />
-      </Pressable>
-    </View>
+    <SpeedCluster
+      speed={speed}
+      rpm={rpm}
+      size={tachSize}
+      running={running}
+      onOpen={() => openSensor('ENGINE_RPM')}
+    />
   );
   const card = (r: LiveRequest, graph: 'bar' | 'line', wide = false) => (
     <LiveTile

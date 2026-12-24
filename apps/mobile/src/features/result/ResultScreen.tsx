@@ -271,6 +271,7 @@ export function ResultBody({
   onClearCodes,
   onCentralTests,
   onXray,
+  past = false,
   carName = null,
   trend = [],
 }: {
@@ -278,6 +279,8 @@ export function ResultBody({
   onOpenFault: (code: string) => void;
   /** Abre o Raio-X na peça deste código. */
   onXray?: (code: string) => void;
+  /** Aberta pelo histórico: não responde "posso rodar?" no presente. */
+  past?: boolean;
   /** Nome do carro na linha de data do cartão de cima. */
   carName?: string | null;
   /** Temperatura do motor nas últimas verificações (mais antiga primeiro). */
@@ -386,7 +389,7 @@ export function ResultBody({
       {tab === 'SUMMARY' ? (
         <>
           <Appear index={1}>
-            <DriveAdviceCard result={result} />
+            <DriveAdviceCard result={result} past={past} />
           </Appear>
 
           <DashboardAlerts result={result} />

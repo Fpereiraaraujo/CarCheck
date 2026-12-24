@@ -1,24 +1,63 @@
 import { partsForDtc } from '@carcheck/car-xray';
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useState } from 'react';
 import { Share, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useLights } from '@/dashboard/dashboardLights';
 import { AppText, Button, Card, StatusBadge } from '@/design-system/components';
+import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
 
-import { driveAdvice } from './driveAdvice';
+import { useClears } from '@/dtcClear/clearLog';
+
+import { ADVICE_VALID_MS, adviceStale, driveAdvice } from './driveAdvice';
 import { workshopText } from './workshopText';
 
 const r = copy.result;
 
-/** "Posso rodar?": a resposta em uma linha e o porquê. */
-export function DriveAdviceCard({ result }: { result: DiagnosticResult }) {
+/** Hora atual, atualizada quando a verificação passa da validade com a tela aberta. */
+function useNowUntil(expiresAt: number): number {
+  const [now, setNow] = useState(nowMs);
+  useEffect(() => {
+    const left = Math.max(expiresAt - nowMs(), 0);
+    const timer = setTimeout(() => setNow(nowMs()), left + 1);
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
+  return now;
+}
+
+/**
+ * "Posso rodar?": a resposta em uma linha e o porquê. Só responde por uma verificação recente.
+ * No histórico (`past`), depois de apagar os códigos ou passada 1 hora, pede para verificar de
+ * novo; um "não rode" da última verificação continua valendo até a próxima.
+ */
+export function DriveAdviceCard({
+  result,
+  past = false,
+}: {
+  result: DiagnosticResult;
+  past?: boolean;
+}) {
   const { statusPalette } = useTheme();
   const styles = useStyles();
-  const advice = driveAdvice(result, useLights(result.id));
+  const now = useNowUntil(result.finishedAt + ADVICE_VALID_MS);
+  const stale = adviceStale(result, useClears(), now);
+  const fresh = driveAdvice(result, useLights(result.id));
+  const again = past || (stale !== null && fresh.answer !== 'STOP');
+  const advice = again
+    ? {
+        answer: 'AGAIN' as const,
+        tone: 'neutral' as const,
+        reasons: [
+          stale?.why === 'CLEARED'
+            ? r.drive.cleared(formatDateTime(stale.at))
+            : r.drive.old(formatDateTime(result.finishedAt)),
+        ],
+      }
+    : fresh;
   const p = statusPalette[advice.tone];
   return (
     <View
@@ -34,7 +73,7 @@ export function DriveAdviceCard({ result }: { result: DiagnosticResult }) {
       <View style={styles.flex}>
         <AppText variant="caption">{r.drive.title}</AppText>
         <AppText variant="subtitle" color={p.foreground}>
-          {r.drive.answers[advice.answer]}
+          {advice.answer === 'AGAIN' ? r.drive.again : r.drive.answers[advice.answer]}
         </AppText>
         {advice.reasons.map((reason) => (
           <AppText key={reason}>{reason}</AppText>

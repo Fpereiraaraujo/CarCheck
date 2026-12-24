@@ -93,6 +93,7 @@ export function HistoryDetailScreen() {
       ) : null}
       <ResultBody
         result={result}
+        past
         comparison={compareWithPrevious(result, baseline ? [baseline] : [])}
         onOpenFault={(codigo) =>
           router.push({ pathname: '/falha/[codigo]', params: { codigo, verificacao: entry.id } })

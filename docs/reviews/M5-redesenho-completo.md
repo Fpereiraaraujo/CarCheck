@@ -30,8 +30,8 @@ Pedido do Fernando em 24/12/2026, 18:41: juntar o melhor dos concorrentes num ap
 
 - `features/result`: `SystemTiles`, `driveAdvice`, `workshopText`, `ResultCards`
 - `features/home/Highlights`, `features/purchase/ReportSteps`, `features/ai/QuestionList`
-- `features/live/LiveTile`, `features/garage/NowTile`, `features/garage/carNowText`, `vehicle/useCarNow`
-- Testes: `driveAdvice`, `carNow` e `liveTile`
+- `features/live/LiveTile`, `features/live/SpeedCluster`, `features/garage/NowTile`, `features/garage/carNowText`, `vehicle/useCarNow`
+- Testes: `driveAdvice`, `driveAdviceCard`, `carNow`, `liveTile` e `speedCluster`
 
 ## 4. Arquivos modificados
 
@@ -41,7 +41,7 @@ Telas Início, Diagnóstico, Falha, Histórico (detalhe), Ao vivo, Meu carro, Co
 
 - **Nenhum comando novo ao carro.** Allowlist, `CommandGuard.kt`, travas de carro parado e formato dos dados salvos não mudaram. Não foi preciso ADR.
 - **A leitura expandida real (ADR 0104) não está aqui.** Ela continua aguardando a decisão do Fernando.
-- **"Posso rodar?"** só diz "não" com temperatura a partir de 112 °C ou com luz de óleo, temperatura ou freio marcada pela pessoa. Com código, luz da injeção ou tensão fora da faixa, pede cuidado. Sem leitura completa, diz que não dá para saber. Nunca afirma que o carro está seguro.
+- **"Posso rodar?"** só diz "não" com temperatura a partir de 112 °C ou com luz de óleo, temperatura ou freio marcada pela pessoa. Com código, luz da injeção ou tensão fora da faixa, pede cuidado. Sem leitura completa, diz que não dá para saber. Nunca afirma que o carro está seguro. Só responde por uma verificação recente: no histórico, depois de apagar os códigos ou passada 1 hora, pede para verificar de novo (um "não rode" continua até a próxima verificação).
 - **Gravidade por código continua fora** (ADR 0006): o catálogo ainda não foi revisado por um mecânico.
 - **O Painel lê até 2 sensores a mais** que o modo padrão anterior, entre os já liberados pela ADR 0010 e só se o carro tiver.
 
@@ -55,14 +55,14 @@ As partes do `npm run check` foram executadas separadamente, com Node 24: format
 
 | Pacote             | Testes aprovados |
 | ------------------ | ---------------- |
-| App                | 772              |
+| App                | 779              |
 | `obd-core`         | 241              |
 | `obd-sim`          | 266              |
 | `car-xray`         | 63               |
 | `intelligence-api` | 19               |
 | `site`             | 22               |
 
-Depois dessa rodada houve só um ajuste para letra grande e um texto ("0 códigos"); foram repetidos tipos, lint e os 124 testes das partes tocadas. A campanha do carro virtual não foi repetida porque o núcleo OBD não mudou.
+Numa revisão interna do código (outra sessão do Claude, não é a revisão independente) apareceram dois pontos, corrigidos com testes: a velocidade antiga podia parecer atual no Painel, e "Posso rodar?" respondia no presente no histórico. A suíte do app foi repetida inteira depois disso. A campanha do carro virtual não foi repetida porque o núcleo OBD não mudou.
 
 ## 10. Evidências visuais
 

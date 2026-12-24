@@ -9,6 +9,7 @@ import {
 } from '@/dashboard/dashboardLights';
 import { formatReading } from '@/design-system/format';
 import type { StatusTone } from '@/design-system/tokens';
+import type { ClearRecord } from '@/dtcClear/clearLog';
 import { isCleanCheck } from '@/obd/cleanCheck';
 
 import { batteryCard, coolingCard, voltageOf } from './DiagnosticOverview';
@@ -23,6 +24,29 @@ export interface DriveAdvice {
 
 /** Luzes em que o próprio aviso do app já manda desligar ou não adiar. */
 const STOP_LIGHTS: ReadonlySet<DashboardLight> = new Set(['OIL', 'TEMPERATURE', 'BRAKE']);
+
+/** Depois disso a verificação já não responde por "agora": o carro pode ter mudado. */
+export const ADVICE_VALID_MS = 60 * 60 * 1000;
+
+/** Por que esta verificação não responde mais "posso rodar?" (null: ainda responde). */
+export type AdviceStale = { why: 'OLD' } | { why: 'CLEARED'; at: number } | null;
+
+/** Códigos apagados pelo app depois da verificação, ou leitura com mais de 1 hora. */
+export function adviceStale(
+  result: Pick<DiagnosticResult, 'finishedAt' | 'origin' | 'context'>,
+  clears: readonly ClearRecord[],
+  now: number,
+): AdviceStale {
+  const carId = result.context?.vehicleId ?? null;
+  const cleared = clears.find(
+    (c) =>
+      c.at >= result.finishedAt &&
+      c.origin === result.origin &&
+      (carId === null || c.carId === null || c.carId === carId),
+  );
+  if (cleared) return { why: 'CLEARED', at: cleared.at };
+  return now - result.finishedAt >= ADVICE_VALID_MS ? { why: 'OLD' } : null;
+}
 
 const d = copy.result.drive;
 

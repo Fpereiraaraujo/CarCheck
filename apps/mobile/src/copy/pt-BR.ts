@@ -3305,6 +3305,10 @@ export const copy = {
       unknown: 'Parte da leitura não respondeu. Verifique de novo ou leve a um mecânico.',
       clear:
         'O scanner não vê freios, pneus, suspensão nem vazamentos. Se notar algo diferente, pare e confira.',
+      again: 'Verifique de novo para saber',
+      old: (when: string) => `Esta verificação é de ${when} e não mostra como o carro está agora.`,
+      cleared: (when: string) =>
+        `Os códigos foram apagados em ${when}, depois desta verificação. Ela não vale mais para agora.`,
     },
     workshop: {
       title: 'O que dizer na oficina',
