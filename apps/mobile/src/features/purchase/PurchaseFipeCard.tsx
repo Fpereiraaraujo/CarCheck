@@ -30,7 +30,7 @@ export function PurchaseFipeCard({
   price: number | null;
   year: number | null;
   binding: FipeBinding | null;
-  onBind: (binding: FipeBinding) => void;
+  onBind?: (binding: FipeBinding) => void;
 }) {
   const enabled = process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' && !!gatewayUrl();
   const storeAllowed = process.env.EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED === '1';
@@ -175,7 +175,7 @@ export function PurchaseFipeCard({
           ) : null}
           {quote && mismatch ? <AppText>{p.fipeYearMismatch}</AppText> : null}
           {quote && !storeAllowed ? <AppText>{p.fipeNoStorage}</AppText> : null}
-          {quote && storeAllowed ? (
+          {quote && storeAllowed && onBind ? (
             <Button
               label={p.fipeConfirm}
               disabled={mismatch}
@@ -192,7 +192,7 @@ export function PurchaseFipeCard({
       <AppText variant="caption">{p.fipeLimit}</AppText>
       <Button
         label={p.officialFipe}
-        variant="secondary"
+        variant={enabled ? 'secondary' : 'primary'}
         onPress={() => void Linking.openURL('https://fipe.org.br/pt-br/indices/veiculos')}
       />
     </Card>

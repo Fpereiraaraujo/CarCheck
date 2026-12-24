@@ -372,18 +372,6 @@ export function ResultBody({
         </OverviewHero>
       </Appear>
 
-      <Appear index={1}>
-        <View testID="result-tiles">
-          <SystemRows cards={cards} />
-        </View>
-      </Appear>
-
-      {result.context?.purchaseRequestAt == null ? (
-        <Appear index={2}>
-          <AskAiCard onPress={() => router.navigate('/ia')} />
-        </Appear>
-      ) : null}
-
       <SegmentedTabs
         label={r.tabsLabel}
         options={RESULT_TABS.map((t) => ({ value: t, label: r.tabs[t] }))}
@@ -391,6 +379,21 @@ export function ResultBody({
         onChange={setTab}
         testID="result-tab"
       />
+      {tab === 'SUMMARY' ? (
+        <>
+          <Appear index={1}>
+            <View testID="result-tiles">
+              <SystemRows cards={cards} />
+            </View>
+          </Appear>
+
+          {result.context?.purchaseRequestAt == null ? (
+            <Appear index={2}>
+              <AskAiCard onPress={() => router.navigate('/ia')} />
+            </Appear>
+          ) : null}
+        </>
+      ) : null}
       <MoreInfo text={assessmentSummary(assessment)} label={r.overview.aboutResult} />
 
       <DashboardAlerts result={result} />

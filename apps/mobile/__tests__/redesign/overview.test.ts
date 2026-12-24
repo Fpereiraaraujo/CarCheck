@@ -5,6 +5,7 @@ import { copy } from '@/copy/pt-BR';
 import { faultCount } from '@/features/home/HomeScreen';
 import { systemCards } from '@/features/result/DiagnosticOverview';
 import { coolantTrend } from '@/features/result/ResultScreen';
+import { HOME_FEATURES } from '@/features/home/homeFeatures';
 import { matchesResource, RESOURCE_GROUPS } from '@/features/resources/resources';
 
 async function resultOf(id: string) {
@@ -84,8 +85,19 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
 });
 
 describe('recursos', () => {
-  it('Recursos começa pelos 4 grupos de 3', () => {
+  it('não duplica as abas no Início e mantém os 23 recursos acessíveis', () => {
+    const main = HOME_FEATURES.map((f) => f.resource);
+    expect(main.every((r) => !r.tab)).toBe(true);
+    expect(main.map((r) => r.href)).toEqual(
+      expect.arrayContaining(['/fipe', '/historico', '/comprar']),
+    );
     expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 3, 3, 3]);
+    const all = RESOURCE_GROUPS.flatMap((g) => g.items);
+    expect(new Set(all.map((r) => r.key)).size).toBe(23);
+    expect(all.find((r) => r.key === 'fuelup')?.href).toBe('/abastecimentos/novo');
+    expect(all.filter((r) => matchesResource(r, 'diagnostico')).map((r) => r.key)).toContain(
+      'diagnostic',
+    );
   });
 
   it('busca ignora acento e maiúsculas', () => {

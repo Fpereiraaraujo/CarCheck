@@ -105,7 +105,9 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('dashboard-lights')).toBeTruthy();
     expect(screen.getAllByText('92 °C')).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('result-tab-TECH'));
-    expect(screen.getAllByText('92 °C')).toHaveLength(2);
+    expect(screen.getByTestId('systems-status')).toBeTruthy();
+    expect(screen.queryByTestId('result-tiles')).toBeNull();
+    expect(screen.getAllByText('92 °C')).toHaveLength(1);
 
     // A verificação foi guardada no histórico, marcada como simulada.
     await fireEvent.press(screen.getByRole('button', { name: copy.common.backHome }));
