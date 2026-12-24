@@ -73,8 +73,8 @@ export function eligibleComparisonEntries(
 
 /**
  * Compara com a verificação anterior de mesma origem (simulado nunca se compara com real).
- * Se alguma das duas não leu os códigos por completo, não compara: ausência de resposta
- * não é ausência de código.
+ * Verificação que não leu os códigos por completo não entra na conta (vale a última que leu):
+ * ausência de resposta não é ausência de código.
  */
 export function compareWithPrevious(
   result: DiagnosticResult,
@@ -92,10 +92,11 @@ export function compareWithPrevious(
               !e.result.context ||
               result.context.vehicleId === e.result.context.vehicleId)) &&
         e.result.origin === result.origin &&
-        e.result.finishedAt < result.finishedAt,
+        e.result.finishedAt < result.finishedAt &&
+        codesRead(e.result),
     )
     .sort((a, b) => b.result.finishedAt - a.result.finishedAt)[0];
-  if (!previous || !codesRead(result) || !codesRead(previous.result)) return null;
+  if (!previous || !codesRead(result)) return null;
   const before = new Set(previous.result.dtcs.map((d) => d.code));
   const now = new Set(result.dtcs.map((d) => d.code));
   return {

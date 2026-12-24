@@ -60,6 +60,14 @@ describe('comparação com a verificação anterior', () => {
     expect(compareWithPrevious(result('d', 2, ['P0171']), [entry(partialBefore)])).toBeNull();
   });
 
+  it('pula a verificação interrompida e compara com a última que leu os códigos', () => {
+    const full = result('a', 1, ['P0171']);
+    const cut = result('b', 2, [], { pending: 'TIMEOUT' });
+    const c = compareWithPrevious(result('c', 3, ['P0171']), [entry(cut), entry(full)]);
+    expect(c?.previous.id).toBe('a');
+    expect([...(c?.newCodes ?? [])]).toEqual([]);
+  });
+
   it('primeira verificação não tem comparação', () => {
     const only = result('a', 1, ['P0171']);
     expect(compareWithPrevious(only, [entry(only)])).toBeNull();
