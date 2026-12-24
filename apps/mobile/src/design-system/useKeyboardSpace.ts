@@ -8,13 +8,22 @@ import {
   View,
 } from 'react-native';
 
-/** Folga entre o campo e o teclado, para o texto digitado não encostar na borda. */
-const FIELD_MARGIN = 24;
+/** Folga abaixo do campo: cabe o botão que costuma vir logo depois ("Salvar data"). */
+const FIELD_MARGIN = 88;
 
 /** Quanto do teclado cobre uma área que começa em `y` e tem `height` (0 se não cobre). */
 export function keyboardOverlap(y: number, height: number, keyboardTop: number): number {
   const overlap = y + height - keyboardTop;
   return Number.isFinite(overlap) && height > 0 ? Math.max(0, overlap) : 0;
+}
+
+/** Quanto rolar para o campo e a folga aparecerem, sem empurrar o próprio campo para fora. */
+export function scrollToField(
+  field: { y: number; height: number },
+  list: { y: number; height: number },
+): number {
+  const hidden = field.y + field.height + FIELD_MARGIN - (list.y + list.height);
+  return Math.max(0, Math.min(hidden, field.y - list.y));
 }
 
 /**
@@ -52,8 +61,8 @@ export function useKeyboardSpace() {
       if (!input || !list) return;
       list.getNativeScrollRef()?.measureInWindow((_lx, listY, _lw, listH) => {
         input.measureInWindow((_x, y, _w, h) => {
-          const hidden = y + h + FIELD_MARGIN - (listY + listH);
-          if (hidden > 0) list.scrollTo({ y: offset.current + hidden, animated: true });
+          const by = scrollToField({ y, height: h }, { y: listY, height: listH });
+          if (by > 0) list.scrollTo({ y: offset.current + by, animated: true });
         });
       });
     });
