@@ -241,7 +241,7 @@ export function CarStory() {
   const picked = part ? XRAY_PARTS[part] : null;
 
   return (
-    <section id="scanner" className="story dark" ref={root} aria-label="Como funciona">
+    <section id="scanner" className="story" ref={root} aria-label="Como funciona">
       <div className="stage" data-awake={awake}>
         <div
           className="stage-view"

@@ -5,7 +5,7 @@ import { Mark } from './Brand';
 export function Footer() {
   const { legalName, cnpj, address, email, anatel } = SETTINGS;
   return (
-    <footer className="dark">
+    <footer className="border-t border-line">
       <div className="wrap grid gap-14 py-16 md:grid-cols-[1fr_auto] md:py-24">
         <div>
           <p className="flex items-center gap-4 font-title text-lg md:text-2xl">

@@ -8,7 +8,7 @@ import { Nav } from './Brand';
 
 /**
  * Abertura: a linha da logo corta a tela. De um lado o carro com lataria, do outro em raio-x.
- * Ela segue o mouse e, com a rolagem, atravessa o carro inteiro até a tela virar raio-x.
+ * Ela segue o mouse ou o dedo e, com a rolagem, atravessa o carro inteiro até a tela virar raio-x.
  */
 export function Hero() {
   const root = useRef<HTMLElement>(null);
@@ -38,7 +38,7 @@ export function Hero() {
       frame ||= requestAnimationFrame(draw);
     };
     const move = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || still) return;
+      if (still) return;
       pointer = Math.min(0.94, Math.max(0.06, e.clientX / innerWidth));
       wake();
     };
@@ -63,7 +63,7 @@ export function Hero() {
   return (
     <section className="hero" ref={root} aria-label="RaioX Motor">
       <div className="hero-pin">
-        <div className="hero-side">
+        <div className="hero-side light">
           <img
             src="/carro-lataria.webp"
             width={1800}
@@ -72,7 +72,7 @@ export function Hero() {
             alt="Sedã prata cortado por uma linha: de um lado a lataria, do outro o motor e as peças em raio-x."
           />
         </div>
-        <div className="hero-side hero-xray dark">
+        <div className="hero-side hero-xray">
           <img src="/carro-raiox.webp" width={1800} height={732} fetchPriority="high" alt="" />
         </div>
         <i className="hero-line" />
@@ -88,7 +88,7 @@ function Copy({ copy = false }: { copy?: boolean }) {
   const tab = copy ? { tabIndex: -1 } : {};
   const Title = copy ? 'p' : 'h1';
   return (
-    <div className={copy ? 'hero-copy hero-xray dark' : 'hero-copy'} aria-hidden={copy}>
+    <div className={copy ? 'hero-copy hero-xray' : 'hero-copy light'} aria-hidden={copy}>
       <Nav copy={copy} />
       <Title className="hero-title">
         <span>Seu carro,</span> <span>por dentro.</span>

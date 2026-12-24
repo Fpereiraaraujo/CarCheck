@@ -118,10 +118,10 @@ export default function Home() {
         <Hero />
         <CarStory />
 
-        <section id="diferenca" className="wrap py-24 md:py-40">
+        <section id="diferenca" className="wrap py-20 md:py-40">
           <h2 className="title rise max-w-[15ch]">Um código não conserta carro</h2>
           <div className="mt-12 grid gap-5 md:mt-20 md:grid-cols-[1fr_1.7fr]">
-            <figure className="flex min-h-72 flex-col justify-between gap-10 rounded-3xl bg-deep p-7 md:p-9">
+            <figure className="flex min-h-52 flex-col justify-between gap-8 md:min-h-72 rounded-3xl bg-deep p-7 md:p-9">
               <figcaption className="text-soft">Scanner genérico</figcaption>
               <p className="text-xl leading-snug">
                 <span className="block text-[clamp(4rem,7vw,6.5rem)] leading-none font-semibold tracking-tight">
@@ -130,7 +130,7 @@ export default function Home() {
                 Cylinder 3 Misfire Detected
               </p>
             </figure>
-            <figure className="dark relative flex min-h-[26rem] flex-col justify-between overflow-hidden rounded-3xl p-7 md:min-h-[34rem] md:p-9">
+            <figure className="relative flex min-h-[26rem] flex-col justify-between overflow-hidden rounded-3xl bg-deep p-7 md:min-h-[34rem] md:p-9">
               <img
                 src="/falha-3d.webp"
                 alt="Motor em 3D com a bobina e a vela de um cilindro acesas em amarelo."
@@ -140,7 +140,7 @@ export default function Home() {
                 className="absolute inset-0 size-full object-cover"
               />
               <figcaption className="relative">RaioX Motor</figcaption>
-              <p className="relative -mx-7 -mb-7 bg-linear-to-t from-night from-45% to-transparent px-7 pt-24 pb-7 text-xl leading-snug md:-mx-9 md:-mb-9 md:px-9 md:pb-9">
+              <p className="relative -mx-7 -mb-7 bg-linear-to-t from-deep from-45% to-transparent px-7 pt-24 pb-7 text-xl leading-snug md:-mx-9 md:-mb-9 md:px-9 md:pb-9">
                 <strong className="block text-3xl font-semibold md:text-4xl">
                   O cilindro 3 está falhando
                 </strong>
@@ -173,7 +173,7 @@ export default function Home() {
           </p>
         </section>
 
-        <section id="app" className="bg-deep py-24 md:py-40">
+        <section id="app" className="bg-deep py-20 md:py-40">
           <h2 className="title wrap rise text-center">Feito para quem não é mecânico</h2>
           <div
             className="phones mt-14 md:mt-24"
@@ -191,7 +191,7 @@ export default function Home() {
           <p className="wrap text-center text-base text-soft">Telas do app com dados de exemplo.</p>
         </section>
 
-        <section className="dark">
+        <section>
           <div className="wrap grid items-center gap-14 py-24 md:grid-cols-[1fr_1.15fr] md:gap-20 md:py-40">
             <div>
               <h2 className="title">Vai comprar um usado?</h2>
@@ -216,7 +216,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="recursos" className="wrap py-24 md:py-40">
+        <section id="recursos" className="wrap py-20 md:py-40">
           <h2 className="title rise max-w-[16ch]">
             O app é grátis. Com o scanner, ele lê o seu carro.
           </h2>
@@ -243,13 +243,13 @@ export default function Home() {
           </p>
         </section>
 
-        <section id="comprar" className="bg-deep py-24 md:py-32">
+        <section id="comprar" className="bg-deep py-20 md:py-32">
           <Checkout mode={mode} />
         </section>
 
         <section
           id="duvidas"
-          className="wrap grid gap-x-12 gap-y-10 py-24 md:py-40 lg:grid-cols-[1fr_2fr]"
+          className="wrap grid gap-x-12 gap-y-10 py-20 md:py-40 lg:grid-cols-[1fr_2fr]"
         >
           <h2 className="title">Dúvidas</h2>
           <div>
