@@ -6,7 +6,7 @@ import { markAlertsRead, unreadCount, useAlertsState } from '@/alerts/store';
 import { ALERT_CATEGORIES, type Alert, type AlertCategory } from '@/alerts/types';
 import { DEMO_CAR } from '@/alerts/runtime';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, EmptyState, Screen } from '@/design-system/components';
+import { AppText, Button, EmptyState, RowList, Screen } from '@/design-system/components';
 import { nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -131,14 +131,18 @@ export function NotificationCenterScreen() {
             <AppText variant="label" color={colors.textSecondary} accessibilityRole="header">
               {g.title}
             </AppText>
-            {g.items.map((item) => (
-              <AlertRow
-                key={item.id}
-                alert={item}
-                carName={showCarFilter ? carName(item.carId) : null}
-                onPress={() => router.push({ pathname: '/alertas/[id]', params: { id: item.id } })}
-              />
-            ))}
+            <RowList inset={72}>
+              {g.items.map((item) => (
+                <AlertRow
+                  key={item.id}
+                  alert={item}
+                  carName={showCarFilter ? carName(item.carId) : null}
+                  onPress={() =>
+                    router.push({ pathname: '/alertas/[id]', params: { id: item.id } })
+                  }
+                />
+              ))}
+            </RowList>
           </View>
         ))
       )}

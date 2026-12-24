@@ -96,12 +96,12 @@ export function DriveDetailScreen() {
           {d.ends[drive.end]}
         </AppText>
       </View>
-      <Card>
+      <View style={styles.style}>
         <AppText variant="subtitle" accessibilityRole="header">
           {copy.drivingStyle.title}
         </AppText>
         <StyleBreakdown style={drive.style} km={drive.km} idleLiters={drive.idleLiters} />
-      </Card>
+      </View>
       <Button
         label={d.remove}
         variant="ghost"
@@ -117,6 +117,7 @@ export function DriveDetailScreen() {
 }
 
 const useStyles = makeStyles(() => ({
+  style: { gap: spacing.md },
   head: { gap: 2 },
   number: { fontSize: 40, lineHeight: 48, fontWeight: '600', fontVariant: ['tabular-nums'] },
   numbers: { gap: spacing.sm },
