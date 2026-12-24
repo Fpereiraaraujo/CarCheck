@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { keepTogether } from '../format';
 import { makeStyles, useTheme } from '../theme';
 import { radius, spacing, type IconName } from '../tokens';
 import { AppText } from './AppText';
@@ -86,27 +87,31 @@ export function ListRow({
         importantForAccessibility="no"
       />
       <View style={styles.text}>
-        <AppText variant="bodyStrong">{title}</AppText>
+        <View style={styles.head}>
+          <AppText variant="bodyStrong" style={styles.title}>
+            {title}
+          </AppText>
+          {value ? (
+            <AppText
+              variant={strongValue ? 'bodyStrong' : 'label'}
+              color={strongValue ? colors.text : colors.textSecondary}
+              style={styles.value}
+            >
+              {value}
+            </AppText>
+          ) : null}
+        </View>
         {subtitle ? (
           <AppText
             variant="caption"
             color={subtitleColor ?? colors.textSecondary}
             testID={subtitleTestID}
           >
-            {subtitle}
+            {keepTogether(subtitle)}
           </AppText>
         ) : null}
         {below}
       </View>
-      {value ? (
-        <AppText
-          variant={strongValue ? 'bodyStrong' : 'label'}
-          color={strongValue ? colors.text : colors.textSecondary}
-          style={styles.value}
-        >
-          {value}
-        </AppText>
-      ) : null}
       {onPress && trailing ? (
         <Ionicons
           name={trailing}
@@ -168,7 +173,10 @@ const useStyles = makeStyles(({ colors }) => ({
   withAction: { flex: 1 },
   info: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   text: { flex: 1, gap: 2 },
-  value: { flexShrink: 1, textAlign: 'right' },
+  /** Título e valor na mesma linha; sem espaço (letra grande), o valor desce inteiro. */
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
+  title: { maxWidth: '100%' },
+  value: { marginLeft: 'auto', textAlign: 'right' },
   pressed: { backgroundColor: colors.surfaceMuted },
   disabled: { opacity: 0.5 },
 }));

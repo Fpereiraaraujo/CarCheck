@@ -721,9 +721,10 @@ export const copy = {
     subtitle: 'Seu carro, verificações e cuidados',
     overview: 'Visão do veículo',
     mileage: 'Quilometragem',
-    mileageSource: 'Informada por você',
+    mileageByYou: 'Quilometragem, informada por você',
     mileageEmpty: 'Não informada',
     lastCheck: 'Último diagnóstico',
+    lastCheckAt: (time: string) => `Último diagnóstico, às ${time}`,
     lastCheckNone: 'Nenhum',
     sections: {
       care: 'Cuidados',
@@ -2316,7 +2317,7 @@ export const copy = {
     removeBody: 'O gasto sai do celular.',
     item: (category: string, when: string) => `${category} · ${when}`,
     itemDetail: (...parts: string[]) => parts.filter(Boolean).join(' · '),
-    litersValue: (l: string) => `${l} l`,
+    litersValue: (l: string) => `${l} L`,
     kmValue: (km: string) => `${km} km`,
   },
 
