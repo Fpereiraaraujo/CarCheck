@@ -1,6 +1,6 @@
 # Site de vendas do RaioX Motor
 
-Uma página: o scanner em 3D abre, encaixa e acorda o carro 3D do app (`packages/car-xray`) conforme a rolagem. Depois vêm a comparação com o scanner genérico, telas, planos, laudo, compra por Pix e dúvidas.
+A abertura mostra o carro metade lataria, metade raio-x, cortado pela linha da logo, que segue o mouse e a rolagem (`src/components/Hero.tsx`). Depois, o scanner em 3D abre, encaixa e acorda o carro 3D do app (`packages/car-xray`) conforme a rolagem. Depois vêm a comparação com o scanner genérico, telas, planos, laudo, compra por Pix e dúvidas.
 
 ## Rodar
 
@@ -15,6 +15,9 @@ npm run build -w @carcheck/site   # versão de produção
 - **Preços, frete, prazo, CNPJ, contato e homologação do scanner:** `src/lib/store.ts`.
 - **Textos, planos e dúvidas:** `src/app/page.tsx`. **Capítulos do carro 3D:** `src/components/CarStory.tsx`.
 - **Scanner em 3D:** `src/lib/scanner3d.ts`. É uma representação, não o projeto do aparelho. `public/scanner.webp` aparece enquanto o 3D carrega ou sem WebGL.
+- **Carro da abertura:** `public/carro-lataria.webp` e `public/carro-raiox.webp`, o mesmo recorte do modelo 3D do projeto. Saem da receita de `apps/mobile/scripts/home-images`, com `__yaw` 0,97, `__pitch` 0,1 e pintura `0xb4bbd2`, em 2600 × 1500.
+- **Cores:** `src/app/globals.css`. Claro por padrão, e a classe `dark` troca para o marinho. O coral fica só na linha da logo.
+- **Privacidade:** `/privacidade` mostra `docs/loja/politica-de-privacidade.html`, o mesmo texto do app. Não reescreva no site.
 - **Comparação com o genérico:** `COMPARE` em `src/app/page.tsx`. Só entra o que o app já faz.
 
 ## Pagamento

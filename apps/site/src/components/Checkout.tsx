@@ -122,18 +122,18 @@ export function Checkout({ mode }: { mode: StoreMode }) {
 
   const total = totalCents(quantity);
   return (
-    <div className="wrap grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_1.15fr]">
+    <div className="wrap grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_1.1fr]">
       <div className="lg:sticky lg:top-24">
-        <h2 className="title">Leve o seu</h2>
+        <h2 className="title">Scanner RaioX Motor</h2>
         <ScannerView />
-        <p className="text-5xl font-bold">{brl(SCANNER.priceCents)}</p>
+        <p className="text-4xl font-semibold">{brl(SCANNER.priceCents)}</p>
         <p className="mt-1 text-lg text-soft">Pagamento único, com o app grátis.</p>
         <p className="mt-4 text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
       </div>
 
-      <div className="rounded-3xl border border-line bg-night p-5 min-[360px]:p-6 md:p-9">
+      <div className="rounded-3xl bg-night p-5 min-[360px]:p-6 md:p-9">
         {mode === 'demo' || mode === 'test' ? (
-          <p className="mb-6 rounded-2xl bg-[#4a3a2e] px-4 py-3 font-semibold">
+          <p className="mb-6 rounded-2xl bg-deep px-4 py-3 font-semibold">
             {mode === 'demo'
               ? 'Demonstração: nada é cobrado e os dados não saem desta página.'
               : 'Ambiente de teste: nenhum pagamento é real.'}
@@ -337,7 +337,7 @@ function PixPanel({
         Pague {brl(pix.totalCents)} com Pix
       </h3>
       {demo ? (
-        <div className="grid size-60 place-content-center rounded-2xl bg-white p-6 text-lg font-semibold text-night">
+        <div className="grid size-60 place-content-center rounded-2xl bg-deep p-6 text-lg font-semibold text-ink">
           O QR Code do Pix aparece aqui
         </div>
       ) : (

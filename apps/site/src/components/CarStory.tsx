@@ -14,7 +14,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { XRAY_PARTS } from '../../../mobile/src/copy/xrayParts';
 import type { Scanner } from '@/lib/scanner3d';
-import { brl, SCANNER } from '@/lib/store';
 
 type Chapter = 'intro' | 'inside' | 'plug' | 'fault' | 'engine' | 'live';
 
@@ -242,7 +241,7 @@ export function CarStory() {
   const picked = part ? XRAY_PARTS[part] : null;
 
   return (
-    <section className="story" ref={root} aria-label="Como funciona">
+    <section id="scanner" className="story dark" ref={root} aria-label="Como funciona">
       <div className="stage" data-awake={awake}>
         <div
           className="stage-view"
@@ -266,7 +265,7 @@ export function CarStory() {
         {picked ? (
           <aside
             aria-live="polite"
-            className="absolute inset-x-4 bottom-2 z-3 rounded-2xl border border-line bg-deep/95 px-4 py-3 md:right-10 md:bottom-10 md:left-auto md:w-90"
+            className="absolute inset-x-4 bottom-2 z-3 rounded-2xl bg-card px-5 py-4 md:right-10 md:bottom-10 md:left-auto md:w-90"
           >
             <div className="flex items-start justify-between gap-3">
               <h3 className="font-bold">{picked.name}</h3>
@@ -285,40 +284,28 @@ export function CarStory() {
       </div>
       <div className="chapters">
         <Block id="intro">
-          <h1 className="title text-[clamp(1.35rem,6.4vw,1.75rem)] md:text-[clamp(1.6rem,2.6vw,2.5rem)]">
-            <span className="block">Seu carro fala.</span> Agora você entende.
-          </h1>
-          <p className="text-lg text-soft md:text-xl">
-            O scanner RaioX Motor encaixa no carro, e o app mostra em 3D onde está o problema.
-          </p>
-          <a className="cta" href="#comprar">
-            Comprar por {brl(SCANNER.priceCents)}
-          </a>
-          <p className="text-soft">Pague com Pix. O app é grátis, para Android.</p>
+          <h2 className="title">O scanner</h2>
+          <p className="lead">Encaixa no carro e fala com o celular por Bluetooth.</p>
+          <p className="text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
         </Block>
 
         <Block id="inside">
-          <h2 className="title">Por dentro do scanner</h2>
-          <p className="text-lg text-soft">
-            Ele pergunta à central do motor o que ela registrou e manda a resposta para o app, que
-            explica em português.
+          <h2 className="title">Por dentro dele</h2>
+          <p className="lead">
+            Ele lê o que a central do motor registrou. O app explica em português.
           </p>
-          <p className="text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
         </Block>
 
         <Block id="plug">
           <h2 className="title">Encaixou, o carro acorda</h2>
-          <p className="text-lg text-soft">
-            O scanner entra na tomada de diagnóstico, que costuma ficar embaixo do volante. Ele
-            conversa com o celular por Bluetooth, sem fio e sem ferramenta.
+          <p className="lead">
+            A tomada costuma ficar embaixo do volante. Não precisa de fio nem de ferramenta.
           </p>
         </Block>
 
         <Block id="fault">
-          <h2 className="title">Acendeu a luz da injeção?</h2>
-          <p className="text-lg text-soft">
-            O app lê o código e mostra no carro por onde começar a olhar. Escolha um exemplo:
-          </p>
+          <h2 className="title">A falha acende no lugar dela</h2>
+          <p className="lead">Acendeu a luz da injeção? Escolha um exemplo.</p>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Exemplos de falha">
             {FAULTS.map((f) => (
               <button
@@ -341,17 +328,16 @@ export function CarStory() {
         </Block>
 
         <Block id="engine">
-          <h2 className="title">Abra o motor sem sujar a mão</h2>
-          <p className="text-lg text-soft">
-            São {PART_IDS.length} peças. Toque em qualquer uma para saber o que ela faz. No app,
-            você vê também os sinais de que ela está com problema.
+          <h2 className="title">Abra o motor</h2>
+          <p className="lead">
+            São {PART_IDS.length} peças. Toque em uma para saber o que ela faz.
           </p>
         </Block>
 
         <Block id="live">
-          <h2 className="title">Veja o motor trabalhar</h2>
-          <p className="text-lg text-soft">
-            Com o scanner ligado, o desenho acompanha o seu motor. Aqui é uma simulação: acelere.
+          <h2 className="title">Veja ele trabalhar</h2>
+          <p className="lead">
+            Com o scanner, o desenho acompanha o seu motor. Aqui é uma simulação.
           </p>
           <dl className="flex gap-7" aria-label="Leituras simuladas">
             {[

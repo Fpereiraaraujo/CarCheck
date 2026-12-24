@@ -1,29 +1,40 @@
 @import 'tailwindcss';
 
+/* Claro por padrão. `.dark` troca as mesmas cores: branco e marinho são os dois lados da linha da logo. */
 @theme {
+  --color-night: #ffffff;
+  --color-deep: #f3f4f8;
+  --color-card: #e8eaf2;
+  --color-line: #d5d8e4;
+  --color-ink: #0e1235;
+  --color-soft: #575d7d;
+  --color-coral: #ff5a66;
+  --color-amber: #a33a00;
+  --font-sans: var(--font-exo), system-ui, sans-serif;
+  --font-title: var(--font-michroma), var(--font-exo), sans-serif;
+}
+.dark {
   --color-night: #0e1235;
   --color-deep: #11154a;
   --color-card: #20266b;
   --color-line: #3b429b;
-  --color-ink: #f3f4ff;
+  --color-ink: #ffffff;
   --color-soft: #b3b9ec;
-  --color-coral: #ff7a7c;
   --color-amber: #ffb52e;
-  --color-mint: #4be3a4;
-  --font-sans: var(--font-exo), system-ui, sans-serif;
-  --font-title: var(--font-michroma), var(--font-exo), sans-serif;
+  background: var(--color-night);
+  color: var(--color-ink);
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 80px;
+  scroll-padding-top: 64px;
 }
 body {
   background: var(--color-night);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: 18px;
+  line-height: 1.5;
   overflow-x: clip;
 }
 :focus-visible {
@@ -36,48 +47,232 @@ summary {
 }
 
 @utility wrap {
-  width: min(1200px, 100% - 40px);
+  width: min(1240px, 100% - 40px);
   margin-inline: auto;
 }
 @utility title {
-  font-family: var(--font-title);
-  font-size: clamp(1.55rem, 3.1vw, 2.6rem);
-  line-height: 1.22;
+  font-size: clamp(2.2rem, 4.7vw, 4.1rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.022em;
   text-wrap: balance;
 }
-/* Branco sobre o coral só passa no contraste com letra grande e negrito. */
+@utility lead {
+  color: var(--color-soft);
+  font-size: clamp(1.15rem, 1.6vw, 1.45rem);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+/* O coral fica só na linha da logo. O botão é a cor do texto, invertida. */
 @utility cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 58px;
-  padding: 12px 30px;
+  min-height: 56px;
+  padding: 12px 32px;
   border-radius: 99px;
-  background: #ff5a66;
-  color: #fff;
-  font-size: 1.2rem;
-  font-weight: 700;
+  background: var(--color-ink);
+  color: var(--color-night);
+  font-size: 1.1rem;
+  font-weight: 600;
   line-height: 1.2;
   text-align: center;
-  transition: filter 0.2s;
+  transition: opacity 0.2s;
   &:hover {
-    filter: brightness(1.08);
+    opacity: 0.86;
   }
   &:disabled {
-    filter: saturate(0.5);
+    opacity: 0.45;
     cursor: default;
   }
+}
+@utility cta-small {
+  min-height: 44px;
+  padding: 8px 22px;
+  font-size: 1rem;
 }
 @utility chip {
   min-height: 44px;
   padding: 8px 18px;
   border: 1px solid var(--color-line);
   border-radius: 99px;
-  background: #11154acc;
-  font-weight: 600;
   &[aria-pressed='true'] {
-    border-color: var(--color-coral);
-    background: #2b2a5e;
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-night);
+  }
+}
+
+.topbar {
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 auto;
+  background: color-mix(in srgb, var(--color-night) 88%, transparent);
+  color: var(--color-ink);
+  backdrop-filter: blur(14px);
+  transition:
+    translate 0.35s,
+    visibility 0.35s,
+    background 0.35s;
+  &[data-away] {
+    translate: 0 -100%;
+    visibility: hidden;
+  }
+}
+
+/* ---- Abertura: --x é onde a linha está ---- */
+.hero {
+  --x: 100%;
+  position: relative;
+  height: 185svh;
+}
+.hero-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.hero-side,
+.hero-copy {
+  position: absolute;
+  inset: 0;
+}
+.hero-side {
+  background: var(--color-night);
+  img {
+    position: absolute;
+    left: 50%;
+    bottom: 15.5%;
+    width: min(1500px, 88vw, 116svh);
+    max-width: none;
+    translate: -50% 0;
+  }
+  /* Sombra no chão. */
+  &::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 14%;
+    width: min(1380px, 80vw, 107svh);
+    height: 6%;
+    translate: -50% 0;
+    background: radial-gradient(closest-side, #0e123547, transparent);
+  }
+}
+.hero-xray {
+  background: none;
+  clip-path: inset(0 0 0 var(--x));
+  &.hero-side {
+    background: var(--color-night);
+  }
+  &::before {
+    display: none;
+  }
+}
+.hero-copy:not(.hero-xray) {
+  clip-path: inset(0 calc(100% - var(--x)) 0 0);
+}
+.hero-line {
+  position: absolute;
+  inset: 0 auto 0 var(--x);
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--color-coral);
+}
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--color-ink);
+  text-align: center;
+}
+/* As duas metades da frase se encontram na linha. */
+.hero-title {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.36em;
+  width: 100%;
+  margin-top: clamp(4px, 6svh, 80px);
+  font-size: clamp(2rem, min(7.4vw, 12svh), 7rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  > :first-child {
+    text-align: right;
+  }
+  > :last-child {
+    text-align: left;
+  }
+}
+.hero-text {
+  margin: clamp(8px, 2.4svh, 28px) 20px clamp(18px, 3svh, 32px);
+  font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.hero-copy > .cta {
+  position: absolute;
+  bottom: 4.5%;
+}
+@media (orientation: portrait) {
+  .hero-text {
+    max-width: 30ch;
+  }
+  .hero-copy > .cta {
+    position: static;
+  }
+  .hero-title {
+    display: block;
+    margin-top: 7svh;
+    font-size: min(15.5vw, 11svh, 8rem);
+    > span {
+      display: block;
+      text-align: center !important;
+    }
+  }
+  .hero-side img {
+    bottom: 13%;
+    width: min(150vw, 96svh);
+  }
+  .hero-side::before {
+    bottom: 11.5%;
+    width: min(130vw, 84svh);
+  }
+}
+
+/* Celular deitado: só o título, o carro e o botão. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hero-text {
+    display: none;
+  }
+  .hero-copy > .cta {
+    min-height: 46px;
+    padding-block: 8px;
+  }
+  .hero-side img {
+    bottom: 19%;
+    width: 112svh;
+  }
+  .hero-side::before {
+    bottom: 17%;
+    width: 104svh;
+  }
+}
+
+/* Seções claras sobem de leve quando entram na tela. Sem suporte, já aparecem prontas. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 56px;
   }
 }
 
@@ -262,7 +457,7 @@ summary {
   }
   .chapter,
   .chapter:first-of-type {
-    width: min(1200px, 100% - 40px);
+    width: min(1240px, 100% - 40px);
     min-height: 100svh;
     margin-inline: auto;
     padding: 90px 0 40px;
@@ -346,9 +541,8 @@ summary {
 }
 .phones img {
   width: 100%;
-  border: 6px solid #060820;
-  border-radius: 46px;
-  outline: 1px solid var(--color-line);
+  border: 7px solid #05071a;
+  border-radius: 48px;
 }
 
 .field {
@@ -364,9 +558,9 @@ summary {
   width: 100%;
   min-height: 50px;
   padding: 0 15px;
-  border: 1px solid #6f78cf;
+  border: 1px solid #8b90ab;
   border-radius: 14px;
-  background: var(--color-deep);
+  background: var(--color-night);
   color: var(--color-ink);
   font-size: 17px;
 }
@@ -396,69 +590,87 @@ summary {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 1.12rem;
-  line-height: 1.4;
+  line-height: 1.35;
   th,
   td {
-    padding: 18px 20px;
-    border-bottom: 1px solid var(--color-line);
+    padding: 22px 24px 22px 0;
+    border-top: 1px solid var(--color-line);
+    vertical-align: top;
+  }
+  thead > tr > * {
+    border: 0;
+    font-size: 1.1rem;
   }
   tbody th {
-    width: 27%;
-    padding-left: 0;
-    font-weight: 600;
+    width: 28%;
+    color: var(--color-soft);
+    font-weight: 400;
   }
   tr > :nth-child(2) {
-    width: 31%;
+    width: 32%;
     color: var(--color-soft);
+    font-weight: 400;
   }
   tr > :nth-child(3) {
-    background: var(--color-card);
     font-weight: 600;
   }
-  thead :nth-child(3) {
-    border-radius: 20px 20px 0 0;
-    font-size: 1.3rem;
-  }
-  tbody tr:last-child > * {
-    border-bottom: 0;
-  }
-  tbody tr:last-child > :nth-child(3) {
-    border-radius: 0 0 20px 20px;
-  }
-  td svg {
-    display: inline;
-    margin: -3px 10px 0 0;
-  }
   @media (max-width: 760px) {
-    font-size: 1rem;
     tr {
       display: grid;
       grid-template-columns: 1fr 1.15fr;
+      gap: 0 18px;
+      border-top: 1px solid var(--color-line);
+      padding-block: 14px;
+    }
+    thead tr {
+      border: 0;
+      padding: 0;
     }
     thead td {
       display: none;
     }
-    tbody th {
-      grid-column: 1 / -1;
-      width: auto;
-      padding: 16px 0 4px;
-      border: 0;
-      background: none;
-    }
     th,
     td {
-      padding: 10px 14px;
+      width: auto !important;
+      padding: 2px 0;
+      border: 0;
     }
-    tr > :nth-child(2) {
-      width: auto;
-      padding-left: 0;
+    tbody th {
+      grid-column: 1 / -1;
+      padding-bottom: 6px;
+      color: var(--color-ink);
+      font-weight: 600;
     }
-    tr > :nth-child(3),
-    thead :nth-child(3),
-    tbody tr:last-child > :nth-child(3) {
-      border-radius: 14px;
-      border-bottom: 0;
+    tr > :nth-child(3) {
+      font-weight: 400;
     }
+  }
+}
+
+/* Política do app, que vem pronta de docs/loja. */
+.legal {
+  max-width: 44rem;
+  h1 {
+    font-size: clamp(2.2rem, 4.7vw, 3.4rem);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h2 {
+    margin-top: 2.6rem;
+    font-size: 1.4rem;
+    font-weight: 600;
+  }
+  p,
+  ul {
+    margin-top: 1rem;
+  }
+  ul {
+    padding-left: 1.2rem;
+    list-style: disc;
+  }
+  li {
+    margin-top: 0.5rem;
   }
 }

@@ -45,7 +45,7 @@ export function ScannerView() {
       ref={host}
       role="img"
       aria-label="Scanner RaioX Motor em 3D, um aparelho pequeno que encaixa na tomada de diagnóstico. Arraste para girar."
-      className="scanner-view relative mx-auto my-6 aspect-[1.2] w-full max-w-110"
+      className="scanner-view relative mx-auto my-6 aspect-[1.2] w-full max-w-130"
       style={ready ? undefined : { backgroundImage: 'url(/scanner.webp)' }}
     />
   );
