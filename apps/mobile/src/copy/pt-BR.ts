@@ -1113,6 +1113,7 @@ export const copy = {
   },
   trip: {
     title: 'Medir consumo',
+    introTitle: 'Quantos km por litro o seu carro faz?',
     intro:
       'O app lê a central durante a viagem e calcula quantos km o carro fez por litro. Enquanto mede, a tela não mostra números: o resultado aparece quando você encerrar.',
     estimate:
@@ -2360,11 +2361,11 @@ export const copy = {
       TOO_BIG: 'O arquivo é grande demais para ser uma cópia do RaioX Motor.',
       UNREADABLE: 'Não deu para abrir o arquivo.',
     },
+    noPassword: 'O arquivo não tem senha. Quem tiver acesso a ele consegue ler os registros.',
     contentsTitle: 'O que vai no arquivo',
     contents: [
       'Vai: carros, manutenções, gastos, abastecimentos, verificações, viagens, medições e ajustes.',
       'Não vai: o traçado das viagens no mapa, as avaliações de carros à venda, as conversas com a RaioX AI e o scanner salvo.',
-      'O arquivo não tem senha. Quem tiver acesso a ele consegue ler os registros.',
     ],
   },
 

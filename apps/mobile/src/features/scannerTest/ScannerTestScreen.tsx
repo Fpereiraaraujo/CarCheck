@@ -303,13 +303,15 @@ export function ScannerTestScreen() {
             {notice}
           </AppText>
         ) : null}
-        <Button
-          label={busy ? t.sharing : t.share}
-          icon="share-outline"
-          disabled={!trace || busy}
-          onPress={() => void share()}
-          testID="scanner-test-share"
-        />
+        {trace ? (
+          <Button
+            label={busy ? t.sharing : t.share}
+            icon="share-outline"
+            disabled={busy}
+            onPress={() => void share()}
+            testID="scanner-test-share"
+          />
+        ) : null}
       </Card>
     </Screen>
   );

@@ -34,3 +34,4 @@ export { MoneyField } from './MoneyField';
 export { EmptyState } from './EmptyState';
 export { StatRow, type StatItem } from './StatRow';
 export { Meter } from './Meter';
+export { ExpandRow } from './ExpandRow';

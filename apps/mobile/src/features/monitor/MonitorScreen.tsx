@@ -10,7 +10,15 @@ import {
 } from '@/alerts/nativeNotifications';
 import { updateAlertSettings } from '@/alerts/settings';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, MoreInfo, Screen, StatusPill } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  MoreInfo,
+  Screen,
+  StatusPill,
+} from '@/design-system/components';
 import { useTheme } from '@/design-system/theme';
 import { appMonitorDeps } from '@/monitor/appDeps';
 import { startMonitoring, stopMonitoring, useMonitorState } from '@/monitor/monitor';
@@ -66,64 +74,63 @@ export function MonitorScreen() {
   const running = monitor.status === 'RUNNING' ? monitor : null;
   const lastEnd = monitor.status === 'OFF' ? monitor.lastEnd : null;
 
+  const idle = !running && !ready && !state.purchaseInspection;
+
   return (
     <Screen title={m.screenTitle} onBack={goBack} testID="monitor-screen">
       <MoreInfo text={[m.intro, m.readsWhat]} />
-      <Card>
-        {running ? (
-          <>
-            <StatusPill tone="ok" label={m.running} testID="monitor-running" />
-            {running.origin !== 'REAL' ? (
-              <AppText color={colors.textSecondary}>{m.demo}</AppText>
-            ) : null}
-            {running.moving ? (
-              <AppText variant="bodyStrong">{m.movingHint}</AppText>
-            ) : (
-              <AppText color={colors.textSecondary}>
-                {running.lastSampleAt === null
-                  ? m.waitingFirst
-                  : `${m.runningSince(clock(running.startedAt))} · ${m.lastRead(clock(running.lastSampleAt))}`}
-              </AppText>
-            )}
-            {!running.background ? (
-              <AppText color={colors.textSecondary}>{m.foregroundOnly}</AppText>
-            ) : null}
+      {idle ? (
+        <EmptyState icon="eye-outline" title={m.needScanner}>
+          <Button label={m.connect} icon="bluetooth" onPress={() => router.push('/conexao')} />
+        </EmptyState>
+      ) : null}
+      {idle && !lastEnd && !failed ? null : (
+        <Card>
+          {running ? (
+            <>
+              <StatusPill tone="ok" label={m.running} testID="monitor-running" />
+              {running.origin !== 'REAL' ? (
+                <AppText color={colors.textSecondary}>{m.demo}</AppText>
+              ) : null}
+              {running.moving ? (
+                <AppText variant="bodyStrong">{m.movingHint}</AppText>
+              ) : (
+                <AppText color={colors.textSecondary}>
+                  {running.lastSampleAt === null
+                    ? m.waitingFirst
+                    : `${m.runningSince(clock(running.startedAt))} · ${m.lastRead(clock(running.lastSampleAt))}`}
+                </AppText>
+              )}
+              {!running.background ? (
+                <AppText color={colors.textSecondary}>{m.foregroundOnly}</AppText>
+              ) : null}
+              <Button
+                label={m.stop}
+                icon="stop-circle-outline"
+                variant="secondary"
+                onPress={() => void stopMonitoring()}
+                testID="monitor-stop"
+              />
+            </>
+          ) : state.purchaseInspection ? (
+            <AppText>{copy.purchase.inspectionAlert}</AppText>
+          ) : ready ? (
             <Button
-              label={m.stop}
-              icon="stop-circle-outline"
-              variant="secondary"
-              onPress={() => void stopMonitoring()}
-              testID="monitor-stop"
+              label={m.start}
+              icon="pulse-outline"
+              disabled={starting}
+              onPress={() => void start()}
+              testID="monitor-start"
             />
-          </>
-        ) : state.purchaseInspection ? (
-          <AppText>{copy.purchase.inspectionAlert}</AppText>
-        ) : ready ? (
-          <Button
-            label={m.start}
-            icon="pulse-outline"
-            disabled={starting}
-            onPress={() => void start()}
-            testID="monitor-start"
-          />
-        ) : (
-          <>
-            <AppText>{m.needScanner}</AppText>
-            <Button
-              label={m.connect}
-              icon="bluetooth"
-              variant="secondary"
-              onPress={() => router.push('/conexao')}
-            />
-          </>
-        )}
-        {!running && lastEnd ? (
-          <AppText color={colors.textSecondary} testID="monitor-ended">
-            {m.ended[lastEnd]}
-          </AppText>
-        ) : null}
-        {failed ? <AppText color={colors.textSecondary}>{m.startFailed}</AppText> : null}
-      </Card>
+          ) : null}
+          {!running && lastEnd ? (
+            <AppText color={colors.textSecondary} testID="monitor-ended">
+              {m.ended[lastEnd]}
+            </AppText>
+          ) : null}
+          {failed ? <AppText color={colors.textSecondary}>{m.startFailed}</AppText> : null}
+        </Card>
+      )}
       {permission === 'DENIED' ? (
         <Card>
           <AppText>{m.permissionDenied}</AppText>

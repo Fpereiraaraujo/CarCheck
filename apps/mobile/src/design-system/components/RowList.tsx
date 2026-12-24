@@ -7,14 +7,23 @@ import { radius, spacing, type IconName } from '../tokens';
 import { AppText } from './AppText';
 
 /** Várias linhas num cartão só, separadas por um fio (em vez de um cartão por linha). */
-export function RowList({ children, testID }: { children: ReactNode; testID?: string }) {
+export function RowList({
+  children,
+  inset = 56,
+  testID,
+}: {
+  children: ReactNode;
+  /** Recuo do fio: 56 alinha com o texto depois do ícone; 16 para linhas sem ícone. */
+  inset?: number;
+  testID?: string;
+}) {
   const styles = useStyles();
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={styles.list} testID={testID}>
       {rows.map((row, i) => (
         <Fragment key={row.key ?? i}>
-          {i > 0 ? <View style={styles.divider} /> : null}
+          {i > 0 ? <View style={[styles.divider, { marginLeft: inset }]} /> : null}
           {row}
         </Fragment>
       ))}
@@ -138,7 +147,7 @@ export function ListRow({
 
 const useStyles = makeStyles(({ colors }) => ({
   list: { borderRadius: radius.lg, backgroundColor: colors.surface, overflow: 'hidden' },
-  divider: { height: 1, marginLeft: 56, backgroundColor: colors.border },
+  divider: { height: 1, backgroundColor: colors.border },
   row: {
     minHeight: 68,
     flexDirection: 'row',
