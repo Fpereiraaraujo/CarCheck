@@ -1,4 +1,5 @@
 node_modules/
 saida/
-public/som/*.wav
+public/som/trilha.wav
+public/som/efeitos.wav
 public/quadros/

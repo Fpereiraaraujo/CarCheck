@@ -13,12 +13,16 @@ export type Props = {
   escala: number;
   /** Usa o 3D já renderizado por ferramentas/quadros.mjs em public/quadros, em vez de desenhar de novo. */
   prontos: boolean;
+  /** Quadro do filme em que este trecho começa e quantos ele dura (corte de 15 s). */
+  desde?: number;
+  duracao?: number;
 };
 
 const font = () => Promise.all([['ArchivoB', 'NB'], ['ArchivoM', 'NM']].map(async ([name, file]) => { document.fonts.add(await new FontFace(name!, `url(${staticFile(`fontes/${file}.ttf`)})`).load()); }));
 
-export const CarCheckMotion02: React.FC<Props> = ({ voz, legendas, amostras, escala, prontos }) => {
-  const frame = useCurrentFrame();
+export const CarCheckMotion02: React.FC<Props> = ({ voz, legendas, amostras, escala, prontos, desde = 0, duracao }) => {
+  const local = useCurrentFrame();
+  const frame = local + desde;
   const { width, height, fps } = useVideoConfig();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [film, setFilm] = useState<Film | null>(null);
@@ -41,7 +45,7 @@ export const CarCheckMotion02: React.FC<Props> = ({ voz, legendas, amostras, esc
     <AbsoluteFill style={{ background: '#050506' }}>
       {prontos ? <Img src={staticFile(`quadros/${String(frame).padStart(4, '0')}.jpg`)} style={{ width: '100%', height: '100%' }} /> : <canvas ref={canvas} style={{ width: '100%', height: '100%' }} />}
       <Overlay t={frame / fps} captions={legendas} />
-      <Audio src={staticFile(voz ? 'som/com-voz.wav' : 'som/sem-voz.wav')} />
+      <Audio src={staticFile(voz ? 'som/com-voz.wav' : 'som/sem-voz.wav')} trimBefore={desde} volume={(f) => (duracao && f >= duracao - 1 ? 0.3 : 1)} />
     </AbsoluteFill>
   );
 };
