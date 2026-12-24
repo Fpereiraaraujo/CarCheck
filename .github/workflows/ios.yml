@@ -24,7 +24,8 @@ jobs:
   simulator:
     name: Compilar e abrir no simulador
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-26
+    # Intel: a fila das máquinas Apple Silicon passou de 15 min e o GitHub cancelou o job duas vezes.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       EXPO_NO_TELEMETRY: '1'
@@ -48,7 +49,7 @@ jobs:
           xcodebuild -version
           xcodebuild -workspace RaioXMotor.xcworkspace -scheme RaioXMotor \
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            -derivedDataPath build ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
             || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -40 build.log; exit 1; }
           grep -nE "ble-serial.*warning:" build.log || true
       - name: Abrir no simulador
