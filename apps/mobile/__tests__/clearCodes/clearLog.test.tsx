@@ -31,10 +31,14 @@ describe('registro de apagar códigos (ADR 0011)', () => {
   });
 
   it('explica a verificação feita até 6 h depois de apagar', () => {
-    const records = [{ at: 1_000, codes: [], origin: 'REAL' as const, carId: null }];
-    expect(clearBefore(records, 2_000)?.at).toBe(1_000);
-    expect(clearBefore(records, 500)).toBeNull();
-    expect(clearBefore(records, 1_000 + 7 * 3600_000)).toBeNull();
+    const records = [{ at: 1_000, codes: [], origin: 'REAL' as const, carId: 'carro' }];
+    const check = (startedAt: number) => ({ startedAt, origin: 'REAL' as const });
+    expect(clearBefore(records, check(2_000))?.at).toBe(1_000);
+    expect(clearBefore(records, check(500))).toBeNull();
+    expect(clearBefore(records, check(1_000 + 7 * 3600_000))).toBeNull();
+    // Outro carro ou demonstração não explicam esta verificação.
+    expect(clearBefore(records, { ...check(2_000), carId: 'outro' })).toBeNull();
+    expect(clearBefore(records, { ...check(2_000), origin: 'SIMULATED' })).toBeNull();
   });
 });
 

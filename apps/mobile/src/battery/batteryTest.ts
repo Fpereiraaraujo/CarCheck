@@ -146,6 +146,14 @@ export function saveBatteryTest(record: BatteryRecord): void {
   for (const l of listeners) l();
 }
 
+/** Carro removido da garagem: os testes de bateria dele também saem. */
+export function forgetCarBattery(carId: string): void {
+  const all = current();
+  if (!all.some((r) => r.carId === carId)) return;
+  preferences().set('battery.tests', JSON.stringify(all.filter((r) => r.carId !== carId)));
+  for (const l of listeners) l();
+}
+
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);

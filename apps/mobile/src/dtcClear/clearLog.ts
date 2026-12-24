@@ -79,12 +79,20 @@ export function clearsBetween(
 /** Até quanto tempo antes da verificação o app avisa "você apagou os códigos". */
 export const CLEAR_NOTE_WINDOW_MS = 6 * 60 * 60 * 1000;
 
-/** O apagar que explica uma verificação: o mais recente nas 6 h antes de ela começar. */
+/**
+ * O apagar que explica uma verificação: o mais recente nas 6 h antes de ela começar, com a mesma
+ * origem (demonstração não explica carro real) e, quando se sabe, no mesmo carro.
+ */
 export function clearBefore(
   records: readonly ClearRecord[],
-  startedAt: number,
+  check: { startedAt: number; origin: DataOrigin; carId?: string | null },
 ): ClearRecord | null {
-  return clearsBetween(records, startedAt - CLEAR_NOTE_WINDOW_MS, startedAt)[0] ?? null;
+  const { startedAt, origin, carId = null } = check;
+  return (
+    clearsBetween(records, startedAt - CLEAR_NOTE_WINDOW_MS, startedAt).find(
+      (r) => r.origin === origin && (carId === null || r.carId === null || r.carId === carId),
+    ) ?? null
+  );
 }
 
 function subscribe(l: () => void) {

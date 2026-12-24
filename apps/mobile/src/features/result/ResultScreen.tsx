@@ -297,7 +297,11 @@ export function ResultBody({
   const severity = copy.severity[assessment.severity];
   const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
   const lights = useLights(result.id);
-  const appClear = clearBefore(useClears(), result.startedAt);
+  const appClear = clearBefore(useClears(), {
+    startedAt: result.startedAt,
+    origin: result.origin,
+    carId: result.context?.vehicleId ?? null,
+  });
   const [tab, setTab] = useState<ResultTab>('SUMMARY');
   const severityTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   // Autotestes recém-zerados: o topo não fica verde (ADR 0006, adendo). A gravidade não muda.
