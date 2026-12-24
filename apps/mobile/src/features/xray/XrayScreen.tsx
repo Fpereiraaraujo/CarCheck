@@ -474,58 +474,67 @@ export function XrayScreen() {
         <SimulatedDataBanner origin={origin} />
       )}
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.common.back}
-          onPress={goBack}
-          hitSlop={8}
-          style={styles.icon}
-        >
-          <Ionicons name="chevron-back" size={26} color={colors.text} />
-        </Pressable>
+        <View style={styles.side}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={copy.common.back}
+            onPress={goBack}
+            hitSlop={8}
+            style={styles.icon}
+          >
+            <Ionicons name="chevron-back" size={26} color={colors.text} />
+          </Pressable>
+        </View>
         <View style={styles.heading}>
-          <AppText variant="subtitle" accessibilityRole="header" numberOfLines={1}>
+          <AppText
+            variant="title"
+            accessibilityRole="header"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.title}
+          >
             {x.title}
           </AppText>
           <AppText
             variant="caption"
             color={colors.textSecondary}
             numberOfLines={1}
+            style={styles.centered}
             testID="xray-car"
           >
             {`${name} · ${connected ? x.connected : x.disconnected}`}
           </AppText>
         </View>
-        {busy ? (
-          <View style={styles.icon} />
-        ) : (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={x.tools.list}
-              accessibilityState={{ selected: panel === 'list' }}
-              onPress={() => setPanel(panel === 'list' ? 'info' : 'list')}
-              style={styles.icon}
-              testID="xray-list-toggle"
-            >
-              <Ionicons
-                name={panel === 'list' ? 'list' : 'list-outline'}
-                size={24}
-                color={colors.text}
-              />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={x.tools.settings}
-              accessibilityState={{ selected: panel === 'settings' }}
-              onPress={() => setPanel(panel === 'settings' ? 'info' : 'settings')}
-              style={styles.icon}
-              testID="xray-settings"
-            >
-              <Ionicons name="options-outline" size={24} color={colors.text} />
-            </Pressable>
-          </>
-        )}
+        <View style={[styles.side, styles.sideRight]}>
+          {busy ? null : (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={x.tools.list}
+                accessibilityState={{ selected: panel === 'list' }}
+                onPress={() => setPanel(panel === 'list' ? 'info' : 'list')}
+                style={styles.icon}
+                testID="xray-list-toggle"
+              >
+                <Ionicons
+                  name={panel === 'list' ? 'list' : 'list-outline'}
+                  size={24}
+                  color={colors.text}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={x.tools.settings}
+                accessibilityState={{ selected: panel === 'settings' }}
+                onPress={() => setPanel(panel === 'settings' ? 'info' : 'settings')}
+                style={styles.icon}
+                testID="xray-settings"
+              >
+                <Ionicons name="options-outline" size={24} color={colors.text} />
+              </Pressable>
+            </>
+          )}
+        </View>
       </View>
       <ModeTabs mode={mode} locked={moving} onChange={changeMode} />
       <View style={styles.stage} pointerEvents={busy ? 'none' : 'auto'}>
@@ -694,7 +703,12 @@ const useStyles = makeStyles(({ colors }) => ({
   root: { flex: 1, backgroundColor: colors.background },
   banner: { padding: spacing.sm, alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm },
-  heading: { flex: 1, paddingVertical: spacing.xs },
+  // Lados da mesma largura: o título fica no meio, como no cabeçalho das outras telas.
+  side: { width: 2 * touch.minSize, flexDirection: 'row' },
+  sideRight: { justifyContent: 'flex-end' },
+  heading: { flex: 1, paddingVertical: spacing.xs, alignItems: 'center' },
+  title: { fontSize: 18, letterSpacing: 0.7, textAlign: 'center' },
+  centered: { textAlign: 'center' },
   icon: {
     width: touch.minSize,
     minHeight: touch.minSize,
