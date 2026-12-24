@@ -9,7 +9,7 @@ Os 17 parâmetros do diagnóstico expandido (modo 01, SAE J1979) só rodavam no 
 ## Decisão
 
 1. Só leitura do modo 01, lista fechada dos 17 PIDs. Nada de escrita, apagar, sessão ou cabeçalho novo.
-2. Só no Kia Cerato em uso na garagem (`expandedCar.ts`). Bloqueado na versão da loja, na inspeção de compra e em gravação (REPLAY).
+2. Só no Kia Cerato em uso na garagem (`expandedCar.ts`). A trava vem do cadastro ativo, não do carro conectado: o app não lê o chassi, então depende de a pessoa escolher o carro certo. O núcleo e o Kotlin não sabem qual é o carro. Bloqueado na versão da loja, na inspeção de compra e em gravação (REPLAY).
 3. Desligado por padrão no núcleo: a sessão e a fila só aceitam depois de `allowExpandedReal`. Os comandos continuam fora de `isAllowedLine`, e só o objeto criado por `mintExpandedCommand` passa. `CommandGuard.kt` recebe os mesmos 17 textos.
 4. Só o que a central do motor (7E8, CAN com cabeçalhos) anunciou no mapa lido ao conectar.
 5. A pessoa toca para ler. Cada leitura: velocidade zero, o parâmetro, velocidade zero de novo. "Ler os oferecidos" faz um por vez e para em movimento, velocidade desconhecida, prazo vencido, resposta inválida, cancelamento ou queda.

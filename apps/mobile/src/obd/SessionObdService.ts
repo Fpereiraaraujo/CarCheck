@@ -310,9 +310,14 @@ export class SessionObdService implements ObdService {
   }
 
   readExpanded(id: ExpandedPidId): Promise<ExpandedOutcome | null> {
-    if (this.state.origin !== 'SIMULATED' && !this.options.expandedReal?.())
-      return Promise.resolve({ status: 'REVIEW_REQUIRED' });
-    return this.exclusiveRead((token) => this.session.readExpanded(token, id));
+    const refused: ExpandedOutcome = { status: 'REVIEW_REQUIRED' };
+    const allowed = () =>
+      this.state.origin === 'SIMULATED' || this.options.expandedReal?.() === true;
+    if (!allowed()) return Promise.resolve(refused);
+    // Confere de novo na vez dela: o carro em uso pode ter mudado durante a espera.
+    return this.exclusiveRead((token) =>
+      allowed() ? this.session.readExpanded(token, id) : Promise.resolve(refused),
+    );
   }
 
   readTripSample(): Promise<TripSampleOutcome | null> {
