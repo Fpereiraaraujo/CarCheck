@@ -56,12 +56,12 @@ export function brandClosing({ envs, assets }: Ctx): FilmScene {
   const brand = new Type(marca.nome.toUpperCase(), { cut: 'MI', size: 1.3, material: flat(0xffffff) });
   brand.fit(7.7);
   const l1 = new Type('Conheça seu carro', { cut: 'NM', size: 0.8, material: flat(white) });
-  const l2 = new Type('de verdade.', { cut: 'NB', size: 0.8, material: brandFill(BRAND.coral, BRAND.orange, -2, 2) });
+  const l2 = new Type('de verdade.', { cut: 'NB', size: 0.8, material: flat(BRAND.line) });
   l1.fit(6.3); l2.scale.copy(l1.scale);
   scene.add(conhecer, e1, cuidar, brand, l1, l2);
   const symbol = mesh(scene, card(4.6, 4.6, 0.01), new THREE.MeshBasicMaterial({ map: assets.tex.simbolo!, transparent: true }), [0, 0, 0], [0, 0, 0], false);
   const cta = new THREE.Group();
-  mesh(cta, slab(6.1, 1.1, 0.12, 0.54, 0.02), brandFill(BRAND.coral, BRAND.orange, -2.8, 2.8), [0, 0, 0], [0, 0, 0], false);
+  mesh(cta, slab(6.1, 1.1, 0.12, 0.54, 0.02), flat(BRAND.line), [0, 0, 0], [0, 0, 0], false);
   const ct = mesh(cta, labelGeometry('Em breve para Android', 'EX'), flat(0xffffff), [0, 0, 0.09], [0, 0, 0], false);
   ct.scale.setScalar(4.9 / (ct.geometry.userData.width as number));
   scene.add(cta);
@@ -83,7 +83,7 @@ export function brandClosing({ envs, assets }: Ctx): FilmScene {
     scene, rig, bloom: 0.35,
     update(t) {
       const glow = ease(t, LOGO - 0.35, LOGO + 0.7, smooth);
-      back.set(new THREE.Color(0x101114).lerp(new THREE.Color(0x222a80), glow), new THREE.Color(0x020203).lerp(new THREE.Color(0x05061c), glow));
+      back.set(new THREE.Color(0x101114).lerp(new THREE.Color(0x1a225e), glow), new THREE.Color(0x020203).lerp(new THREE.Color(0x080a22), glow));
       scene.environment = glow > 0.02 ? envs.brand : envs.dark;
       scene.environmentIntensity = glow > 0.02 ? lerp(0.5, 2.1, glow) : 2.1; // evita o reflexo coral estourar no pouso
       coral.intensity = glow * 170; indigo.intensity = glow * 260;
@@ -139,7 +139,7 @@ export function brandClosing({ envs, assets }: Ctx): FilmScene {
       floor.visible = t > LOGO - 0.5;
 
       const sk = spring(t - LOGO + 0.05, 1.8, 0.55);
-      symbol.position.set(0, 6.0, 0); symbol.scale.setScalar(Math.max(0.001, sk * 0.72)); symbol.rotation.y = (1 - sk) * 3; symbol.visible = sk > 0.01;
+      symbol.position.set(0, 6.05, 0); symbol.scale.setScalar(Math.max(0.001, sk * 0.44)); symbol.rotation.y = (1 - sk) * 3; symbol.visible = sk > 0.01;
       brand.position.set(0, -2.45, 1);
       brand.setSpread(lerp(0.5, 0.02, ease(t, LOGO - 0.02, LOGO + 0.7, settle)));
       brand.each((c, n) => { const k = ease(t, LOGO + stagger(c.i, n, 0.03, 'center'), LOGO + 0.4 + stagger(c.i, n, 0.03, 'center'), settle); c.o.position.y = (1 - k) * -1.3; });

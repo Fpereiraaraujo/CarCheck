@@ -25,7 +25,7 @@ F = [f["inicio"] for f in M["frases"]]
 # Mesmos cortes de src/audio/timeline.ts.
 CUT = [0, F[1] - 0.05, F[2] - 0.15, F[6] - 0.2, F[7] - 0.15, F[8] - 0.2, F[9] - 0.05, F[10], F[11] - 0.05]
 NOME = M["frases"][7]["palavras"][1][1]
-SNAP, LOGO, COME = at(7, "transforma") + 0.755, F[12] - 0.04, at(11, "ele") + 0.12
+SNAP, LOGO, COME = at(7, "transforma") + 0.575, F[12] - 0.04, at(11, "ele") + 0.12
 B = 0.575  # duas batidas = distância entre as quatro palavras do motor (104 bpm)
 
 

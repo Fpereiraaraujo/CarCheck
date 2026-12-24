@@ -66,7 +66,7 @@ export function scannerReveal({ envs, assets, portal }: Ctx, next: () => FilmSce
   scene.add(dados, con);
 
   const T0 = CUT.scanner, tCar = nth(7, 1), tTr = at(7, 'transforma'), tDa = at(7, 'dados'), tCo = at(7, 'conhecimento'), END = CUT.xray;
-  const SNAP = tTr + 0.755; // cai na batida da trilha
+  const SNAP = tTr + 0.575; // cai na batida da trilha
 
   return {
     scene, rig, bloom: 0.1,
@@ -124,7 +124,7 @@ export function scannerReveal({ envs, assets, portal }: Ctx, next: () => FilmSce
 
       // DADOS vira CONHECIMENTO: cada coluna tomba e mostra a palavra nova.
       dados.position.set(0, 5.75, 0.5);
-      const flip = tCo - 0.02;
+      const flip = tCo - 0.14;
       dados.each((c, n) => {
         const k = spring(t - tDa + 0.08 - stagger(c.i, n, 0.035), 2.4, 0.5);
         const f = ease(t, flip + c.i * 0.045, flip + 0.2 + c.i * 0.045, leave);

@@ -1,4 +1,4 @@
-# CarCheck: campanha em motion design 3D (35 s)
+# RaioX Motor: campanha em motion design 3D (35 s)
 
 Vídeo vertical 1080 × 1920, 30 quadros por segundo, feito em código com Remotion, React, TypeScript e Three.js. O mesmo quadro sai sempre igual.
 
@@ -45,7 +45,7 @@ As cenas leem os mesmos marcadores, então imagem e som acompanham a voz. Python
 
 `python ferramentas/marca.py "NovoNome" [simbolo.png]` refaz a estampa do scanner, as telas do app, as letras 3D, a legenda e a capa. A voz é à parte: grave de novo só as frases que dizem o nome.
 
-Quadros em que o nome não aparece, e que não precisam ser refeitos: 0-432, 556-709, 797-808 e 871-898.
+Nome atual: RaioX Motor (símbolo em `ferramentas/originais/simbolo-raiox.png`). Quadros em que o nome não aparece, e que não precisam ser refeitos: 0-432, 556-709, 797-808 e 871-898.
 
 ## Pastas
 
@@ -77,4 +77,4 @@ const x = track(t, [[0, -4], [1.2, 0, settle], [3, 0.5]]);  // posição por mar
 - Voz: criada para a campanha na ElevenLabs.
 - Telas: capturas do próprio app com o simulador. Valores e o código P0301 são de exemplo; o scanner é um modelo conceitual.
 
-A narração cita a inteligência artificial. Publique só quando a CarCheck AI estiver ligada para os clientes.
+A narração cita a inteligência artificial. Publique só quando a IA do app estiver ligada para os clientes.

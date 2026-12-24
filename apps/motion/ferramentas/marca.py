@@ -46,7 +46,8 @@ if len(sys.argv) > 2:
     a[:570] = 0
 art = Image.fromarray(a); d = ImageDraw.Draw(art)
 if len(sys.argv) > 2:
-    s = Image.open(sys.argv[2]).convert("RGBA"); s = s.crop(s.getbbox()); s.save(PUB / "marca/simbolo.png")
+    s = Image.open(sys.argv[2]).convert("RGBA"); s = s.crop(s.getbbox()); q = s.copy(); q.thumbnail((820, 820))
+    base = Image.new("RGBA", (1024, 1024)); base.alpha_composite(q, ((1024 - q.width) // 2, (1024 - q.height) // 2)); base.save(PUB / "marca/simbolo.png")
     s.thumbnail((520, 345)); art.alpha_composite(s, (1024 - s.width // 2, 232 - s.height // 2))
 d.text((1027, 673), name.upper(), font=fit(name.upper(), 1580, 208), fill="white", anchor="mm")
 art.save(PUB / "marca/serigrafia.png")

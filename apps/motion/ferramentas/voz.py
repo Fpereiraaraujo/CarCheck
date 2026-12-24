@@ -23,17 +23,34 @@ Porque 24.66 24.88|cuidar 24.92 25.28|do 25.36 25.44|seu 25.48 25.6|carro 25.68 
 CarCheck. 28.6 29.24
 Conheça 29.52 30|seu 30.04 30.24|carro 30.36 30.64|de 30.72 30.8|verdade. 30.88 31.4"""
 # Onde cada frase começa no vídeo.
-INICIO = [0.12, 2.75, 6.75, 7.9, 9.05, 10.2, 11.4, 14.95, 18.6, 20.95, 23.05, 26.6, 30.85, 31.9]
+INICIO = [0.12, 2.75, 6.75, 7.9, 9.05, 10.2, 11.4, 14.95, 18.6, 20.95, 23.05, 26.6, 30.85, 32.0]
+# Frases que dizem o nome do produto: gravação à parte, com a mesma voz. (arquivo, velocidade, corte, palavras)
+NOME = {
+    7: ("narracao-nome.mp3", 1.07, 3.2, 6.87, "O 3.415 3.45|RaioX 3.52 3.92|Motor 4 4.4|transforma 4.48 5.067|esses 5.173 5.28|dados 5.48 5.68|em 5.76 5.84|conhecimento. 5.92 6.69"),
+    12: ("narracao-nome.mp3", 1.04, 10.7, 12.12, "RaioX 10.88 11.44|Motor. 11.52 11.94"),
+}
 
-raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(R / "public/voz/narracao-bruta.mp3"), "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-x = np.frombuffer(raw, np.float32).astype(float)
+
+
+def ler(arquivo, *extra):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(R / "public/voz" / arquivo), *extra, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(float)
+
+
+palavras = lambda l: [(w.split()[0], *map(float, w.split()[1:])) for w in l.split("|")]
+x = ler("narracao-bruta.mp3")
 out, frases = np.zeros(int(SR * DUR)), []
-linhas = [[(w.split()[0], *map(float, w.split()[1:])) for w in l.split("|")] for l in P.splitlines()]
+linhas = [palavras(l) for l in P.splitlines()]
 for i, (l, t0) in enumerate(zip(linhas, INICIO)):
     a = 0 if i == 0 else (linhas[i - 1][-1][2] + l[0][1]) / 2
     b = len(x) / SR if i == len(linhas) - 1 else (l[-1][2] + linhas[i + 1][0][1]) / 2
     a = max(a, l[0][1] - 0.12)
     s = x[int(a * SR) : int(b * SR)].copy()
+    if i in NOME:
+        nivel = np.sqrt(np.mean(s[np.abs(s) > 0.02] ** 2))
+        arq, v, a, b, p = NOME[i]; s = ler(arq, "-af", f"atrim={a}:{b},asetpts=PTS-STARTPTS,atempo={v}")
+        s *= nivel / np.sqrt(np.mean(s[np.abs(s) > 0.02] ** 2))
+        l = [(w, t / v, u / v) for w, t, u in palavras(p)]; a /= v
     n = int(0.02 * SR); s[:n] *= np.linspace(0, 1, n); s[-n:] *= np.linspace(1, 0, n)
     p = int((t0 - (l[0][1] - a)) * SR); q = max(0, -p); s = s[q:]; p += q
     s = s[: len(out) - p]; out[p : p + len(s)] += s
