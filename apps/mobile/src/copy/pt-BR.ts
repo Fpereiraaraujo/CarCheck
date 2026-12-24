@@ -112,6 +112,41 @@ export const copy = {
     testsHint:
       'Resultados de sonda, catalisador e falhas de combustão quando a central responde ao modo 06. Não são contadores ao vivo.',
   },
+  manufacturerCoverage: {
+    title: 'Cobertura por fabricante',
+    intro:
+      'Histórico de respostas dos módulos deste veículo. Não é uma homologação nem prova de que um sensor pode ser lido.',
+    noCar: 'Cadastre o veículo com marca, modelo, ano e motor para registrar observações.',
+    unsupported:
+      'Não temos uma sondagem específica documentada para a marca cadastrada. As leituras OBD2 genéricas continuam disponíveis conforme a central.',
+    noRecords: 'Nenhuma observação de módulos registrada para esta versão do veículo.',
+    openTest: 'Abrir teste do scanner',
+    openTestHint:
+      'Sondagem existente de Kia/Hyundai, apenas leitura. Faça o teste com o carro parado.',
+    method: { CAN: 'Sondagem CAN (UDS / KWP)', KLINE: 'Sondagem linha K (KWP)' },
+    attempts: { CAN: ['UDS', 'KWP'], KLINE: ['Pedido 1', 'Pedido 2'] },
+    statuses: {
+      DATA: 'Dados recebidos, não validados',
+      NEGATIVE: 'Recusa recebida',
+      NO_DATA: 'Sem resposta observada',
+      ERROR: 'Erro de comunicação',
+    },
+    confirm: 'Confirmo que o scanner está neste carro e quero registrar a observação',
+    saved: 'Observação registrada neste celular.',
+    failed: 'Não foi possível registrar a observação. Confira a conexão e o carro selecionado.',
+    scope:
+      'O registro guarda somente o tipo de resposta, protocolo e veículo. Nenhuma nova consulta é enviada.',
+    remainingTitle: 'Leituras específicas ainda em validação',
+    remaining: [
+      'Temperatura do câmbio',
+      'Pressão individual dos pneus',
+      'Contadores detalhados de combustão',
+      'Pressão específica do turbo',
+      'Dados avançados de diesel',
+      'Bateria de híbridos e elétricos',
+    ],
+    unavailable: 'Sem perfil OEM validado',
+  },
   benchmark: {
     beforeAfter: 'Comparar com diagnóstico anterior',
     beforeAfterNote:

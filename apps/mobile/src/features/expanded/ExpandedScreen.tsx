@@ -17,6 +17,7 @@ import { useGoBack } from '@/features/shared/navigation';
 import { useObd } from '@/obd/ObdProvider';
 import { getGarage, useVehicle, vehicleName } from '@/vehicle/vehicle';
 import { forCar, loadProfiles, saveProfile } from './compatibility';
+import { ManufacturerCoverage } from './ManufacturerCoverage';
 
 const c = copy.expanded;
 function shown(outcome: ExpandedOutcome | null): string {
@@ -214,6 +215,7 @@ export function ExpandedScreen() {
             : null}
         </Card>
       ) : null}
+      {state.origin === 'REAL' ? <ManufacturerCoverage car={car} /> : null}
       <Card>
         {EXPANDED_PID_IDS.map((id) => {
           const support = expandedSupport(id, evidence);
@@ -251,8 +253,12 @@ export function ExpandedScreen() {
           subtitle={c.testsHint}
           onPress={() => router.push('/testes-central')}
         />
-        <AppText variant="subtitle">{c.otherTitle}</AppText>
-        <AppText color={colors.textSecondary}>{c.other}</AppText>
+        {state.origin !== 'REAL' ? (
+          <>
+            <AppText variant="subtitle">{c.otherTitle}</AppText>
+            <AppText color={colors.textSecondary}>{c.other}</AppText>
+          </>
+        ) : null}
       </Card>
     </Screen>
   );
