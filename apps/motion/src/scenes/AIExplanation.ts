@@ -38,8 +38,8 @@ export function aiExplanation({ envs, assets }: Ctx): FilmScene {
   phone.root.scale.setScalar(1.22);
   scene.add(phone.root);
   const cards = ([
-    { tex: 'falha', rect: [0.047, 0.3637, 0.951, 0.5735], w: 6.8, y: -0.1, up: 1.95, x: -0.3, ry: 0.16 },
-    { tex: 'falha2', rect: [0.047, 0.2402, 0.951, 0.5068], w: 6.8, y: -2.25, up: 0, x: 0.3, ry: -0.14 },
+    { tex: 'falha', rect: [0.047, 0.3915, 0.951, 0.602], w: 6.8, y: -0.1, up: 1.95, x: -0.3, ry: 0.16 },
+    { tex: 'falha2', rect: [0.047, 0.268, 0.951, 0.5355], w: 6.8, y: -2.25, up: 0, x: 0.3, ry: -0.14 },
   ] as const).map((d) => {
     const c = cropCard(assets.tex[d.tex]!, { rect: [...d.rect], radius: 0.045 }, d.w);
     scene.add(c);
