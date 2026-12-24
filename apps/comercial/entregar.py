@@ -21,16 +21,16 @@ def run(*a, cwd=None):
 run(sys.executable, here / "som/som.py", W / "som"); run(sys.executable, here / "som/som15.py", W / "som")
 run(sys.executable, here / "montagem/preparar.py", Q, W / "som", W / "publico")
 JOBS = {
-    "capa": ("carcheck-capa-reels.png", ["capa"]),
-    "35s": ("carcheck-comercial-35s.mp4", []),
-    "15s": ("carcheck-comercial-15s.mp4", ["15s"]),
-    "semlegenda": ("carcheck-comercial-35s-sem-legendas.mp4", ["semlegenda"]),
-    "semvoz": ("carcheck-comercial-35s-sem-narracao.mp4", ["semvoz"]),
+    "capa": ("raiox-motor-capa-reels.png", ["capa"]),
+    "35s": ("raiox-motor-comercial-35s.mp4", []),
+    "15s": ("raiox-motor-comercial-15s.mp4", ["15s"]),
+    "semlegenda": ("raiox-motor-comercial-35s-sem-legendas.mp4", ["semlegenda"]),
+    "semvoz": ("raiox-motor-comercial-35s-sem-narracao.mp4", ["semvoz"]),
 }
 for k, (name, opt) in JOBS.items():
     if want is None or k in want:
         run(node, here / "montagem/render.mjs", W / "publico", OUT / name, "1", *opt, cwd=here / "montagem")
-run(sys.executable, here / "montagem/srt.py", OUT / "carcheck-comercial-35s.srt"); run(sys.executable, here / "montagem/srt.py", OUT / "carcheck-comercial-15s.srt", "15")
+run(sys.executable, here / "montagem/srt.py", OUT / "raiox-motor-comercial-35s.srt"); run(sys.executable, here / "montagem/srt.py", OUT / "raiox-motor-comercial-15s.srt", "15")
 
 # Conferência: tamanho, duração, volume e uma folha com um quadro a cada segundo.
 ff = shutil.which("ffmpeg")

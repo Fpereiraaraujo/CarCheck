@@ -3,7 +3,7 @@ export type Scene = { title: string; hold?: number; topo?: number; caps: string[
 
 export const SCENES: Scene[] = [
   { title: 'Você sabe o que está acontecendo com seu carro?', caps: ['Seu carro pode estar', 'tentando te *avisar*', 'de alguma coisa.'] },
-  { title: 'Conheça o CarCheck.', caps: ['Com o CarCheck,', 'você finalmente *entende*', 'o que ele tem a dizer.'], note: 'Modelo conceitual' },
+  { title: 'Conheça o RaioX Motor.', caps: ['Com o RaioX Motor,', 'você finalmente *entende*', 'o que ele tem a dizer.'], note: 'Modelo conceitual' },
   { title: 'Conecte. Abra. Descubra.', caps: ['Conecte o dispositivo ao carro', 'e tenha informações', 'diretamente no seu *celular.*'], note: 'Modelo conceitual. Dados demonstrativos.' },
   { title: 'Entenda as falhas do seu veículo.', topo: 168, hold: 1.3, caps: ['Identifique *falhas*', 'e entenda o que elas significam,', 'sem *complicação.*'], note: 'Dados demonstrativos' },
   { title: 'Seu carro em tempo real.', hold: 1.75, caps: ['Acompanhe informações importantes', 'do seu veículo', 'em *tempo real.*'], note: 'Dados demonstrativos. Carro parado.' },

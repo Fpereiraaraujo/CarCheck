@@ -97,6 +97,7 @@ def decal(name, path, color="#F3F4FF", rough=0.45):
     t = n.new("ShaderNodeTexImage")
     t.image = bpy.data.images.load(str(path))
     l.new(t.outputs["Alpha"], b.inputs["Alpha"])
+    l.new(t.outputs["Color"], b.inputs["Base Color"])
     return m
 
 

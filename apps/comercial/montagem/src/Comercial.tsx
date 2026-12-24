@@ -16,7 +16,7 @@ const spring = (t: number, w = 15, z = 0.62) => {
   return 1 - Math.exp(-z * w * t) * (Math.cos(d * t) + ((z * w) / d) * Math.sin(d * t));
 };
 const SHADOW = '0 4px 26px #04051a, 0 0 10px #04051a';
-const CORAL = '#FF8A72';
+const CORAL = '#FF5A66';
 
 /** Título: cada palavra sobe de trás de uma máscara; na saída, sobe e some. */
 const Title: React.FC<{ text: string; t: number; end: number; at?: number[]; top?: number }> = ({ text, t, end, at, top = 215 }) => (
@@ -95,10 +95,11 @@ const EndCard: React.FC<{ t: number; logo: number; cta: number }> = ({ t, logo, 
   const g = out3(u(t, logo, 0.55)), c = spring(t - cta, 12, 0.6), beat = 1 + 0.018 * Math.sin((t - cta) * 5) * u(t, cta + 0.6, 0.4);
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, top: 1330, textAlign: 'center' }}>
-      <div style={{ font: '400 84px Michroma', textShadow: '0 4px 30px #04051a', opacity: u(t, logo, 0.2), letterSpacing: `${(1 - g) * 26}px`, marginRight: `-${(1 - g) * 26}px`, whiteSpace: 'nowrap' }}>CARCHECK</div>
-      <div style={{ display: 'inline-block', position: 'relative', overflow: 'hidden', marginTop: 22, font: '700 44px Exo2', padding: '18px 44px', borderRadius: 60, background: 'linear-gradient(90deg,#FF4E63,#FF8A5B)', opacity: u(t, cta, 0.12), transform: `scale(${(0.7 + 0.3 * c) * beat})`, boxShadow: '0 12px 50px #FF4E6366' }}>
-        Conheça o CarCheck.
-        <span style={{ position: 'absolute', top: -20, bottom: -20, width: 70, left: -140 + 760 * out3(u(t, cta + 0.55, 0.9)), transform: 'skewX(-20deg)', background: 'linear-gradient(90deg,#fff0,#ffffff70,#fff0)' }} />
+      <Img src={staticFile('logo-branco.png')} style={{ width: 880, opacity: u(t, logo, 0.25), clipPath: `inset(0 ${(1 - g) * 100}% 0 0)`, filter: 'drop-shadow(0 4px 22px #04051a)' }} />
+      <div>
+        <div style={{ display: 'inline-block', marginTop: 34, font: '700 44px Exo2', padding: '18px 46px', borderRadius: 60, background: CORAL, opacity: u(t, cta, 0.12), transform: `scale(${(0.7 + 0.3 * c) * beat})` }}>
+          Conheça o RaioX Motor.
+        </div>
       </div>
     </div>
   );
@@ -124,7 +125,7 @@ export const Capa: React.FC<Props> = ({ tempo }) => {
       <div style={{ position: 'absolute', left: 70, right: 70, top: 290, whiteSpace: 'nowrap', font: '700 92px/1.08 Exo2', textShadow: SHADOW }}>
         Seu carro fala.<br /><span style={{ color: CORAL }}>Agora você entende.</span>
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1450, font: '400 92px Michroma', textShadow: '0 4px 30px #04051a' }}>CARCHECK</div>
+      <Img src={staticFile('logo-branco.png')} style={{ position: 'absolute', left: 90, width: 900, top: 1440, filter: 'drop-shadow(0 4px 22px #04051a)' }} />
       <div style={{ position: 'absolute', left: 0, right: 0, top: 1590, font: '600 28px Exo2', color: '#C4CAF5' }}>Modelo conceitual</div>
     </AbsoluteFill>
   );
@@ -160,9 +161,9 @@ export const Comercial: React.FC<Props> = ({ voz, legendas, curto, tempo }) => {
       <div style={{ position: 'absolute', inset: '0 0 auto', height: 640, opacity: i ? top : 1, background: 'linear-gradient(#070920d8,#07092000)' }} />
       <div style={{ position: 'absolute', inset: 'auto 0 0', height: 760, background: 'linear-gradient(#07092000,#070920c0 55%)' }} />
       {i === 5 && tempo.mark[f] && <Marker p={tempo.mark[f]} t={t - say(7)} />}
-      <Title text={s.title} t={local} end={end} top={s.topo} at={last ? [1, 2, 3, 4, 5, 6].map((k) => say(k) - 0.06) : undefined} />
+      <Title text={s.title} t={local} end={end} top={s.topo} at={last ? [2, 3, 4, 5, 6, 7].map((k) => say(k) - 0.06) : undefined} />
       {legendas && !solto && s.caps.length > 0 && <Captions caps={s.caps} words={tempo.words[i]} abs={abs} cut={next} plate={i >= 2 && i <= 4} />}
-      {last && <EndCard t={t} logo={say(0) - 0.05} cta={say(3) + 0.35} />}
+      {last && <EndCard t={t} logo={say(0) - 0.05} cta={say(4) + 0.35} />}
       {s.note && <div style={{ position: 'absolute', left: 0, right: 0, top: last ? 1610 : 1562, textAlign: 'center', font: '600 28px Exo2', color: '#C4CAF5', opacity: u(local, 0.15, 0.25), textShadow: SHADOW }}>{s.note}</div>}
       {amber > 0 && <AbsoluteFill style={{ background: 'radial-gradient(circle at 50% 48%,#FFE0A8,#FF9A2E 35%,#FF7A0000 75%)', opacity: amber, mixBlendMode: 'screen' }} />}
       {flash > 0 && <AbsoluteFill style={{ background: '#8FA0FF', opacity: flash, mixBlendMode: 'screen' }} />}

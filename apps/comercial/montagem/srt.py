@@ -8,7 +8,7 @@ import tempo
 
 src = (ROOT / "montagem/src/roteiro.ts").read_text(encoding="utf-8")
 caps = [re.findall(r"'([^']*)'", c) for c in re.findall(r"caps: \[(.*?)\]", src)][-8:]
-caps[7] = ["CarCheck.", "Seu carro fala.", "Agora você entende."]
+caps[7] = ["RaioX Motor.", "Seu carro fala.", "Agora você entende."]
 st = lambda t: f"{int(t // 3600):02d}:{int(t // 60) % 60:02d}:{int(t) % 60:02d},{round(t % 1 * 1000) % 1000:03d}"
 out, t0 = [], 0.0
 cut = json.loads((ROOT / "montagem/src/corte15.json").read_text(encoding="utf-8")) if "15" in sys.argv[2:] else [{"cena": i, "de": tempo.CUTS[i], "dura": tempo.CUTS[i + 1] - tempo.CUTS[i]} for i in range(8)]

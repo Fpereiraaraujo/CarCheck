@@ -1,12 +1,12 @@
 # Comercial de lançamento (Reels, 35 s)
 
-Estado: direção de arte e storyboard aprovados em 22/12. Prévia animada em baixa resolução; a renderização final depende da aprovação dela.
+Estado: versão com a marca RaioX Motor pronta para o render final (24/12). A versão antiga, com o nome CarCheck, foi aprovada em 23/12 e não deve ser publicada.
 
 - `blender/estudio.py`: scanner conceitual, smartphone genérico, materiais, luz e câmera.
 - `blender/carro.py`: carro (o sedã do Raio-X do app), painel e porta OBD2.
 - `blender/folha.py`: imagens da folha. `folha/gerar.cjs`: monta o PDF.
-- `assets/telas`: capturas do app real com o simulador (branch `claude/project-thread-smuch4`, 959774a).
-- `captura/`: como abrir o app no navegador (`app-no-navegador.patch`, só para captura, nunca para o app) e fotografar as telas. Os caminhos são os da máquina de nuvem usada.
+- `assets/telas`: capturas do app real com o simulador (branch `claude/project-thread-jp1fy8`, efef29b, com o título "Detalhes da falha").
+- `captura/`: como abrir o app no navegador (`app-no-navegador.patch`, só para captura, nunca para o app) e fotografar as telas. Os caminhos são os da máquina de nuvem usada. O app é exportado com `npx expo export --platform web --dev` (sem `--dev` o scanner simulado não aparece); `PORTA` e `SAIDA`/`OUT` escolhem o servidor e a pasta.
 
 ## Refazer a folha
 
@@ -25,7 +25,7 @@ Cycles na CPU: cerca de 45 s por imagem de 1080x1350 com 26 amostras em 4 núcle
 
 ## Animação, som e montagem
 
-- `blender/tempo.py`: fonte única dos tempos (cortes, falas e palavras). A voz é da ElevenLabs (Adam Borges, `eleven_v4`), uma fala por cena em `assets/voz`.
+- `blender/tempo.py`: fonte única dos tempos (cortes, falas e palavras). A voz é da ElevenLabs ("CarCheck Narrador 1", a mesma da campanha, `eleven_v4`), uma fala por cena em `assets/voz`; a anterior está em `assets/voz-adam-borges`.
 - `blender/animacao.py`: as 8 cenas em função do quadro. `blender/tudo.sh <quadros> <escala%> <amostras>` renderiza tudo e pode ser retomado.
 - `som/som.py`: trilha e efeitos por código, voz cortada, mixagem em -14 LUFS. O motor é gravação real de um Civic (CC0).
 - `montagem/`: títulos, legendas, marcador e chamada em Remotion.

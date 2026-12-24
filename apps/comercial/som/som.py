@@ -128,7 +128,7 @@ put("fx", whoosh(0.9, 0.45, 400, 5000), C[6] + 0.1, 0.3, pan=-0.4); put("fx", wh
 for k in (3, 8):  # cada giro do carrossel
     put("fx", whoosh(0.7, 0.45, 450, 5000), C[6] + tempo.when(6, k) - 0.2, 0.26, pan=(0.4, -0.4)[k == 3], send=0.2); put("fx", click(), C[6] + tempo.when(6, k) + 0.2, 0.1)
 put("fx", impact(2.6, 95), LAND, 0.5, send=0.3); put("fx", click(), LAND, 0.2)
-SIGN = tempo.words(7)[0][2] - 0.1
+SIGN = tempo.words(7)[1][2] - 0.1
 put("fx", chime([81], 1.8), SIGN, 0.26, send=0.8); put("fx", chime([86, 93], 2.6), SIGN + 0.2, 0.26, send=0.8)
 for c, g in zip(C[1:-1], (0.0, 0.5, 0.42, 0.46, 0.4, 0.42, 0.42)):
     if g:

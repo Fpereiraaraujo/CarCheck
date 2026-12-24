@@ -36,6 +36,7 @@ if __name__ == "__main__":
         last = f if (Q / f"q-{f:04d}.png").exists() else last; frames.append(last)
     for f in (ROOT / "assets/fontes").glob("*.ttf"):
         shutil.copy(f, P / f.name)
+    shutil.copy(ROOT / "assets/marca/logo-branco.png", P / "logo-branco.png")
     for f in S.glob("*-voz*.wav"):
         shutil.copy(f, P / f.name)
     mark = Q / "marcador.json"

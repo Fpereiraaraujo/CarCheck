@@ -1,5 +1,5 @@
 diff --git a/apps/mobile/app.json b/apps/mobile/app.json
-index 53b72e1..39dda7d 100644
+index 38ccb27..a5d45d3 100644
 --- a/apps/mobile/app.json
 +++ b/apps/mobile/app.json
 @@ -7,7 +7,10 @@
@@ -28,24 +28,6 @@ index 53b72e1..39dda7d 100644
        [
          "expo-font",
          {
-@@ -107,7 +115,7 @@
-       [
-         "expo-location",
-         {
--          "locationWhenInUsePermission": "O CarCheck usa a localização só para desenhar o traçado das suas viagens, quando você liga essa opção. Fica só no celular.",
-+          "locationWhenInUsePermission": "O CarCheck usa a localiza\u00e7\u00e3o s\u00f3 para desenhar o tra\u00e7ado das suas viagens, quando voc\u00ea liga essa op\u00e7\u00e3o. Fica s\u00f3 no celular.",
-           "isAndroidBackgroundLocationEnabled": false,
-           "isAndroidForegroundServiceEnabled": false
-         }
-@@ -119,7 +127,7 @@
-             {
-               "name": "CarCheck",
-               "label": "CarCheck",
--              "description": "Próxima manutenção, último diagnóstico e alertas do seu carro",
-+              "description": "Pr\u00f3xima manuten\u00e7\u00e3o, \u00faltimo diagn\u00f3stico e alertas do seu carro",
-               "minWidth": "250dp",
-               "minHeight": "110dp",
-               "targetCellWidth": 4,
 @@ -140,4 +148,4 @@
        "reactCompiler": true
      }
@@ -91,6 +73,19 @@ index 0000000..24986e6
 +const prev=c.resolver.resolveRequest;
 +c.resolver.resolveRequest=(x,m,p)=>{if(p==='web'&&m==='@react-native/assets-registry/registry')return{type:'sourceFile',filePath:'/home/user/app/node_modules/react-native-web/dist/exports/AssetRegistry/index.js'};if(p==='web'&&A[m])return{type:'sourceFile',filePath:s(A[m])};return (prev||x.resolveRequest)(x,m,p)};
 +module.exports=c;
+diff --git a/apps/mobile/src/design-system/components/Screen.tsx b/apps/mobile/src/design-system/components/Screen.tsx
+index dab70f8..2c87e37 100644
+--- a/apps/mobile/src/design-system/components/Screen.tsx
++++ b/apps/mobile/src/design-system/components/Screen.tsx
+@@ -88,7 +88,7 @@ export function Screen({
+                   variant="title"
+                   accessibilityRole="header"
+                   style={styles.title}
+-                  numberOfLines={2}
++                  numberOfLines={3}
+                   adjustsFontSizeToFit
+                   minimumFontScale={0.7}
+                 >
 diff --git a/apps/mobile/src/design-system/components/SimulatedDataBanner.tsx b/apps/mobile/src/design-system/components/SimulatedDataBanner.tsx
 index eb299e5..c78e2a1 100644
 --- a/apps/mobile/src/design-system/components/SimulatedDataBanner.tsx
@@ -103,6 +98,29 @@ index eb299e5..c78e2a1 100644
    const text = origin === 'SIMULATED' ? copy.common.simulatedBanner : copy.common.replayBanner;
    return (
      <View
+diff --git a/apps/mobile/src/features/fault/FaultScreen.tsx b/apps/mobile/src/features/fault/FaultScreen.tsx
+index 30ce01a..4622067 100644
+--- a/apps/mobile/src/features/fault/FaultScreen.tsx
++++ b/apps/mobile/src/features/fault/FaultScreen.tsx
+@@ -61,7 +61,7 @@ export function FaultScreen() {
+   const explanation = copy.fault.explain(dtc.code);
+   return (
+     <Screen
+-      title={copy.fault.heading(copy.dtcSystems[dtc.system])}
++      title={copy.fault.screenTitle}
+       origin={result.origin}
+       onBack={goBack}
+       testID="fault-screen"
+@@ -88,6 +88,9 @@ export function FaultScreen() {
+               {explanation.title}
+             </AppText>
+           ) : null}
++          <AppText variant="caption" muted style={styles.center}>
++            {copy.fault.heading(copy.dtcSystems[dtc.system])}
++          </AppText>
+         </View>
+         {partsForDtc(dtc.code).length ? (
+           <Button
 diff --git a/apps/mobile/src/features/xray/XrayStage.tsx b/apps/mobile/src/features/xray/XrayStage.tsx
 index 40aa7c1..2c4cc2f 100644
 --- a/apps/mobile/src/features/xray/XrayStage.tsx
