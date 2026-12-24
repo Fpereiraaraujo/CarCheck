@@ -4,7 +4,7 @@ import corte15 from './corte15.json';
 import { SCENES } from './roteiro';
 
 type Word = [string, number, number];
-export type Tempo = { fps: number; dur: number; cuts: number[]; words: Word[][]; frames: number[]; mark: Record<string, [number, number]> };
+export type Tempo = { fps: number; dur: number; cuts: number[]; words: Word[][]; frames: number[]; capa: string; mark: Record<string, [number, number]> };
 export type Props = { voz: boolean; legendas: boolean; curto?: boolean; tempo: Tempo | null };
 
 const out3 = (x: number) => 1 - (1 - x) ** 3;
@@ -118,7 +118,7 @@ export const Capa: React.FC<Props> = ({ tempo }) => {
   if (!tempo) return null;
   return (
     <AbsoluteFill style={{ background: '#0A0C1C', color: '#F3F4FF', textAlign: 'center' }}>
-      <Img src={staticFile(`q/${String(tempo.frames[1010]).padStart(4, '0')}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', transform: 'translateY(70px) scale(1.04)' }} />
+      <Img src={staticFile(`q/${tempo.capa}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', transform: 'translateY(70px) scale(1.04)' }} />
       <div style={{ position: 'absolute', inset: '0 0 auto', height: 720, background: 'linear-gradient(#070920f0 45%,#07092000)' }} />
       <div style={{ position: 'absolute', inset: 'auto 0 0', height: 620, background: 'linear-gradient(#07092000,#070920e0 60%)' }} />
       <div style={{ position: 'absolute', left: 70, right: 70, top: 290, whiteSpace: 'nowrap', font: '700 92px/1.08 Exo2', textShadow: SHADOW }}>

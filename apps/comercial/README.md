@@ -41,3 +41,5 @@ python montagem/srt.py legendas.srt
 Mudou uma cena? Apague os quadros dela antes de rodar `tudo.sh` de novo: quadro pronto não é refeito.
 
 Remotion é gratuito para pessoas e empresas de até 3 funcionários; acima disso exige licença.
+
+`python entregar.py <quadros> <trabalho> <saída>` faz som, montagem, legendas, capa, corte de 15 s e conferência de uma vez (também no Windows, com `pip install numpy scipy pillow imageio-ffmpeg`). Renderizado no Dell do projeto: vídeo Intel integrado, 75% e 16 amostras, 2 horas.

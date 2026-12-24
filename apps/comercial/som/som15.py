@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import som as S
 from som import SR, butter, sosfiltfilt
 
-CUT = json.loads((S.ROOT / "montagem/src/corte15.json").read_text())
+CUT = json.loads((S.ROOT / "montagem/src/corte15.json").read_text(encoding="utf-8"))
 D = sum(c["dura"] for c in CUT); N = int(round(D * SR))
 
 

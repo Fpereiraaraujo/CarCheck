@@ -1,7 +1,7 @@
 """Trilha, efeitos e mixagem do comercial, tudo gerado por código (semente fixa).
 A única gravação externa é o motor em marcha lenta (Honda Civic, CC0). Uso: python som.py <pasta de saída>
 Saídas: com-voz.wav, sem-voz.wav, trilha.wav, efeitos.wav e voz/cena-N.wav (cortadas e no tempo final)."""
-import subprocess, sys
+import shutil, subprocess, sys
 from pathlib import Path
 import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt, sosfiltfilt
@@ -11,6 +11,11 @@ sys.path.insert(0, str(ROOT / "blender"))
 import tempo
 
 OUT = Path(sys.argv[1]); (OUT / "voz").mkdir(parents=True, exist_ok=True)
+TMP = str(OUT / "medida.wav")
+FFMPEG = shutil.which("ffmpeg")
+if not FFMPEG:  # Windows sem ffmpeg instalado: pip install imageio-ffmpeg
+    import imageio_ffmpeg
+    FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
 SR, D = 48000, tempo.DUR
 N, C = int(D * SR), tempo.CUTS
 t_ = np.arange(N) / SR
@@ -21,13 +26,13 @@ FAULT = C[5] + tempo.when(5, 7)
 
 
 def load(f):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(f), "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).astype(float)
 
 
 def save(f, x):
     x = np.clip(x, -1, 1); ch = 1 if x.ndim == 1 else 2
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", str(ch), "-i", "-", str(f)], input=(x * 32767).astype("<i2").tobytes(), check=True)
+    subprocess.run([FFMPEG, "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", str(ch), "-i", "-", str(f)], input=(x * 32767).astype("<i2").tobytes(), check=True)
 
 
 def flt(x, f, kind, o=2):
@@ -177,7 +182,7 @@ put("eng", y, C[4] - 0.3, 1.7)
 voice = np.zeros(N)
 for i, (at, a, b) in enumerate(tempo.VOICE):
     f = OUT / "voz" / f"cena-{i + 1}.wav"
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(a), "-to", str(b), "-i", str(ROOT / f"assets/voz/cena-{i + 1}.mp3"), "-af", f"atempo={tempo.VOICE_SPEED}", "-ar", str(SR), "-ac", "1", str(f)], check=True)
+    subprocess.run([FFMPEG, "-y", "-v", "error", "-ss", str(a), "-to", str(b), "-i", str(ROOT / f"assets/voz/cena-{i + 1}.mp3"), "-af", f"atempo={tempo.VOICE_SPEED}", "-ar", str(SR), "-ac", "1", str(f)], check=True)
     y = flt(load(f), 75, "high"); k = int(0.012 * SR); y[:k] *= np.linspace(0, 1, k); y[-k:] *= np.linspace(1, 0, k)
     y *= 0.16 / np.sqrt(np.mean(y[np.abs(y) > 0.02] ** 2)); y = np.tanh(y * 1.25) / 1.25
     save(f, y * 1.6); j = int(at * SR); y = y[: N - j]; voice[j : j + len(y)] += y
@@ -196,12 +201,12 @@ def master(f, x):
     """Leva a -14 LUFS e segura o pico real abaixo de -1 dBTP."""
     g = 1.0
     for _ in range(4):
-        y = np.tanh(x * g * 1.05) / 1.05; save("/tmp/som-tmp.wav", y * 0.5)
-        r = subprocess.run(["ffmpeg", "-hide_banner", "-i", "/tmp/som-tmp.wav", "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+        y = np.tanh(x * g * 1.05) / 1.05; save(TMP, y * 0.5)
+        r = subprocess.run([FFMPEG, "-hide_banner", "-i", TMP, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
         lufs = float(r.split("I:")[-1].split("LUFS")[0]) + 6.02; g *= 10 ** ((-14 - lufs) / 20)
-    save("/tmp/som-tmp.wav", y * 0.5)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", "/tmp/som-tmp.wav", "-af", "volume=6.02dB,aresample=192000,alimiter=limit=0.84:attack=2:release=60:level=false,aresample=48000", "-ar", str(SR), str(f)], check=True)
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(f), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr
+    save(TMP, y * 0.5)
+    subprocess.run([FFMPEG, "-y", "-v", "error", "-i", TMP, "-af", "volume=6.02dB,aresample=192000,alimiter=limit=0.84:attack=2:release=60:level=false,aresample=48000", "-ar", str(SR), str(f)], check=True)
+    r = subprocess.run([FFMPEG, "-hide_banner", "-i", str(f), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
     print(Path(f).name, "LUFS", r.split("I:")[-1].split("LUFS")[0].strip(), "pico", r.split("Peak:")[-1].split("dBFS")[0].strip())
 
 

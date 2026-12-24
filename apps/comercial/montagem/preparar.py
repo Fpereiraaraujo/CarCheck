@@ -12,8 +12,8 @@ import tempo
 Q, S, P = map(Path, sys.argv[1:4])
 
 
-def bloom(f):
-    src = Q / f"q-{f:04d}.png"; out = P / f"q/{f:04d}.jpg"
+def bloom(f, src=None, out=None):
+    src = src or Q / f"q-{f:04d}.png"; out = out or P / f"q/{f:04d}.jpg"
     if out.exists() and out.stat().st_mtime > src.stat().st_mtime:
         return
     im = Image.open(src).convert("RGB"); k = im.width / 1080; dash = f < tempo.CUTS[1] * tempo.FPS
@@ -28,6 +28,9 @@ if __name__ == "__main__":
     have = [f for f in range(round(tempo.DUR * tempo.FPS)) if (Q / f"q-{f:04d}.png").exists()]
     with ProcessPoolExecutor(4) as e:
         list(e.map(bloom, have, chunksize=8))
+    hero = Q / "capa-1010.png"  # opcional: quadro da capa com mais qualidade
+    if hero.exists():
+        bloom(1010, hero, P / "q/capa.jpg")
     last, frames = have[0], []
     for f in range(round(tempo.DUR * tempo.FPS)):
         last = f if (Q / f"q-{f:04d}.png").exists() else last; frames.append(last)
@@ -36,5 +39,5 @@ if __name__ == "__main__":
     for f in S.glob("*-voz*.wav"):
         shutil.copy(f, P / f.name)
     mark = Q / "marcador.json"
-    data = {"fps": tempo.FPS, "dur": tempo.DUR, "cuts": tempo.CUTS, "words": [tempo.words(i) for i in range(8)], "frames": frames, "mark": json.loads(mark.read_text()) if mark.exists() else {}}
-    (P / "tempo.json").write_text(json.dumps(data, ensure_ascii=False)); print(len(have), "quadros prontos")
+    data = {"fps": tempo.FPS, "dur": tempo.DUR, "cuts": tempo.CUTS, "words": [tempo.words(i) for i in range(8)], "frames": frames, "capa": "capa" if hero.exists() else f"{frames[1010]:04d}", "mark": json.loads(mark.read_text()) if mark.exists() else {}}
+    (P / "tempo.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8"); print(len(have), "quadros prontos")
