@@ -47,6 +47,31 @@ describe('histórico local', () => {
     ).toBeNull();
   });
 
+  it('falha ao ler não vira "histórico vazio": mantém o que já tinha e tenta de novo', async () => {
+    const store = new MemoryHistoryStore();
+    const repo = new HistoryRepository(store);
+    await repo.save(result('a', 1));
+    const list = jest.spyOn(store, 'list').mockRejectedValue(new Error('disco'));
+    await repo.retry();
+    expect(repo.getSnapshot()).toMatchObject({ failed: true, entries: [{ id: 'a' }] });
+    list.mockRestore();
+    await repo.retry();
+    expect(repo.getSnapshot()).toMatchObject({ failed: false, entries: [{ id: 'a' }] });
+    await repo.removeMany(['a']);
+    expect(repo.getSnapshot().entries).toEqual([]);
+  });
+
+  it('verificação que não pôde ser guardada avisa e pode ser guardada depois', async () => {
+    const store = new MemoryHistoryStore();
+    const repo = new HistoryRepository(store);
+    const add = jest.spyOn(store, 'add').mockRejectedValue(new Error('disco cheio'));
+    await repo.save(result('b', 1));
+    expect(repo.getSnapshot().failed).toBe(true);
+    add.mockRestore();
+    await repo.save(result('b', 1));
+    expect(repo.getSnapshot()).toMatchObject({ failed: false, entries: [{ id: 'b' }] });
+  });
+
   it('repositório guarda uma vez, mantém a origem e apaga', async () => {
     const repo = new HistoryRepository(new MemoryHistoryStore());
     await repo.save(result('s', 1, 'SIMULATED'));
@@ -59,11 +84,11 @@ describe('histórico local', () => {
     expect(repo.getSnapshot().entries).toEqual([]);
   });
 
-  it('falha ao ler o armazenamento mostra histórico vazio, sem travar', async () => {
+  it('falha ao ler o armazenamento avisa a falha, sem travar', async () => {
     const broken = new MemoryHistoryStore();
     broken.list = () => Promise.reject(new Error('disco'));
     const repo = new HistoryRepository(broken);
     await flush();
-    expect(repo.getSnapshot()).toEqual({ entries: [], loaded: true });
+    expect(repo.getSnapshot()).toEqual({ entries: [], loaded: true, failed: true });
   });
 });

@@ -48,6 +48,10 @@ export function createSqliteHistoryStore(): HistoryStore | null {
       `);
       return d;
     });
+    // Falhou ao abrir (celular sem espaço, por exemplo): tenta de novo na próxima vez.
+    db.catch(() => {
+      db = null;
+    });
     return db;
   };
 

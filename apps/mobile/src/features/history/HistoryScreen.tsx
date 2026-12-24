@@ -73,7 +73,7 @@ export function HistoryScreen() {
   const { colors } = useTheme();
   const goBack = useGoBack();
   const router = useRouter();
-  const { entries: allEntries, loaded, remove } = useHistory();
+  const { entries: allEntries, loaded, failed, removeMany, retry } = useHistory();
   const entries = allEntries.filter((entry) => entry.result.context?.purchaseRequestAt == null);
   const checkCars = useCheckCars();
   const garage = useGarage();
@@ -85,9 +85,15 @@ export function HistoryScreen() {
   return (
     <Screen title={copy.history.title} onBack={goBack} testID="history-screen">
       <MoreInfo text={copy.history.intro} />
+      {failed ? (
+        <Card testID="history-failed">
+          <AppText>{copy.history.failed}</AppText>
+          <Button label={copy.history.retry} variant="secondary" onPress={() => void retry()} />
+        </Card>
+      ) : null}
       {!loaded ? (
         <AppText color={colors.textSecondary}>{copy.history.loading}</AppText>
-      ) : entries.length === 0 ? (
+      ) : entries.length === 0 && failed ? null : entries.length === 0 ? (
         <Card>
           <AppText color={colors.textSecondary}>{copy.history.empty}</AppText>
         </Card>
@@ -106,9 +112,7 @@ export function HistoryScreen() {
             variant="ghost"
             onPress={() =>
               confirmDestructive(copy.history.clearTitle, copy.history.clearBody, () => {
-                void (async () => {
-                  for (const entry of entries) await remove(entry.id);
-                })();
+                void removeMany(entries.map((entry) => entry.id));
               })
             }
           />

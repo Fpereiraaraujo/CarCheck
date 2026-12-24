@@ -993,6 +993,9 @@ export const copy = {
 
   history: {
     title: 'Histórico',
+    failed:
+      'Não deu para acessar o histórico agora. Isso não quer dizer que ele está vazio. Veja se o celular tem espaço livre.',
+    retry: 'Tentar de novo',
     intro: 'As verificações ficam guardadas só neste celular. Nada é enviado para a internet.',
     empty: 'Nenhuma verificação guardada ainda. Depois da primeira, ela aparece aqui.',
     loading: 'Carregando…',

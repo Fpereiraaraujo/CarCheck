@@ -20,11 +20,13 @@ import { createSqliteHistoryStore } from './sqliteHistoryStore';
 interface Snapshot {
   entries: HistoryEntry[];
   loaded: boolean;
+  /** Não deu para ler ou guardar agora. Nunca é o mesmo que "não há verificações". */
+  failed: boolean;
 }
 
 /** Estado do histórico em memória, sincronizado com o armazenamento do celular. */
 export class HistoryRepository {
-  private snapshot: Snapshot = { entries: [], loaded: false };
+  private snapshot: Snapshot = { entries: [], loaded: false, failed: false };
   private readonly listeners = new Set<() => void>();
   private readonly saved = new Set<string>();
 
@@ -47,12 +49,20 @@ export class HistoryRepository {
       await this.store.add(result, Date.now());
     } catch {
       this.saved.delete(result.id);
+      this.set({ ...this.snapshot, loaded: true, failed: true });
+      return;
     }
     await this.refresh();
   }
 
   remove = async (id: string): Promise<void> => {
     await this.store.remove(id);
+    await this.refresh();
+  };
+
+  /** Apaga várias de uma vez, relendo o histórico só no fim. */
+  removeMany = async (ids: readonly string[]): Promise<void> => {
+    for (const id of ids) await this.store.remove(id);
     await this.refresh();
   };
 
@@ -68,20 +78,29 @@ export class HistoryRepository {
   };
 
   private async refresh(): Promise<void> {
-    let entries: HistoryEntry[] = [];
+    let entries: HistoryEntry[];
     try {
       entries = await this.store.list();
     } catch {
-      entries = [];
+      this.set({ ...this.snapshot, loaded: true, failed: true });
+      return;
     }
     for (const e of entries) this.saved.add(e.id);
-    this.snapshot = { entries, loaded: true };
+    this.set({ entries, loaded: true, failed: false });
+  }
+
+  retry = (): Promise<void> => this.refresh();
+
+  private set(next: Snapshot): void {
+    this.snapshot = next;
     for (const l of this.listeners) l();
   }
 }
 
 interface HistoryContextValue extends Snapshot {
   remove: (id: string) => Promise<void>;
+  removeMany: (ids: readonly string[]) => Promise<void>;
+  retry: () => Promise<void>;
   clear: () => Promise<void>;
   importEntries: (entries: readonly HistoryEntry[]) => Promise<void>;
 }
@@ -126,6 +145,8 @@ export function useHistory(): HistoryContextValue {
   return {
     ...snapshot,
     remove: repository.remove,
+    removeMany: repository.removeMany,
+    retry: repository.retry,
     clear: repository.clear,
     importEntries: repository.importEntries,
   };
