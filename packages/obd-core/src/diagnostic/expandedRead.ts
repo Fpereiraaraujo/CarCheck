@@ -1,14 +1,44 @@
-import { familyFromDescription, parseFrames } from '../decoder/frames';
-import { decodePid, PID_SPECS } from '../decoder/obd';
+import { parseFrames } from '../decoder/frames';
+import { PID_SPECS } from '../decoder/obd';
 import type { Reading } from '../model/types';
 import { CommandPolicy, mintExpandedSimulationCommand } from '../policy/commands';
 import type { CancelToken } from '../transport/types';
 import type { EngineContext } from './engine';
 import { decodeExpandedPid, EXPANDED_PID_SPECS, type ExpandedPidId } from './expandedCatalog';
+import { matchingPilotReply } from './expandedPilot';
 
 export type ExpandedOutcome =
   | { status: 'DONE'; id: ExpandedPidId; reading: Reading<number> }
-  | { status: 'REVIEW_REQUIRED' | 'SPEED_UNKNOWN' | 'MOVING' | 'CANCELLED' | 'CONNECTION_LOST' };
+  | {
+      status:
+        | 'REVIEW_REQUIRED'
+        | 'PILOT_INELIGIBLE'
+        | 'SPEED_UNKNOWN'
+        | 'MOVING'
+        | 'CANCELLED'
+        | 'CONNECTION_LOST';
+    };
+
+type SpeedCheck = 'STOPPED' | 'SPEED_UNKNOWN' | 'MOVING' | 'CANCELLED' | 'CONNECTION_LOST';
+async function checkSpeed(
+  ctx: EngineContext,
+  token: CancelToken,
+  ecu: string,
+): Promise<SpeedCheck> {
+  if (token.cancelled) return 'CANCELLED';
+  const r = await ctx.protocol.request(CommandPolicy.ecu('VEHICLE_SPEED'), token);
+  if (r.kind === 'CANCELLED' || token.cancelled) return 'CANCELLED';
+  if (r.kind === 'DISCONNECTED') return 'CONNECTION_LOST';
+  if (r.kind !== 'REPLY' || r.reply.kind !== 'DATA') return 'SPEED_UNKNOWN';
+  const parsed = parseFrames(r.reply.lines, {
+    headers: true,
+    family: ctx.expandedPilot?.family ?? null,
+  });
+  const m = parsed.ok ? matchingPilotReply(parsed.messages, ecu) : null;
+  if (!m || m.data.length !== 3 || m.data[0] !== 0x41 || m.data[1] !== PID_SPECS.VEHICLE_SPEED.pid)
+    return 'SPEED_UNKNOWN';
+  return m.data[2] === 0 ? 'STOPPED' : 'MOVING';
+}
 
 /** Uma consulta selecionada pelo usuário. Até revisão independente, somente laboratório simulado. */
 export async function readExpandedSimulation(
@@ -18,52 +48,48 @@ export async function readExpandedSimulation(
 ): Promise<ExpandedOutcome> {
   if (ctx.origin !== 'SIMULATED') return { status: 'REVIEW_REQUIRED' };
   if (token.cancelled) return { status: 'CANCELLED' };
-  const spec = EXPANDED_PID_SPECS[id];
   const at = () => ctx.clock.now();
   const done = (reading: Reading<number>): ExpandedOutcome => ({ status: 'DONE', id, reading });
   const missing = (status: 'UNSUPPORTED' | 'INVALID' | 'NO_DATA' | 'TIMEOUT') =>
     done({ status, origin: ctx.origin, at: at() });
   if (!Object.prototype.hasOwnProperty.call(EXPANDED_PID_SPECS, id)) return missing('INVALID');
-  if (!ctx.supportedPids.has(spec.pid)) return missing('UNSUPPORTED');
-  if (!ctx.supportedPids.has(PID_SPECS.VEHICLE_SPEED.pid)) return { status: 'SPEED_UNKNOWN' };
-
-  const frameFormat = {
-    headers: ctx.profile.headersEnabled,
-    family: familyFromDescription(ctx.protocolDescription),
-  };
-  const speed = await ctx.protocol.request(CommandPolicy.ecu('VEHICLE_SPEED'), token);
-  if (speed.kind === 'CANCELLED') return { status: 'CANCELLED' };
-  if (speed.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
-  if (speed.kind !== 'REPLY' || speed.reply.kind !== 'DATA') return { status: 'SPEED_UNKNOWN' };
-  const sf = parseFrames(speed.reply.lines, frameFormat);
-  if (!sf.ok) return { status: 'SPEED_UNKNOWN' };
-  const positiveSpeeds = sf.messages.filter((m) => m.data[0] === 0x41 && m.data[1] === 0x0d);
-  if (!positiveSpeeds.length || positiveSpeeds.some((m) => m.data.length !== 3)) {
-    return { status: 'SPEED_UNKNOWN' };
-  }
-  // Qualquer central que informe movimento bloqueia a leitura, sem escolher a primeira.
-  const value = decodePid(sf.messages, PID_SPECS.VEHICLE_SPEED);
-  if (value.status !== 'OK') return { status: 'SPEED_UNKNOWN' };
-  if (positiveSpeeds.some((m) => m.data[2] !== 0)) return { status: 'MOVING' };
+  const spec = EXPANDED_PID_SPECS[id];
+  const evidence = ctx.expandedPilot;
+  if (
+    !evidence?.ecu ||
+    !ctx.profile.headersEnabled ||
+    ctx.ecus.size !== 1 ||
+    !ctx.ecus.has(evidence.ecu) ||
+    !evidence.readiness.candidateIds.includes(id)
+  )
+    return { status: 'PILOT_INELIGIBLE' };
+  const before = await checkSpeed(ctx, token, evidence.ecu);
+  if (before !== 'STOPPED') return { status: before };
   if (token.cancelled) return { status: 'CANCELLED' };
-
   const r = await ctx.protocol.request(mintExpandedSimulationCommand(id), token);
-  if (r.kind === 'CANCELLED') return { status: 'CANCELLED' };
+  if (r.kind === 'CANCELLED' || token.cancelled) return { status: 'CANCELLED' };
   if (r.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
   if (r.kind === 'TIMEOUT') return missing('TIMEOUT');
   if (r.reply.kind !== 'DATA') return missing(r.reply.kind === 'NO_DATA' ? 'NO_DATA' : 'INVALID');
-  const parsed = parseFrames(r.reply.lines, frameFormat);
-  if (!parsed.ok) return missing('INVALID');
-  const decoded = decodeExpandedPid(id, parsed.messages);
+  const parsed = parseFrames(r.reply.lines, { headers: true, family: evidence.family });
+  const m = parsed.ok ? matchingPilotReply(parsed.messages, evidence.ecu) : null;
+  if (!m) return missing('INVALID');
+  const decoded = decodeExpandedPid(id, [m]);
   if (decoded.status !== 'OK')
     return missing(decoded.status === 'UNSUPPORTED' ? 'UNSUPPORTED' : 'INVALID');
+  const sampledAt = at();
+  // Não apresenta uma amostra caso o carro virtual se mova ou a velocidade fique incerta
+  // durante a operação. Não repetir o PID nem adicionar consultas após erro.
+  const after = await checkSpeed(ctx, token, evidence.ecu);
+  if (after !== 'STOPPED') return { status: after };
+  if (token.cancelled) return { status: 'CANCELLED' };
   return done({
     status: 'OK',
     value: decoded.value,
     unit: spec.unit,
     kind: spec.kind,
     origin: ctx.origin,
-    at: at(),
+    at: sampledAt,
     ecu: decoded.ecu,
     raw: decoded.raw,
   });

@@ -50,11 +50,19 @@ export function validatedPidSupportMap(messages: EcuMessage[], base: number): Se
   const positives = messages.filter((m) => m.data[0] === 0x41 && m.data[1] === base);
   if (
     !positives.length ||
+    positives.length !== messages.length ||
     positives.some(
       (m) => m.data.length !== 6 || m.data.some((b) => !Number.isInteger(b) || b < 0 || b > 255),
     )
   )
     return null;
+  const observed = new Map<string, string>();
+  for (const message of positives) {
+    if (message.ecu === null) continue;
+    const encoded = message.data.join(',');
+    if (observed.has(message.ecu) && observed.get(message.ecu) !== encoded) return null;
+    observed.set(message.ecu, encoded);
+  }
   return decodeSupportedPids(positives, base);
 }
 
@@ -71,6 +79,7 @@ export function decodeExpandedPid(id: ExpandedPidId, messages: EcuMessage[]): Pi
   const spec = EXPANDED_PID_SPECS[id];
   const positives = messages.filter((m) => m.data[0] === 0x41 && m.data[1] === spec.pid);
   if (
+    (positives.length > 0 && positives.length !== messages.length) ||
     positives.some(
       (m) =>
         m.data.length !== spec.length + 2 ||

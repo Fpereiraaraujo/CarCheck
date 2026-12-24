@@ -58,6 +58,26 @@ export const copy = {
     noConnection: 'Conecte o scanner para consultar o mapa de compatibilidade desta sessão.',
     protocol: 'Protocolo informado',
     unknownProtocol: 'Não informado',
+    pilotTitle: 'Pré-validação das leituras reais',
+    pilotIntro:
+      'Baseada apenas nos mapas recebidos na conexão. Não certifica o sensor nem autoriza novas consultas.',
+    pilotCount: (n: number, total: number) =>
+      `${n} de ${total} candidatos cumprem os pré-requisitos iniciais`,
+    pilotStatus: {
+      HEADERS_REQUIRED: 'O adaptador não identificou os cabeçalhos das respostas.',
+      PROTOCOL_UNVERIFIED: 'Protocolo fora do piloto inicial CAN identificado.',
+      RESPONDER_UNVERIFIED:
+        'Não foi possível confirmar uma única central e a continuidade dos mapas.',
+      SPEED_UNVERIFIED: 'Velocidade não anunciada pela mesma central.',
+      MAP_VERIFIED: 'Mapas consistentes de uma única central CAN, com velocidade anunciada.',
+    },
+    pilotUnknown: 'Pré-requisitos ainda não avaliados nesta conexão.',
+    pilotCandidate: 'Candidato à validação; leitura real bloqueada',
+    pilotBlocked: 'Fora dos pré-requisitos do piloto inicial',
+    pilotSafety:
+      'A próxima etapa exige revisão independente, comparação com equipamento de referência e teste estacionado. Nenhuma consulta adicional é enviada agora.',
+    simulatedPilotCandidate: 'Candidato ao ensaio no laboratório',
+
     observed: 'Último mapa salvo para este veículo',
     observedAt: (date: string) => `Observado em ${date}`,
     historyOnly: 'Registro histórico, não confirma o suporte na sessão atual.',
@@ -100,6 +120,7 @@ export const copy = {
     busy: 'Outra operação está em andamento ou o scanner não está pronto.',
     results: {
       REVIEW_REQUIRED: 'Leitura real bloqueada até revisão independente.',
+      PILOT_INELIGIBLE: 'Não cumpre os pré-requisitos do piloto inicial.',
       SPEED_UNKNOWN: 'Não foi possível confirmar velocidade zero.',
       MOVING: 'Pare o veículo para ensaiar a leitura.',
       CANCELLED: 'Consulta cancelada.',

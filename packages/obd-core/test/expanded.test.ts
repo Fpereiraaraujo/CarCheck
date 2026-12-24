@@ -16,6 +16,9 @@ import {
   mintExpandedSimulationCommand,
 } from '../src/policy/commands';
 import { ScriptedTransport, TestClock } from './support';
+import { buildExpandedPilotEvidence, matchingPilotReply } from '../src/diagnostic/expandedPilot';
+import { validatedPidSupportMap } from '../src/diagnostic/expandedCatalog';
+import type { EcuMessage } from '../src/decoder/frames';
 
 describe('ADR 0026: catálogo e isolamento do laboratório', () => {
   it('mantém os 17 candidatos fora da allowlist operacional', () => {
@@ -92,9 +95,11 @@ describe('ADR 0026: catálogo e isolamento do laboratório', () => {
         disconnect: () => scripted.disconnect(),
       };
       const queue = new CommandQueue(transport, clock);
-      await expect(
-        queue.send(mintExpandedSimulationCommand('ENGINE_OIL_TEMP'), { timeoutMs: 100 }),
-      ).rejects.toThrow(ForbiddenCommandError);
+      for (const id of EXPANDED_PID_IDS) {
+        await expect(
+          queue.send(mintExpandedSimulationCommand(id), { timeoutMs: 100 }),
+        ).rejects.toThrow(ForbiddenCommandError);
+      }
       expect(scripted.written).toEqual([]);
       queue.close();
     },
@@ -109,5 +114,78 @@ describe('ADR 0026: catálogo e isolamento do laboratório', () => {
     ).rejects.toThrow(ForbiddenCommandError);
     expect(transport.written).toEqual([]);
     queue.close();
+  });
+});
+
+const map = (base: number, pids: number[], ecu: string | null = '7E8'): EcuMessage => {
+  const values = [0, 0, 0, 0];
+  for (const pid of pids) {
+    const bit = pid - base - 1;
+    const index = Math.floor(bit / 8);
+    values[index] = (values[index] ?? 0) | (0x80 >> (bit % 8));
+  }
+  return { ecu, data: [0x41, base, ...values] };
+};
+describe('pré-validação independente da allowlist', () => {
+  const first = { base: 0, messages: [map(0, [0x0d, 0x0a, 0x20])] };
+  const second = { base: 0x20, messages: [map(0x20, [0x22, 0x40])] };
+  const third = { base: 0x40, messages: [map(0x40, [0x5c])] };
+  it('só anuncia candidatos da mesma central em mapas encadeados', () => {
+    expect(buildExpandedPilotEvidence(true, 'CAN11', [first, second, third]).readiness).toEqual({
+      status: 'MAP_VERIFIED',
+      candidateIds: ['ENGINE_OIL_TEMP', 'FUEL_PRESSURE_GAUGE', 'FUEL_RAIL_RELATIVE'],
+    });
+    expect(buildExpandedPilotEvidence(true, 'CAN11', [first]).readiness.candidateIds).toEqual([
+      'FUEL_PRESSURE_GAUGE',
+    ]);
+    expect(buildExpandedPilotEvidence(true, 'CAN11', [first, third]).readiness.status).toBe(
+      'RESPONDER_UNVERIFIED',
+    );
+  });
+  it('bloqueia cabeçalho desconhecido, legado, múltiplas centrais, troca de central e mapa inválido', () => {
+    expect(buildExpandedPilotEvidence(false, 'CAN11', [first]).readiness.status).toBe(
+      'HEADERS_REQUIRED',
+    );
+    expect(buildExpandedPilotEvidence(true, 'LEGACY', [first]).readiness.status).toBe(
+      'PROTOCOL_UNVERIFIED',
+    );
+    expect(buildExpandedPilotEvidence(true, null, [first]).readiness.status).toBe(
+      'PROTOCOL_UNVERIFIED',
+    );
+    expect(
+      buildExpandedPilotEvidence(true, 'CAN11', [
+        { base: 0, messages: [...first.messages, map(0, [0x0d], '7E9')] },
+      ]).readiness.status,
+    ).toBe('RESPONDER_UNVERIFIED');
+    expect(
+      buildExpandedPilotEvidence(true, 'CAN11', [
+        first,
+        { base: 0x20, messages: [map(0x20, [0x22], '7E9')] },
+      ]).readiness.status,
+    ).toBe('RESPONDER_UNVERIFIED');
+    expect(
+      buildExpandedPilotEvidence(true, 'CAN11', [
+        { base: 0, messages: [{ ecu: '7E8', data: [0x41, 0, 255] }] },
+      ]).readiness.status,
+    ).toBe('RESPONDER_UNVERIFIED');
+    expect(
+      buildExpandedPilotEvidence(true, 'CAN11', [{ base: 0, messages: [map(0, [0x0a])] }]).readiness
+        .status,
+    ).toBe('SPEED_UNVERIFIED');
+  });
+  it('não considera mapas contraditórios ou misturados evidência', () => {
+    expect(validatedPidSupportMap([map(0, [0x0d]), map(0, [0x0a])], 0)).toBeNull();
+    expect(
+      validatedPidSupportMap([map(0, [0x0d]), { ecu: '7E9', data: [0x7f, 1, 0x12] }], 0),
+    ).toBeNull();
+    expect(
+      decodeExpandedPid('ENGINE_OIL_TEMP', [
+        { ecu: '7E8', data: [0x41, 0x5c, 100] },
+        { ecu: '7E9', data: [0x7f, 1, 0x12] },
+      ]).status,
+    ).toBe('INVALID');
+    expect(matchingPilotReply([{ ecu: '7E9', data: [0x41, 0x0d, 0] }], '7E8')).toBeNull();
+    expect(matchingPilotReply([{ ecu: null, data: [0x41, 0x0d, 0] }], '7E8')).toBeNull();
+    expect(matchingPilotReply([{ ecu: '7E8', data: [0x41, 0x0d, -1] }], '7E8')).toBeNull();
   });
 });

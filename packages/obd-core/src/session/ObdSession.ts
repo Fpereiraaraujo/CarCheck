@@ -7,6 +7,11 @@ import {
   type ExpandedPidId,
 } from '../diagnostic/expandedCatalog';
 import { familyFromDescription, parseFrames } from '../decoder/frames';
+import {
+  buildExpandedPilotEvidence,
+  type ExpandedPilotEvidence,
+  type PilotMap,
+} from '../diagnostic/expandedPilot';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { SessionGuard } from '../elm327/guard';
 import { CommandQueue } from '../elm327/queue';
@@ -64,6 +69,7 @@ interface ReadyContext {
   /** Centrais que responderam ao conectar. */
   ecus: ReadonlySet<string>;
   responders: number;
+  expandedPilot: ExpandedPilotEvidence;
 }
 
 /**
@@ -181,6 +187,7 @@ export class ObdSession {
       const supported = frames.ok ? decodeSupportedPids(frames.messages, 0x00) : null;
       if (!supported) return this.fail('VEHICLE_NOT_RESPONDING');
       const checked = frames.ok ? validatedPidSupportMap(frames.messages, 0x00) : null;
+      const pilotMaps: PilotMap[] = [{ base: 0, messages: frames.ok ? frames.messages : [] }];
       const advertised = new Set(checked ?? []);
       const queriedBases = checked ? [0x00] : [];
       this.set({ step: 'ECU_RESPONDING', device, protocol: protocolDescription });
@@ -196,6 +203,7 @@ export class ObdSession {
         if (r.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
         if (r.kind !== 'REPLY' || r.reply.kind !== 'DATA') break;
         const parsed = parseFrames(r.reply.lines, { headers: profile.headersEnabled, family });
+        pilotMaps.push({ base, messages: parsed.ok ? parsed.messages : [] });
         const more = parsed.ok ? decodeSupportedPids(parsed.messages, base) : null;
         if (!more) break;
         const checkedMore = parsed.ok ? validatedPidSupportMap(parsed.messages, base) : null;
@@ -206,6 +214,7 @@ export class ObdSession {
         for (const pid of more) supported.add(pid);
       }
 
+      const expandedPilot = buildExpandedPilotEvidence(profile.headersEnabled, family, pilotMaps);
       const guard = new SessionGuard(this.clock, { headers: profile.headersEnabled, family });
       const ecus = new Set<string>();
       const answers = guard.learn(first.reply.lines);
@@ -218,6 +227,7 @@ export class ObdSession {
         supportedPids: supported,
         ecus,
         responders: answers.length,
+        expandedPilot,
       };
       return this.set({
         step: 'READY',
@@ -226,6 +236,7 @@ export class ObdSession {
           protocol: protocolDescription,
           supportedRequests: supportedRequests(supported),
           pidSupport: { advertised: [...advertised], queriedBases },
+          expandedPilot: expandedPilot.readiness,
         },
       });
     } finally {
@@ -376,6 +387,8 @@ export class ObdSession {
           origin: 'SIMULATED',
         },
       };
+    if (!this.ready?.expandedPilot.readiness.candidateIds.includes(id))
+      return { status: 'PILOT_INELIGIBLE' };
     return this.exclusive((ctx) => readExpandedSimulation(ctx, token, id));
   }
 

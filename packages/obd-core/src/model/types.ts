@@ -146,6 +146,8 @@ export interface VehicleCapabilities {
   supportedRequests: EcuRequestId[];
   /** Mapas SAE já recebidos, sem consultas adicionais (ADR 0026). */
   pidSupport?: import('../diagnostic/expandedCatalog').PidSupportEvidence;
+  /** Pré-requisitos conservadores; não liberam a leitura real. */
+  expandedPilot?: import('../diagnostic/expandedPilot').ExpandedPilotReadiness;
 }
 
 export type ConnectionErrorCode =

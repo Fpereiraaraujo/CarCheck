@@ -60,6 +60,7 @@ export function ExpandedScreen() {
   );
   const connected = state.connection.step === 'READY' ? state.connection : null;
   const evidence = connected?.capabilities.pidSupport;
+  const pilot = connected?.capabilities.expandedPilot;
   const saved = forCar(car, profiles)[0];
   const count = EXPANDED_PID_IDS.filter(
     (id) => expandedSupport(id, evidence) === 'ADVERTISED',
@@ -83,7 +84,8 @@ export function ExpandedScreen() {
       inFlight.current ||
       !connected ||
       !canRead ||
-      expandedSupport(id, evidence) !== 'ADVERTISED'
+      expandedSupport(id, evidence) !== 'ADVERTISED' ||
+      !pilot?.candidateIds.includes(id)
     )
       return;
     inFlight.current = true;
@@ -185,6 +187,27 @@ export function ExpandedScreen() {
           </>
         )}
       </Card>
+      <Card testID="expanded-pilot-readiness">
+        <AppText variant="subtitle" accessibilityRole="header">
+          {c.pilotTitle}
+        </AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {c.pilotIntro}
+        </AppText>
+        {pilot ? (
+          <>
+            <AppText variant="bodyStrong">
+              {c.pilotCount(pilot.candidateIds.length, EXPANDED_PID_IDS.length)}
+            </AppText>
+            <AppText>{c.pilotStatus[pilot.status]}</AppText>
+          </>
+        ) : (
+          <AppText>{c.pilotUnknown}</AppText>
+        )}
+        <AppText variant="caption" color={colors.textSecondary}>
+          {c.pilotSafety}
+        </AppText>
+      </Card>
       {saved && state.origin === 'REAL' ? (
         <Card testID="expanded-saved-profile">
           <AppText variant="subtitle">{c.observed}</AppText>
@@ -234,7 +257,16 @@ export function ExpandedScreen() {
               {activeResult ? (
                 <AppText variant="subtitle">{shown(activeResult.outcome)}</AppText>
               ) : null}
-              {canRead && support === 'ADVERTISED' ? (
+              {support === 'ADVERTISED' && pilot ? (
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {pilot.candidateIds.includes(id)
+                    ? simulation
+                      ? c.simulatedPilotCandidate
+                      : c.pilotCandidate
+                    : c.pilotBlocked}
+                </AppText>
+              ) : null}
+              {canRead && support === 'ADVERTISED' && pilot?.candidateIds.includes(id) ? (
                 <Button
                   label={busy === id ? c.reading : c.test}
                   variant="secondary"
