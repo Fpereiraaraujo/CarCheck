@@ -8,9 +8,12 @@ import {
   AppText,
   Button,
   Card,
+  EmptyState,
+  ListRow,
   MoreInfo,
-  NavRow,
+  RowList,
   Screen,
+  StatRow,
   SwitchRow,
 } from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
@@ -53,9 +56,7 @@ export function DrivesScreen() {
   if (!car)
     return (
       <Screen title={d.title} onBack={goBack} testID="drives-screen">
-        <Card>
-          <AppText>{d.needCar}</AppText>
-        </Card>
+        <EmptyState icon="map-outline" title={d.needCar} />
       </Screen>
     );
 
@@ -86,8 +87,21 @@ export function DrivesScreen() {
 
   return (
     <Screen title={d.title} origin={state.origin} onBack={goBack} testID="drives-screen">
-      <MoreInfo text={d.intro} />
-
+      {!recording && month.length > 0 ? (
+        <View style={styles.month}>
+          <View style={styles.head}>
+            <AppText style={styles.number}>{d.km(monthKm)}</AppText>
+            <AppText color={colors.textSecondary}>{d.monthTitle}</AppText>
+          </View>
+          <StatRow
+            testID="drives-month"
+            items={[
+              { label: d.listTitle, value: String(month.length) },
+              { label: d.totalTime, value: d.duration(monthMs) },
+            ]}
+          />
+        </View>
+      ) : null}
       <Card glow={recording} testID="drives-status">
         <AppText variant="subtitle" testID="drives-status-text">
           {statusLine}
@@ -114,6 +128,7 @@ export function DrivesScreen() {
           <Button
             label={copy.home.checkCar}
             icon="bluetooth"
+            variant="secondary"
             onPress={() => router.push('/conexao')}
           />
         )}
@@ -134,86 +149,69 @@ export function DrivesScreen() {
         ) : null}
       </Card>
 
-      <NavRow
-        icon="leaf-outline"
-        title={d.styleLink}
-        subtitle={d.styleLinkHint}
-        onPress={() => router.push('/viagens/estilo')}
-        testID="drives-style"
-      />
+      <RowList>
+        <ListRow
+          icon="leaf-outline"
+          title={d.styleLink}
+          subtitle={d.styleLinkHint}
+          onPress={() => router.push('/viagens/estilo')}
+          testID="drives-style"
+        />
+      </RowList>
 
       {recording ? (
         <AppText color={colors.textSecondary}>{d.hiddenWhileDriving}</AppText>
+      ) : drives.length === 0 ? (
+        <EmptyState icon="map-outline" title={d.empty} testID="drives-empty" />
       ) : (
         <>
-          {month.length > 0 ? (
-            <Card>
-              <AppText variant="subtitle" accessibilityRole="header">
-                {d.monthTitle}
-              </AppText>
-              <AppText testID="drives-month">
-                {[d.monthTrips(month.length), d.km(monthKm), d.duration(monthMs)].join(' · ')}
-              </AppText>
-            </Card>
-          ) : null}
-          <Card>
-            <AppText variant="subtitle" accessibilityRole="header">
-              {d.listTitle}
-            </AppText>
-            {drives.length > 0 ? (
-              <>
-                <Button
-                  label={exporting ? copy.benchmark.exportBusy : copy.benchmark.driveExport}
-                  variant="secondary"
-                  icon="download-outline"
-                  disabled={exporting}
-                  testID="drives-export"
-                  onPress={() => {
-                    setExporting(true);
-                    setExportFailed(false);
-                    void shareConversation(
-                      driveCsv(drives, car.id),
-                      'raiox-motor-viagens.csv',
-                      copy.benchmark.driveExport,
-                      'text/csv',
-                    )
-                      .then((outcome) => setExportFailed(outcome === 'FAILED'))
-                      .catch(() => setExportFailed(true))
-                      .finally(() => setExporting(false));
-                  }}
-                />
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {copy.benchmark.driveExportNote}
-                </AppText>
-                {exportFailed ? <AppText>{copy.benchmark.exportFailed}</AppText> : null}
-              </>
-            ) : null}
-            {drives.length === 0 ? (
-              <AppText color={colors.textSecondary} testID="drives-empty">
-                {d.empty}
-              </AppText>
-            ) : (
-              drives.map((x) => {
-                const rating = rateStyle(x.style, x.km).rating;
-                return (
-                  <NavRow
-                    key={x.id}
-                    icon={x.route ? 'map-outline' : 'car-outline'}
-                    title={formatDateTime(x.startedAt)}
-                    subtitle={[
-                      d.item(d.km(x.km), d.duration(x.endedAt - x.startedAt)),
-                      x.kmPerL !== null ? d.kmPerL(formatDecimal(x.kmPerL)) : null,
-                      copy.drivingStyle.ratings[rating],
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    onPress={() => router.push({ pathname: '/viagens/[id]', params: { id: x.id } })}
-                    testID="drive-item"
-                  />
-                );
-              })
-            )}
-          </Card>
+          <AppText variant="section" accessibilityRole="header">
+            {d.listTitle}
+          </AppText>
+          <RowList>
+            {drives.map((x) => (
+              <ListRow
+                key={x.id}
+                icon={x.route ? 'map-outline' : 'car-outline'}
+                title={formatDateTime(x.startedAt)}
+                subtitle={[
+                  d.duration(x.endedAt - x.startedAt),
+                  x.kmPerL !== null ? d.kmPerL(formatDecimal(x.kmPerL)) : null,
+                  copy.drivingStyle.ratings[rateStyle(x.style, x.km).rating],
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                value={d.km(x.km)}
+                strongValue
+                onPress={() => router.push({ pathname: '/viagens/[id]', params: { id: x.id } })}
+                testID="drive-item"
+              />
+            ))}
+          </RowList>
+          <Button
+            label={exporting ? copy.benchmark.exportBusy : copy.benchmark.driveExport}
+            variant="ghost"
+            icon="download-outline"
+            disabled={exporting}
+            testID="drives-export"
+            onPress={() => {
+              setExporting(true);
+              setExportFailed(false);
+              void shareConversation(
+                driveCsv(drives, car.id),
+                'raiox-motor-viagens.csv',
+                copy.benchmark.driveExport,
+                'text/csv',
+              )
+                .then((outcome) => setExportFailed(outcome === 'FAILED'))
+                .catch(() => setExportFailed(true))
+                .finally(() => setExporting(false));
+            }}
+          />
+          <AppText variant="caption" color={colors.textSecondary}>
+            {copy.benchmark.driveExportNote}
+          </AppText>
+          {exportFailed ? <AppText>{copy.benchmark.exportFailed}</AppText> : null}
         </>
       )}
 
@@ -250,10 +248,14 @@ export function DrivesScreen() {
           />
         ) : null}
       </Card>
+      <MoreInfo text={d.intro} />
     </Screen>
   );
 }
 
 const useStyles = makeStyles(() => ({
   saved: { gap: spacing.xs },
+  month: { gap: spacing.md },
+  head: { gap: 2 },
+  number: { fontSize: 40, lineHeight: 48, fontWeight: '600', fontVariant: ['tabular-nums'] },
 }));

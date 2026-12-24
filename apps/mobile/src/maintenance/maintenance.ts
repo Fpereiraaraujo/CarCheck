@@ -121,7 +121,8 @@ export function intervalOf(data: CarMaintenance | undefined, item: MaintenanceIt
 }
 
 /**
- * Situação de um item. Vence pelo que vier primeiro (km ou tempo). Sem a última troca, é
+ * Situação de um item. Vence pelo que vier primeiro (km ou tempo); no dia da data ainda não está
+ * atrasado, como nos vencimentos de documentos. Sem a última troca, é
  * UNKNOWN: o app não chuta. Km só conta com a quilometragem atual informada.
  */
 export function itemStatus(
@@ -154,7 +155,7 @@ export function itemStatus(
   const remainingDays = dueAt !== null ? calendarDays(now, dueAt) : null;
 
   let status: DueStatus;
-  if ((remainingKm !== null && remainingKm <= 0) || (dueAt !== null && dueAt <= now))
+  if ((remainingKm !== null && remainingKm <= 0) || (remainingDays !== null && remainingDays < 0))
     status = 'OVERDUE';
   else if (
     (remainingKm !== null && remainingKm <= soon.km) ||

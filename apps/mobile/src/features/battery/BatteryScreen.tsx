@@ -15,6 +15,7 @@ import {
   AppText,
   Button,
   Card,
+  EmptyState,
   MoreInfo,
   Screen,
   SectionTitle,
@@ -42,6 +43,8 @@ type Phase =
   | { step: 'CRANKING'; resting: number[] }
   /** `lost`: o scanner caiu no meio da partida (tensão baixa costuma reiniciar o aparelho). */
   | { step: 'DONE'; evaluation: BatteryEvaluation; lost: boolean }
+  /** A tensão é de motor ligado: não pede a partida, que forçaria o motor de arranque. */
+  | { step: 'ENGINE_ON' }
   | { step: 'UNAVAILABLE' };
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -111,7 +114,7 @@ export function BatteryScreen() {
 
   /** Lê uma vez. 'STOP' = o teste não pode seguir (sem tensão, desconectou). */
   const readOnce = async (): Promise<number | 'STOP' | null> => {
-    const r = await service.readVoltage();
+    const r = await service.readVoltage().catch(() => null);
     if (!r) return null;
     if (r.status === 'OK') {
       if (
@@ -143,7 +146,10 @@ export function BatteryScreen() {
       await wait(RESTING_GAP_MS);
     }
     if (!alive.current) return;
-    setPhase(samples.length ? { step: 'READY', resting: samples } : { step: 'UNAVAILABLE' });
+    if (!samples.length) setPhase({ step: 'UNAVAILABLE' });
+    else if (evaluateBattery(samples, []).resting.verdict === 'RESTING_ENGINE_ON')
+      setPhase({ step: 'ENGINE_ON' });
+    else setPhase({ step: 'READY', resting: samples });
   };
 
   const measureCrank = async (resting: number[]) => {
@@ -180,7 +186,7 @@ export function BatteryScreen() {
   };
 
   const footer = (() => {
-    if (!ready) return <Button label={b.connect} onPress={() => router.push('/conexao')} />;
+    if (!ready) return null;
     if (phase.step === 'INTRO')
       return (
         <Button
@@ -197,7 +203,7 @@ export function BatteryScreen() {
           testID="battery-crank"
         />
       );
-    if (phase.step === 'DONE' || phase.step === 'UNAVAILABLE')
+    if (phase.step === 'DONE' || phase.step === 'UNAVAILABLE' || phase.step === 'ENGINE_ON')
       return <Button label={b.again} onPress={() => setPhase({ step: 'INTRO' })} />;
     return null;
   })();
@@ -210,14 +216,15 @@ export function BatteryScreen() {
       testID="battery-screen"
       footer={footer}
     >
-      <MoreInfo text={b.intro} />
-      {!ready ? (
-        <Card>
-          <AppText>{b.needConnection}</AppText>
-        </Card>
-      ) : null}
+      {ready ? (
+        <MoreInfo text={b.intro} />
+      ) : (
+        <EmptyState icon="battery-half-outline" title={b.needConnection} body={b.intro}>
+          <Button label={b.connect} icon="bluetooth" onPress={() => router.push('/conexao')} />
+        </EmptyState>
+      )}
 
-      {phase.step === 'INTRO' || phase.step === 'RESTING' ? (
+      {(ready && phase.step === 'INTRO') || phase.step === 'RESTING' ? (
         <Card>
           <SectionTitle icon="battery-half-outline">{b.step1Title}</SectionTitle>
           <AppText>{b.step1Body}</AppText>
@@ -252,6 +259,12 @@ export function BatteryScreen() {
         </Card>
       ) : null}
 
+      {phase.step === 'ENGINE_ON' ? (
+        <Card testID="battery-engine-on">
+          <AppText accessibilityRole="alert">{b.verdicts.RESTING_ENGINE_ON}</AppText>
+        </Card>
+      ) : null}
+
       {phase.step === 'DONE' ? (
         <Card testID="battery-result">
           <SectionTitle icon="pulse-outline">{b.resultTitle}</SectionTitle>
@@ -269,7 +282,9 @@ export function BatteryScreen() {
         </Card>
       ) : null}
 
-      <BatteryTrendCard records={history} carId={vehicle?.id ?? null} />
+      {history.length > 0 ? (
+        <BatteryTrendCard records={history} carId={vehicle?.id ?? null} />
+      ) : null}
 
       {history.length > 0 && phase.step !== 'DONE' ? (
         <Card>

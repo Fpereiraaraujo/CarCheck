@@ -29,6 +29,11 @@ export interface ScreenProps {
   headerLeft?: ReactNode;
 }
 
+/** Largura de uma maiúscula da Michroma, em relação ao tamanho da letra, com o espaçamento. */
+const TITLE_ADVANCE = 1.12;
+/** Menor letra do título ao lado da seta; abaixo disso ele ganha a linha inteira. */
+const MIN_TITLE = 12;
+
 /**
  * Esqueleto de toda tela: área segura, faixa de origem, título e conteúdo rolável
  * (necessário para fonte em 200%). O rodapé fica fixo embaixo.
@@ -50,7 +55,16 @@ export function Screen({
   const side = headerLeft ? 84 : 48;
   const titleWidth = Math.min(width - 40, 640) - 2 * side - 2 * spacing.sm;
   const longest = Math.max(...(title ?? '').split(/\s+/).map((word) => word.length));
-  const separate = !!title && longest * 16 * fontScale > titleWidth;
+  const base = (title?.length ?? 0) > 12 || headerLeft != null ? 16 : 20;
+  // O Android parte a palavra que não cabe ("ABASTE/CIMENTO"): a letra diminui até ela caber.
+  const fit = (room: number) => Math.min(base, room / (longest * TITLE_ADVANCE * fontScale));
+  const separate = !!title && fit(titleWidth) < MIN_TITLE;
+  const titleSize = fit(separate ? Math.min(width - 40, 640) : titleWidth);
+  const titleFit = {
+    fontSize: titleSize,
+    lineHeight: Math.round(titleSize * 1.4),
+    letterSpacing: titleSize * 0.04,
+  };
 
   // Margens da área segura por JS, não pelo SafeAreaView nativo: no Android, ao voltar para
   // uma aba, o nativo às vezes ficava sem margem (faixa por cima da barra de status, tela vazia).
@@ -93,14 +107,8 @@ export function Screen({
                 <AppText
                   variant="title"
                   accessibilityRole="header"
-                  style={[
-                    styles.title,
-                    (title.length > 12 || headerLeft != null) && styles.compact,
-                  ]}
-                  // Palavra única não pode quebrar no meio ("DIAGNÓSTIC/O"): encolhe em uma linha.
-                  numberOfLines={title.includes(' ') ? 2 : 1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
+                  style={[styles.title, titleFit]}
+                  numberOfLines={title.includes(' ') ? 3 : 1}
                 >
                   {title}
                 </AppText>
@@ -113,7 +121,7 @@ export function Screen({
             </View>
           ) : null}
           {title && separate ? (
-            <AppText variant="title" accessibilityRole="header" style={styles.compact}>
+            <AppText variant="title" accessibilityRole="header" style={[styles.center, titleFit]}>
               {title}
             </AppText>
           ) : null}
@@ -156,7 +164,7 @@ const useStyles = makeStyles(({ colors }) => ({
   side: { alignItems: 'flex-start', justifyContent: 'center' },
   sideRight: { alignItems: 'flex-end' },
   title: { flex: 1, textAlign: 'center' },
-  compact: { fontSize: 16, lineHeight: 23, letterSpacing: 0.6, textAlign: 'center' },
+  center: { textAlign: 'center' },
   flex: { flex: 1 },
   back: {
     minHeight: touch.minSize,

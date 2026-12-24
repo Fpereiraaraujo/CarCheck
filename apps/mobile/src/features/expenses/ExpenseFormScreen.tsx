@@ -1,19 +1,31 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Keyboard, View } from 'react-native';
+import { Keyboard, View, Pressable } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ChoiceChips,
+  MoneyField,
+  Screen,
+  TextField,
+} from '@/design-system/components';
 import { formatDate, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing } from '@/design-system/tokens';
-import { addExpense, EXPENSE_CATEGORIES } from '@/expenses/expenses';
+import { radius, spacing } from '@/design-system/tokens';
+import { addExpense, getExpenses, updateExpense, EXPENSE_CATEGORIES } from '@/expenses/expenses';
 import { refreshRemindersNow } from '@/maintenance/reminders';
+import { repairOdometer } from '@/vehicle/odometerDoubt';
 import { bumpOdometer, useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { newRecordId } from '../maintenance/maintenanceText';
+import { CATEGORY_ICONS } from './categoryIcons';
 import { useGoBack } from '../shared/navigation';
 import { useOdometerCheck } from '../shared/useOdometerCheck';
-import { validateExpense, type ExpenseDraft } from './expenseForm';
+import { draftFromExpense, validateExpense, type ExpenseDraft } from './expenseForm';
 
 const e = copy.expenses;
 
@@ -22,22 +34,31 @@ export function ExpenseFormScreen() {
   const styles = useStyles();
   const goBack = useGoBack();
   const car = useVehicle();
-  const [draft, setDraft] = useState<ExpenseDraft>(() => ({
-    category: null,
-    amount: '',
-    date: formatDate(nowMs()),
-    km: '',
-    liters: '',
-    fullTank: null,
-    note: '',
-  }));
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  // Com `id`, corrige um registro deste carro em vez de criar outro.
+  const [editing] = useState(
+    () => (id && getExpenses().find((x) => x.id === id && x.carId === car?.id)) || null,
+  );
+  const [draft, setDraft] = useState<ExpenseDraft>(() =>
+    editing
+      ? draftFromExpense(editing)
+      : {
+          category: null,
+          amount: '',
+          date: formatDate(nowMs()),
+          km: '',
+          liters: '',
+          fullTank: null,
+          note: '',
+        },
+  );
   const [error, setError] = useState<string | null>(null);
-  const odometer = useOdometerCheck(car?.id ?? null);
+  const odometer = useOdometerCheck(car?.id ?? null, editing);
   const update = (patch: Partial<ExpenseDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   if (!car)
     return (
-      <Screen title={e.formTitle} onBack={goBack} testID="expense-form">
+      <Screen title={editing ? e.editTitle : e.formTitle} onBack={goBack} testID="expense-form">
         <Card>
           <AppText>{e.needCar}</AppText>
         </Card>
@@ -53,17 +74,31 @@ export function ExpenseFormScreen() {
       return;
     }
     setError(null);
-    if (!odometer.confirm(out.expense.km, out.expense.at)) return;
+    // Mesmo dia: mantém a hora do registro.
+    const sameDay = editing !== null && formatDate(editing.at) === formatDate(out.expense.at);
+    const at = sameDay ? editing.at : out.expense.at;
+    if (!odometer.confirm(out.expense.km, at)) return;
     Keyboard.dismiss();
-    addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
-    bumpOdometer(car.id, out.expense.km, out.expense.at);
+    if (editing) {
+      // O tipo de combustível só aparece no formulário de abastecimento: não pode se perder aqui.
+      const fuelType = out.expense.category === 'FUEL' ? editing.fuelType : undefined;
+      updateExpense({
+        ...out.expense,
+        at,
+        id: editing.id,
+        carId: car.id,
+        ...(fuelType ? { fuelType } : {}),
+      });
+      repairOdometer(car.id, editing);
+    } else addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
+    bumpOdometer(car.id, out.expense.km, at);
     refreshRemindersNow();
     goBack();
   };
 
   return (
     <Screen
-      title={e.formTitle}
+      title={editing ? e.editTitle : e.formTitle}
       onBack={goBack}
       testID="expense-form"
       footer={
@@ -90,24 +125,49 @@ export function ExpenseFormScreen() {
         </View>
       }
     >
-      <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
+      <MoneyField
+        boxed
+        label={`${e.amountShort} · ${vehicleName(car)}`}
+        value={draft.amount}
+        onChange={(amount) => update({ amount })}
+        maxLength={14}
+        testID="expense-amount"
+      />
+      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={e.category}>
+        {EXPENSE_CATEGORIES.map((c) => {
+          const selected = draft.category === c;
+          return (
+            <Pressable
+              key={c}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              accessibilityLabel={e.categories[c]}
+              onPress={() => update({ category: selected ? null : c })}
+              testID={`expense-category-${c}`}
+              style={[styles.tile, selected && styles.tileOn]}
+            >
+              <Ionicons
+                name={CATEGORY_ICONS[c]}
+                size={24}
+                color={selected ? colors.accent : colors.textSecondary}
+                importantForAccessibility="no"
+              />
+              <AppText
+                variant="caption"
+                color={selected ? colors.text : colors.textSecondary}
+                style={styles.tileText}
+                // Palavra única encolhe em vez de partir ("Combustív/el").
+                numberOfLines={e.categoriesShort[c].includes(' ') ? 2 : 1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {e.categoriesShort[c]}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
       <Card>
-        <ChoiceChips
-          label={e.category}
-          options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: e.categories[c] }))}
-          value={draft.category}
-          onChange={(category) => update({ category })}
-          testID="expense-category"
-        />
-        <TextField
-          label={e.amount}
-          hint={e.amountHint}
-          value={draft.amount}
-          onChangeText={(amount) => update({ amount })}
-          keyboardType="decimal-pad"
-          maxLength={14}
-          testID="expense-amount"
-        />
         <TextField
           label={e.date}
           hint={copy.maintenance.recordDateHint}
@@ -167,6 +227,23 @@ export function ExpenseFormScreen() {
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(({ colors }) => ({
   footer: { gap: spacing.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: {
+    flexGrow: 1,
+    flexBasis: '22%',
+    minHeight: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: 2,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    backgroundColor: colors.surface,
+  },
+  tileOn: { borderColor: colors.primary },
+  tileText: { alignSelf: 'stretch', textAlign: 'center', fontSize: 12, lineHeight: 16 },
 }));

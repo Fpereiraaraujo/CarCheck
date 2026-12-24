@@ -5,7 +5,7 @@ import type { Alert } from '@/alerts/types';
 import { copy } from '@/copy/pt-BR';
 import { AppText } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { radius, spacing, touch } from '@/design-system/tokens';
+import { spacing, touch } from '@/design-system/tokens';
 
 import { CATEGORY_ICON, clock, SEVERITY_TONE } from './alertVisual';
 
@@ -42,7 +42,7 @@ export function AlertRow({
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={`alert-row-${alert.id}`}
-      style={({ pressed }) => [styles.row, unread && styles.unread, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={[styles.icon, { backgroundColor: palette.background }]}>
         <Ionicons name={CATEGORY_ICON[alert.category]} size={22} color={palette.foreground} />
@@ -85,12 +85,7 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.md,
     padding: spacing.md,
     minHeight: touch.minSize,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  unread: { borderColor: colors.primary },
   pressed: { backgroundColor: colors.surfaceMuted },
   icon: {
     width: 40,

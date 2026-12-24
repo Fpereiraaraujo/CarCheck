@@ -55,21 +55,27 @@ export class HistoryRepository {
     await this.refresh();
   }
 
-  remove = async (id: string): Promise<void> => {
-    await this.store.remove(id);
-    await this.refresh();
-  };
+  remove = (id: string): Promise<void> => this.change(() => this.store.remove(id));
 
   /** Apaga várias de uma vez, relendo o histórico só no fim. */
-  removeMany = async (ids: readonly string[]): Promise<void> => {
-    for (const id of ids) await this.store.remove(id);
-    await this.refresh();
-  };
+  removeMany = (ids: readonly string[]): Promise<void> =>
+    this.change(async () => {
+      for (const id of ids) await this.store.remove(id);
+    });
 
-  clear = async (): Promise<void> => {
-    await this.store.clear();
+  clear = (): Promise<void> => this.change(() => this.store.clear());
+
+  /** Apagar falhou: relê o que ficou e marca a falha, em vez de sumir com o pedido calado. */
+  private async change(action: () => Promise<void>): Promise<void> {
+    let failed = false;
+    try {
+      await action();
+    } catch {
+      failed = true;
+    }
     await this.refresh();
-  };
+    if (failed) this.set({ ...this.snapshot, failed: true });
+  }
 
   /** Traz verificações de uma cópia de segurança. As que já existem ficam como estão. */
   importEntries = async (entries: readonly HistoryEntry[]): Promise<void> => {

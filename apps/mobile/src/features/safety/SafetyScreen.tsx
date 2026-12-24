@@ -11,6 +11,8 @@ import {
   Screen,
   SectionTitle,
   StatusRow,
+  ExpandRow,
+  RowList,
 } from '@/design-system/components';
 import { formatClock, formatDateTime, nowMs } from '@/design-system/format';
 import { useTheme } from '@/design-system/theme';
@@ -157,10 +159,11 @@ export function SafetyScreen() {
         <BulletList items={t.unplug} />
       </Card>
 
-      <Card>
-        <SectionTitle icon="lock-closed-outline">{t.protectTitle}</SectionTitle>
-        <BulletList items={t.protect} />
-      </Card>
+      <RowList inset={16}>
+        <ExpandRow title={t.protectTitle}>
+          <BulletList items={t.protect} />
+        </ExpandRow>
+      </RowList>
 
       <Card testID="safety-events">
         <SectionTitle icon="time-outline">{t.eventsTitle}</SectionTitle>

@@ -17,6 +17,7 @@ import {
   Sparkline,
   RoundIconButton,
   StatTile,
+  EmptyState,
 } from '@/design-system/components';
 import { formatClock, formatNumber, formatReading, nowMs, unitLabel } from '@/design-system/format';
 import { readingParts } from '@/design-system/readingParts';
@@ -211,7 +212,14 @@ export function LiveScreen() {
 
   const [history, setHistory] = useState(EMPTY_LIVE_HISTORY);
   const [rpmTimes, setRpmTimes] = useState<number[]>([]);
-  if (snapshot && snapshot.at !== history.at) {
+  // Outro carro em uso: os últimos valores e o gráfico eram do anterior.
+  const [shownCar, setShownCar] = useState(layoutKey);
+  if (shownCar !== layoutKey) {
+    setShownCar(layoutKey);
+    setFrozen(current);
+    setHistory(EMPTY_LIVE_HISTORY);
+    setRpmTimes([]);
+  } else if (snapshot && snapshot.at !== history.at) {
     setHistory(appendLiveSample(history, snapshot, ALL_LIVE_READINGS));
     const rpm = snapshot.readings.ENGINE_RPM;
     if (rpm?.status === 'OK' && rpm.at !== rpmTimes.at(-1)) {
@@ -381,10 +389,9 @@ export function LiveScreen() {
     body = <ErrorState situation={live.code} onAction={() => router.push('/conexao')} />;
   } else if (!connected) {
     body = (
-      <Card>
-        <AppText>{copy.live.notConnected}</AppText>
+      <EmptyState icon="speedometer-outline" title={copy.live.notConnected}>
         <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
-      </Card>
+      </EmptyState>
     );
   } else {
     body = (

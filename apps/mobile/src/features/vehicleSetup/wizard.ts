@@ -17,6 +17,8 @@ export interface WizardState {
   modelId: string | null;
   year: number | null;
   versionId: string | null;
+  /** Passo de onde a pessoa saiu para o cadastro manual: é para lá que o voltar leva. */
+  manualFrom?: WizardStep;
 }
 
 /** Passos com barra de progresso (boas-vindas e cadastro manual ficam fora da contagem). */
@@ -86,10 +88,16 @@ export function chooseVersion(s: WizardState, versionId: string): WizardState {
   return { ...s, step: 'confirm', versionId };
 }
 
+/** "Não encontrei meu carro": vai para o manual sem perder o que já foi escolhido. */
+export function toManual(s: WizardState): WizardState {
+  return { ...s, step: 'manual', manualFrom: s.step };
+}
+
 /** Voltar um passo; null quando não há passo anterior (sai da tela). */
 export function previousStep(s: WizardState, hasWelcome: boolean): WizardState | null {
   const order: WizardStep[] = ['make', 'model', 'year', 'version', 'confirm'];
   if (s.step === 'welcome') return null;
+  if (s.step === 'manual' && s.manualFrom) return { ...s, step: s.manualFrom };
   if (s.step === 'manual') return hasWelcome ? { ...s, step: 'welcome' } : null;
   const i = order.indexOf(s.step);
   if (i > 0) return { ...s, step: order[i - 1]! };

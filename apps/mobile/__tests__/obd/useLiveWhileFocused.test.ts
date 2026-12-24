@@ -3,9 +3,17 @@ import { acquireLive } from '@/obd/useLiveWhileFocused';
 
 const fakeService = () => {
   const calls: string[] = [];
+  let running = false;
   const service = {
-    startLive: () => calls.push('start'),
-    stopLive: () => calls.push('stop'),
+    // Como o serviço de verdade: pedir de novo com o Ao vivo já lendo não muda nada.
+    startLive: () => {
+      if (!running) calls.push('start');
+      running = true;
+    },
+    stopLive: () => {
+      running = false;
+      calls.push('stop');
+    },
   } as unknown as ObdService;
   return { service, calls };
 };
@@ -19,6 +27,14 @@ describe('leitura ao vivo compartilhada entre telas em foco', () => {
     expect(calls).toEqual(['start']);
     releaseDetail();
     expect(calls).toEqual(['start', 'stop']);
+  });
+
+  it('leitura parada por outra tela volta quando a nova pede', () => {
+    const { service, calls } = fakeService();
+    acquireLive(service);
+    service.stopLive(); // ex.: teste de bateria usou o scanner
+    acquireLive(service);
+    expect(calls).toEqual(['start', 'stop', 'start']);
   });
 
   it('saída antes do foco: para e recomeça; liberar duas vezes não conta duas', () => {

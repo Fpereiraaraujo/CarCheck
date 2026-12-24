@@ -1,15 +1,30 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ChoiceChips,
+  MoneyField,
+  Screen,
+  TextField,
+} from '@/design-system/components';
 import { formatDate, formatThousands, nowMs } from '@/design-system/format';
 import { spacing } from '@/design-system/tokens';
 import { useTheme } from '@/design-system/theme';
-import { addExpense, FUEL_KINDS, type FuelKind } from '@/expenses/expenses';
-import { validateFuelUp, type FuelUpDraft } from '@/fuelups/fuelupForm';
+import {
+  addExpense,
+  getExpenses,
+  updateExpense,
+  FUEL_KINDS,
+  type FuelKind,
+} from '@/expenses/expenses';
+import { draftFromFuelUp, validateFuelUp, type FuelUpDraft } from '@/fuelups/fuelupForm';
 import { refreshRemindersNow } from '@/maintenance/reminders';
+import { repairOdometer } from '@/vehicle/odometerDoubt';
 import { bumpOdometer, useVehicle, vehicleName, type Fuel } from '@/vehicle/vehicle';
 
 import { newRecordId } from '../maintenance/maintenanceText';
@@ -28,23 +43,32 @@ export function FuelUpFormScreen() {
   const goBack = useGoBack();
   const router = useRouter();
   const car = useVehicle();
-  const [draft, setDraft] = useState<FuelUpDraft>(() => ({
-    date: formatDate(nowMs()),
-    // Vazio de propósito: o km antigo já preenchido passava sem conferir e estragava o consumo.
-    km: '',
-    liters: '',
-    price: '',
-    total: '',
-    fullTank: true,
-    fuel: defaultFuelKind(car?.fuel),
-  }));
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  // Com `id`, corrige um registro deste carro em vez de criar outro.
+  const [editing] = useState(
+    () => (id && getExpenses().find((x) => x.id === id && x.carId === car?.id)) || null,
+  );
+  const [draft, setDraft] = useState<FuelUpDraft>(() =>
+    editing
+      ? draftFromFuelUp(editing)
+      : {
+          date: formatDate(nowMs()),
+          // Vazio de propósito: o km antigo já preenchido passava sem conferir e estragava o consumo.
+          km: '',
+          liters: '',
+          price: '',
+          total: '',
+          fullTank: true,
+          fuel: defaultFuelKind(car?.fuel),
+        },
+  );
   const [error, setError] = useState<string | null>(null);
-  const odometer = useOdometerCheck(car?.id ?? null);
+  const odometer = useOdometerCheck(car?.id ?? null, editing);
   const update = (patch: Partial<FuelUpDraft>) => setDraft((d) => ({ ...d, ...patch }));
 
   if (!car)
     return (
-      <Screen title={f.formTitle} onBack={goBack} testID="fuelup-form">
+      <Screen title={editing ? f.editTitle : f.formTitle} onBack={goBack} testID="fuelup-form">
         <Card>
           <AppText>{f.needCar}</AppText>
           <Button label={copy.vehicle.add} onPress={() => router.push('/veiculo/novo')} />
@@ -61,17 +85,23 @@ export function FuelUpFormScreen() {
       return;
     }
     setError(null);
-    if (!odometer.confirm(out.expense.km, out.expense.at)) return;
+    // Mesmo dia: mantém a hora do registro.
+    const sameDay = editing !== null && formatDate(editing.at) === formatDate(out.expense.at);
+    const at = sameDay ? editing.at : out.expense.at;
+    if (!odometer.confirm(out.expense.km, at)) return;
     Keyboard.dismiss();
-    addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
-    bumpOdometer(car.id, out.expense.km, out.expense.at);
+    if (editing) {
+      updateExpense({ ...out.expense, at, note: editing.note, id: editing.id, carId: car.id });
+      repairOdometer(car.id, editing);
+    } else addExpense({ ...out.expense, id: newRecordId(now), carId: car.id });
+    bumpOdometer(car.id, out.expense.km, at);
     refreshRemindersNow();
     goBack();
   };
 
   return (
     <Screen
-      title={f.formTitle}
+      title={editing ? f.editTitle : f.formTitle}
       onBack={goBack}
       testID="fuelup-form"
       footer={
@@ -98,8 +128,40 @@ export function FuelUpFormScreen() {
         </View>
       }
     >
-      <AppText variant="bodyStrong">{vehicleName(car)}</AppText>
-      <Card>
+      <MoneyField
+        boxed
+        label={`${f.total} · ${vehicleName(car)}`}
+        value={draft.total}
+        onChange={(total) => update({ total })}
+        maxLength={12}
+        testID="fuelup-total"
+      />
+      <Card style={{ gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label={f.liters}
+              value={draft.liters}
+              onChangeText={(liters) => update({ liters })}
+              keyboardType="decimal-pad"
+              maxLength={7}
+              testID="fuelup-liters"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <TextField
+              label={f.price}
+              value={draft.price}
+              onChangeText={(price) => update({ price })}
+              keyboardType="decimal-pad"
+              maxLength={6}
+              testID="fuelup-price"
+            />
+          </View>
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {f.twoOfThree}
+        </AppText>
         <TextField
           label={f.km}
           hint={car.odometerKm !== null ? f.kmLast(formatThousands(car.odometerKm)) : f.kmHint}
@@ -111,32 +173,6 @@ export function FuelUpFormScreen() {
           keyboardType="number-pad"
           maxLength={9}
           testID="fuelup-km"
-        />
-        <TextField
-          label={f.liters}
-          value={draft.liters}
-          onChangeText={(liters) => update({ liters })}
-          keyboardType="decimal-pad"
-          maxLength={7}
-          testID="fuelup-liters"
-        />
-        <TextField
-          label={f.price}
-          hint={f.priceHint}
-          value={draft.price}
-          onChangeText={(price) => update({ price })}
-          keyboardType="decimal-pad"
-          maxLength={6}
-          testID="fuelup-price"
-        />
-        <TextField
-          label={f.total}
-          hint={f.totalHint}
-          value={draft.total}
-          onChangeText={(total) => update({ total })}
-          keyboardType="decimal-pad"
-          maxLength={12}
-          testID="fuelup-total"
         />
         <ChoiceChips
           label={f.fullTank}

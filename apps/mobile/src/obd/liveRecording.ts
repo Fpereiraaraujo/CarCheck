@@ -38,6 +38,8 @@ export interface LiveRecording {
 export const MAX_RECORDINGS = 10;
 /** Gravação mais longa que isso para sozinha (cabe no celular e no limite por sensor). */
 export const RECORDING_MAX_MS = 20 * 60_000;
+/** Leituras por sensor: 10 por segundo durante o tempo máximo, para o começo não se perder. */
+export const RECORDING_CAP = 12_000;
 const KEY = 'live.recordings' as const;
 const VERSION = 1;
 
@@ -148,7 +150,7 @@ export function feedRecording(snapshot: LiveSnapshot): void {
     stopRecording('LIMIT', active.startedAt + RECORDING_MAX_MS);
     return;
   }
-  const log = recordSnapshot(active.log, snapshot);
+  const log = recordSnapshot(active.log, snapshot, RECORDING_CAP);
   if (log === active.log) return;
   active = { ...active, log };
   emit();
@@ -171,6 +173,9 @@ export function stopRecording(end: RecordingEnd, now: number): string | null {
       total += list.length;
     }
   }
+  // A conexão caiu: a sessão vai até a última leitura, não até a hora em que o app percebeu.
+  const lastAt = Math.max(...Object.values(samples).map((list) => list.at(-1)?.at ?? 0));
+  const endedAt = end === 'DISCONNECTED' ? Math.min(now, lastAt) : now;
   if (total === 0) {
     lastSaved = null;
     emit();
@@ -182,7 +187,7 @@ export function stopRecording(end: RecordingEnd, now: number): string | null {
     {
       id,
       startedAt: rec.startedAt,
-      endedAt: Math.max(now, rec.startedAt),
+      endedAt: Math.max(endedAt, rec.startedAt),
       origin: rec.origin,
       carId: rec.carId,
       carName: rec.carName,
@@ -200,8 +205,12 @@ export function deleteRecording(id: string): void {
   save(stored().filter((r) => r.id !== id));
 }
 
-/** Carro removido da garagem: as gravações dele também saem. */
+/** Carro removido da garagem: as gravações dele também saem, inclusive a que está em curso. */
 export function forgetCarRecordings(carId: string): void {
+  if (active?.carId === carId) {
+    active = null;
+    emit();
+  }
   const list = stored();
   if (list.some((r) => r.carId === carId)) save(list.filter((r) => r.carId !== carId));
 }

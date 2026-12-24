@@ -8,9 +8,10 @@ import {
   BulletList,
   Button,
   Card,
-  MoreInfo,
   Screen,
   SwitchRow,
+  ExpandRow,
+  RowList,
 } from '@/design-system/components';
 import { useTheme } from '@/design-system/theme';
 
@@ -30,7 +31,6 @@ export function AutoConnectScreen() {
   const text = statusText(status);
   return (
     <Screen title={a.title} onBack={goBack} testID="auto-connect-screen">
-      <MoreInfo text={a.intro} />
       <Card>
         <SwitchRow
           label={a.enabled}
@@ -63,12 +63,12 @@ export function AutoConnectScreen() {
           <Button label={a.connectOnce} icon="bluetooth" onPress={() => router.push('/conexao')} />
         )}
       </Card>
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {a.howTitle}
-        </AppText>
-        <BulletList items={a.how} />
-      </Card>
+      <RowList inset={16}>
+        <ExpandRow title={a.howTitle}>
+          <AppText color={colors.textSecondary}>{a.intro}</AppText>
+          <BulletList items={a.how} />
+        </ExpandRow>
+      </RowList>
     </Screen>
   );
 }

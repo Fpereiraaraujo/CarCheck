@@ -2,24 +2,23 @@ import { useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { ActionTile, AppText, Button, MetricTile, Screen } from '@/design-system/components';
+import { ActionTile, AppText, Button, Screen, StatRow } from '@/design-system/components';
 import { formatShortWhen, formatThousands, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
-import { makeStyles, useTheme } from '@/design-system/theme';
+import { makeStyles } from '@/design-system/theme';
 import { spacing, type IconName } from '@/design-system/tokens';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useVehicle } from '@/vehicle/vehicle';
 
-import { lastCheckPill, VehicleHero } from './VehicleHero';
+import { VehicleHero } from './VehicleHero';
 import { SettingsButton } from '../settings/SettingsButton';
 import { HeaderIcons } from '../shared/HeaderIcons';
 import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
 
 /** Garagem (guia visual de 17/12): o carro, a visão rápida e tudo o que se faz com ele. */
 export function GarageScreen() {
-  const { colors } = useTheme();
   const styles = useStyles();
   const router = useRouter();
   const vehicle = useVehicle();
@@ -29,7 +28,10 @@ export function GarageScreen() {
   const { state } = useObd();
   const lastResult = entries[0]?.result ?? null;
   const g = copy.garageHub;
-  const pill = lastCheckPill(lastResult);
+  // "24/12/2026, 15:10" não cabe em destaque: a hora vai para o rótulo.
+  const [checkDay, checkTime] = lastResult
+    ? formatShortWhen(lastResult.finishedAt, nowMs()).split(', ')
+    : [];
   return (
     <Screen
       title={copy.tabs.garage}
@@ -56,30 +58,23 @@ export function GarageScreen() {
         <AppText variant="section" accessibilityRole="header">
           {g.overview}
         </AppText>
-        <View style={styles.grid}>
-          <MetricTile
-            icon="speedometer-outline"
-            label={g.mileage}
-            value={
-              vehicle?.odometerKm != null
-                ? `${formatThousands(vehicle.odometerKm)} km`
-                : g.mileageEmpty
-            }
-            testID="garage-mileage"
-          />
-          <MetricTile
-            icon="pulse-outline"
-            label={g.lastCheck}
-            value={lastResult ? formatShortWhen(lastResult.finishedAt, nowMs()) : g.lastCheckNone}
-            tone={lastResult ? pill.tone : 'neutral'}
-            testID="garage-last-check"
-          />
-        </View>
-        {vehicle?.odometerKm != null ? (
-          <AppText variant="caption" color={colors.textSecondary}>
-            {g.mileageSource}
-          </AppText>
-        ) : null}
+        <StatRow
+          items={[
+            {
+              label: vehicle?.odometerKm != null ? g.mileageByYou : g.mileage,
+              value:
+                vehicle?.odometerKm != null
+                  ? `${formatThousands(vehicle.odometerKm)} km`
+                  : g.mileageEmpty,
+              testID: 'garage-mileage',
+            },
+            {
+              label: checkTime ? g.lastCheckAt(checkTime) : g.lastCheck,
+              value: checkDay ?? g.lastCheckNone,
+              testID: 'garage-last-check',
+            },
+          ]}
+        />
       </Appear>
 
       {GROUPS.map((group, k) => (

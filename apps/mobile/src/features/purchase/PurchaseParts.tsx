@@ -1,106 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName } from '@/design-system/tokens';
 
-import { comparePrice, formatBrlMinor, parseBrlMinor } from './marketPrice';
+import { comparePrice, formatBrlMinor } from './marketPrice';
 import type { CheckAnswer } from './purchaseReport';
 
 const p = copy.purchase;
-
-/** Várias linhas num cartão só, separadas por um fio (em vez de um cartão por linha). */
-export function RowList({ children, testID }: { children: ReactNode; testID?: string }) {
-  const styles = useStyles();
-  const rows = Children.toArray(children).filter(isValidElement);
-  return (
-    <View style={styles.list} testID={testID}>
-      {rows.map((row, i) => (
-        <Fragment key={row.key ?? i}>
-          {i > 0 ? <View style={styles.divider} /> : null}
-          {row}
-        </Fragment>
-      ))}
-    </View>
-  );
-}
-
-/** Linha tocável: ícone de linha, título, apoio e um sinal à direita. */
-export function ListRow({
-  icon,
-  iconColor,
-  title,
-  subtitle,
-  value,
-  trailing = 'chevron-forward',
-  below,
-  disabled = false,
-  selected,
-  onPress,
-  testID,
-}: {
-  icon: IconName;
-  iconColor?: string;
-  title: string;
-  subtitle?: string | undefined;
-  value?: string | undefined;
-  trailing?: IconName | null;
-  below?: ReactNode;
-  disabled?: boolean;
-  selected?: boolean;
-  onPress: () => void;
-  testID?: string;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[title, subtitle, value].filter(Boolean).join('. ')}
-      accessibilityState={{ disabled, ...(selected === undefined ? {} : { selected }) }}
-      disabled={disabled}
-      onPress={onPress}
-      testID={testID}
-      style={({ pressed }) => [
-        styles.row,
-        pressed && styles.pressed,
-        disabled && !selected && styles.disabled,
-      ]}
-    >
-      <Ionicons
-        name={icon}
-        size={24}
-        color={iconColor ?? colors.textSecondary}
-        importantForAccessibility="no"
-      />
-      <View style={styles.rowText}>
-        <AppText variant="bodyStrong">{title}</AppText>
-        {subtitle ? (
-          <AppText variant="caption" color={colors.textSecondary}>
-            {subtitle}
-          </AppText>
-        ) : null}
-        {below}
-      </View>
-      {value ? (
-        <AppText variant="label" color={colors.textSecondary} style={styles.value}>
-          {value}
-        </AppText>
-      ) : null}
-      {trailing ? (
-        <Ionicons
-          name={trailing}
-          size={18}
-          color={selected ? colors.accent : colors.textSecondary}
-          importantForAccessibility="no"
-        />
-      ) : null}
-    </Pressable>
-  );
-}
 
 /** Um traço por pergunta. A cor repete o que o texto ao lado já diz. */
 export function AnswerTrack({
@@ -229,51 +138,6 @@ export function ConfirmRow({
   );
 }
 
-/** Valor em reais grande, sem caixa. Ao sair do campo, 39900 vira 39.900. */
-export function MoneyField({
-  label,
-  value,
-  onChange,
-  testID,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  testID: string;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  return (
-    <View style={styles.money}>
-      <AppText variant="label" color={colors.textSecondary}>
-        {label}
-      </AppText>
-      <View style={styles.moneyRow}>
-        <AppText variant="subtitle" color={colors.textSecondary}>
-          {p.currency}
-        </AppText>
-        <TextInput
-          testID={testID}
-          accessibilityLabel={label}
-          value={value}
-          onChangeText={onChange}
-          onBlur={() => {
-            const minor = parseBrlMinor(value);
-            if (typeof minor === 'number')
-              onChange(formatBrlMinor(minor).replace('R$ ', '').replace(/,00$/, ''));
-          }}
-          keyboardType="decimal-pad"
-          maxLength={20}
-          placeholder="0"
-          placeholderTextColor={colors.textSecondary}
-          selectionColor={colors.accent}
-          style={[styles.moneyInput, !value && styles.moneyEmpty]}
-        />
-      </View>
-    </View>
-  );
-}
-
 /** Até onde a régua vai para cada lado; além disso o marcador fica na ponta. */
 const SCALE_PERCENT = 30;
 
@@ -357,24 +221,8 @@ export function PriceDifference({
 }
 
 const useStyles = makeStyles(({ colors }) => ({
-  list: {
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    overflow: 'hidden',
-  },
-  divider: { height: 1, marginLeft: 56, backgroundColor: colors.border },
-  row: {
-    minHeight: 68,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm + 4,
-  },
   rowText: { flex: 1, gap: 2 },
-  value: { flexShrink: 1, textAlign: 'right' },
   pressed: { backgroundColor: colors.surfaceMuted },
-  disabled: { opacity: 0.5 },
   track: { flexDirection: 'row', gap: 4 },
   trackSmall: { marginTop: 6 },
   segment: { flex: 1, borderRadius: radius.pill },
@@ -398,18 +246,6 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.md - 4,
     paddingVertical: spacing.xs,
   },
-  money: { paddingHorizontal: spacing.md + 4, paddingTop: spacing.md, paddingBottom: spacing.sm },
-  moneyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  moneyInput: {
-    flex: 1,
-    minHeight: 52,
-    paddingVertical: 0,
-    color: colors.text,
-    fontFamily: 'Exo2',
-    fontSize: 30,
-    fontWeight: '600',
-  },
-  moneyEmpty: { color: colors.textSecondary, fontWeight: '400' },
   difference: { gap: spacing.md, paddingVertical: spacing.sm },
   differenceText: { gap: 2 },
   scale: { height: 24, justifyContent: 'center', marginHorizontal: 9 },

@@ -34,6 +34,9 @@ describe('melhorias do benchmark', () => {
     await clock.drive(session.connect('sim-obdii', new CancelToken()));
     const outcome = await clock.drive(session.runDiagnostic(new CancelToken(), () => undefined));
     if (!outcome) throw new Error('sem resultado');
+    const lit = diagnosticDocument(outcome.result, { lights: ['AIRBAG'], at: 1 });
+    expect(lit.text).toContain(copy.dashboard.short.AIRBAG);
+    expect(lit.html).toContain(copy.dashboard.short.AIRBAG);
     const document = diagnosticDocument(outcome.result);
     expect(document.text).toContain(copy.benchmark.origins.SIMULATED);
     expect(document.html).toContain('P0420');

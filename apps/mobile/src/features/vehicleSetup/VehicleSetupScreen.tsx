@@ -5,7 +5,15 @@ import { View } from 'react-native';
 
 import { useCatalog } from '@/catalog/store';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ChoiceChips,
+  ListRow,
+  RowList,
+  Screen,
+} from '@/design-system/components';
 import { Appear } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
@@ -29,10 +37,11 @@ import {
   picked,
   previousStep,
   PROGRESS_STEPS,
+  toManual,
   vehicleFromSelection,
   type WizardState,
 } from './wizard';
-import { useGoBack } from '../shared/navigation';
+import { useGoBack, useSystemBack } from '../shared/navigation';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -87,7 +96,13 @@ export function VehicleSetupScreen({
     preferences().set('onboarding.done', '1');
     router.replace('/');
   };
-  const toManual = () => setState((st) => ({ ...st, step: 'manual' }));
+  useSystemBack(() => {
+    const prev = previousStep(state, welcome);
+    if (!prev) return false;
+    setSaveError(null);
+    setState(prev);
+    return true;
+  });
 
   const title =
     state.step === 'welcome'
@@ -139,7 +154,7 @@ export function VehicleSetupScreen({
       label={s.notFound}
       variant="ghost"
       icon="create-outline"
-      onPress={toManual}
+      onPress={() => setState(toManual)}
       accessibilityHint={s.notFoundHint}
       testID="setup-not-found"
     />
@@ -154,29 +169,26 @@ export function VehicleSetupScreen({
     case 'welcome':
       body = (
         <>
-          <Card glow>
-            <View style={styles.heroIcon}>
-              <Ionicons name="car-sport" size={40} color={colors.accent} />
-            </View>
-            <AppText>{s.welcomeIntro}</AppText>
-          </Card>
-          {copy.onboarding.items.map((item) => (
-            <Card key={item.title}>
-              <View style={styles.row}>
-                <View style={styles.icon}>
-                  <Ionicons name={item.icon as IconName} size={22} color={colors.accent} />
-                </View>
-                <View style={styles.flex}>
-                  <AppText variant="bodyStrong" accessibilityRole="header">
-                    {item.title}
-                  </AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {item.body}
-                  </AppText>
-                </View>
-              </View>
-            </Card>
-          ))}
+          <View style={styles.hero}>
+            <Ionicons
+              name="car-sport-outline"
+              size={56}
+              color={colors.accent}
+              importantForAccessibility="no"
+            />
+            <AppText style={styles.center}>{s.welcomeIntro}</AppText>
+          </View>
+          <RowList>
+            {copy.onboarding.items.map((item) => (
+              <ListRow
+                key={item.title}
+                icon={item.icon as IconName}
+                iconColor={colors.accent}
+                title={item.title}
+                subtitle={item.body}
+              />
+            ))}
+          </RowList>
           <Button
             label={s.welcomeStart}
             icon="car-sport-outline"
@@ -404,14 +416,8 @@ const useStyles = makeStyles(({ colors }) => ({
     justifyContent: 'center',
     backgroundColor: colors.primarySoft,
   },
-  heroIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-  },
+  hero: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  center: { textAlign: 'center' },
   spec: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -7,6 +7,7 @@ import {
   AppText,
   Button,
   Card,
+  EmptyState,
   IconBadge,
   MoreInfo,
   Screen,
@@ -30,6 +31,7 @@ import {
   type VehicleContext,
   type Intent,
 } from '@/intelligence/context';
+import { evidenceText } from '@/intelligence/evidenceText';
 import { useObd } from '@/obd/ObdProvider';
 import { useMoving } from '@/obd/useMoving';
 import { useSensorLog } from '@/obd/sensorLog';
@@ -90,13 +92,27 @@ export function AiScreen() {
           analysis.summary,
           ...analysis.findings,
           ...context.evidence.map(
-            (e) =>
-              `${e.label}: ${e.value ?? copy.common.unavailable} ${e.unit ?? ''} · ${evidenceDescription(e)}`,
+            (e) => `${e.label}: ${evidenceText(e)} · ${evidenceDescription(e)}`,
           ),
           ...context.limitations,
         ].join('\n')
       : '';
   const restricted = trip.status === 'RUNNING' || moving;
+  const showAnalysis = hasEvidence || (analysis?.findings.length ?? 0) > 0;
+  const checkCar = (
+    <Button
+      label={copy.home.checkCar}
+      variant={hasEvidence ? 'secondary' : 'primary'}
+      onPress={() => {
+        if (state.purchaseInspection) router.push('/comprar');
+        else if (connected) {
+          service.runDiagnostic();
+          router.push('/diagnostico');
+        } else router.push('/conexao');
+      }}
+      disabled={restricted}
+    />
+  );
   return (
     <Screen
       title={copy.ai.title}
@@ -113,93 +129,90 @@ export function AiScreen() {
           testID="ai-part"
         />
       ) : null}
-      <Card>
-        <View style={styles.row}>
-          <IconBadge name="sparkles-outline" />
-          <View style={styles.flex}>
-            <AppText variant="subtitle">{online ? a.localTitle : copy.purchase.localOnly}</AppText>
-            <StatusPill tone="neutral" label={connected ? a.connected : a.disconnected} />
+      {!showAnalysis ? (
+        <EmptyState
+          icon="sparkles-outline"
+          title={vehicle ? a.emptyTitle : a.noCar}
+          body={a.emptyBody}
+          testID="ai-empty"
+        >
+          {checkCar}
+        </EmptyState>
+      ) : null}
+      {showAnalysis ? (
+        <Card>
+          <View style={styles.row}>
+            <IconBadge name="sparkles-outline" />
+            <View style={styles.flex}>
+              <AppText variant="subtitle">
+                {online ? a.localTitle : copy.purchase.localOnly}
+              </AppText>
+              <StatusPill tone="neutral" label={connected ? a.connected : a.disconnected} />
+            </View>
           </View>
-        </View>
-        {context?.checkedAt != null ? (
-          <AppText variant="caption" color={colors.textSecondary}>
-            {a.checkedAt(formatDateTime(context.checkedAt))}
-          </AppText>
-        ) : null}
-        <AppText variant="bodyStrong">{analysis?.summary ?? a.noCar}</AppText>
-        <MoreInfo text={a.stoppedOnly} />
-        {analysis?.findings.map((finding) => (
-          <AppText key={finding}>{finding}</AppText>
-        ))}
-        {analysis ? (
-          <AppText color={colors.textSecondary}>{a.evidenceCount(analysis.available)}</AppText>
-        ) : null}
-        <Button
-          label={a.analyze}
-          onPress={() => setExpanded((previous) => !previous)}
-          testID="ai-analyze"
-          disabled={!context || restricted}
-          variant={hasEvidence ? 'primary' : 'secondary'}
-        />
-        {expanded && context && analysis && !restricted ? (
-          <View style={styles.details} testID="ai-local-result">
-            <AppText variant="subtitle">{a.evidence}</AppText>
-            {context.evidence.map((e) => (
-              <View key={e.id} style={styles.details}>
-                <AppText variant="bodyStrong">{e.label}</AppText>
-                <AppText color={colors.textSecondary}>
-                  {e.value === null
-                    ? copy.common.unavailable
-                    : `${String(e.value)} ${e.unit ?? ''}`.trim()}
-                </AppText>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {evidenceDescription(e)}
-                </AppText>
-              </View>
-            ))}
-            {context.limitations.length ? (
-              <MoreInfo label={copy.ai.limitations} text={context.limitations} />
-            ) : null}
-            <Button
-              label={a.report}
-              variant="secondary"
-              onPress={() => void Share.share({ message: localReport })}
-            />
-            {vehicle ? (
-              <Button
-                label={a.saveAnalysis}
-                variant="ghost"
-                onPress={() => {
-                  const at = nowMs();
-                  saveAnalysis({
-                    vehicleId: vehicle.id,
-                    id: `local-${at}`,
-                    at,
-                    source: 'LOCAL',
-                    report: localReport.slice(0, 20000),
-                  });
-                  setNotice(a.analysisSaved);
-                }}
-              />
-            ) : null}
-            {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
-          </View>
-        ) : null}
-        {!result ? (
+          {context?.checkedAt != null ? (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {a.checkedAt(formatDateTime(context.checkedAt))}
+            </AppText>
+          ) : null}
+          <AppText variant="bodyStrong">{analysis?.summary ?? a.noCar}</AppText>
+          <MoreInfo text={a.stoppedOnly} />
+          {analysis?.findings.map((finding) => (
+            <AppText key={finding}>{finding}</AppText>
+          ))}
+          {analysis ? (
+            <AppText color={colors.textSecondary}>{a.evidenceCount(analysis.available)}</AppText>
+          ) : null}
           <Button
-            label={copy.home.checkCar}
-            variant={hasEvidence ? 'secondary' : 'primary'}
-            onPress={() => {
-              if (state.purchaseInspection) router.push('/comprar');
-              else if (connected) {
-                service.runDiagnostic();
-                router.push('/diagnostico');
-              } else router.push('/conexao');
-            }}
-            disabled={restricted}
+            label={a.analyze}
+            onPress={() => setExpanded((previous) => !previous)}
+            testID="ai-analyze"
+            disabled={!context || restricted}
+            variant={hasEvidence ? 'primary' : 'secondary'}
           />
-        ) : null}
-      </Card>
+          {expanded && context && analysis && !restricted ? (
+            <View style={styles.details} testID="ai-local-result">
+              <AppText variant="subtitle">{a.evidence}</AppText>
+              {context.evidence.map((e) => (
+                <View key={e.id} style={styles.details}>
+                  <AppText variant="bodyStrong">{e.label}</AppText>
+                  <AppText color={colors.textSecondary}>{evidenceText(e)}</AppText>
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {evidenceDescription(e)}
+                  </AppText>
+                </View>
+              ))}
+              {context.limitations.length ? (
+                <MoreInfo label={copy.ai.limitations} text={context.limitations} />
+              ) : null}
+              <Button
+                label={a.report}
+                variant="secondary"
+                onPress={() => void Share.share({ message: localReport })}
+              />
+              {vehicle ? (
+                <Button
+                  label={a.saveAnalysis}
+                  variant="ghost"
+                  onPress={() => {
+                    const at = nowMs();
+                    saveAnalysis({
+                      vehicleId: vehicle.id,
+                      id: `local-${at}`,
+                      at,
+                      source: 'LOCAL',
+                      report: localReport.slice(0, 20000),
+                    });
+                    setNotice(a.analysisSaved);
+                  }}
+                />
+              ) : null}
+              {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
+            </View>
+          ) : null}
+          {!result ? checkCar : null}
+        </Card>
+      ) : null}
       {vehicle && !restricted && online && hasEvidence ? (
         <Card>
           <Button

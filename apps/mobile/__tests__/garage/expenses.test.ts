@@ -76,6 +76,12 @@ describe('gastos: consumo e resumo', () => {
     expect(averageConsumption(list)).toBeCloseTo(1000 / 90);
   });
 
+  it('completar de novo no mesmo km recomeça o trecho, igual em Gastos e Abastecimentos', () => {
+    const list = [fuel(10_000, 40, true), fuel(10_000, 5, true), fuel(10_500, 50, true)];
+    expect(averageConsumption(list)).toBeCloseTo(10);
+    expect(fuelIntervals(list).map((i) => i.kmPerL)).toEqual([10]);
+  });
+
   it('abastecimento sem litros ou sem km no meio: o trecho não vale (sairia econômico demais)', () => {
     const day = (d: number, e: Expense) => ({ ...e, at: at(2026, 12, d) });
     const base = [day(1, fuel(10_000, 40, true)), day(9, fuel(10_500, 25, true))];

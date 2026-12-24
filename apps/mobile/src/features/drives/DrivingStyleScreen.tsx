@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Card, MoreInfo, Screen } from '@/design-system/components';
+import { AppText, EmptyState, MoreInfo, Screen } from '@/design-system/components';
 import { nowMs } from '@/design-system/format';
 import { useTheme } from '@/design-system/theme';
 import { sumStyles } from '@/drives/analysis';
@@ -30,29 +30,18 @@ export function DrivingStyleScreen() {
   return (
     <Screen title={s.title} onBack={goBack} testID="driving-style">
       <MoreInfo text={s.intro} />
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {s.period}
-        </AppText>
-        {recording ? (
-          <AppText>{copy.drives.hiddenWhileDriving}</AppText>
-        ) : drives.length === 0 ? (
-          <AppText color={colors.textSecondary} testID="style-empty">
-            {s.empty}
+      {recording ? (
+        <AppText>{copy.drives.hiddenWhileDriving}</AppText>
+      ) : drives.length === 0 ? (
+        <EmptyState icon="analytics-outline" title={s.empty} testID="style-empty" />
+      ) : (
+        <>
+          <AppText color={colors.textSecondary}>
+            {`${s.period} · ${s.trips(drives.length, copy.drives.km(km))}`}
           </AppText>
-        ) : (
-          <>
-            <AppText color={colors.textSecondary}>
-              {s.trips(drives.length, copy.drives.km(km))}
-            </AppText>
-            <StyleBreakdown
-              style={sumStyles(drives.map((x) => x.style))}
-              km={km}
-              idleLiters={idle}
-            />
-          </>
-        )}
-      </Card>
+          <StyleBreakdown style={sumStyles(drives.map((x) => x.style))} km={km} idleLiters={idle} />
+        </>
+      )}
       <AppText variant="caption" color={colors.textSecondary}>
         {s.how}
       </AppText>

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText } from '@/design-system/components';
+import { AppText, RowList } from '@/design-system/components';
 import { formatNumber, formatShortWhen, nowMs } from '@/design-system/format';
 import { PopIn } from '@/design-system/motion';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -239,7 +239,7 @@ export function SystemRows({ cards }: { cards: readonly SystemCard[] }) {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   return (
-    <View style={styles.rows} testID="systems-status">
+    <RowList inset={50} testID="systems-status">
       {cards.map((c) => {
         const p = statusPalette[c.tone];
         return (
@@ -272,12 +272,13 @@ export function SystemRows({ cards }: { cards: readonly SystemCard[] }) {
           </View>
         );
       })}
-    </View>
+    </RowList>
   );
 }
 
-/** "Ficou com dúvida? Pergunte à IA", com a esfera coral e roxa. */
+/** "Ficou com dúvida? Pergunte à IA", numa linha só. */
 export function AskAiCard({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
   const styles = useStyles();
   return (
     <Pressable
@@ -287,16 +288,24 @@ export function AskAiCard({ onPress }: { onPress: () => void }) {
       style={({ pressed }) => [styles.help, pressed && styles.pressed]}
       testID="result-ai"
     >
-      <View style={styles.orb} importantForAccessibility="no-hide-descendants">
-        <Ionicons name="sparkles" size={42} color="#FFFFFF" />
+      <Ionicons
+        name="sparkles-outline"
+        size={24}
+        color={colors.accent}
+        importantForAccessibility="no"
+      />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{o.aiQuestion}</AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {o.aiLink}
+        </AppText>
       </View>
-      {/* O cartão é marinho nos dois temas: o texto é sempre branco. */}
-      <AppText variant="subtitle" color="#FFFFFF" style={styles.question}>
-        {o.aiQuestion}
-      </AppText>
-      <AppText variant="bodyStrong" color="#FF7A7C" style={styles.link}>
-        {o.aiLink}
-      </AppText>
+      <Ionicons
+        name="chevron-forward"
+        size={18}
+        color={colors.textSecondary}
+        importantForAccessibility="no"
+      />
     </Pressable>
   );
 }
@@ -306,9 +315,7 @@ const useStyles = makeStyles(({ colors }) => ({
   big: {
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
     overflow: 'hidden',
   },
@@ -322,42 +329,25 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rows: { gap: spacing.sm + 2 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md - 4,
     paddingVertical: spacing.md - 2,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
   },
   rowTitle: { fontSize: 16 },
   chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill },
   chipText: { fontWeight: '700' },
   help: {
-    minHeight: 124,
-    padding: spacing.md + 2,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
-    backgroundColor: '#1B2068',
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
   },
   pressed: { opacity: 0.85 },
-  orb: {
-    position: 'absolute',
-    right: -10,
-    top: -8,
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,90,102,0.16)',
-  },
-  question: { fontSize: 19, lineHeight: 24, maxWidth: '62%' },
-  link: { marginTop: spacing.sm + 4 },
 }));

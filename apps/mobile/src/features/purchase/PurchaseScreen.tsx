@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Pressable, Share, View } from 'react-native';
+import { Pressable, Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useLights } from '@/dashboard/dashboardLights';
@@ -10,7 +10,9 @@ import {
   AppText,
   Button,
   Card,
+  ListRow,
   MoreInfo,
+  RowList,
   Screen,
   SegmentedTabs,
   StatusBadge,
@@ -29,7 +31,7 @@ import { useTripState } from '@/trip/tripRecorder';
 import { MIN_YEAR, validYear } from '@/vehicle/vehicle';
 
 import { STATE_TONE } from '@/features/xray/model';
-import { useGoBack } from '../shared/navigation';
+import { useGoBack, useSystemBack } from '../shared/navigation';
 import {
   attachResult,
   canAttach,
@@ -62,7 +64,7 @@ import { PurchaseCatalogPicker } from './PurchaseCatalogPicker';
 import { PurchaseComparisonCard } from './PurchaseComparisonCard';
 import { FipeOffer, PurchaseFipeCard } from './PurchaseFipeCard';
 import { OfficialSources, PurchaseHistoryCard } from './PurchaseHistoryCard';
-import { AnswerOption, AnswerTrack, ConfirmRow, ListRow, RowList } from './PurchaseParts';
+import { AnswerOption, AnswerTrack, ConfirmRow } from './PurchaseParts';
 import { historyReportLines } from './vehicleHistory';
 import { Conversation } from '@/features/ai/AiScreen';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';
@@ -149,7 +151,7 @@ export function PurchaseScreen() {
   const [pendingOnly, setPendingOnly] = useState(false);
   // Só para comparar: o laudo usa apenas a cotação vinculada.
   const [reference, setReference] = useState({ id: '', value: '' });
-  const back = useCallback(() => {
+  const back = () => {
     if (question) {
       setQuestion(null);
       return true;
@@ -163,13 +165,8 @@ export function PurchaseScreen() {
       return true;
     }
     return false;
-  }, [panel, question]);
-  useFocusEffect(
-    useCallback(() => {
-      const handler = BackHandler.addEventListener('hardwareBackPress', back);
-      return () => handler.remove();
-    }, [back]),
-  );
+  };
+  useSystemBack(back);
 
   const candidates = usePurchaseCandidates();
   const [busy, setBusy] = useState(false);

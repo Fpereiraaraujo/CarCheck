@@ -6,6 +6,8 @@ import {
   AppText,
   Button,
   Card,
+  ListRow,
+  RowList,
   StatusPill,
   SwitchRow,
   TextField,
@@ -15,7 +17,6 @@ import { useTheme } from '@/design-system/theme';
 import type { StatusTone } from '@/design-system/tokens';
 import { historyLookupEnabled, lookupVehicleHistory } from '@/intelligence/client';
 
-import { ListRow, RowList } from './PurchaseParts';
 import { normalizePlate, validPlate } from './purchaseDraft';
 import {
   describeHistoryItem,

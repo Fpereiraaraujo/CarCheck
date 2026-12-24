@@ -85,14 +85,14 @@ export function ScannerTestScreen() {
   const runKLine = async () => {
     setKlineRunning(true);
     setKline(null);
-    setKline(await service.probeKLine());
+    setKline(await service.probeKLine().catch(() => null));
     setKlineRunning(false);
   };
 
   const runProbe = async () => {
     setProbing(true);
     setProbe(null);
-    const out = await service.probeModules();
+    const out = await service.probeModules().catch(() => null);
     setProbe(out);
     setProbing(false);
   };
@@ -170,7 +170,7 @@ export function ScannerTestScreen() {
           <Button
             label={probing ? copy.probe.running : copy.probe.action}
             variant="secondary"
-            disabled={probing}
+            disabled={probing || klineRunning}
             onPress={() => void runProbe()}
             testID="probe-run"
           />
@@ -303,13 +303,15 @@ export function ScannerTestScreen() {
             {notice}
           </AppText>
         ) : null}
-        <Button
-          label={busy ? t.sharing : t.share}
-          icon="share-outline"
-          disabled={!trace || busy}
-          onPress={() => void share()}
-          testID="scanner-test-share"
-        />
+        {trace ? (
+          <Button
+            label={busy ? t.sharing : t.share}
+            icon="share-outline"
+            disabled={busy}
+            onPress={() => void share()}
+            testID="scanner-test-share"
+          />
+        ) : null}
       </Card>
     </Screen>
   );
@@ -330,9 +332,24 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-const useStyles = makeStyles(() => ({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  reading: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+const useStyles = makeStyles(({ colors }) => ({
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  reading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
   flex: { flex: 1, minWidth: 140 },
   value: { flexShrink: 1 },
   probeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },

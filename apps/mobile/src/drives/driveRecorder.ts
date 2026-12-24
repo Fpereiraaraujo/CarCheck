@@ -73,6 +73,8 @@ export interface RecorderDeps {
     onFix: (lat: number, lng: number, accuracy: number | null) => void,
   ) => Promise<(() => void) | null>;
   newId?: (now: number) => string;
+  /** O carro ainda está na garagem? Removido no meio da viagem, ela não é guardada. */
+  hasCar?: (carId: string) => boolean;
 }
 
 let state: DriveState = { status: 'OFF' };
@@ -108,6 +110,8 @@ interface Active {
   stoppedSince: number | null;
   engineOffSince: number | null;
   savedAt: number;
+  /** Horário da última leitura: é até aí que se sabe da viagem. */
+  lastAt: number;
 }
 
 /** Um laço por serviço; o provedor cria e para. */
@@ -233,6 +237,7 @@ export class DriveRecorder {
     }
     const a = this.active;
     a.acc.push(s);
+    a.lastAt = s.at;
     a.stoppedSince = v === 0 ? (a.stoppedSince ?? s.at) : v === undefined ? a.stoppedSince : null;
     a.engineOffSince =
       // Híbridos andam com o motor desligado: só conta com o carro parado.
@@ -247,7 +252,7 @@ export class DriveRecorder {
       this.finish('LONG_STOP');
     else if (s.at - a.savedAt >= CHECKPOINT_MS) {
       a.savedAt = s.at;
-      if (a.ctx.carId) saveActiveDrive(this.recordOf(a, 'APP_CLOSED'));
+      if (this.keeps(a)) saveActiveDrive(this.recordOf(a, 'APP_CLOSED'));
     }
   }
 
@@ -268,6 +273,7 @@ export class DriveRecorder {
       stoppedSince: null,
       engineOffSince: null,
       savedAt: s.at,
+      lastAt: s.at,
     };
     this.active = active;
     set({ status: 'RECORDING', startedAt: s.at, manual });
@@ -283,6 +289,10 @@ export class DriveRecorder {
     }
   }
 
+  private keeps({ ctx }: Active): boolean {
+    return ctx.carId !== null && (this.deps.hasCar?.(ctx.carId) ?? true);
+  }
+
   private finish(end: DriveEnd): void {
     const a = this.active;
     if (!a) return;
@@ -290,7 +300,7 @@ export class DriveRecorder {
     a.stopGps?.();
     clearActiveDrive();
     const record = this.recordOf(a, end);
-    if (record.km >= MIN_SAVE_KM && a.ctx.carId) {
+    if (record.km >= MIN_SAVE_KM && this.keeps(a)) {
       saveDrive(record);
       set({ status: 'SAVED', record });
     } else set({ status: this.running ? 'WATCHING' : 'OFF' });
@@ -303,7 +313,9 @@ export class DriveRecorder {
       id: this.deps.newId?.(now) ?? `drive-${now}`,
       carId: a.ctx.carId ?? 'default',
       startedAt: a.startedAt,
-      endedAt: now,
+      // Nunca a hora de agora: com o app congelado em segundo plano, a queda da conexão só é
+      // percebida horas depois. Motor desligado conta desde que desligou, não da confirmação.
+      endedAt: end === 'ENGINE_OFF' ? (a.engineOffSince ?? a.lastAt) : a.lastAt,
       km: t.km,
       movingMs: t.movingMs,
       idleMs: t.idleMs,

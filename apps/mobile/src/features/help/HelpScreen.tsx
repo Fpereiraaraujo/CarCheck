@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { catalogStats } from '@/catalog/catalog';
 import { useCatalog } from '@/catalog/store';
 import { copy } from '@/copy/pt-BR';
-import { AppText, Card, Screen } from '@/design-system/components';
+import { AppText, Card, Screen, ExpandRow, RowList } from '@/design-system/components';
 import { spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { useGoBack } from '../shared/navigation';
@@ -14,60 +14,52 @@ export function HelpScreen() {
   const goBack = useGoBack();
   return (
     <Screen title={copy.help.title} onBack={goBack} testID="help-screen">
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.help.guideTitle}
-        </AppText>
+      <AppText variant="section" accessibilityRole="header">
+        {copy.help.guideTitle}
+      </AppText>
+      <View style={styles.guide}>
         {copy.help.guide.map((line, index) => (
           <View key={line} style={styles.step}>
-            <AppText variant="bodyStrong" color={colors.accent}>{`${index + 1}.`}</AppText>
+            <AppText variant="subtitle" color={colors.accent} style={styles.number}>
+              {index + 1}
+            </AppText>
             <AppText style={styles.flex}>{line}</AppText>
           </View>
         ))}
-      </Card>
+      </View>
 
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.help.scannerTitle}
-        </AppText>
-        <AppText color={colors.textSecondary}>{copy.help.scannerBody}</AppText>
-      </Card>
-
-      <Card>
-        <AppText variant="subtitle" accessibilityRole="header">
-          {copy.help.glossaryTitle}
-        </AppText>
-        {copy.help.glossary.map((item) => (
-          <View key={item.term} style={styles.term}>
-            <AppText variant="bodyStrong">{item.term}</AppText>
-            <AppText color={colors.textSecondary}>{item.meaning}</AppText>
-          </View>
+      <RowList inset={16}>
+        <ExpandRow title={copy.help.scannerTitle}>{copy.help.scannerBody}</ExpandRow>
+        {copy.help.items.map((item) => (
+          <ExpandRow key={item.q} title={item.q}>
+            {item.a}
+          </ExpandRow>
         ))}
-        <AppText variant="caption" color={colors.textSecondary}>
-          {copy.help.glossaryNote}
-        </AppText>
-      </Card>
+      </RowList>
 
-      <AppText variant="subtitle" accessibilityRole="header">
-        {copy.help.faqTitle}
+      <AppText variant="section" accessibilityRole="header">
+        {copy.help.glossaryTitle}
       </AppText>
-      {copy.help.items.map((item) => (
-        <Card key={item.q}>
-          <AppText variant="bodyStrong" accessibilityRole="header">
-            {item.q}
-          </AppText>
-          <AppText color={colors.textSecondary}>{item.a}</AppText>
-        </Card>
-      ))}
+      <RowList inset={16}>
+        {copy.help.glossary.map((item) => (
+          <ExpandRow key={item.term} title={item.term}>
+            {item.meaning}
+          </ExpandRow>
+        ))}
+      </RowList>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {copy.help.glossaryNote}
+      </AppText>
       <CatalogCard />
     </Screen>
   );
 }
 
 const useStyles = makeStyles(() => ({
-  step: { flexDirection: 'row', gap: spacing.sm },
+  guide: { gap: spacing.md },
+  step: { flexDirection: 'row', gap: spacing.md },
+  number: { width: 16 },
   flex: { flex: 1 },
-  term: { gap: spacing.xs, paddingTop: spacing.sm },
 }));
 
 /** Qual catálogo de veículos está no celular, de onde veio e de quando. */

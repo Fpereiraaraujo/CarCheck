@@ -20,6 +20,8 @@ import {
   Card,
   Screen,
   SectionTitle,
+  ExpandRow,
+  RowList,
 } from '@/design-system/components';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatDate, formatDateTime, nowMs } from '@/design-system/format';
@@ -65,8 +67,14 @@ export function BackupScreen() {
   const undoAt = undoAvailableAt(preferences());
 
   const save = async () => {
-    setBusy(true);
     setNotice(null);
+    // Histórico ilegível agora: uma cópia sem as verificações pareceria completa.
+    if (history.failed) {
+      setNotice(t.historyFailed);
+      void history.retry();
+      return;
+    }
+    setBusy(true);
     const now = nowMs();
     const text = serializeBackup({
       createdAt: now,
@@ -102,7 +110,15 @@ export function BackupScreen() {
   const restore = async (backup: Backup) => {
     if (blocked()) return;
     setBusy(true);
-    await history.importEntries(backup.history);
+    setNotice(null);
+    try {
+      await history.importEntries(backup.history);
+    } catch {
+      // Sem espaço ou banco com problema: nada foi trocado ainda, dá para tentar de novo.
+      setNotice(t.restoreFailed);
+      setBusy(false);
+      return;
+    }
     applyValues(preferences(), backup.values, nowMs());
     setFound(null);
     if (!(await restart())) setNotice(t.reopen);
@@ -183,10 +199,14 @@ export function BackupScreen() {
         </AppText>
       ) : null}
 
-      <Card>
-        <SectionTitle icon="lock-closed-outline">{t.contentsTitle}</SectionTitle>
-        <BulletList items={t.contents} />
-      </Card>
+      <RowList inset={16}>
+        <ExpandRow title={t.contentsTitle}>
+          <BulletList items={t.contents} />
+        </ExpandRow>
+      </RowList>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {t.noPassword}
+      </AppText>
     </Screen>
   );
 }

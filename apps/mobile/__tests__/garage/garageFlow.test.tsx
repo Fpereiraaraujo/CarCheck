@@ -32,6 +32,21 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     );
   });
 
+  it('Meu carro: km com um dígito a mais pergunta uma vez antes de salvar', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/meu-carro' });
+    const type = async (km: string) => {
+      await fireEvent.changeText(screen.getByTestId('garage-odometer-input'), km);
+      await fireEvent.press(screen.getByTestId('garage-odometer-save'));
+    };
+    await type('50.000');
+    await type('500.000');
+    expect(screen.getByTestId('odometer-question')).toBeTruthy();
+    expect(screen.getByTestId('garage-odometer-value')).toHaveTextContent(/^50\.000 km/);
+    await fireEvent.press(screen.getByTestId('garage-odometer-save'));
+    expect(screen.getByTestId('garage-odometer-value')).toHaveTextContent(/^500\.000 km/);
+    expect(screen.queryByTestId('odometer-question')).toBeNull();
+  });
+
   it('km do painel → registra troca de óleo com valor → aparece em manutenção e em gastos', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/meu-carro' });
     expect(screen.getByTestId('garage-odometer-value')).toHaveTextContent(g.odometerNone);
@@ -86,7 +101,8 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     await fireEvent.press(screen.getByTestId('garage-open-expenses'));
     expect(router.getPathname()).toBe('/gastos');
     expect(screen.getByTestId('expenses-total')).toHaveTextContent('R$ 189,90');
-    expect(screen.getByText(e.categories.MAINTENANCE)).toBeTruthy();
+    // Na divisão por tipo e no lançamento.
+    expect(screen.getAllByText(e.categories.MAINTENANCE)).toHaveLength(2);
   });
 
   it('abastecimento pelo formulário atualiza total, consumo e km do painel', async () => {
@@ -119,7 +135,7 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     expect(screen.getByTestId('expenses-consumption')).toHaveTextContent('12,5 km/l');
     expect(screen.getByTestId('expenses-cost-per-km')).toHaveTextContent('R$ 0,90');
     expect(screen.getAllByTestId('expense-item')).toHaveLength(2);
-    expect(screen.getAllByText(/^50\.[05]00 km · 40 l · tanque cheio$/)).toHaveLength(2);
+    expect(screen.getAllByText(/50\.[05]00 km · 40 L · tanque cheio$/)).toHaveLength(2);
     expect(getGarage().cars[0]?.odometerKm).toBe(50_500);
 
     await fireEvent.press(screen.getAllByRole('button', { name: e.remove })[0]!);

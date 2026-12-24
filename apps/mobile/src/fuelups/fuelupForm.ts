@@ -1,6 +1,7 @@
 import { copy } from '@/copy/pt-BR';
-import { parseDate, parseKm } from '@/design-system/format';
+import { formatDate, parseDate, parseKm } from '@/design-system/format';
 import {
+  amountText,
   MAX_AMOUNT_CENTS,
   parseLiters,
   parseMoney,
@@ -22,6 +23,19 @@ export interface FuelUpDraft {
 }
 
 const f = copy.fuelups;
+
+/** Formulário preenchido com um abastecimento já registrado. O preço por litro sai do total. */
+export function draftFromFuelUp(x: Expense): FuelUpDraft {
+  return {
+    date: formatDate(x.at),
+    km: x.km !== null ? String(x.km) : '',
+    liters: x.liters !== null ? String(x.liters).replace('.', ',') : '',
+    price: '',
+    total: amountText(x.amountCents),
+    fullTank: x.fullTank,
+    fuel: x.fuelType ?? null,
+  };
+}
 
 /** Valida o abastecimento e devolve o gasto de combustível pronto (sem id e carro). */
 export function validateFuelUp(

@@ -48,6 +48,7 @@ const RECORDER_DEPS: RecorderDeps = {
   now: () => Date.now(),
   wait: (ms) => new Promise((r) => setTimeout(r, ms)),
   context: currentContext,
+  hasCar: (id) => getGarage().cars.some((c) => c.id === id),
   watchGps: (onFix) => watchLocation((f) => onFix(f.lat, f.lng, f.accuracy)),
   newId: (now) => `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
 };

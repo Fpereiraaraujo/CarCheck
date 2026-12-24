@@ -13,6 +13,7 @@ import {
   Screen,
   SectionTitle,
   StatusBadge,
+  EmptyState,
 } from '@/design-system/components';
 import { formatDate, formatDateTime } from '@/design-system/format';
 import { radius, spacing } from '@/design-system/tokens';
@@ -62,9 +63,7 @@ export function FaultScreen() {
   if (!result || !dtc) {
     return (
       <Screen title={copy.fault.screenTitle} origin={state.origin} onBack={goBack}>
-        <Card>
-          <AppText>{copy.fault.notFound}</AppText>
-        </Card>
+        <EmptyState icon="search-outline" title={copy.fault.notFound} />
       </Screen>
     );
   }
@@ -82,7 +81,7 @@ export function FaultScreen() {
       onBack={goBack}
       testID="fault-screen"
     >
-      <Card glow testID="fault-meaning">
+      <View style={styles.hero} testID="fault-meaning">
         <View style={styles.top}>
           <IconBadge
             name="warning-outline"
@@ -131,7 +130,7 @@ export function FaultScreen() {
             testID="fault-xray"
           />
         ) : null}
-      </Card>
+      </View>
 
       <Card>
         <SectionTitle icon="information-circle-outline">{copy.fault.meaningTitle}</SectionTitle>
@@ -216,6 +215,7 @@ export function FaultScreen() {
 }
 
 const useStyles = makeStyles(() => ({
+  hero: { gap: spacing.lg, paddingVertical: spacing.sm },
   top: { alignItems: 'center', gap: spacing.sm },
   center: { textAlign: 'center' },
   codePill: {
