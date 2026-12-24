@@ -2123,6 +2123,9 @@ export const copy = {
     remindersOn: 'Avisos ligados',
     remindersOff: 'Ligar avisos',
     remindersTurnOff: 'Desligar avisos',
+    remindersBlocked:
+      'Os avisos estão ligados aqui, mas o Android está bloqueando as notificações do app. Nenhum aviso vai chegar.',
+    remindersAllow: 'Liberar notificações',
     remindersDenied:
       'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > RaioX Motor > Notificações.',
     remindersUnavailable: 'Esta versão do app ainda não tem avisos. Atualize o app.',
@@ -2255,6 +2258,10 @@ export const copy = {
       'Seus registros ficam só neste celular. Se você trocar de aparelho ou desinstalar o app, eles se perdem. Guarde o arquivo no Google Drive, no e-mail ou onde preferir.',
     save: 'Guardar cópia',
     saveFailed: 'Não deu para criar o arquivo. Tente de novo.',
+    historyFailed:
+      'Não deu para ler as verificações agora, e a cópia sairia sem elas. Tente de novo em alguns segundos.',
+    restoreFailed:
+      'Não deu para gravar as verificações da cópia. Seus registros continuam como estavam. Libere espaço no celular e tente de novo.',
     restoreTitle: 'Restaurar',
     restoreBody:
       'Escolha o arquivo da cópia. Antes de trocar qualquer coisa, o app mostra o que tem nele.',
