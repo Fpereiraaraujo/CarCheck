@@ -156,6 +156,9 @@ describe('telas da central', () => {
     expect(alreadyOnScreen({ ...code, category: 'fuel' }, '/resultado')).toBe(false);
     expect(alreadyOnScreen({ ...code, category: 'fuel' }, '/alertas')).toBe(true);
     expect(alreadyOnScreen({ ...code, severity: 'critical' }, '/resultado')).toBe(false);
+    const due = { ...code, category: 'maintenance' as const, route: '/documentos' };
+    expect(alreadyOnScreen(due, '/documentos')).toBe(true);
+    expect(alreadyOnScreen(due, '/manutencao')).toBe(false);
   });
 
   it('configurações mudam o limite de combustível e desligam categorias', async () => {

@@ -1381,6 +1381,8 @@ export const copy = {
     serviceDays: (item: string, days: number) =>
       `${item}: em ${days === 1 ? '1 dia' : `${days} dias`}`,
     serviceSoon: (item: string) => `${item}: chegando`,
+    documentOverdue: (name: string) => `${name}: data vencida`,
+    documentToday: (name: string) => `${name}: vence hoje`,
     alerts: (n: number) => (n === 0 ? 'Nenhum alerta' : n === 1 ? '1 alerta' : `${n} alertas`),
     simulated: 'dados simulados',
     updated: (when: string) => `Atualizado ${when}`,
@@ -1507,6 +1509,8 @@ export const copy = {
   },
 
   battery: {
+    lostInCrank:
+      'O scanner desligou durante a partida. Isso pode acontecer quando a tensão cai muito. Repita o teste e, se acontecer de novo, meça a bateria numa oficina.',
     title: 'Bateria e partida',
     intro:
       'Com o scanner conectado, o app mede a tensão da bateria em três momentos. O ideal é o carro estar parado há pelo menos uma hora.',
@@ -1637,6 +1641,13 @@ export const copy = {
     checkAgain: 'Verificar de novo',
     tryAgain: 'Tentar de novo',
     back: 'Voltar',
+    returnedTitle: 'Voltou depois de apagado',
+    returned: (code: string, when: string, times: number) =>
+      times === 1
+        ? `${code}: apagado em ${when} e registrado de novo.`
+        : `${code}: já apagado ${times} vezes, a última em ${when}, e registrado de novo.`,
+    returnedHint:
+      'Se nada foi consertado, o defeito continua. Apagar outra vez não resolve: mostre este código a um mecânico.',
     resultNote: (when: string) =>
       `Você apagou os códigos com este celular às ${when}. Os autotestes zerados são esperados.`,
     otherLightsTitle: 'Airbag, ABS e outras luzes',
@@ -2155,7 +2166,7 @@ export const copy = {
     save: 'Salvar data',
     change: 'Mudar data',
     remove: 'Não acompanhar',
-    renew: (when: string) => `Já resolvi, próximo em ${when}`,
+    renew: (when: string) => `Resolvido. Próximo: ${when}`,
     remindersBody:
       'Um aviso às 9h alguns dias antes e outro no dia do vencimento. Vale também para a manutenção.',
   },

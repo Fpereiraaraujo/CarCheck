@@ -7,7 +7,7 @@ import { Share, View } from 'react-native';
 import { copy } from '@/copy/pt-BR';
 import { FreezeFrameValues } from '@/features/shared/FreezeFrameValues';
 import { getLights, useLights } from '@/dashboard/dashboardLights';
-import { clearBefore, useClears } from '@/dtcClear/clearLog';
+import { clearBefore, returnedCodes, useClears } from '@/dtcClear/clearLog';
 import {
   AppText,
   Button,
@@ -21,7 +21,7 @@ import {
   SegmentedTabs,
   StatusBadge,
 } from '@/design-system/components';
-import { formatDateTime } from '@/design-system/format';
+import { formatDate, formatDateTime } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
 import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
@@ -298,7 +298,14 @@ export function ResultBody({
   const severity = copy.severity[assessment.severity];
   const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
   const lights = useLights(result.id);
-  const appClear = clearBefore(useClears(), {
+  const clears = useClears();
+  const returned = returnedCodes(clears, {
+    startedAt: result.startedAt,
+    origin: result.origin,
+    carId: result.context?.vehicleId ?? null,
+    dtcs: result.context?.purchaseRequestAt != null ? [] : result.dtcs,
+  });
+  const appClear = clearBefore(clears, {
     startedAt: result.startedAt,
     origin: result.origin,
     carId: result.context?.vehicleId ?? null,
@@ -424,6 +431,18 @@ export function ResultBody({
               <SectionTitle icon="camera-outline">{copy.centralTests.freeze.title}</SectionTitle>
               <AppText color={colors.textSecondary}>{copy.clearCodes.freezeKept}</AppText>
               <FreezeFrameValues dtc={appClear.freeze.dtc} values={appClear.freeze.values} />
+            </Card>
+          ) : null}
+
+          {returned.length > 0 ? (
+            <Card testID="result-returned">
+              <SectionTitle icon="refresh-outline">{copy.clearCodes.returnedTitle}</SectionTitle>
+              {returned.map((x) => (
+                <AppText key={x.code}>
+                  {copy.clearCodes.returned(x.code, formatDate(x.lastClearedAt), x.times)}
+                </AppText>
+              ))}
+              <AppText color={colors.textSecondary}>{copy.clearCodes.returnedHint}</AppText>
             </Card>
           ) : null}
 

@@ -2,15 +2,16 @@ import { useEffect } from 'react';
 import { NativeModules, TurboModuleRegistry } from 'react-native';
 
 import { activeAlerts, useAlertsState } from '@/alerts/store';
-import { copy } from '@/copy/pt-BR';
+import { useDocuments } from '@/documents/documents';
 import { isCleanCheck } from '@/obd/cleanCheck';
 import { nowMs } from '@/design-system/format';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
-import { carStatus, useMaintenance } from '@/maintenance/maintenance';
+import { useMaintenance } from '@/maintenance/maintenance';
 import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
-import { pickService, writeSnapshot, type WidgetSnapshot } from './snapshot';
+import { currentDue } from './due';
+import { writeSnapshot, type WidgetSnapshot } from './snapshot';
 
 /** O módulo nativo do widget existe neste build? (build antigo segue sem widget). */
 export function hasWidgetModule(): boolean {
@@ -46,12 +47,10 @@ export function WidgetSync() {
   const { entries } = useHistory();
   const checkCars = useCheckCars();
   const maintenance = useMaintenance();
+  const documents = useDocuments();
   const alerts = useAlertsState();
   useEffect(() => {
     const last = entriesForCar(entries, car?.id ?? null, checkCars)[0]?.result ?? null;
-    const item = car
-      ? pickService(carStatus(maintenance.cars[car.id], car.odometerKm, nowMs()))
-      : null;
     const snapshot: WidgetSnapshot = {
       carName: car ? vehicleName(car) : null,
       lastCheck: last
@@ -62,17 +61,10 @@ export function WidgetSync() {
             simulated: last.origin === 'SIMULATED',
           }
         : null,
-      service: item
-        ? {
-            item: copy.maintenance.items[item.item].name,
-            status: item.status,
-            remainingKm: item.remainingKm,
-            remainingDays: item.remainingDays,
-          }
-        : null,
+      service: currentDue(nowMs()),
       alerts: activeAlerts(alerts).filter((a) => !car || a.carId === car.id).length,
     };
     if (writeSnapshot(snapshot)) refreshWidget();
-  }, [car, entries, checkCars, maintenance, alerts]);
+  }, [car, entries, checkCars, maintenance, documents, alerts]);
   return null;
 }

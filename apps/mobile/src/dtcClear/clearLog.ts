@@ -121,6 +121,43 @@ export function clearBefore(
   );
 }
 
+export interface ReturnedCode {
+  code: string;
+  /** Quantas vezes o app apagou este código neste carro antes da verificação. */
+  times: number;
+  lastClearedAt: number;
+}
+
+/**
+ * Códigos que o app já apagou neste carro e que estão de novo na verificação: apagar não resolveu.
+ * Só o permanente não conta: ele não some ao apagar, então não "voltou". Registro sem carro só vale
+ * para verificação sem carro: não dá para dizer de quem era.
+ */
+export function returnedCodes(
+  records: readonly ClearRecord[],
+  check: {
+    startedAt: number;
+    origin: DataOrigin;
+    carId: string | null;
+    dtcs: readonly { code: string; states: readonly string[] }[];
+  },
+): ReturnedCode[] {
+  const mine = records.filter(
+    (r) => r.origin === check.origin && r.carId === check.carId && r.at < check.startedAt,
+  );
+  const present = new Set(
+    check.dtcs
+      .filter((d) => d.states.includes('STORED') || d.states.includes('PENDING'))
+      .map((d) => d.code),
+  );
+  return [...present].flatMap((code) => {
+    const clears = mine.filter((r) => r.codes.includes(code)).map((r) => r.at);
+    return clears.length
+      ? [{ code, times: clears.length, lastClearedAt: Math.max(...clears) }]
+      : [];
+  });
+}
+
 function subscribe(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);

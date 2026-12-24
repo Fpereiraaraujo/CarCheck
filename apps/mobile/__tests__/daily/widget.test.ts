@@ -1,5 +1,8 @@
 import type { ItemStatus } from '@/maintenance/maintenance';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
+import { setDocumentDue } from '@/documents/documents';
+import { addCar } from '@/vehicle/vehicle';
+import { currentDue } from '@/widget/due';
 import { pickService, readSnapshot, widgetLines, writeSnapshot } from '@/widget/snapshot';
 
 const item = (p: Partial<ItemStatus>): ItemStatus =>
@@ -29,6 +32,26 @@ describe('widget da tela inicial', () => {
         ?.item,
     ).toBe('AIR_FILTER');
     expect(pickService([item({ status: 'UNKNOWN' })])).toBeNull();
+  });
+
+  it('vencimento aparece com a conta do dia, sem precisar abrir o app', () => {
+    const day = (d: number) => new Date(2027, 0, d, 9).getTime();
+    expect(currentDue(day(1))).toBeNull();
+    const car = addCar({
+      make: 'Kia',
+      model: 'Cerato',
+      year: 2011,
+      engine: '1.6',
+      transmission: null,
+      fuel: null,
+    })!;
+    setDocumentDue(car, 'IPVA', day(20));
+    const line = (now: number) =>
+      widgetLines({ carName: 'Kia', lastCheck: null, service: currentDue(now), alerts: 0 }, now)
+        .service;
+    expect(line(day(18))).toBe('IPVA: em 2 dias');
+    expect(line(day(20))).toBe('IPVA: vence hoje');
+    expect(line(day(21))).toBe('IPVA: data vencida');
   });
 
   it('linhas do widget, sem carro e com carro', () => {
