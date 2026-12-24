@@ -117,7 +117,6 @@ const useStyles = makeStyles(({ colors }) => ({
     backgroundColor: '#1B2068',
     overflow: 'hidden',
     justifyContent: 'center',
-    boxShadow: '0 6px 24px rgba(255,78,99,0.22)',
   },
   engine: { position: 'absolute', right: -124, top: -16, width: 340, height: 212 },
   shade: {

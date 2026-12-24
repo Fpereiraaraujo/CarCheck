@@ -23,15 +23,12 @@ export const lightColors = {
   primarySoft: '#E4E7F7',
   /** Coral escuro para texto, ícone e borda sobre fundo e cartão (links, botões secundários). */
   accent: '#C2263C',
-  /** Degradê do cartão de destaque do Início; texto branco ou `onPrimarySoft` por cima. */
-  heroStart: '#1A2070',
+  /** Fundo do cartão de destaque do Início (liso, `heroEnd`); texto branco ou `onPrimarySoft` por cima. */
   heroEnd: '#0E1235',
-  /** Texto secundário sobre o marinho (contraste verificado nas duas pontas do degradê). */
+  /** Texto secundário sobre o marinho (contraste verificado). */
   onPrimarySoft: '#D9DBFF',
-  /** Brilho dos cartões de destaque. */
+  /** Borda dos cartões de destaque. */
   glow: '#1A2070',
-  /** Luz difusa no topo das telas (por cima do `background`). */
-  backdrop: 'radial-gradient(circle at 50% 0%, #F5F6FB 0%, #F5F6FB 100%)',
 
   focus: '#C2263C',
   /** Ciano técnico: dados ao vivo e gráficos. */
@@ -41,8 +38,7 @@ export const lightColors = {
 export type Palette = Record<keyof typeof lightColors, string>;
 
 /**
- * Tema escuro (o visual principal da marca, estilo das 4 telas aprovado em 21/12): azul-marinho
- * com brilho no topo, cartões azul-índigo translúcidos e destaque coral.
+ * Tema escuro (o visual principal da marca): marinho liso, cartões azul-índigo e destaque coral.
  */
 export const darkColors: Palette = {
   background: '#0E1235',
@@ -57,13 +53,11 @@ export const darkColors: Palette = {
   /** Coral do botão principal (o botão grande usa `ctaGradient`). */
   primary: '#F2475C',
   primaryPressed: '#E0435A',
-  primarySoft: '#3B2A5E',
+  primarySoft: '#2B2A5E',
   accent: '#FF7A7C',
-  heroStart: '#2A2F86',
-  heroEnd: '#3B1D5C',
+  heroEnd: '#20266B',
   onPrimarySoft: '#D9DBFF',
   glow: '#FF5A66',
-  backdrop: 'radial-gradient(ellipse at 50% 22%, #181D55 0%, #0E1235 78%)',
 
   focus: '#FF8A65',
   telemetry: '#62D6FF',

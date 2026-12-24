@@ -4,7 +4,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { radius, spacing } from '../tokens';
 import { makeStyles } from '../theme';
 
-/** `glow`: borda roxa com brilho, para o cartão principal de cada tela. */
+/** `glow`: borda de destaque, para o cartão principal de cada tela. */
 export function Card({
   children,
   style,
@@ -36,6 +36,5 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   },
   glow: {
     borderColor: `${colors.glow}99`,
-    boxShadow: `0 0 20px ${colors.glow}40`,
   },
 }));

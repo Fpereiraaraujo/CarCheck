@@ -212,12 +212,7 @@ export function OverviewHero({
     <View style={styles.big} testID={`severity-${result.assessment.severity}`}>
       <View style={styles.heroHead}>
         <PopIn>
-          <View
-            style={[
-              styles.round,
-              { borderColor: `${fg}66`, backgroundColor: `${fg}1F`, boxShadow: `0 0 30px ${fg}40` },
-            ]}
-          >
+          <View style={[styles.round, { borderColor: `${fg}66`, backgroundColor: `${fg}1F` }]}>
             <Ionicons name={icon} size={28} color={fg} importantForAccessibility="no" />
           </View>
         </PopIn>
@@ -348,8 +343,7 @@ const useStyles = makeStyles(({ colors }) => ({
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
-    backgroundColor: '#1E1A55',
-    backgroundImage: 'linear-gradient(120deg, #151843 0%, #251C55 60%, #3B1D5C 100%)',
+    backgroundColor: '#1B2068',
   },
   pressed: { opacity: 0.85 },
   orb: {
@@ -361,8 +355,7 @@ const useStyles = makeStyles(({ colors }) => ({
     borderRadius: 75,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundImage:
-      'radial-gradient(circle at 40% 40%, #FF8A65 0%, #FF4E63 30%, #6D3CFF 62%, rgba(109,60,255,0) 72%)',
+    backgroundColor: 'rgba(255,90,102,0.16)',
   },
   question: { fontSize: 19, lineHeight: 24, maxWidth: '62%' },
   link: { marginTop: spacing.sm + 4 },

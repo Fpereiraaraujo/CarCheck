@@ -42,8 +42,5 @@ const useStyles = makeStyles(({ scheme, colors }) => ({
     borderWidth: 2,
     borderColor: scheme === 'dark' ? 'rgba(255,255,255,0.15)' : colors.border,
     backgroundColor: colors.surfaceMuted,
-    ...(scheme === 'dark'
-      ? { backgroundImage: 'linear-gradient(135deg, #2C3490 0%, #4A3FD0 100%)' }
-      : {}),
   },
 }));

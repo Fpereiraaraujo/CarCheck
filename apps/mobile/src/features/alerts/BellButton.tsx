@@ -54,7 +54,6 @@ const useStyles = makeStyles(({ colors }) => ({
     height: 18,
     paddingHorizontal: 4,
     borderRadius: 9,
-    boxShadow: `0 0 8px ${colors.glow}`,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
