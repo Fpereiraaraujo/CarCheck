@@ -2,19 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import {
-  AppText,
-  Button,
-  Card,
-  ListRow,
-  MoneyField,
-  RowList,
-  TextField,
-} from '@/design-system/components';
+import { AppText, Button, Card, ListRow, MoneyField, RowList } from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
+import { AccessCodeField } from '@/features/shared/AccessCodeField';
 import { OptionList } from '@/features/vehicleSetup/OptionList';
+import {
+  forgetAccessCode,
+  rememberAccessCode,
+  useSavedAccessCode,
+} from '@/intelligence/accessCode';
 import { gatewayUrl, queryMarketPrices, type MarketPriceRequest } from '@/intelligence/client';
 import {
   formatBrlMinor,
@@ -22,6 +20,7 @@ import {
   parseFipeOptions,
   parseFipeReference,
   referenceFreshness,
+  yearLabel,
   type FipeBinding,
   type FipeOption,
   type FipeReference,
@@ -29,7 +28,8 @@ import {
 import { PriceDifference } from './PurchaseParts';
 
 const p = copy.purchase;
-type Stage = 'references' | 'brands' | 'models' | 'years';
+type Ask = (request: MarketPriceRequest) => Promise<unknown>;
+type Stage = 'brands' | 'models' | 'years';
 
 /** A cotação online só aparece em builds explicitamente habilitadas. */
 export function PurchaseFipeCard({
@@ -47,7 +47,8 @@ export function PurchaseFipeCard({
   const styles = useStyles();
   const enabled = process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' && !!gatewayUrl();
   const storeAllowed = process.env.EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED === '1';
-  const [token, setToken] = useState('');
+  const [typed, setTyped] = useState('');
+  const token = useSavedAccessCode() || typed.trim();
   const [stage, setStage] = useState<Stage | null>(null);
   const [options, setOptions] = useState<FipeOption[]>([]);
   const [reference, setReference] = useState('');
@@ -63,40 +64,31 @@ export function PurchaseFipeCard({
   const freshness = displayed ? referenceFreshness(displayed.referenceMonth, nowMs()) : null;
   const mismatch = quote !== null && year !== null && quote.modelYear !== year;
 
-  async function load(request: MarketPriceRequest, next: Stage | null) {
-    if (!enabled || !token.trim() || active.current) return;
+  /** Uma consulta por vez; o servidor guarda o que já buscou, então voltar um passo não gasta. */
+  async function run(task: (ask: Ask) => Promise<void>) {
+    if (!enabled || !token || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
     setMessage('');
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 20000);
     try {
-      const result = await queryMarketPrices(token.trim(), request, controller.signal);
-      if (controller.signal.aborted) return;
-      if (request.action === 'selection') {
-        const data = parseFipeReference(result);
-        if (
-          !data ||
-          data.yearId !== request.yearId ||
-          data.referenceId !== request.reference ||
-          data.referenceMonth.trim().toLowerCase() !== referenceLabel.trim().toLowerCase()
-        )
-          throw new Error('INVALID');
-        setQuote(data);
-        setStage(null);
-      } else {
-        const data = parseFipeOptions(result);
-        if (!data) throw new Error('INVALID');
-        setOptions(data);
-        setStage(next);
-      }
+      await task(async (request) => {
+        const result = await queryMarketPrices(token, request, controller.signal);
+        if (controller.signal.aborted) throw new Error('ABORTED');
+        rememberAccessCode(token);
+        return result;
+      });
     } catch (error) {
-      if (!controller.signal.aborted)
-        setMessage(
-          error instanceof Error && error.message === 'LIMIT'
-            ? copy.ai.intelligence.quota
+      const code = error instanceof Error ? error.message : '';
+      if (code === 'UNAUTHORIZED') forgetAccessCode();
+      setMessage(
+        code === 'LIMIT'
+          ? p.fipeQuota
+          : code === 'UNAUTHORIZED'
+            ? copy.ai.intelligence.badCode
             : p.fipeError,
-        );
+      );
     } finally {
       clearTimeout(timeout);
       active.current = null;
@@ -104,25 +96,77 @@ export function PurchaseFipeCard({
     }
   }
 
-  function select(code: string) {
-    if (busy) return;
-    if (stage === 'references') {
-      setReference(code);
-      setReferenceLabel(options.find((item) => item.code === code)?.name ?? '');
-      void load({ action: 'brands', reference: code }, 'brands');
-    } else if (stage === 'brands') {
-      setBrand(code);
-      void load({ action: 'models', reference, brandId: code }, 'models');
-    } else if (stage === 'models') {
-      setModel(code);
-      void load({ action: 'years', reference, brandId: brand, modelId: code }, 'years');
-    } else if (stage === 'years') {
-      void load(
-        { action: 'selection', reference, brandId: brand, modelId: model, yearId: code },
-        null,
-      );
-    }
+  async function list(ask: Ask, request: MarketPriceRequest): Promise<FipeOption[]> {
+    const data = parseFipeOptions(await ask(request));
+    if (!data?.length) throw new Error('INVALID');
+    return data;
   }
+
+  /** Sempre a tabela mais recente: a primeira da lista do fornecedor. */
+  const start = () =>
+    run(async (ask) => {
+      setQuote(null);
+      setStage(null);
+      const latest = (await list(ask, { action: 'references' }))[0]!;
+      const brands = await list(ask, { action: 'brands', reference: latest.code });
+      setReference(latest.code);
+      setReferenceLabel(latest.name);
+      setOptions(brands);
+      setStage('brands');
+    });
+
+  const select = (code: string) =>
+    run(async (ask) => {
+      if (stage === 'brands') {
+        const models = await list(ask, { action: 'models', reference, brandId: code });
+        setBrand(code);
+        setOptions(models);
+        setStage('models');
+      } else if (stage === 'models') {
+        const years = await list(ask, {
+          action: 'years',
+          reference,
+          brandId: brand,
+          modelId: code,
+        });
+        setModel(code);
+        setOptions(years);
+        setStage('years');
+      } else if (stage === 'years') {
+        const data = parseFipeReference(
+          await ask({
+            action: 'selection',
+            reference,
+            brandId: brand,
+            modelId: model,
+            yearId: code,
+          }),
+        );
+        if (
+          !data ||
+          data.yearId !== code ||
+          data.referenceId !== reference ||
+          data.referenceMonth.trim().toLowerCase() !== referenceLabel.trim().toLowerCase()
+        )
+          throw new Error('INVALID');
+        setQuote(data);
+        setStage(null);
+      }
+    });
+
+  const back = () =>
+    run(async (ask) => {
+      const previous: Stage = stage === 'years' ? 'models' : 'brands';
+      setOptions(
+        await list(
+          ask,
+          previous === 'models'
+            ? { action: 'models', reference, brandId: brand }
+            : { action: 'brands', reference },
+        ),
+      );
+      setStage(previous);
+    });
 
   return (
     <View testID="purchase-fipe" style={styles.wrap}>
@@ -133,7 +177,7 @@ export function PurchaseFipeCard({
             <View style={styles.quote}>
               <AppText variant="display">{formatBrlMinor(displayed.valueMinor)}</AppText>
               <AppText>
-                {displayed.description} · {displayed.modelYear} · {displayed.fuel}
+                {displayed.description} · {yearLabel(displayed.modelYear)} · {displayed.fuel}
               </AppText>
               <AppText variant="caption" color={colors.textSecondary}>
                 {p.fipeCode(displayed.fipeCode)} · {displayed.referenceMonth}
@@ -153,30 +197,39 @@ export function PurchaseFipeCard({
           ) : null}
           {enabled ? (
             <>
-              <TextField
-                label={copy.ai.intelligence.accessCode}
-                hint={copy.ai.intelligence.accessHint}
-                secureTextEntry
-                value={token}
-                onChangeText={(value) => setToken(value)}
-                autoCapitalize="none"
-              />
+              <AccessCodeField value={typed} onChange={setTyped} />
               <Button
-                label={busy ? copy.ai.intelligence.processing : p.fipeSearch}
-                disabled={busy || !token.trim()}
-                onPress={() => {
-                  setQuote(null);
-                  void load({ action: 'references' }, 'references');
-                }}
+                label={busy ? p.fipeLoading : displayed || stage ? p.fipeAgain : p.fipeSearch}
+                variant={stage ? 'ghost' : 'primary'}
+                disabled={busy || !token}
+                onPress={() => void start()}
+                testID="fipe-search"
               />
               {stage ? (
-                <OptionList
-                  key={stage}
-                  options={options.map((item) => ({ id: item.code, label: item.name }))}
-                  {...(stage === 'references' ? { searchLabel: p.fipeReference } : {})}
-                  onSelect={select}
-                  testID={`fipe-${stage}`}
-                />
+                <>
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {p.fipeMonth(referenceLabel)}
+                  </AppText>
+                  {stage !== 'brands' ? (
+                    <Button
+                      label={p.fipeBack}
+                      variant="ghost"
+                      disabled={busy}
+                      onPress={() => void back()}
+                      testID="fipe-back"
+                    />
+                  ) : null}
+                  <OptionList
+                    key={`${stage}:${brand}:${model}`}
+                    options={options.map((item) => ({
+                      id: item.code,
+                      label: yearLabel(item.name),
+                    }))}
+                    searchLabel={p.fipeStage[stage]}
+                    onSelect={(code) => void select(code)}
+                    testID={`fipe-${stage}`}
+                  />
+                </>
               ) : null}
               {quote && mismatch ? <AppText>{p.fipeYearMismatch}</AppText> : null}
               {quote && !storeAllowed ? <AppText>{p.fipeNoStorage}</AppText> : null}

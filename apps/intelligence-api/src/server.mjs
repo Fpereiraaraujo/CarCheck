@@ -409,6 +409,10 @@ export function createGateway({
     } catch (error) {
       if (error instanceof SyntaxError || error.message === 'BODY_TOO_LARGE')
         return send(res, 400, { error: 'INVALID' });
+      // Só o motivo, sem pergunta, contexto ou resposta.
+      if (/^(OPENAI_\d{3}|INVALID_RESPONSE|UNAVAILABLE)$/.test(error.message))
+        console.warn(`IA: ${error.message}`);
+      else console.warn(`Falha: ${error.name}`);
       if (++failures >= 3) {
         failures = 0;
         circuitUntil = Date.now() + 30000;

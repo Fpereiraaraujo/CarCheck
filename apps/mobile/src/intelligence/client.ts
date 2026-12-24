@@ -58,7 +58,10 @@ async function post(
     body: JSON.stringify(body),
     ...(signal ? { signal } : {}),
   });
-  if (!response.ok) throw new Error(response.status === 429 ? 'LIMIT' : 'UNAVAILABLE');
+  if (!response.ok)
+    throw new Error(
+      response.status === 429 ? 'LIMIT' : response.status === 401 ? 'UNAUTHORIZED' : 'UNAVAILABLE',
+    );
   return response.json();
 }
 
@@ -155,10 +158,12 @@ export async function lookupVehicleHistory(
   throw new Error(
     response.status === 429
       ? 'LIMIT'
-      : response.status === 404
-        ? 'NOT_FOUND'
-        : response.status === 402
-          ? 'NO_BALANCE'
-          : 'UNAVAILABLE',
+      : response.status === 401
+        ? 'UNAUTHORIZED'
+        : response.status === 404
+          ? 'NOT_FOUND'
+          : response.status === 402
+            ? 'NO_BALANCE'
+            : 'UNAVAILABLE',
   );
 }
