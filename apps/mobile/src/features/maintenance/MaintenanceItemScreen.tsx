@@ -224,7 +224,10 @@ function ItemDetail({ car, item }: { car: Car; item: MaintenanceItemId }) {
               }
             : {})}
           value={record.km}
-          onChangeText={(km) => setRecord((r) => ({ ...r, km }))}
+          onChangeText={(km) => {
+            odometer.clear();
+            setRecord((r) => ({ ...r, km }));
+          }}
           keyboardType="number-pad"
           maxLength={9}
           testID="record-km"

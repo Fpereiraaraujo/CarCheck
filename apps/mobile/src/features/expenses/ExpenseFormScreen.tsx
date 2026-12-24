@@ -68,6 +68,15 @@ export function ExpenseFormScreen() {
       testID="expense-form"
       footer={
         <View style={styles.footer}>
+          {error ? (
+            <AppText
+              accessibilityRole="alert"
+              color={statusPalette.serious.foreground}
+              testID="expense-error"
+            >
+              {error}
+            </AppText>
+          ) : null}
           {odometer.question ? (
             <AppText accessibilityRole="alert" testID="odometer-question">
               {odometer.question}
@@ -112,7 +121,10 @@ export function ExpenseFormScreen() {
           label={e.km}
           hint={e.kmHint}
           value={draft.km}
-          onChangeText={(km) => update({ km })}
+          onChangeText={(km) => {
+            odometer.clear();
+            update({ km });
+          }}
           keyboardType="number-pad"
           maxLength={9}
           testID="expense-km"
@@ -150,15 +162,6 @@ export function ExpenseFormScreen() {
           maxLength={200}
           testID="expense-note"
         />
-        {error ? (
-          <AppText
-            accessibilityRole="alert"
-            color={statusPalette.serious.foreground}
-            testID="expense-error"
-          >
-            {error}
-          </AppText>
-        ) : null}
       </Card>
     </Screen>
   );

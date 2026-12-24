@@ -73,6 +73,15 @@ export function FuelUpFormScreen() {
       testID="fuelup-form"
       footer={
         <View style={{ gap: spacing.sm }}>
+          {error ? (
+            <AppText
+              accessibilityRole="alert"
+              color={statusPalette.serious.foreground}
+              testID="fuelup-error"
+            >
+              {error}
+            </AppText>
+          ) : null}
           {odometer.question ? (
             <AppText accessibilityRole="alert" testID="odometer-question">
               {odometer.question}
@@ -92,7 +101,10 @@ export function FuelUpFormScreen() {
           label={f.km}
           hint={car.odometerKm !== null ? f.kmLast(formatThousands(car.odometerKm)) : f.kmHint}
           value={draft.km}
-          onChangeText={(km) => update({ km })}
+          onChangeText={(km) => {
+            odometer.clear();
+            update({ km });
+          }}
           keyboardType="number-pad"
           maxLength={9}
           testID="fuelup-km"
@@ -152,15 +164,6 @@ export function FuelUpFormScreen() {
           maxLength={10}
           testID="fuelup-date"
         />
-        {error ? (
-          <AppText
-            accessibilityRole="alert"
-            color={statusPalette.serious.foreground}
-            testID="fuelup-error"
-          >
-            {error}
-          </AppText>
-        ) : null}
       </Card>
     </Screen>
   );
