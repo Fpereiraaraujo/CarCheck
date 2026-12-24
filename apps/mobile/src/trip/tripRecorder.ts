@@ -83,15 +83,21 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
   let empty = 0;
   let samples = 0;
   let engineOffSince: number | null = null;
+  /** Totais de quando o motor desligou: a espera de 5 min não entra na duração medida. */
+  let totalsAtOff: TripTotals = EMPTY_TOTALS;
 
   const finish = (end: TripEnd) => {
     if (run === token) run = null;
     releaseScanner('trip');
+    if (end === 'ENGINE_OFF') totals = totalsAtOff;
     const record: TripRecord = {
       at: options.now(),
       carId: options.carId,
       startedAt,
-      endedAt: options.now(),
+      // Até a última leitura: a queda pode só ser percebida bem depois (app em segundo plano), e
+      // o tempo de espera com o motor desligado não é trecho perdido.
+      endedAt:
+        end === 'ENGINE_OFF' && engineOffSince !== null ? engineOffSince : (last?.at ?? startedAt),
       km: totals.km,
       liters: totals.liters,
       kmPerL: kmPerLiter(totals),
@@ -123,8 +129,10 @@ export function startTrip(service: ObdService, options: TripOptions): Promise<vo
         if (samples === 1) set({ status: 'RUNNING', startedAt, samples });
         const { ENGINE_RPM: rpm, VEHICLE_SPEED: speed } = out.sample.values;
         // Rotação sem resposta não prova motor desligado nem ligado: não muda a contagem.
+        const wasOff = engineOffSince !== null;
         if (rpm !== undefined)
           engineOffSince = rpm === 0 && !speed ? (engineOffSince ?? out.sample.at) : null;
+        if (engineOffSince !== null && !wasOff) totalsAtOff = totals;
         if (engineOffSince !== null && out.sample.at - engineOffSince >= ENGINE_OFF_STOP_MS)
           return finish('ENGINE_OFF');
       }

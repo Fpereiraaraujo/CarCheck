@@ -38,7 +38,11 @@ beforeEach(() => {
 });
 
 /** Roda o diário com uma leitura por segundo, na ordem dada. */
-async function drive(samples: [speed: number, rpm: number][], after?: (r: DriveRecorder) => void) {
+async function drive(
+  samples: [speed: number, rpm: number][],
+  after?: (r: DriveRecorder) => void,
+  lateMs = 0,
+) {
   let t = 1_000_000;
   let i = 0;
   let done: () => void = () => undefined;
@@ -48,6 +52,7 @@ async function drive(samples: [speed: number, rpm: number][], after?: (r: DriveR
     readTripSample: (): Promise<TripSampleOutcome | null> => {
       const next = samples[i++];
       if (!next) {
+        t += lateMs;
         done();
         return new Promise(() => undefined);
       }
@@ -89,7 +94,15 @@ describe('diário de viagens', () => {
   it('motor desligado e parado por bastante tempo encerra e guarda', async () => {
     await drive([...many(60, 60, 2000), ...many(ENGINE_OFF_MS / 1000 + 5, 0, 0)]);
     expect(getDrives()[0]?.end).toBe('ENGINE_OFF');
+    // Termina quando o motor desligou (61ª leitura), não 90 segundos depois.
+    expect(getDrives()[0]!.endedAt - getDrives()[0]!.startedAt).toBe(60_000);
     expect(preferences().get('drives.active')).toBeNull();
+  });
+
+  it('queda percebida horas depois: a viagem vai só até a última leitura', async () => {
+    const rec = await drive(many(60, 60, 2000), undefined, 8 * 3_600_000);
+    rec.stop();
+    expect(getDrives()[0]!.endedAt - getDrives()[0]!.startedAt).toBe(59_000);
   });
 
   it('o app fechou no meio: a viagem entra no diário na próxima abertura, uma vez só', async () => {

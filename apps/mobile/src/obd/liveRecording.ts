@@ -173,6 +173,9 @@ export function stopRecording(end: RecordingEnd, now: number): string | null {
       total += list.length;
     }
   }
+  // A conexão caiu: a sessão vai até a última leitura, não até a hora em que o app percebeu.
+  const lastAt = Math.max(...Object.values(samples).map((list) => list.at(-1)?.at ?? 0));
+  const endedAt = end === 'DISCONNECTED' ? Math.min(now, lastAt) : now;
   if (total === 0) {
     lastSaved = null;
     emit();
@@ -184,7 +187,7 @@ export function stopRecording(end: RecordingEnd, now: number): string | null {
     {
       id,
       startedAt: rec.startedAt,
-      endedAt: Math.max(now, rec.startedAt),
+      endedAt: Math.max(endedAt, rec.startedAt),
       origin: rec.origin,
       carId: rec.carId,
       carName: rec.carName,
