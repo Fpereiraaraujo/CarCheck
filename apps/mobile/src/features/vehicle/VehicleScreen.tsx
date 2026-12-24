@@ -21,6 +21,7 @@ import { BrandMark } from '../vehicleSetup/BrandMark';
 import { removeCarAndData } from '../vehicleSetup/carActions';
 import { CarSwitcher } from '../vehicleSetup/CarSwitcher';
 import { useGoBack } from '../shared/navigation';
+import { useOdometerCheck } from '../shared/useOdometerCheck';
 
 export { draftToVehicle } from '../vehicleSetup/VehicleForm';
 
@@ -123,15 +124,18 @@ function OdometerCard() {
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const drives = useDrives(car?.id ?? null);
+  const odometer = useOdometerCheck(car?.id ?? null);
   if (!car) return null;
   const estimate = estimateOdometer(car, drives);
   const save = () => {
     const km = parseKm(text);
     if (typeof km !== 'number') {
+      odometer.clear();
       setError(copy.garage.badOdometer);
       return;
     }
     setError(null);
+    if (!odometer.confirm(km, nowMs())) return;
     Keyboard.dismiss(); // aberto, o teclado cobria a barra de abas
     setOdometer(km, nowMs());
     setText('');
@@ -167,7 +171,10 @@ function OdometerCard() {
         label={copy.garage.odometerNew}
         hint={copy.garage.odometerHint}
         value={text}
-        onChangeText={setText}
+        onChangeText={(value) => {
+          odometer.clear();
+          setText(value);
+        }}
         keyboardType="number-pad"
         maxLength={9}
         testID="garage-odometer-input"
@@ -177,8 +184,13 @@ function OdometerCard() {
           {error}
         </AppText>
       ) : null}
+      {odometer.question ? (
+        <AppText accessibilityRole="alert" testID="odometer-question">
+          {odometer.question}
+        </AppText>
+      ) : null}
       <Button
-        label={copy.garage.odometerSave}
+        label={odometer.question ? copy.odometerCheck.saveAnyway : copy.garage.odometerSave}
         variant="secondary"
         disabled={!text.trim()}
         onPress={save}
