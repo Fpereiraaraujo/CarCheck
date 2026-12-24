@@ -38,7 +38,7 @@ export function Hero({ open }: { open: boolean }) {
       const { top, height } = el.getBoundingClientRect();
       let goal = Math.min(1, Math.max(0, -top / (height - innerHeight)));
       // Sem movimento: só o começo, o código e a tradução.
-      if (still) goal = goal < 0.3 ? 0 : goal < 0.68 ? 0.6 : 1;
+      if (still) goal = goal < 0.2 ? 0 : goal < 0.4 ? 0.3 : goal < 0.68 ? 0.6 : 1;
       p = p < 0 || still ? goal : p + (goal - p) * (1 - Math.exp(-dt * 10));
       handle += (pointer - handle) * (1 - Math.exp(-dt * 5));
       if (Math.abs(goal - p) < 0.0002) p = goal;
@@ -49,6 +49,7 @@ export function Hero({ open }: { open: boolean }) {
       const set = (name: string, value: number) => el.style.setProperty(name, value.toFixed(4));
       el.style.setProperty('--x', `${(x * 100).toFixed(2)}%`);
       set('--intro', 1 - between(p, 0.03, 0.13));
+      set('--ask', ease(between(p, 0.2, 0.26)) * (1 - ease(between(p, 0.38, 0.45))));
       set('--decode', ease(between(p, 0.52, 0.6)));
       set('--dive', between(p, 0.16, 0.56));
       el.toggleAttribute('data-inside', p > 0.3);
@@ -143,6 +144,8 @@ export function Hero({ open }: { open: boolean }) {
             </a>
           </div>
         </div>
+
+        <p className="hero-ask">Acendeu a luz da injeção?</p>
 
         <div className="decode">
           <div className="decode-side decode-raw">

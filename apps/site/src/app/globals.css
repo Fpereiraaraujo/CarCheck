@@ -125,10 +125,11 @@ summary {
   }
 }
 
-/* ---- Abertura: --x é onde a linha está; --intro, --dive e --decode são as etapas da rolagem ---- */
+/* ---- Abertura: --x é onde a linha está; --intro, --ask, --dive e --decode são as etapas da rolagem ---- */
 .hero {
   --x: 50%;
   --intro: 1;
+  --ask: 0;
   --dive: 0;
   --decode: 0;
   position: relative;
@@ -220,6 +221,20 @@ summary {
   > .cta {
     flex: none;
   }
+}
+
+.hero-ask {
+  position: absolute;
+  z-index: 1;
+  inset: calc(64px + clamp(0px, 5svh, 60px)) 20px auto;
+  opacity: var(--ask);
+  font-size: clamp(2.2rem, min(5.6vw, 11svh), 6rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
 }
 
 /* A linha volta e troca o código pela explicação. */
@@ -320,6 +335,10 @@ summary {
       display: block;
       text-align: left !important;
     }
+  }
+  .hero-ask {
+    font-size: min(12.5vw, 7rem);
+    text-align: left;
   }
   .hero-foot {
     flex-direction: column;
