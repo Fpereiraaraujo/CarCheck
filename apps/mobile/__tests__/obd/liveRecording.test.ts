@@ -100,6 +100,17 @@ describe('gravação de sessão do Ao vivo', () => {
     expect(parseRecordings(JSON.stringify({ v: 99, items: [] }))).toEqual([]);
   });
 
+  it('carro removido no meio da gravação: a sessão em curso não é guardada', () => {
+    start(0, 'car-a');
+    feedRecording(snap(1, { ENGINE_RPM: ok(800, 1) }));
+    forgetCarRecordings('car-b');
+    expect(getRecordingState().active).not.toBeNull();
+    forgetCarRecordings('car-a');
+    expect(getRecordingState().active).toBeNull();
+    expect(stopRecording('USER', 2)).toBeNull();
+    expect(stored()).toEqual([]);
+  });
+
   it('CSV: uma linha por leitura, origem, lacuna vazia, vírgula decimal', () => {
     const rec: LiveRecording = {
       id: 'r',
