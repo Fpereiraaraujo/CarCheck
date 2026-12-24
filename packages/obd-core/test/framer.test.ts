@@ -13,6 +13,15 @@ describe('ResponseFramer', () => {
     expect(f.push(bytes(' 05 84\r>'))).toEqual(['41 05 84\r']);
   });
 
+  it('resposta sem fim passa do limite e é descartada', () => {
+    const f = new ResponseFramer();
+    f.push(bytes('A'.repeat(4096)));
+    expect(f.overflowed).toBe(false);
+    f.push(bytes('A'));
+    expect(f.overflowed).toBe(true);
+    expect(f.pending).toBe('');
+  });
+
   it('ignora bytes nulos e descarta resto com reset', () => {
     const f = new ResponseFramer();
     expect(f.push(Uint8Array.from([0x4f, 0x00, 0x4b, 0x3e]))).toEqual(['OK']);

@@ -27,5 +27,6 @@
 | [0023](0023-raio-x-em-3d.md)                           | Raio-X: carro em 3D ligado às leituras e aos códigos  | Proposta, aguarda revisão     |
 | [0024](0024-protecao-da-sessao.md)                     | Proteção da sessão com o carro (carro virtual)        | Proposta, aguarda revisão     |
 | [0025](0025-ao-vivo-com-o-carro-andando.md)            | Ao vivo e HUD leem com o carro andando                | Pedida, aguarda revisão       |
+| [0026](0026-travas-de-seguranca-do-scanner.md)         | Travas de segurança do scanner (só restringe)         | Implementada, aguarda revisão |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

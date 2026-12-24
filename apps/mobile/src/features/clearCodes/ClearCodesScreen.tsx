@@ -39,6 +39,7 @@ const OUTCOME_TONE: Record<ClearOutcome['status'], StatusTone> = {
   CLEARED: 'ok',
   ENGINE_RUNNING: 'attention',
   MOVING: 'attention',
+  CHARGING: 'attention',
   ENGINE_STATE_UNKNOWN: 'attention',
   REFUSED: 'attention',
   NO_REPLY: 'attention',

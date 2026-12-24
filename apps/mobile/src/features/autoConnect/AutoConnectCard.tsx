@@ -44,7 +44,7 @@ export function AutoConnectCard() {
   const text = statusText(status);
   if (!text) return null;
   // Conectado sem checagem: o selo do topo já diz "Conectado".
-  if (status.status === 'CONNECTED' && !status.check) return null;
+  if (status.status === 'CONNECTED' && !status.check && !status.moving) return null;
   const busy =
     status.status === 'SEARCHING' || status.status === 'CONNECTING' || status.status === 'CHECKING';
   const check = status.status === 'CONNECTED' ? status.check : null;
@@ -68,6 +68,11 @@ export function AutoConnectCard() {
           <AppText variant="bodyStrong" testID="auto-connect-status">
             {text}
           </AppText>
+          {status.status === 'CONNECTED' && status.moving ? (
+            <AppText color={colors.textSecondary} testID="auto-connect-moving">
+              {a.checkMoving}
+            </AppText>
+          ) : null}
           {check ? (
             <AppText color={colors.textSecondary} testID="auto-connect-check">
               {check.faults > 0 ? a.checkFaults(check.faults) : a.checkOk}

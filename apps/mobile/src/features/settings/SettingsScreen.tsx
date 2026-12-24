@@ -47,6 +47,13 @@ export function SettingsScreen() {
           onPress={() => router.push('/teste-scanner')}
           testID="settings-scanner-test"
         />
+        <NavRow
+          icon="shield-checkmark-outline"
+          title={s.rows.safety.title}
+          subtitle={s.rows.safety.subtitle}
+          onPress={() => router.push('/seguranca')}
+          testID="settings-safety"
+        />
       </Section>
 
       <Section title={s.sections.notices}>

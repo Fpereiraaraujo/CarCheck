@@ -3,6 +3,7 @@ import { NEGATIVE_RESPONSE } from '../decoder/obd';
 import type { AdapterReply } from '../elm327/response';
 import { CommandPolicy, mintProbeCommand, type ProbeCommandId } from '../policy/commands';
 import { CancelToken } from '../transport/types';
+import { checkEngineOffAndStopped, type SafetyRefusal } from './clear';
 import type { EngineContext } from './engine';
 
 /** Módulos procurados nos Hyundai/Kia (endereços de pedido → resposta). */
@@ -28,6 +29,7 @@ export interface ProbeModuleResult {
 
 export type ProbeOutcome =
   | { status: 'DONE'; modules: ProbeModuleResult[]; restored: boolean }
+  | SafetyRefusal
   | { status: 'CANCELLED'; restored: boolean }
   | { status: 'CONNECTION_LOST' };
 
@@ -58,6 +60,9 @@ function toProbeReply(reply: AdapterReply, ctx: EngineContext): ProbeReply {
  * deve ser reconectada.
  */
 export async function probeModules(ctx: EngineContext, token: CancelToken): Promise<ProbeOutcome> {
+  // Trocar o cabeçalho deixa a central do motor sem conversa: só com o carro parado (ADR 0026).
+  const refusal = await checkEngineOffAndStopped(ctx, token);
+  if (refusal) return refusal;
   const send = async (id: ProbeCommandId, timeoutMs?: number) =>
     ctx.protocol.request(mintProbeCommand(id), token, timeoutMs);
 
@@ -111,6 +116,7 @@ export interface KLineModuleResult {
 
 export type KLineProbeOutcome =
   | { status: 'DONE'; modules: KLineModuleResult[]; restored: boolean }
+  | SafetyRefusal
   | { status: 'CANCELLED'; restored: boolean }
   | { status: 'CONNECTION_LOST' };
 
@@ -123,6 +129,8 @@ export async function probeKLine(
   ctx: EngineContext,
   token: CancelToken,
 ): Promise<KLineProbeOutcome> {
+  const refusal = await checkEngineOffAndStopped(ctx, token);
+  if (refusal) return refusal;
   const send = (id: ProbeCommandId, timeoutMs?: number) =>
     ctx.protocol.request(mintProbeCommand(id), token, timeoutMs);
 

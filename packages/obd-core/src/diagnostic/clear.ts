@@ -8,6 +8,12 @@ import type { EngineContext } from './engine';
 /** O modo 04 pode demorar: a central apaga a memória antes de responder. */
 export const CLEAR_TIMEOUT_MS = 5000;
 
+/**
+ * Tensão no conector a partir da qual o carro parece estar carregando a bateria: motor girando,
+ * híbrido "pronto para andar" ou Start-Stop. Uma bateria sozinha fica abaixo disso (ADR 0026).
+ */
+export const CHARGING_VOLTS = 13.2;
+
 /** Negativa 78: a central recebeu o pedido e ainda está trabalhando. */
 const RESPONSE_PENDING = 0x78;
 
@@ -17,6 +23,7 @@ const RESPONSE_PENDING = 0x78;
  * - CLEARED: a central confirmou (resposta 44). Os códigos permanentes (0A) não somem com o
  *   modo 04: só a própria central os apaga depois de confirmar o conserto.
  * - ENGINE_RUNNING / MOVING: recusado pelo app, nada foi enviado ao carro.
+ * - CHARGING: rotação 0, mas a tensão é de carro ligado (híbrido, Start-Stop); nada foi enviado.
  * - ENGINE_STATE_UNKNOWN: o app não conseguiu confirmar motor desligado e carro parado; nada foi
  *   enviado.
  * - REFUSED: a central respondeu com negativa (ex.: 22, condições não atendidas).
@@ -27,6 +34,7 @@ export type ClearOutcome =
   | { status: 'CLEARED'; at: number; origin: DataOrigin; ecus: (string | null)[] }
   | { status: 'ENGINE_RUNNING'; rpm: number }
   | { status: 'MOVING'; speedKmh: number }
+  | { status: 'CHARGING'; volts: number }
   | { status: 'ENGINE_STATE_UNKNOWN' }
   | { status: 'REFUSED'; detail: string; at: number }
   | { status: 'NO_REPLY'; at: number }
@@ -40,12 +48,22 @@ const hex = (bytes: number[]) =>
 
 export type SafetyRefusal = Extract<
   ClearOutcome,
-  { status: 'ENGINE_RUNNING' | 'MOVING' | 'ENGINE_STATE_UNKNOWN' | 'CANCELLED' | 'CONNECTION_LOST' }
+  {
+    status:
+      | 'ENGINE_RUNNING'
+      | 'MOVING'
+      | 'CHARGING'
+      | 'ENGINE_STATE_UNKNOWN'
+      | 'CANCELLED'
+      | 'CONNECTION_LOST';
+  }
 >;
 
 /**
- * Confere motor desligado (rotação 0) e carro parado (velocidade 0, quando o carro informa),
- * com leituras da allowlist. Null = pode seguir. Usado pelo modo 04 e pelo apagar de módulos.
+ * Confere motor desligado e carro parado com leituras da allowlist: rotação 0, velocidade 0 e
+ * tensão de bateria em repouso. Rotação ou velocidade que o carro não informa conta como "não
+ * sei". Só a tensão pode faltar: alguns adaptadores não têm ATRV. Null = pode seguir.
+ * Usado pelo modo 04, pelo apagar de módulos e pela descoberta (ADR 0026).
  */
 export async function checkEngineOffAndStopped(
   ctx: EngineContext,
@@ -83,16 +101,26 @@ export async function checkEngineOffAndStopped(
 
   const speed = await read('VEHICLE_SPEED');
   if (speed === 'CANCELLED' || speed === 'CONNECTION_LOST') return { status: speed };
-  if (speed.kind === 'UNREADABLE') return { status: 'ENGINE_STATE_UNKNOWN' };
-  if (speed.kind === 'VALUE' && speed.value > 0) return { status: 'MOVING', speedKmh: speed.value };
+  if (speed.kind !== 'VALUE') return { status: 'ENGINE_STATE_UNKNOWN' };
+  if (speed.value > 0) return { status: 'MOVING', speedKmh: speed.value };
+
+  if (ctx.profile.supportsVoltage) {
+    const voltage = await ctx.protocol.readVoltage(token);
+    if (voltage.kind === 'CANCELLED') return { status: 'CANCELLED' };
+    if (voltage.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
+    // O adaptador sabe medir e agora não respondeu direito: não dá para confirmar.
+    if (voltage.kind !== 'VOLTAGE' || voltage.volts === null)
+      return { status: 'ENGINE_STATE_UNKNOWN' };
+    if (voltage.volts >= CHARGING_VOLTS) return { status: 'CHARGING', volts: voltage.volts };
+  }
 
   return null;
 }
 
 /**
  * Apaga os códigos de falha do motor (modo 04), só depois de confirmar com leituras da
- * allowlist que o motor está desligado (rotação 0) e o carro parado (velocidade 0, quando o
- * carro informa). Rotação sem resposta conta como "não sei", nunca como zero.
+ * allowlist que o motor está desligado e o carro parado. Sem resposta conta como "não sei",
+ * nunca como zero.
  */
 export async function clearTroubleCodes(
   ctx: EngineContext,

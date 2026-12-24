@@ -54,7 +54,7 @@ describe('apagar códigos (ADR 0011)', () => {
     const before = transport.writtenLines.length;
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
     expect(out).toMatchObject({ status: 'CLEARED', origin: 'SIMULATED', ecus: ['7E8'] });
-    expect(transport.writtenLines.slice(before)).toEqual(['010C', '010D', '04']);
+    expect(transport.writtenLines.slice(before)).toEqual(['010C', '010D', 'ATRV', '04']);
     assertAllWritesAllowed(withoutClear(transport.writtenLines));
 
     // A verificação seguinte não acha mais os códigos e mostra os autotestes zerados.
@@ -94,6 +94,41 @@ describe('apagar códigos (ADR 0011)', () => {
     const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
     expect(out).toEqual({ status: 'ENGINE_STATE_UNKNOWN' });
     expect(transport.writtenLines).not.toContain('04');
+  });
+
+  it('velocidade que o carro não informa conta como "não sei"', async () => {
+    const base = findScenario('apagar-codigos');
+    if (!base.vehicle.reachable) throw new Error('cenário sem central');
+    const ecu = base.vehicle.ecus[0]!;
+    const { clock, transport, session } = await ready(
+      withEngine('apagar-codigos', {
+        ecus: [{ ...ecu, supportedPids: ecu.supportedPids.filter((p) => p !== 0x0d) }],
+      }),
+    );
+    const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
+    expect(out).toEqual({ status: 'ENGINE_STATE_UNKNOWN' });
+    expect(transport.writtenLines).not.toContain('04');
+  });
+
+  it('rotação 0 com a bateria carregando (híbrido, Start-Stop): recusa sem enviar 04', async () => {
+    const base = findScenario('apagar-codigos');
+    const { clock, transport, session } = await ready({
+      ...base,
+      adapter: { ...base.adapter, voltage: 14.2 },
+    });
+    const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
+    expect(out).toEqual({ status: 'CHARGING', volts: 14.2 });
+    expect(transport.writtenLines).not.toContain('04');
+  });
+
+  it('adaptador sem ATRV: segue com rotação e velocidade confirmadas', async () => {
+    const base = findScenario('apagar-codigos');
+    const { clock, session } = await ready({
+      ...base,
+      adapter: { ...base.adapter, understandsRv: false },
+    });
+    const out = await clock.drive(session.clearTroubleCodes(new CancelToken()));
+    expect(out?.status).toBe('CLEARED');
   });
 
   it('negativa da central (22) vira REFUSED', async () => {

@@ -73,6 +73,33 @@ describe('conectar sozinho', () => {
     expect(service.getState().lastResult?.id).toBe(s.check.resultId);
   });
 
+  it('carro andando: conecta, mas deixa a checagem rápida de fora (ADR 0026)', async () => {
+    service = createSimulatedObdService({ isDev: true }, 'sem-falhas');
+    service.startScan();
+    for (let i = 0; i < 100 && service.getState().connection.step !== 'DEVICE_FOUND'; i++)
+      await jest.advanceTimersByTimeAsync(25);
+    const st = service.getState().connection;
+    if (st.step !== 'DEVICE_FOUND') throw new Error('sem aparelho');
+    const dev = st.devices[0]!;
+    preferences().set('scanner.last', JSON.stringify({ id: dev.id, name: dev.name }));
+    service.cancel();
+    jest.spyOn(service, 'readSpeedSample').mockResolvedValue({
+      status: 'OK',
+      sample: { at: 1, origin: 'SIMULATED', values: { VEHICLE_SPEED: 40 } },
+    });
+    const run = jest.spyOn(service, 'runDiagnostic');
+    const c = new AutoConnectController(service);
+    service.connect(dev.id);
+    for (let i = 0; i < 400 && service.getState().connection.step !== 'READY'; i++)
+      await jest.advanceTimersByTimeAsync(25);
+    service.disconnect();
+    await jest.advanceTimersByTimeAsync(1000);
+    c.wake();
+    await advanceUntil(c, (s) => s.status === 'CONNECTED');
+    expect(c.getStatus()).toMatchObject({ status: 'CONNECTED', check: null, moving: true });
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('não mexe quando a pessoa já está conectando', async () => {
     preferences().set('scanner.last', JSON.stringify({ id: 'x', name: 'OBD' }));
     service = createSimulatedObdService({ isDev: true }, 'sem-falhas');

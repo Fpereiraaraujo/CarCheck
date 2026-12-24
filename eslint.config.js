@@ -53,6 +53,11 @@ module.exports = defineConfig([
         {
           patterns: [
             {
+              regex: 'obd-core/',
+              message:
+                'Importe só de @carcheck/obd-core: os arquivos internos criam comandos protegidos (ADR 0026).',
+            },
+            {
               regex: '^@carcheck/obd-sim($|/)',
               message:
                 'O simulador só pode ser carregado por src/obd/createObdService.ts (ADR 0007).',

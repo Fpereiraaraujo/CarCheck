@@ -10,6 +10,7 @@ import { AlertBanner } from '@/features/alerts/AlertBanner';
 import { HistoryProvider } from '@/history/HistoryProvider';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { useAppearance } from '@/preferences/appearance';
+import { SafetyWatcher } from '@/safety/SafetyWatcher';
 import { WidgetSync } from '@/widget/WidgetSync';
 
 function ThemedStack() {
@@ -27,6 +28,7 @@ function ThemedStack() {
         </Stack.Protected>
       </Stack>
       <AlertBanner />
+      <SafetyWatcher />
       <WidgetSync />
     </>
   );

@@ -25,6 +25,7 @@ export const validRoutes: Href[] = [
   '/gastos',
   '/gastos/novo',
   '/teste-scanner',
+  '/seguranca',
   { pathname: '/falha/[codigo]', params: { codigo: 'P0301' } },
 ];
 

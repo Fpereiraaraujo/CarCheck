@@ -322,7 +322,7 @@ export class ObdSession {
         token,
       );
       if (outcome.status === 'CONNECTION_LOST') this.fail('CONNECTION_LOST');
-      else if (!outcome.restored) this.fail('ADAPTER_NOT_RESPONDING');
+      else if ('restored' in outcome && !outcome.restored) this.fail('ADAPTER_NOT_RESPONDING');
       return outcome;
     } finally {
       this.busy = false;

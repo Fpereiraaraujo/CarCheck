@@ -1,3 +1,6 @@
+/** A maior resposta real (lista cheia de códigos, com cabeçalhos) fica bem abaixo disso. */
+export const MAX_PENDING_CHARS = 4096;
+
 /**
  * Junta os pedaços que chegam do transporte até o prompt `>` do ELM327 e devolve o texto de
  * cada resposta completa. Os pedaços podem ter qualquer tamanho (até 1 byte); o resultado é
@@ -5,6 +8,7 @@
  */
 export class ResponseFramer {
   private buffer = '';
+  private tooLong = false;
 
   /** Recebe um pedaço e devolve as respostas completas (sem o `>`), em ordem. */
   push(chunk: Uint8Array): string[] {
@@ -19,7 +23,16 @@ export class ResponseFramer {
       this.buffer = this.buffer.slice(index + 1);
       index = this.buffer.indexOf('>');
     }
+    if (this.buffer.length > MAX_PENDING_CHARS) {
+      this.tooLong = true;
+      this.buffer = '';
+    }
     return frames;
+  }
+
+  /** O adaptador mandou texto demais sem terminar a resposta: não há mais sincronia (ADR 0026). */
+  get overflowed(): boolean {
+    return this.tooLong;
   }
 
   /** Descarta bytes incompletos (ex.: resto de uma resposta atrasada). */

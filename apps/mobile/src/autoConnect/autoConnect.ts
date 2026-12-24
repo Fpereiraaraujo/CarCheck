@@ -13,6 +13,7 @@ import { preferences } from '@/preferences/preferences';
  * - Só age quando a conexão está parada (IDLE ou ERROR): nunca atrapalha a tela de conexão.
  * - Só o último scanner que já ficou pronto (`scanner.last`), real ou simulado. Nada é
  *   conectado a um aparelho que a pessoa nunca escolheu.
+ * - A checagem rápida só roda com velocidade 0 confirmada (ADR 0026).
  * - Sem o scanner por perto (carro desligado), tenta de novo com intervalo crescente, poucas
  *   vezes, e só com o app aberto.
  */
@@ -40,7 +41,8 @@ export type AutoStatus =
   | { status: 'SEARCHING'; attempt: number }
   | { status: 'CONNECTING'; name: string }
   | { status: 'CHECKING'; name: string }
-  | { status: 'CONNECTED'; name: string; check: QuickCheck | null }
+  /** `moving`: a checagem rápida ficou de fora porque o carro estava andando. */
+  | { status: 'CONNECTED'; name: string; check: QuickCheck | null; moving?: true }
   | { status: 'WAITING'; nextAt: number; attempt: number }
   | { status: 'GAVE_UP' };
 
@@ -145,6 +147,7 @@ export class AutoConnectController {
   private readonly deps: AutoConnectDeps;
   private targetName = '';
   private inspecting = false;
+  private disposed = false;
   /** App fora da tela: nenhuma tentativa nova começa. */
   private asleep = false;
   /**
@@ -190,6 +193,7 @@ export class AutoConnectController {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.clearTimer();
     this.unsubscribe?.();
     this.unsubscribe = null;
@@ -275,14 +279,35 @@ export class AutoConnectController {
     this.timer = this.deps.setTimer(() => {
       this.timer = null;
       if (this.service.getState().connection.step !== 'READY') return this.set({ status: 'IDLE' });
-      this.phase = 'checking';
-      this.service.runDiagnostic();
-      // Ocupado com outra leitura (Ao vivo, consumo): a verificação não começa. Sem checagem.
-      if (this.service.getState().diagnostic.status !== 'RUNNING') {
-        this.phase = 'done';
-        this.set({ status: 'CONNECTED', name, check: null });
-      }
+      void this.checkIfStopped(name);
     }, CHECK_DELAY_MS);
+  }
+
+  private async checkIfStopped(name: string): Promise<void> {
+    const before = this.service.getState();
+    // Não interrompe o Ao vivo que a pessoa já abriu.
+    const speed =
+      before.live.status === 'RUNNING'
+        ? null
+        : await this.service.readSpeedSample().catch(() => null);
+    if (this.disposed || this.status.status !== 'CHECKING') return;
+    const { connection, diagnostic } = this.service.getState();
+    if (connection.step !== 'READY') return this.set({ status: 'IDLE' });
+    const kmh = speed?.status === 'OK' ? speed.sample.values.VEHICLE_SPEED : undefined;
+    if (kmh !== 0 || diagnostic.status === 'RUNNING')
+      return this.set({
+        status: 'CONNECTED',
+        name,
+        check: null,
+        ...(kmh !== undefined && kmh > 0 ? { moving: true } : {}),
+      });
+    this.phase = 'checking';
+    this.service.runDiagnostic();
+    // Ocupado com outra leitura (Ao vivo, consumo): a verificação não começa. Sem checagem.
+    if (this.service.getState().diagnostic.status !== 'RUNNING') {
+      this.phase = 'done';
+      this.set({ status: 'CONNECTED', name, check: null });
+    }
   }
 
   private afterCheck(state: ObdViewState): void {

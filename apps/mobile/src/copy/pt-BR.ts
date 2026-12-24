@@ -736,6 +736,10 @@ export const copy = {
     rows: {
       autoConnect: { title: 'Conectar sozinho', subtitle: 'Liga no scanner ao abrir o app' },
       scannerTest: { title: 'Testar o scanner', subtitle: 'Confere se o adaptador responde' },
+      safety: {
+        title: 'Segurança do scanner',
+        subtitle: 'Estado do carro, encerrar a conexão e retirar',
+      },
       alerts: { title: 'Alertas e notificações', subtitle: 'Limites, lembretes e avisos' },
       monitor: {
         title: 'Monitoramento em segundo plano',
@@ -1384,6 +1388,7 @@ export const copy = {
       GAVE_UP: 'Scanner não encontrado. Ligue o carro e toque para tentar.',
       NO_SCANNER: 'Conecte o scanner uma vez e, nas próximas, o app conecta sozinho.',
     },
+    checkMoving: 'Checagem rápida só com o carro parado. Quando parar, toque em Verificar.',
     checkOk: 'Checagem rápida: nenhum código de falha registrado.',
     checkFaults: (n: number) =>
       n === 1 ? 'Checagem rápida: 1 código de falha.' : `Checagem rápida: ${n} códigos de falha.`,
@@ -1572,7 +1577,11 @@ export const copy = {
       },
       ENGINE_STATE_UNKNOWN: {
         title: 'Não deu para confirmar que o motor está desligado',
-        body: 'O carro não informou a rotação. Por segurança o app não apagou nada. Desligue o motor, ligue só a ignição e tente de novo.',
+        body: 'O carro não informou a rotação ou a velocidade. Por segurança o app não apagou nada. Desligue o motor, ligue só a ignição e tente de novo.',
+      },
+      CHARGING: {
+        title: 'O carro parece ligado',
+        body: 'A bateria está sendo carregada, como acontece com o motor ligado, num híbrido ou com o Start-Stop. Desligue o carro, espere um minuto, ligue só a ignição e tente de novo. Nada foi apagado.',
       },
       REFUSED: {
         title: 'O carro recusou',
@@ -2117,10 +2126,64 @@ export const copy = {
     kmValue: (km: string) => `${km} km`,
   },
 
+  safety: {
+    title: 'Segurança do scanner',
+    nowTitle: 'Agora',
+    connection: 'Conexão',
+    connected: (name: string) => `Conectado: ${name}`,
+    notConnected: 'Nenhum scanner conectado',
+    car: 'Carro',
+    power: {
+      MOVING: 'Andando',
+      ENGINE_ON: 'Motor ligado',
+      READY_TO_DRIVE: 'Motor parado, mas o carro parece ligado (bateria carregando)',
+      ENGINE_OFF: 'Ignição ligada, motor desligado',
+      UNKNOWN: 'O carro não informou o suficiente para dizer',
+    },
+    voltage: 'Tensão na tomada do scanner',
+    volts: (v: number) => `${Number(v).toFixed(1).replace('.', ',')} V`,
+    noVoltage: 'Este scanner não informou a tensão',
+    checkedAt: (time: string) => `Lido às ${time}`,
+    check: 'Conferir agora',
+    checking: 'Conferindo…',
+    checkFailed: 'Não deu para ler agora. Tente de novo em alguns segundos.',
+    end: 'Encerrar conexão agora',
+    connect: 'Conectar ao scanner',
+    parkedTitle: 'Vai deixar o carro parado?',
+    parkedBody:
+      'Não sabemos quanto o seu scanner consome com o carro desligado, porque isso depende do aparelho. Se o carro for ficar parado por mais de um dia, retire o scanner.',
+    unplug: [
+      'Estacione, desligue o motor e tire a chave da ignição.',
+      'Toque em "Encerrar conexão agora".',
+      'Puxe o scanner reto, segurando pelo corpo dele, sem torcer.',
+      'Fora do carro, ninguém por perto consegue se conectar a ele.',
+    ],
+    protectTitle: 'O que o app faz para proteger o carro',
+    protect: [
+      'Só envia pedidos de uma lista fechada. Todo o resto é bloqueado antes de sair do celular.',
+      'Só apaga códigos depois de confirmar que o motor está desligado e o carro parado.',
+      'Para de perguntar quando o carro é desligado ou quando a rede dele dá erro.',
+      'Fecha o Bluetooth quando o app fica fora da tela sem nada para ler.',
+    ],
+    eventsTitle: 'Últimas interrupções',
+    noEvents: 'Nenhuma até agora.',
+    simulated: (when: string) => `${when} · simulação`,
+    events: {
+      VEHICLE_OFF: 'O carro foi desligado e o app desconectou',
+      BUS_FAULT: 'A rede do carro deu erro e o app parou',
+      ADAPTER_RESET: 'O scanner reiniciou sozinho',
+      ADAPTER_NOT_RESPONDING: 'O scanner parou de responder',
+      CONNECTION_LOST: 'A conexão com o scanner caiu',
+      IDLE_CLOSED: 'O app desconectou por falta de uso',
+    },
+    strange:
+      'Se o carro apresentar qualquer comportamento estranho, pare em local seguro, desligue o motor e retire o scanner. Se continuar, procure uma oficina.',
+  },
+
   probe: {
     title: 'Airbag, ABS e câmbio (Kia/Hyundai)',
     intro:
-      'Teste só de leitura: o app procura esses módulos no endereço usado pela Kia/Hyundai e pede a lista de falhas. Nada é apagado. Depois, compartilhe a gravação abaixo para a gente montar a leitura completa.',
+      'Teste só de leitura, com o motor desligado e a ignição ligada: o app procura esses módulos no endereço usado pela Kia/Hyundai e pede a lista de falhas. Nada é apagado. Depois, compartilhe a gravação abaixo para a gente montar a leitura completa.',
     action: 'Procurar módulos',
     running: 'Procurando…',
     modules: { ABS: 'Freio ABS', SRS: 'Airbag', TCM: 'Câmbio automático' },
@@ -2132,6 +2195,14 @@ export const copy = {
     },
     restoreFailed: 'O scanner ficou num estado incerto. Conecte de novo antes de continuar.',
     cancelled: 'Cancelado.',
+    refused: {
+      ENGINE_RUNNING: 'O motor está ligado. Desligue, deixe só a ignição ligada e tente de novo.',
+      MOVING: 'O carro está andando. Este teste só roda com o carro parado e o motor desligado.',
+      CHARGING:
+        'O carro parece ligado: a bateria está sendo carregada. Desligue, espere um minuto, ligue só a ignição e tente de novo.',
+      ENGINE_STATE_UNKNOWN:
+        'O carro não confirmou que está parado e com o motor desligado. Por segurança, nada foi procurado.',
+    },
     kline: {
       title: 'Procurar na linha K',
       intro:

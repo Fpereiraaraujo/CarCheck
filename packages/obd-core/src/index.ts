@@ -23,7 +23,12 @@ export {
   isConcluded,
   type AssessmentInput,
 } from './diagnostic/assessment';
-export { CLEAR_TIMEOUT_MS, type ClearOutcome } from './diagnostic/clear';
+export {
+  CHARGING_VOLTS,
+  CLEAR_TIMEOUT_MS,
+  type ClearOutcome,
+  type SafetyRefusal,
+} from './diagnostic/clear';
 export { type FreezeFrameOutcome } from './diagnostic/freezeFrame';
 export {
   decodeKwpCodes,

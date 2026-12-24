@@ -35,6 +35,7 @@ export type ModuleReadOutcome =
       restored: boolean;
     }
   | { status: 'NO_REPLY'; module: ProbeModuleId; at: number; restored: boolean }
+  | SafetyRefusal
   | { status: 'CANCELLED'; restored: boolean }
   | { status: 'CONNECTION_LOST' };
 
@@ -156,6 +157,8 @@ export async function readModuleCodes(
   token: CancelToken,
   module: ProbeModuleId,
 ): Promise<ModuleReadOutcome> {
+  const refusal = await checkEngineOffAndStopped(ctx, token);
+  if (refusal) return refusal;
   const s = session(ctx, token, module);
   try {
     const entered = await s.enter();

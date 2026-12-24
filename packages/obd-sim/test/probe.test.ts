@@ -18,7 +18,7 @@ const PROBE_TEXTS = new Set<string>(Object.values(PROBE_COMMANDS));
 describe('descoberta de módulos (ADR 0012)', () => {
   it('acha airbag (KWP) e ABS (UDS), câmbio sem resposta, e volta ao padrão', async () => {
     const { clock, transport, session } = await ready('modulos-kia');
-    const before = transport.writtenLines.length;
+    const before = transport.writtenLines.length + 3; // depois de 010C, 010D e ATRV
     const out = await clock.drive(session.probeModules(new CancelToken()));
     expect(out?.status).toBe('DONE');
     if (out?.status !== 'DONE') return;
@@ -42,12 +42,23 @@ describe('descoberta de módulos (ADR 0012)', () => {
   });
 
   it('carro sem esses módulos: tudo sem resposta, sem erro', async () => {
-    const { clock, session } = await ready('sem-falhas');
+    const { clock, session } = await ready('apagar-codigos');
     const out = await clock.drive(session.probeModules(new CancelToken()));
     expect(out?.status).toBe('DONE');
     if (out?.status === 'DONE')
       expect(out.modules.every((m) => m.uds.kind === 'NO_DATA' && m.kwp.kind === 'NO_DATA')).toBe(
         true,
       );
+  });
+
+  it('motor ligado: recusa sem trocar cabeçalho nem protocolo (ADR 0026)', async () => {
+    const { clock, transport, session } = await ready('sem-falhas');
+    const before = transport.writtenLines.length;
+    const refused = { status: 'ENGINE_RUNNING', rpm: 850 };
+    expect(await clock.drive(session.probeModules(new CancelToken()))).toEqual(refused);
+    expect(await clock.drive(session.probeKLine(new CancelToken()))).toEqual(refused);
+    expect(await clock.drive(session.readModuleCodes(new CancelToken(), 'SRS'))).toEqual(refused);
+    expect(transport.writtenLines.slice(before)).toEqual(['010C', '010C', '010C']);
+    expect(session.state().step).toBe('READY');
   });
 });

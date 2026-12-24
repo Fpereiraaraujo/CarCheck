@@ -161,6 +161,7 @@ export class CommandQueue {
       if (!current) continue; // resposta sem pedido: descartada
       current.finish({ status: 'FRAME', lines: cleanFrame(raw, current.command.text) });
     }
+    if (this.framer.overflowed) this.close('LOST_SYNC');
   }
 
   private noteReset(raw: string): void {

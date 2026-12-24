@@ -13,6 +13,9 @@ const ADAPTER: SimScenario['adapter'] = {
   voltage: 14.1,
 };
 
+/** Motor desligado, só a ignição ligada: a bateria não está carregando. */
+const ADAPTER_ENGINE_OFF: SimScenario['adapter'] = { ...ADAPTER, voltage: 12.4 };
+
 const CAN = { reachable: true, family: 'CAN11', description: 'ISO 15765-4 (CAN 11/500)' } as const;
 
 /** 0x21/0x31/0x4E (ADR 0009): nenhum km com a luz acesa; códigos apagados há muito tempo. */
@@ -126,7 +129,7 @@ export const SCENARIOS: SimScenario[] = [
     label: 'Ignição ligada, motor desligado (P0301)',
     description:
       'Motor desligado (0 rpm, 0 km/h) com P0301 guardado e P0171 pendente: dá para testar o apagar códigos (ADR 0011).',
-    adapter: ADAPTER,
+    adapter: ADAPTER_ENGINE_OFF,
     vehicle: {
       ...CAN,
       ecus: [
@@ -166,7 +169,7 @@ export const SCENARIOS: SimScenario[] = [
     label: 'Catalisador fora do limite, sem código',
     description:
       'Nenhum código guardado, mas o autoteste do catalisador (modo 06) passou do limite da central: aparece antes de acender a luz (ADR 0013).',
-    adapter: ADAPTER,
+    adapter: ADAPTER_ENGINE_OFF,
     vehicle: {
       ...CAN,
       ecus: [
@@ -215,10 +218,10 @@ export const SCENARIOS: SimScenario[] = [
     label: 'Kia com airbag e ABS (descoberta)',
     description:
       'Motor sem falhas; airbag (7D2→7DA, KWP) com B0001 e ABS (7D1→7D9, UDS) sem códigos. Câmbio não responde.',
-    adapter: ADAPTER,
+    adapter: ADAPTER_ENGINE_OFF,
     vehicle: {
       ...CAN,
-      ecus: [engine()],
+      ecus: [engine({ values: { ...ENGINE_VALUES, 0x0c: 0 } })],
       modules: [
         { request: '7D1', response: '7D9', protocol: 'UDS', dtcs: [] },
         { request: '7D2', response: '7DA', protocol: 'KWP', dtcs: ['B0001'] },
@@ -237,7 +240,7 @@ export const SCENARIOS: SimScenario[] = [
     label: 'Kia com airbag na linha K (B1620)',
     description:
       'Câmbio no CAN; airbag e ABS só na linha K (ISO 14230), como em Kia/Hyundai mais antigos. Airbag com B1620.',
-    adapter: ADAPTER,
+    adapter: ADAPTER_ENGINE_OFF,
     vehicle: {
       ...CAN,
       ecus: [engine({ values: { ...ENGINE_VALUES, 0x0c: 0 } })],
@@ -586,7 +589,7 @@ export const SCENARIOS: SimScenario[] = [
     id: 'carro-desliga',
     label: 'Carro desligado com o app aberto',
     description: 'A central para de responder 60 s depois de conectar; o scanner continua ligado.',
-    adapter: ADAPTER,
+    adapter: ADAPTER_ENGINE_OFF,
     vehicle: {
       ...CAN,
       ecus: [engine({ values: { ...ENGINE_VALUES, 0x0c: 0 } })],

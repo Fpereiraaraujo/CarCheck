@@ -45,6 +45,22 @@ function klineStatus(m: KLineModuleResult): 'FOUND' | 'REFUSED' | 'INIT_ERROR' |
   return 'INIT_ERROR';
 }
 
+/**
+ * A procura de módulos usa endereços ainda não confirmados em outros carros: fica fora da versão
+ * da loja (ADR 0026).
+ */
+const moduleSearchAvailable = (): boolean => process.env.EXPO_PUBLIC_CARCHECK_STORE !== '1';
+
+/** Por que a procura não começou (motor ligado, carro andando...). */
+function ProbeRefusal({ outcome }: { outcome: ProbeOutcome | KLineProbeOutcome | null }) {
+  if (!outcome || !(outcome.status in copy.probe.refused)) return null;
+  return (
+    <AppText accessibilityRole="alert" testID="probe-refused">
+      {copy.probe.refused[outcome.status as keyof typeof copy.probe.refused]}
+    </AppText>
+  );
+}
+
 /** Nome do arquivo com a data e a hora de agora (fora do componente: não é cálculo de tela). */
 function fileName(): string {
   const d = new Date(nowMs());
@@ -121,7 +137,7 @@ export function ScannerTestScreen() {
         </Card>
       ) : null}
 
-      {ready && !state.purchaseInspection ? (
+      {ready && !state.purchaseInspection && moduleSearchAvailable() ? (
         <Card testID="probe-card">
           <AppText variant="subtitle" accessibilityRole="header">
             {copy.probe.title}
@@ -147,9 +163,10 @@ export function ScannerTestScreen() {
             : null}
           {probe &&
           probe.status !== 'CANCELLED' &&
-          (probe.status === 'CONNECTION_LOST' || !probe.restored) ? (
+          (probe.status === 'CONNECTION_LOST' || ('restored' in probe && !probe.restored)) ? (
             <AppText>{copy.probe.restoreFailed}</AppText>
           ) : null}
+          <ProbeRefusal outcome={probe} />
           <Button
             label={probing ? copy.probe.running : copy.probe.action}
             variant="secondary"
@@ -177,9 +194,10 @@ export function ScannerTestScreen() {
             : null}
           {kline &&
           kline.status !== 'CANCELLED' &&
-          (kline.status === 'CONNECTION_LOST' || !kline.restored) ? (
+          (kline.status === 'CONNECTION_LOST' || ('restored' in kline && !kline.restored)) ? (
             <AppText>{copy.probe.restoreFailed}</AppText>
           ) : null}
+          <ProbeRefusal outcome={kline} />
           <Button
             label={klineRunning ? copy.probe.kline.running : copy.probe.kline.action}
             variant="secondary"
