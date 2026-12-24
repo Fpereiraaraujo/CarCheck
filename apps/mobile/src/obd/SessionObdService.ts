@@ -382,7 +382,13 @@ export class SessionObdService implements ObdService {
     // Parar e voltar logo (trocar de tela): a rodada anterior ainda pode estar no scanner.
     // A nova leitura espera ela terminar em vez de encontrar a sessão ocupada e desistir.
     const previous = this.liveRun;
-    this.liveRun = previous.then(() => (token.cancelled ? undefined : this.liveLoop(token)));
+    // Erro inesperado: encerra esta leitura. Sem isto a corrente ficaria quebrada e o Ao vivo não
+    // voltaria mais até reabrir o app.
+    this.liveRun = previous
+      .then(() => (token.cancelled ? undefined : this.liveLoop(token)))
+      .catch(() => {
+        if (this.liveToken === token) this.stopLive();
+      });
   }
 
   setLiveExtras(requests: readonly LiveExtraRequest[]): void {
@@ -530,7 +536,13 @@ export class SessionObdService implements ObdService {
   private update(patch: Partial<ObdViewState> & { connection?: ConnectionState }): void {
     this.state = { ...this.state, ...patch };
     this.checkpoint();
-    for (const listener of this.listeners) listener();
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch {
+        // Quem escuta com defeito não pode parar a leitura do carro nem os outros ouvintes.
+      }
+    }
   }
 
   /**

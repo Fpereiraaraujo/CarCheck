@@ -9,7 +9,7 @@ import type { ObdService } from '@/obd/ObdService';
 import { claimScanner, resetScannerClaimsForTests } from '@/obd/scannerLoops';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 import { carPower } from '@/safety/engineState';
-import { closeIfIdle } from '@/safety/SafetyWatcher';
+import { closeIfIdle, scannerInUse } from '@/safety/SafetyWatcher';
 import {
   getSafetyLog,
   interruptionOf,
@@ -118,6 +118,19 @@ describe('conexão esquecida em segundo plano', () => {
     await jest.advanceTimersByTimeAsync(1000);
     expect(service.getState().connection.step).toBe('IDLE');
     expect(getSafetyLog()).toEqual([{ at: 5, kind: 'IDLE_CLOSED', origin: 'SIMULATED' }]);
+  });
+
+  it('Ao vivo esquecido aberto não segura o Bluetooth', async () => {
+    service.startLive();
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(service.getState().live.status).toBe('RUNNING');
+    expect(scannerInUse(service)).toBe(true);
+    expect(closeIfIdle(service, 5)).toBe(true);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(service.getState()).toMatchObject({
+      connection: { step: 'IDLE' },
+      live: { status: 'IDLE' },
+    });
   });
 
   it('não fecha com uma medição usando o scanner', () => {
