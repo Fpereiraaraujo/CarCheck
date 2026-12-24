@@ -38,7 +38,14 @@ export function StatTile({
     <>
       <View style={styles.head}>
         <Ionicons name={icon} size={15} color={colors.accent} importantForAccessibility="no" />
-        <AppText variant="label" color={colors.accent} numberOfLines={1} style={styles.shrink}>
+        <AppText
+          variant="label"
+          color={colors.accent}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          style={styles.shrink}
+        >
           {label}
         </AppText>
       </View>

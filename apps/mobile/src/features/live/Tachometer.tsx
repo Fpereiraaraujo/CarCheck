@@ -211,12 +211,27 @@ export function Tachometer({
             </Svg>
           </Animated.View>
         ) : null}
-        <View style={[styles.center, { top: c - 46 }]}>
+        {/* O texto do meio é parte do desenho: fica dentro do anel, com letra grande também. */}
+        <View style={[styles.center, { top: c - 46, paddingHorizontal: size * 0.2 }]}>
           <Ionicons name="pulse" size={22} color="#FF5A5F" importantForAccessibility="no" />
-          <AppText variant="hero" numberOfLines={1} adjustsFontSizeToFit>
+          <AppText
+            variant="hero"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.2}
+          >
             {valueText}
           </AppText>
-          <AppText variant="caption" color={colors.textSecondary} style={styles.unit}>
+          <AppText
+            variant="caption"
+            color={colors.textSecondary}
+            // Mais estreito que o número: embaixo o anel fecha, e o texto encostava nele.
+            style={[styles.unit, { marginHorizontal: size * 0.06 }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            maxFontSizeMultiplier={1}
+          >
             {unitText ?? caption}
           </AppText>
         </View>

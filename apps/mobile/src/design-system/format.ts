@@ -87,6 +87,17 @@ export function formatShortWhen(epochMs: number, now: number): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${time}`;
 }
 
+/**
+ * Texto "a · b · c" que só quebra depois do ponto: "R$ 0,52/km" não se parte e nenhuma linha
+ * começa com "·". Trechos longos (nomes, observações) continuam quebrando normalmente.
+ */
+export function keepTogether(text: string): string {
+  return text
+    .split(' · ')
+    .map((part) => (part.length <= 18 ? part.replace(/ /g, '\u00A0') : part))
+    .join('\u00A0· ');
+}
+
 /** dd/mm/aaaa no fuso do aparelho. */
 export function formatDate(epochMs: number): string {
   const d = new Date(epochMs);
@@ -98,7 +109,10 @@ export function formatDate(epochMs: number): string {
  * com horário de verão). null se inválida, antes de 1990 ou depois de `now`.
  */
 export function parseDate(text: string, now: number): number | null {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  // Oito números sem barra ("24122026") também são uma data completa.
+  const m =
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim()) ??
+    /^(\d{2})(\d{2})(\d{4})$/.exec(text.trim());
   if (!m) return null;
   const [day, month, year] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const d = new Date(year, month - 1, day, 12, 0, 0, 0);
@@ -107,6 +121,20 @@ export function parseDate(text: string, now: number): number | null {
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
   return d.getTime() <= endOfToday.getTime() ? d.getTime() : null;
+}
+
+/**
+ * Data sendo digitada: o teclado de números do Android não tem "/", então as barras entram
+ * sozinhas. Ao apagar, o texto fica como a pessoa deixou.
+ */
+export function typeDate(before: string, text: string): string {
+  if (text.length <= before.length) return text;
+  const digits = text
+    .replace(/^(\d)\D/, '0$1/')
+    .replace(/^(\d{2})\D?(\d)\D/, '$1/0$2/')
+    .replace(/\D/g, '')
+    .slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/');
 }
 
 /** Vencimento "dd/mm/aaaa": até 5 anos atrás ou à frente. null se inválido. */

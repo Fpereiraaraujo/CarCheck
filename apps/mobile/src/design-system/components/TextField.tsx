@@ -1,5 +1,6 @@
 import { TextInput, View, type TextInputProps } from 'react-native';
 
+import { typeDate } from '../format';
 import { makeStyles, useTheme } from '../theme';
 import { radius, spacing, touch, typography } from '../tokens';
 import { AppText } from './AppText';
@@ -8,10 +9,12 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
   hint?: string;
   testID?: string;
+  /** Data dd/mm/aaaa: teclado de números, e as barras entram sozinhas. */
+  date?: boolean;
 }
 
 /** Campo de texto com rótulo visível (o rótulo também é o nome acessível). */
-export function TextField({ label, hint, testID, ...rest }: TextFieldProps) {
+export function TextField({ label, hint, testID, date = false, ...rest }: TextFieldProps) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
@@ -24,6 +27,13 @@ export function TextField({ label, hint, testID, ...rest }: TextFieldProps) {
       ) : null}
       <TextInput
         {...rest}
+        {...(date
+          ? {
+              keyboardType: 'number-pad' as const,
+              maxLength: 10,
+              onChangeText: (text: string) => rest.onChangeText?.(typeDate(rest.value ?? '', text)),
+            }
+          : {})}
         testID={testID}
         accessibilityLabel={label}
         accessibilityHint={hint}

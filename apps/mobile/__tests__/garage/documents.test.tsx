@@ -81,6 +81,10 @@ describe('vencimentos do carro', () => {
     const soon = run(EMPTY_STATE, due, at(2027, 1, 18));
     expect(soon.fresh).toHaveLength(1);
     expect(run(soon.state, due, at(2027, 1, 18, 15)).fresh).toHaveLength(0);
+    // Reabrir o app no mesmo dia não muda a hora do aviso.
+    expect(run(soon.state, due, at(2027, 1, 18, 15)).state.alerts[0]?.updatedAt).toBe(
+      at(2027, 1, 18),
+    );
     const late = run(soon.state, due, at(2027, 1, 21));
     expect(late.fresh[0]?.title).toBe('IPVA: data vencida');
     const paid = run(late.state, at(2028, 1, 20), at(2027, 1, 22));

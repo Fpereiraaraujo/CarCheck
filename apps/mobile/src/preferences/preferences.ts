@@ -4,7 +4,8 @@
  * modelo do carro (marca, modelo, ano, motor), sem placa, chassi ou VIN, e o rascunho do laudo
  * de compra (carro avaliado e respostas do comprador, também sem placa ou chassi) e as luzes do
  * painel que a pessoa marcou em cada verificação, e quando o app apagou os códigos do motor, o catálogo de veículos
- * instalado, as vezes em que o app parou de falar com o carro (horário e motivo) e qual carro estava em uso em cada verificação.
+ * instalado, as vezes em que o app parou de falar com o carro (horário e motivo) e qual carro estava em uso em cada verificação,
+ * e o código de acesso ao servidor RaioX Motor depois de aceito.
  */
 export interface Preferences {
   get(key: PreferenceKey): string | null;
@@ -43,6 +44,7 @@ export type PreferenceKey =
   | 'performance.runs'
   | 'widget.snapshot'
   | 'ai.history'
+  | 'ai.access'
   | 'push.installation'
   | 'push.registration'
   | 'xray.settings'
