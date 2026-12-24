@@ -1,8 +1,8 @@
 import { useRouter, type Href } from 'expo-router';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { ActionTile, AppText, Button, Screen, StatRow } from '@/design-system/components';
+import { AppText, Button, NavRow, Screen, StatRow } from '@/design-system/components';
 import { formatShortWhen, formatThousands, nowMs } from '@/design-system/format';
 import { Appear } from '@/design-system/motion';
 import { makeStyles } from '@/design-system/theme';
@@ -10,8 +10,11 @@ import { spacing, type IconName } from '@/design-system/tokens';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
+import { useCarNow } from '@/vehicle/useCarNow';
 import { useVehicle } from '@/vehicle/vehicle';
 
+import { carNowText, type NowKey } from './carNowText';
+import { NowTile } from './NowTile';
 import { VehicleHero } from './VehicleHero';
 import { SettingsButton } from '../settings/SettingsButton';
 import { HeaderIcons } from '../shared/HeaderIcons';
@@ -28,6 +31,8 @@ export function GarageScreen() {
   const { state } = useObd();
   const lastResult = entries[0]?.result ?? null;
   const g = copy.garageHub;
+  const { fontScale } = useWindowDimensions();
+  const texts = carNowText(useCarNow(vehicle), entries.length);
   // "24/12/2026, 15:10" não cabe em destaque: a hora vai para o rótulo.
   const [checkDay, checkTime] = lastResult
     ? formatShortWhen(lastResult.finishedAt, nowMs()).split(', ')
@@ -48,10 +53,6 @@ export function GarageScreen() {
           onPress={() => router.push('/meu-carro')}
           testID="garage-vehicle"
         />
-      </Appear>
-
-      <Appear index={1}>
-        <CarSwitcher />
       </Appear>
 
       <Appear index={2} style={styles.section}>
@@ -84,20 +85,43 @@ export function GarageScreen() {
           </AppText>
           <View style={styles.grid}>
             {group.items.map((item) => (
-              <ActionTile
+              <NowTile
                 key={item.testID}
                 icon={item.icon}
                 label={item.label}
+                now={texts[item.now]}
+                full={fontScale > 1.3}
                 onPress={() => router.push(item.href)}
                 testID={item.testID}
               />
             ))}
-            {Array.from({ length: (3 - (group.items.length % 3)) % 3 }, (_, n) => (
-              <View key={`pad${n}`} style={styles.pad} />
-            ))}
           </View>
         </Appear>
       ))}
+
+      <Appear index={5} style={styles.section}>
+        <AppText variant="section" accessibilityRole="header">
+          {g.sections.buy}
+        </AppText>
+        <NavRow
+          icon="cash-outline"
+          title={g.worth.title}
+          subtitle={g.worth.subtitle}
+          onPress={() => router.push('/fipe')}
+          testID="garage-fipe"
+        />
+        <NavRow
+          icon="pricetag-outline"
+          title={g.buy.title}
+          subtitle={g.buy.subtitle}
+          onPress={() => router.push('/comprar')}
+          testID="garage-purchase"
+        />
+      </Appear>
+      <Appear index={6}>
+        <CarSwitcher />
+      </Appear>
+
       {!vehicle ? (
         <Button
           label={copy.vehicle.add}
@@ -112,10 +136,10 @@ export function GarageScreen() {
 
 const f = copy.features.items;
 
-/** Atalhos do Meu carro em blocos de 3 (estilo de 21/12, menos texto que a lista antiga). */
+/** Os cuidados do carro em blocos de 2, cada um já com o que se sabe. */
 const GROUPS: readonly {
-  title: 'care' | 'fuel' | 'buy';
-  items: readonly { icon: IconName; label: string; href: Href; testID: string }[];
+  title: 'care' | 'fuel';
+  items: readonly { icon: IconName; label: string; href: Href; now: NowKey; testID: string }[];
 }[] = [
   {
     title: 'care',
@@ -124,22 +148,30 @@ const GROUPS: readonly {
         icon: 'construct-outline',
         label: f.maintenance,
         href: '/manutencao',
+        now: 'maintenance',
         testID: 'garage-maintenance',
       },
-      { icon: 'wallet-outline', label: f.expenses, href: '/gastos', testID: 'garage-expenses' },
+      {
+        icon: 'wallet-outline',
+        label: f.expenses,
+        href: '/gastos',
+        now: 'expenses',
+        testID: 'garage-expenses',
+      },
       {
         icon: 'battery-half-outline',
         label: f.battery,
         href: '/bateria',
+        now: 'battery',
         testID: 'garage-battery',
       },
       {
         icon: 'calendar-outline',
         label: f.documents,
         href: '/documentos',
+        now: 'documents',
         testID: 'garage-documents',
       },
-      { icon: 'time-outline', label: f.history, href: '/historico', testID: 'garage-history' },
     ],
   },
   {
@@ -149,16 +181,30 @@ const GROUPS: readonly {
         icon: 'water-outline',
         label: copy.garageHub.rows.fuelups.title,
         href: '/abastecimentos',
+        now: 'fuelups',
         testID: 'garage-fuelups',
       },
-      { icon: 'leaf-outline', label: f.consumption, href: '/consumo', testID: 'garage-fuel' },
-      { icon: 'map-outline', label: f.drives, href: '/viagens', testID: 'garage-drives' },
-    ],
-  },
-  {
-    title: 'buy',
-    items: [
-      { icon: 'pricetag-outline', label: f.purchase, href: '/comprar', testID: 'garage-purchase' },
+      {
+        icon: 'leaf-outline',
+        label: f.consumption,
+        href: '/consumo',
+        now: 'consumption',
+        testID: 'garage-fuel',
+      },
+      {
+        icon: 'map-outline',
+        label: f.drives,
+        href: '/viagens',
+        now: 'drives',
+        testID: 'garage-drives',
+      },
+      {
+        icon: 'time-outline',
+        label: f.history,
+        href: '/historico',
+        now: 'history',
+        testID: 'garage-history',
+      },
     ],
   },
 ];
@@ -166,5 +212,4 @@ const GROUPS: readonly {
 const useStyles = makeStyles(() => ({
   section: { gap: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + 2 },
-  pad: { flexGrow: 1, flexBasis: '30%' },
 }));

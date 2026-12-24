@@ -65,6 +65,7 @@ import { PurchaseComparisonCard } from './PurchaseComparisonCard';
 import { FipeOffer, PurchaseFipeCard } from './PurchaseFipeCard';
 import { OfficialSources, PurchaseHistoryCard } from './PurchaseHistoryCard';
 import { AnswerOption, AnswerTrack, ConfirmRow } from './PurchaseParts';
+import { ReportSteps, type ReportStep } from './ReportSteps';
 import { historyReportLines } from './vehicleHistory';
 import { Conversation } from '@/features/ai/AiScreen';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';
@@ -239,6 +240,11 @@ export function PurchaseScreen() {
     draft.fipe ||
     car.askingPriceMinor !== null;
   const concerns = PURCHASE_CHECKS.filter((id) => draft.answers[id] === 'BAD').length;
+  const doneSteps: ReportStep[] = [
+    ...(answered === PURCHASE_CHECKS.length ? (['inspection'] as const) : []),
+    ...(usable ? (['scanner'] as const) : []),
+    ...(draft.fipe && car.askingPriceMinor !== null ? (['fipe'] as const) : []),
+  ];
   const nextOpen = ORDER.find((id) => draft.answers[id] == null) ?? null;
   const answersOf = (ids: readonly CheckId[]) => ids.map((id) => draft.answers[id] ?? null);
   const report = hasData
@@ -451,6 +457,11 @@ export function PurchaseScreen() {
               </AppText>
             </Pressable>
           </View>
+
+          <Card testID="purchase-steps">
+            <AppText color={colors.textSecondary}>{copy.home.highlights.purchase.body}</AppText>
+            <ReportSteps done={doneSteps} />
+          </Card>
 
           <SegmentedTabs
             label={p.modality}

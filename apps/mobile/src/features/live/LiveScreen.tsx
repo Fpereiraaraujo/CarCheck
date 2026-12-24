@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ALL_LIVE_READINGS, type LiveRequest, type Reading } from '@carcheck/obd-core';
+import { ALL_LIVE_READINGS, type LiveRequest } from '@carcheck/obd-core';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
@@ -14,12 +14,10 @@ import {
   NavRow,
   Screen,
   SegmentedTabs,
-  Sparkline,
   RoundIconButton,
-  StatTile,
+  Sparkline,
 } from '@/design-system/components';
-import { formatClock, formatNumber, formatReading, nowMs, unitLabel } from '@/design-system/format';
-import { readingParts } from '@/design-system/readingParts';
+import { formatClock, formatNumber, formatReading, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName } from '@/design-system/tokens';
 import { useAlertRules } from '@/obd/alertRules';
@@ -40,9 +38,15 @@ import {
   useLiveLayout,
 } from './liveLayout';
 import { alertBody, alertTitle } from './liveAlertText';
+import { R } from '../resources/resources';
+import { ResourceGrid } from '../resources/ResourceGrid';
 import { HeaderIcons } from '../shared/HeaderIcons';
+import { LiveTile, shownValue } from './LiveTile';
 import { RecordingControl } from './RecordingControl';
 import { Tachometer } from './Tachometer';
+
+/** O que se usa dirigindo, à vista também sem scanner. */
+const LIVE_TOOLS = [R.hud, R.performance, R.drives, R.consumption];
 
 type Mode = 'ESSENTIAL' | 'SPORT' | 'ADVANCED';
 type Category = 'ALL' | 'ENGINE' | 'ELECTRIC' | 'EMISSIONS';
@@ -65,6 +69,14 @@ const CATEGORY_OF: Record<LiveRequest, Exclude<Category, 'ALL'>> = {
 };
 const CATEGORIES: readonly Category[] = ['ALL', 'ENGINE', 'ELECTRIC', 'EMISSIONS'];
 
+/** Extras do Painel, na ordem de interesse; entram os 2 primeiros que o carro tem. */
+const PANEL_EXTRAS: readonly LiveRequest[] = [
+  'FUEL_LEVEL',
+  'INTAKE_AIR_TEMP',
+  'INTAKE_PRESSURE',
+  'MAF_FLOW',
+];
+
 const clockTime = formatClock;
 
 /** Leituras de rotação por segundo, medidas pelos horários das últimas leituras recebidas. */
@@ -74,13 +86,6 @@ export function measuredRate(times: readonly number[]): number | null {
   const last = times.at(-1);
   if (first === undefined || last === undefined || last <= first) return null;
   return ((times.length - 1) * 1000) / (last - first);
-}
-
-/** Valor da leitura para mostrar: atual ou antigo (marcado). Sem valor: null. */
-function shown(r: Reading<number> | undefined) {
-  if (r?.status === 'OK') return { value: r.value, unit: r.unit, stale: false };
-  if (r?.status === 'STALE') return { value: r.lastValue, unit: r.unit, stale: true };
-  return null;
 }
 
 /** Botão só de ícone, com área de toque mínima e nome para leitor de tela. */
@@ -117,63 +122,6 @@ function IconToggle({
         color={color ?? colors.accent}
         importantForAccessibility="no"
       />
-    </Pressable>
-  );
-}
-
-function MetricCard({
-  request,
-  reading,
-  trend,
-  wide = false,
-  onOpen,
-}: {
-  request: LiveRequest;
-  reading: Reading<number> | undefined;
-  trend: readonly (number | null)[];
-  wide?: boolean;
-  onOpen: (request: LiveRequest) => void;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  const label = copy.live.tiles[request];
-  const v = shown(reading);
-  const text = reading ? formatReading(reading).text : copy.common.notRequested;
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.tile,
-        wide && styles.wide,
-        v?.stale && styles.stale,
-        pressed && styles.pressed,
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel={`${copy.result.readings[request] ?? label}: ${text}`}
-      accessibilityHint={copy.sensor.details}
-      onPress={() => onOpen(request)}
-      testID={`live-tile-${request}`}
-    >
-      <AppText variant="label" color={colors.textSecondary} numberOfLines={1}>
-        {label}
-      </AppText>
-      {v ? (
-        <View style={styles.valueRow}>
-          <AppText variant="metric">{formatNumber(v.value, v.unit)}</AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {unitLabel(v.unit)}
-          </AppText>
-        </View>
-      ) : (
-        <View style={styles.valueRow}>
-          <AppText variant="metric" color={colors.textSecondary}>
-            —
-          </AppText>
-          <AppText variant="caption" color={colors.textSecondary} style={styles.flex}>
-            {reading?.status === 'UNSUPPORTED' ? copy.live.unsupported : text}
-          </AppText>
-        </View>
-      )}
-      <Sparkline values={trend} color={colors.telemetry} testID={`live-tile-${request}-trend`} />
     </Pressable>
   );
 }
@@ -237,7 +185,10 @@ export function LiveScreen() {
 
   const tachSize = Math.min(280, Math.floor(Math.min(width, 640) - 6 * spacing.md));
   const rpm = snapshot?.readings.ENGINE_RPM;
-  const rpmShown = shown(rpm);
+  const rpmShown = shownValue(rpm);
+  const speed = snapshot?.readings.VEHICLE_SPEED;
+  const speedShown = shownValue(speed);
+  const speedText = speed ? formatReading(speed).text : copy.common.notRequested;
   const rpmText = rpm ? formatReading(rpm).text : copy.common.notRequested;
   // Sensores que fazem sentido aqui: base sempre; extras (ADR 0010) só se o carro tem.
   const available = shownLiveSensors(state, snapshot);
@@ -274,10 +225,18 @@ export function LiveScreen() {
         available.includes('INTAKE_PRESSURE') ? 'INTAKE_PRESSURE' : 'COOLANT_TEMP',
         available.includes('INTAKE_AIR_TEMP') ? 'INTAKE_AIR_TEMP' : 'CONTROL_MODULE_VOLTAGE',
       ];
+  // Painel: os 4 de base e até 2 extras que o carro tem, para não alongar o rodízio.
+  const panelTiles: LiveRequest[] = [
+    'COOLANT_TEMP',
+    'CONTROL_MODULE_VOLTAGE',
+    'ENGINE_LOAD',
+    'THROTTLE_POS',
+    ...PANEL_EXTRAS.filter((r) => available.includes(r)).slice(0, 2),
+  ];
   // Só os extras que estão na tela entram no rodízio do scanner.
   useLiveExtrasWhileFocused(
     service,
-    mode === 'SPORT' ? sportTiles : mode === 'ADVANCED' ? listed : [],
+    mode === 'SPORT' ? sportTiles : mode === 'ADVANCED' ? listed : panelTiles,
   );
   const dropped = service.droppedLiveExtras();
 
@@ -306,33 +265,52 @@ export function LiveScreen() {
       </Pressable>
     </View>
   );
-  /** Bloco da fileira de 3 do Essencial (estilo de 21/12). */
-  const stat = (r: LiveRequest, icon: IconName, label: string, unit: string) => {
-    const parts = readingParts(snapshot?.readings[r], unit);
-    return (
-      <StatTile
-        key={r}
-        icon={icon}
-        label={label}
-        value={parts.value}
-        unit={parts.unit === 'V' ? copy.home.volts : parts.unit}
-        dim={!parts.available || parts.stale || !running}
-        onPress={() => openSensor(r)}
-        testID={`live-tile-${r}`}
-      />
-    );
-  };
-  const card = (r: LiveRequest, wide = false) =>
-    snapshot ? (
-      <MetricCard
-        key={r}
-        request={r}
-        reading={snapshot.readings[r]}
-        trend={history.series[r] ?? []}
-        wide={wide}
-        onOpen={openSensor}
-      />
-    ) : null;
+  /** Painel: velocidade no centro e a rotação no arco, como no carro. */
+  const cluster = (
+    <View testID="live-gauges">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${copy.live.tiles.VEHICLE_SPEED}: ${speedText}. ${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
+        accessibilityHint={copy.sensor.details}
+        onPress={() => openSensor('ENGINE_RPM')}
+        testID="live-gauges-open"
+      >
+        <Tachometer
+          value={rpmShown?.value ?? null}
+          size={tachSize}
+          valueText={speedShown ? formatNumber(speedShown.value, speedShown.unit) : '—'}
+          unitText={speedShown || !speed ? copy.live.speedUnit : speedText}
+          subText={
+            rpmShown ? copy.live.rpmShort(formatNumber(rpmShown.value, rpmShown.unit)) : rpmText
+          }
+          caption={copy.live.rpmCaption}
+          stale={!running || (rpmShown?.stale ?? false)}
+          accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
+          testID="live-ENGINE_RPM"
+        />
+      </Pressable>
+    </View>
+  );
+  const card = (r: LiveRequest, graph: 'bar' | 'line', wide = false) => (
+    <LiveTile
+      key={r}
+      request={r}
+      reading={snapshot?.readings[r]}
+      trend={history.series[r] ?? []}
+      graph={graph}
+      wide={wide}
+      dim={!running}
+      onOpen={openSensor}
+    />
+  );
+  const tools = (
+    <View style={styles.more} testID="live-tools">
+      <AppText variant="section" accessibilityRole="header">
+        {copy.live.toolsTitle}
+      </AppText>
+      <ResourceGrid items={LIVE_TOOLS} testIDPrefix="live" compact />
+    </View>
+  );
 
   const canStop = connected && running;
   const canResume = connected && !canStop && live.status !== 'FAILED';
@@ -395,22 +373,13 @@ export function LiveScreen() {
           value={null}
           size={tachSize}
           valueText="—"
-          unitText={copy.live.rpmUnitLong}
+          unitText={copy.live.speedUnit}
+          subText={copy.live.rpmShort('—')}
           caption={copy.live.rpmCaption}
           stale
           accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${copy.common.notRequested}`}
           testID="live-idle-rpm"
         />
-        <View style={styles.row3}>
-          <StatTile icon="thermometer-outline" label={copy.home.engine} value="—" dim />
-          <StatTile icon="flash-outline" label={copy.home.battery} value="—" dim />
-          <StatTile
-            icon="speedometer-outline"
-            label={copy.live.tiles.VEHICLE_SPEED}
-            value="—"
-            dim
-          />
-        </View>
         <AppText color={colors.textSecondary} style={styles.idleText}>
           {copy.live.notConnected}
         </AppText>
@@ -420,11 +389,24 @@ export function LiveScreen() {
           onPress={() => router.push('/conexao')}
           testID="live-connect"
         />
+        <View style={styles.grid}>
+          {(['COOLANT_TEMP', 'CONTROL_MODULE_VOLTAGE', 'ENGINE_LOAD', 'THROTTLE_POS'] as const).map(
+            (r) => card(r, 'bar'),
+          )}
+        </View>
+        {tools}
       </View>
     );
   } else {
     body = (
       <>
+        <SegmentedTabs
+          label={copy.live.modesLabel}
+          options={MODES.map((m) => ({ value: m, label: copy.live.modes[m] }))}
+          value={mode}
+          onChange={setMode}
+          testID="live-modes"
+        />
         {alerts.map((a) => (
           <Card
             key={a.id}
@@ -447,16 +429,9 @@ export function LiveScreen() {
           <>
             {mode === 'ESSENTIAL' ? (
               <>
-                {tach(tachSize)}
-                <View style={styles.row3} testID="live-grid">
-                  {stat('COOLANT_TEMP', 'thermometer-outline', copy.home.engine, '°C')}
-                  {stat('CONTROL_MODULE_VOLTAGE', 'flash-outline', copy.home.battery, 'volts')}
-                  {stat(
-                    'VEHICLE_SPEED',
-                    'speedometer-outline',
-                    copy.live.tiles.VEHICLE_SPEED,
-                    'km/h',
-                  )}
+                {cluster}
+                <View style={styles.grid} testID="live-grid">
+                  {panelTiles.map((r) => card(r, 'bar'))}
                 </View>
               </>
             ) : null}
@@ -464,8 +439,8 @@ export function LiveScreen() {
               <>
                 {tach(Math.min(tachSize + 20, 300))}
                 <View style={styles.grid} testID="live-grid">
-                  {card('VEHICLE_SPEED', true)}
-                  {sportTiles.map((r) => card(r))}
+                  {card('VEHICLE_SPEED', 'line', true)}
+                  {sportTiles.map((r) => card(r, 'line'))}
                 </View>
                 <AppText variant="caption" color={colors.textSecondary}>
                   {copy.live.sportPick}
@@ -658,24 +633,26 @@ export function LiveScreen() {
                 </Card>
               </>
             ) : null}
-            <View style={styles.freshness}>
-              <AppText
-                variant="caption"
-                color={running ? colors.telemetry : colors.textSecondary}
-                testID={stopped ? 'live-frozen' : undefined}
-                style={styles.flex}
-              >
-                {stopped
-                  ? copy.live.frozenAt(clockTime(snapshot.at))
-                  : running
-                    ? `● ${copy.live.updatedAt(clockTime(snapshot.at))}`
-                    : `${copy.live.lastValid} · ${clockTime(snapshot.at)}`}
-              </AppText>
-              <AppText variant="caption" color={colors.accent}>
-                {copy.live.sensorsCount(supported)}
-              </AppText>
-            </View>
-            {rate !== null ? (
+            {running && mode !== 'ADVANCED' ? null : (
+              <View style={styles.freshness}>
+                <AppText
+                  variant="caption"
+                  color={running ? colors.telemetry : colors.textSecondary}
+                  testID={stopped ? 'live-frozen' : undefined}
+                  style={styles.flex}
+                >
+                  {stopped
+                    ? copy.live.frozenAt(clockTime(snapshot.at))
+                    : running
+                      ? `● ${copy.live.updatedAt(clockTime(snapshot.at))}`
+                      : `${copy.live.lastValid} · ${clockTime(snapshot.at)}`}
+                </AppText>
+                <AppText variant="caption" color={colors.accent}>
+                  {copy.live.sensorsCount(supported)}
+                </AppText>
+              </View>
+            )}
+            {rate !== null && mode === 'ADVANCED' ? (
               <AppText variant="caption" color={colors.textSecondary} testID="live-rate">
                 {copy.live.rate(rate.toFixed(1).replace('.', ','))}
               </AppText>
@@ -690,25 +667,12 @@ export function LiveScreen() {
           <AppText color={colors.textSecondary}>{copy.live.stoppedBody}</AppText>
         )}
         {controls}
-        <SegmentedTabs
-          label={copy.live.modesLabel}
-          options={MODES.map((m) => ({ value: m, label: copy.live.modes[m] }))}
-          value={mode}
-          onChange={setMode}
-          testID="live-modes"
-        />
+        <RecordingControl origin={state.origin} canStart={connected} />
+        {tools}
         <AppText variant="caption" color={colors.textSecondary}>
           {copy.live.introShort}
         </AppText>
         <MoreInfo text={copy.live.intro} testID="live-more-info" />
-        <RecordingControl origin={state.origin} canStart={connected} />
-        <NavRow
-          icon="phone-landscape-outline"
-          title={copy.hud.open}
-          subtitle={copy.hud.openHint}
-          onPress={() => router.push('/hud')}
-          testID="live-hud"
-        />
       </>
     );
   }
@@ -759,13 +723,6 @@ export function LiveScreen() {
           onPress={() => router.push('/sessoes')}
           testID="live-recordings"
         />
-        <NavRow
-          icon="stopwatch-outline"
-          title={copy.liveMore.performance.title}
-          subtitle={copy.liveMore.performance.subtitle}
-          onPress={() => router.push('/desempenho')}
-          testID="live-performance"
-        />
       </View>
     </Screen>
   );
@@ -774,7 +731,6 @@ export function LiveScreen() {
 const useStyles = makeStyles(({ colors, statusPalette }) => ({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { textAlign: 'center', fontSize: 22, letterSpacing: 2 },
-  row3: { flexDirection: 'row', gap: spacing.sm + 2 },
   idle: { gap: spacing.md, alignItems: 'stretch' },
   idleText: { textAlign: 'center' },
   controls: {
@@ -800,21 +756,7 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
   roundSpacer: { width: 66, height: 66 },
   more: { gap: spacing.sm, marginTop: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    minHeight: 110,
-    gap: spacing.xs,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  wide: { flexBasis: '100%' },
-  stale: { opacity: 0.55 },
   pressed: { opacity: 0.8 },
-  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
   flex: { flex: 1 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   warn: {

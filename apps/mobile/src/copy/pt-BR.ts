@@ -330,13 +330,21 @@ export const copy = {
     title: 'Dados ao vivo',
     open: 'Ver dados ao vivo',
     screenTitle: 'RaioX Live',
-    modes: { ESSENTIAL: 'Essencial', SPORT: 'Esportivo', ADVANCED: 'Avançado' },
+    modes: { ESSENTIAL: 'Painel', SPORT: 'Esportivo', ADVANCED: 'Sensores' },
     modesLabel: 'Modo de visualização',
     statusLive: 'Ao vivo',
     statusStopped: 'Parado',
     statusOffline: 'Desconectado',
     rpmCaption: 'Rotação do motor',
     rpmUnitLong: 'rotações por minuto',
+    speedUnit: 'km/h',
+    rpmShort: (value: string) => `${value} rpm`,
+    /** Referência genérica (não é do fabricante), a mesma dos alertas. */
+    normalRange: {
+      COOLANT_TEMP: 'Alerta a partir de 112 °C',
+      CONTROL_MODULE_VOLTAGE: 'Referência: 12 a 15 V',
+    },
+    toolsTitle: 'Ao volante',
     scannerLabel: 'Scanner',
     scannerState: (name: string, demo: boolean) =>
       demo ? `${name} · demonstração` : `${name} · conectado`,
@@ -353,8 +361,7 @@ export const copy = {
     droppedExtra: 'Parou de responder; volta a ser lido na próxima conexão',
     chartHint: 'Últimos segundos · toque num sensor para ver o gráfico',
     unsupported: 'Não informado por este carro',
-    sportPick:
-      'Para escolher os indicadores daqui, fixe até 4 sensores com a estrela no modo Avançado.',
+    sportPick: 'Para escolher os indicadores daqui, fixe até 4 sensores com a estrela em Sensores.',
     tiles: {
       COOLANT_TEMP: 'Temperatura',
       VEHICLE_SPEED: 'Velocidade',
@@ -875,8 +882,8 @@ export const copy = {
     lastCheckNone: 'Nenhum',
     sections: {
       care: 'Cuidados',
-      fuel: 'Combustível e viagens',
-      buy: 'Comprar usado',
+      fuel: 'Uso e registros',
+      buy: 'Valor e troca',
     },
     rows: {
       vehicle: { title: 'Dados do carro', subtitle: 'Modelo, ano, motor e quilometragem' },
@@ -891,6 +898,33 @@ export const copy = {
     },
     tiles: {
       vehicle: 'Dados do carro',
+    },
+    worth: { title: 'Quanto vale o meu carro', subtitle: 'Consulte a Tabela FIPE' },
+    buy: { title: 'Vou comprar outro carro', subtitle: 'Vistoria, scanner e laudo em PDF' },
+    /** O que cada bloco mostra: o dado que já existe ou o próximo passo. */
+    now: {
+      maintenanceStart: 'Registrar a última troca',
+      overdue: (n: number) => (n === 1 ? '1 item vencido' : `${n} itens vencidos`),
+      soon: (n: number) => (n === 1 ? '1 item chegando' : `${n} itens chegando`),
+      upToDate: 'Em dia',
+      documentsStart: 'Informar as datas',
+      documentOverdue: (name: string) => `${name} vencido`,
+      documentToday: (name: string) => `${name} vence hoje`,
+      documentDays: (name: string, days: number) =>
+        `${name} em ${days === 1 ? '1 dia' : `${days} dias`}`,
+      expensesMonth: (money: string) => `${money} neste mês`,
+      expensesStart: 'Nada neste mês',
+      fuelAverage: (value: string) => `${value} km/l de média`,
+      fuelups: (n: number) => (n === 1 ? '1 registrado' : `${n} registrados`),
+      fuelStart: 'Registrar o primeiro',
+      lastDrive: (km: string, when: string) => `${km} km · ${when}`,
+      drivesStart: 'Nenhuma ainda',
+      batteryAt: (when: string) => `Medida em ${when}`,
+      batteryStart: 'Medir agora',
+      checks: (n: number) => (n === 1 ? '1 verificação' : `${n} verificações`),
+      checksStart: 'Nenhuma ainda',
+      consumption: 'Medir numa viagem',
+      simulated: (text: string) => `${text} (simulado)`,
     },
   },
 
@@ -951,12 +985,14 @@ export const copy = {
       maintenanceSoon: 'Prazo registrado próximo',
       genericInterval: 'Intervalo genérico, confirme no manual',
       tripEstimate: 'Consumo estimado na última medição',
-      askCodes: 'Explicar códigos de falha',
-      askTemperature: 'Analisar temperatura',
-      askElectrical: 'Verificar sistema elétrico',
-      askMaintenance: 'Consultar manutenção',
-      askTrip: 'Verificar consumo',
-      askAnalysis: 'Quais pontos merecem atenção neste veículo?',
+      questionsTitle: 'Perguntas prontas',
+      questionsLater: 'O que dá para perguntar',
+      askCodes: 'O que meus códigos de falha querem dizer?',
+      askTemperature: 'A temperatura do motor está normal?',
+      askElectrical: 'A bateria e o alternador estão bem?',
+      askMaintenance: 'O que está vencendo na manutenção?',
+      askTrip: 'Meu consumo está bom?',
+      askAnalysis: 'O que merece atenção no meu carro?',
       stoppedOnly: 'Use a conversa e a análise somente com o veículo parado.',
       analyze: 'Analisar meu veículo',
       localTitle: 'Análise local',
@@ -1898,7 +1934,7 @@ export const copy = {
     carHint:
       'Dados opcionais, guardados nesta avaliação. A placa fica no celular e não entra no relatório compartilhado.',
     candidates: 'Seus candidatos',
-    unnamedCandidate: 'Candidato sem identificação',
+    unnamedCandidate: 'Carro em avaliação',
     newCandidate: 'Nova avaliação',
     deleteCandidate: 'Excluir este candidato',
     candidateLimit:
@@ -2774,6 +2810,24 @@ export const copy = {
     volts: 'volts',
     noCar: 'Cadastre o seu carro',
     statusLine: (status: string, when: string | null) => (when ? `${status} · ${when}` : status),
+    /** Funções que decidem uma compra ou um conserto: cartões grandes, logo abaixo do carro. */
+    highlights: {
+      title: 'Entenda e decida',
+      purchase: {
+        title: 'Vai comprar um usado?',
+        body: 'Confira o carro antes de pagar e leve um laudo em PDF.',
+        steps: { inspection: 'Vistoria', scanner: 'Scanner', fipe: 'FIPE', report: 'Laudo' },
+        stepDone: (step: string) => `${step}: pronto`,
+      },
+      fipe: { title: 'Tabela FIPE', body: 'A oferta está cara ou barata?' },
+      ai: { title: 'RaioX AI', body: 'Pergunte sobre o seu carro.' },
+      xray: { title: 'Raio-X em 3D', body: 'Abra o carro e veja onde fica cada peça.' },
+    },
+    tools: {
+      scanner: 'Com o scanner',
+      driving: 'Ao volante',
+      care: 'Cuidar e gastar menos',
+    },
   },
 
   /** Tela "Recursos" (Ver tudo): tudo que o app faz, por grupo. */
@@ -3177,7 +3231,7 @@ export const copy = {
     seeDetails: 'Ver detalhes',
     showDetails: 'Ver detalhes da leitura',
     tabsLabel: 'Partes do resultado',
-    tabs: { SUMMARY: 'Resumo', TECH: 'Técnico', REPORT: 'Relatório' },
+    tabs: { SUMMARY: 'O que fazer', TECH: 'Provas', REPORT: 'Relatório' },
     resultLabel: 'Resultado',
     coveredTitle: 'O que foi consultado',
     outsideTitle: 'Fora da cobertura',
@@ -3200,6 +3254,13 @@ export const copy = {
       battery: 'Bateria e carga',
       emissions: 'Emissões',
       readinessDetail: (done: number, total: number) => `${done} de ${total} testes prontos`,
+      systemsTitle: 'Sistemas do carro',
+      short: {
+        noCodes: '0 códigos',
+        light: 'Luz acesa',
+        tests: (done: number, total: number) => `${done}/${total}`,
+        testsUnit: 'testes',
+      },
       noCodes: 'Sem códigos de falha',
       milOnNoCodes: 'Luz da injeção acesa, sem código lido',
       codeDetail: (title: string, code: string, more: number) =>
@@ -3218,6 +3279,36 @@ export const copy = {
       aiQuestion: 'Ficou com dúvida? Pergunte à IA',
       aiLink: 'Explicar este resultado →',
       aboutResult: 'Sobre este resultado',
+    },
+    commonCauses: 'Causas que costumam aparecer',
+    seeInCar: 'Ver no carro',
+    /**
+     * "Posso rodar?": só junta o que já é regra no app (luz vermelha informada, temperatura no
+     * limite do alerta, código presente). Não classifica código por código: isso espera a revisão
+     * de um mecânico (ADR 0006). Nunca diz que o carro está seguro.
+     */
+    drive: {
+      title: 'Posso rodar?',
+      answers: {
+        STOP: 'Não rode assim',
+        CAUTION: 'Só o necessário, até a oficina',
+        UNKNOWN: 'Não dá para dizer',
+        CLEAR: 'Nada encontrado no que foi lido',
+      },
+      stopHot: (temp: string) =>
+        `O motor estava a ${temp}. Desligue e espere esfriar antes de conferir a água. Não abra o reservatório quente.`,
+      stopLight: (lights: string) =>
+        `Você marcou acesa no painel: ${lights}. Resolva isso antes de rodar.`,
+      caution:
+        'Pare e peça ajuda se a luz da injeção piscar, o carro perder força, esquentar ou fizer um barulho novo.',
+      cautionVoltage: 'A tensão está fora do normal: o carro pode não pegar de novo.',
+      unknown: 'Parte da leitura não respondeu. Verifique de novo ou leve a um mecânico.',
+      clear:
+        'O scanner não vê freios, pneus, suspensão nem vazamentos. Se notar algo diferente, pare e confira.',
+    },
+    workshop: {
+      title: 'O que dizer na oficina',
+      share: 'Enviar para o mecânico',
     },
     aiTitle: 'Entenda o resultado com a IA',
     aiSubtitle: 'Em breve: limitações, hipóteses e o que conferir',

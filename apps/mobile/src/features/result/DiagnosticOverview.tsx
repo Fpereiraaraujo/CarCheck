@@ -1,6 +1,6 @@
 import type { DiagnosticResult, Reading } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { copy } from '@/copy/pt-BR';
@@ -13,6 +13,7 @@ import { radius, spacing, type IconName, type StatusTone } from '@/design-system
 import { readinessView } from './readinessView';
 import { summaryMetrics, type SummaryMetric } from './summaryMetrics';
 
+const XRAY = require('../../../assets/images/car-xray.webp');
 const o = copy.result.overview;
 
 /**
@@ -28,6 +29,9 @@ export interface SystemCard {
   icon: IconName;
   title: string;
   detail: string;
+  /** O mesmo dado em poucas letras, para os blocos ("92"). Sem leitura: "—", nunca zero. */
+  short: string;
+  unit?: string;
   chip: string;
   tone: StatusTone;
 }
@@ -54,6 +58,7 @@ export function coolingCard(r: Reading<number> | undefined): SystemCard {
         icon: 'thermometer-outline',
         title: o.cooling,
         detail: o.notRead,
+        short: '—',
         chip: o.chips.unread,
         tone: 'neutral',
       }
@@ -62,6 +67,8 @@ export function coolingCard(r: Reading<number> | undefined): SystemCard {
         icon: 'thermometer-outline',
         title: o.cooling,
         detail: `${formatNumber(temp, 'celsius')} °C`,
+        short: formatNumber(temp, 'celsius'),
+        unit: '°C',
         chip: temp >= COOLANT_HIGH ? o.chips.high : o.chips.normal,
         tone: temp >= COOLANT_HIGH ? 'attention' : 'ok',
       };
@@ -76,6 +83,7 @@ export function batteryCard(r: Reading<number> | undefined): SystemCard {
         icon: 'battery-half-outline',
         title: o.battery,
         detail: o.notRead,
+        short: '—',
         chip: o.chips.unread,
         tone: 'neutral',
       }
@@ -84,6 +92,8 @@ export function batteryCard(r: Reading<number> | undefined): SystemCard {
         icon: 'battery-half-outline',
         title: o.battery,
         detail: `${formatNumber(volts, 'volt')} V`,
+        short: formatNumber(volts, 'volt'),
+        unit: 'V',
         chip: volts < VOLT_LOW ? o.chips.low : volts > VOLT_HIGH ? o.chips.high : o.chips.normal,
         tone: volts < VOLT_LOW || volts > VOLT_HIGH ? 'attention' : 'ok',
       };
@@ -108,6 +118,7 @@ export function systemCards(result: DiagnosticResult): SystemCard[] {
             first.code,
             n - 1,
           ),
+          short: copy.result.codesCount(n),
           chip: o.chips.attention,
           tone: 'attention',
         }
@@ -117,6 +128,7 @@ export function systemCards(result: DiagnosticResult): SystemCard[] {
             icon: 'cog-outline',
             title: o.engine,
             detail: o.milOnNoCodes,
+            short: o.short.light,
             chip: o.chips.attention,
             tone: 'attention',
           }
@@ -126,6 +138,7 @@ export function systemCards(result: DiagnosticResult): SystemCard[] {
               icon: 'cog-outline',
               title: o.engine,
               detail: o.noCodes,
+              short: o.short.noCodes,
               chip: o.chips.normal,
               tone: 'ok',
             }
@@ -134,6 +147,7 @@ export function systemCards(result: DiagnosticResult): SystemCard[] {
               icon: 'cog-outline',
               title: o.engine,
               detail: o.notRead,
+              short: '—',
               chip: o.chips.unread,
               tone: 'neutral',
             };
@@ -149,6 +163,7 @@ export function systemCards(result: DiagnosticResult): SystemCard[] {
           icon: 'leaf-outline',
           title: o.emissions,
           detail: o.notRead,
+          short: '—',
           chip: o.chips.unread,
           tone: 'neutral',
         }
@@ -157,6 +172,8 @@ export function systemCards(result: DiagnosticResult): SystemCard[] {
           icon: 'leaf-outline',
           title: o.emissions,
           detail: o.readinessDetail(r.done, r.total),
+          short: o.short.tests(r.done, r.total),
+          unit: o.short.testsUnit,
           // Teste não concluído não é defeito: azul informativo, nunca amarelo.
           chip: r.incomplete === 0 ? o.chips.ok : o.chips.incomplete,
           tone: r.incomplete === 0 ? 'ok' : 'info',
@@ -211,19 +228,29 @@ export function OverviewHero({
   return (
     <View style={styles.big} testID={`severity-${result.assessment.severity}`}>
       <View style={styles.heroHead}>
-        <PopIn>
-          <View style={[styles.round, { borderColor: `${fg}66`, backgroundColor: `${fg}1F` }]}>
-            <Ionicons name={icon} size={28} color={fg} importantForAccessibility="no" />
-          </View>
-        </PopIn>
         <View style={styles.flex}>
-          <AppText variant="subtitle" accessibilityRole="header" style={styles.heroTitle}>
+          <PopIn>
+            <Ionicons name={icon} size={30} color={fg} importantForAccessibility="no" />
+          </PopIn>
+          <AppText
+            variant="subtitle"
+            accessibilityRole="header"
+            color={tone === 'neutral' ? colors.text : fg}
+            style={styles.heroTitle}
+          >
             {title}
           </AppText>
-          <AppText color={colors.textSecondary}>
+          <AppText variant="caption" color={colors.textSecondary}>
             {o.when(formatShortWhen(result.finishedAt, nowMs()), carName)}
           </AppText>
         </View>
+        <Image
+          source={XRAY}
+          style={styles.heroCar}
+          resizeMode="contain"
+          fadeDuration={0}
+          importantForAccessibility="no"
+        />
       </View>
       {trend.length >= 2 ? (
         <View accessible accessibilityLabel={o.trend}>
@@ -321,14 +348,7 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md - 2 },
   heroTitle: { fontSize: 21, lineHeight: 26, fontWeight: '700' },
-  round: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  heroCar: { width: 150, height: 96, marginRight: -spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

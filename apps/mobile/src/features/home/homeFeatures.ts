@@ -1,14 +1,26 @@
 import { R, type Resource } from '../resources/resources';
 
+export type ToolGroup = 'scanner' | 'driving' | 'care';
+
 /**
- * A grade do Início (3 por fileira). O Raio-X abre já no modo explorar; tocar no anel abre a
- * tela inicial dele. As abas não se repetem aqui.
+ * Ferramentas à vista no Início, por momento de uso (4 por fileira). Compra, FIPE, IA e Raio-X
+ * têm cartão próprio acima, os alertas ficam no sino, e não se repetem aqui. O resto fica em "Ver tudo".
  */
-export const HOME_FEATURES: readonly Resource[] = [
-  { ...R.xray, href: { pathname: '/raio-x', params: { modo: 'explore' } } },
-  R.purchase,
-  R.fipe,
-  R.battery,
-  R.maintenance,
-  R.history,
+export const HOME_TOOLS: readonly { group: ToolGroup; items: readonly Resource[] }[] = [
+  {
+    group: 'scanner',
+    items: [
+      R.expanded,
+      R.battery,
+      // Na versão da loja a procura de módulos fica escondida; entra o estilo de direção.
+      process.env.EXPO_PUBLIC_CARCHECK_STORE === '1' ? R.style : R.modules,
+      R.centralTests,
+      R.clear,
+      R.history,
+      R.recordings,
+      R.monitor,
+    ],
+  },
+  { group: 'driving', items: [R.hud, R.performance, R.drives, R.consumption] },
+  { group: 'care', items: [R.maintenance, R.documents, R.expenses, R.fuelup] },
 ];

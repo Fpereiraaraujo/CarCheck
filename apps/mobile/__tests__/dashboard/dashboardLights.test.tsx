@@ -94,6 +94,8 @@ describe('luzes do painel no resultado', () => {
       checked: true,
     });
 
+    // A cobertura (o que ficou de fora do scanner) fica em Provas.
+    await fireEvent.press(screen.getByTestId('result-tab-TECH'));
     expect(
       screen.getByLabelText(`${copy.systems.AIRBAG}: ${copy.dashboard.systemLit}`, {
         exact: false,

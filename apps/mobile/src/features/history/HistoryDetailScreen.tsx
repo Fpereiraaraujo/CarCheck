@@ -97,7 +97,9 @@ export function HistoryDetailScreen() {
         onOpenFault={(codigo) =>
           router.push({ pathname: '/falha/[codigo]', params: { codigo, verificacao: entry.id } })
         }
-        onXray={() => router.push({ pathname: '/raio-x', params: { verificacao: entry.id } })}
+        onXray={(codigo) =>
+          router.push({ pathname: '/raio-x', params: { codigo, verificacao: entry.id } })
+        }
       />
       <Button
         label={busy ? copy.benchmark.exportBusy : copy.benchmark.diagnosticPdf}

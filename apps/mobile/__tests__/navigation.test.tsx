@@ -104,7 +104,7 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('result-tiles')).toBeTruthy();
     expect(screen.getByTestId('system-cooling')).toBeTruthy();
     expect(screen.getByTestId('dashboard-lights')).toBeTruthy();
-    expect(screen.getAllByText('92 °C')).toHaveLength(1);
+    expect(screen.getByTestId('system-cooling')).toHaveTextContent(/92\s*°C/);
     await fireEvent.press(screen.getByTestId('result-tab-TECH'));
     expect(screen.getByTestId('systems-status')).toBeTruthy();
     expect(screen.queryByTestId('result-tiles')).toBeNull();

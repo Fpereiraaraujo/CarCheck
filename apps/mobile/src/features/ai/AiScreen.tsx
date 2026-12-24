@@ -47,6 +47,7 @@ import { carStatus, useMaintenance } from '@/maintenance/maintenance';
 import { AccessCodeField } from '@/features/shared/AccessCodeField';
 import { HeaderIcons } from '@/features/shared/HeaderIcons';
 import { SettingsButton } from '@/features/settings/SettingsButton';
+import { QuestionList } from './QuestionList';
 import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
 
 export function AiScreen() {
@@ -145,6 +146,14 @@ export function AiScreen() {
           {checkCar}
         </EmptyState>
       ) : null}
+      {!showAnalysis ? (
+        <View style={styles.details}>
+          <AppText variant="section" accessibilityRole="header">
+            {a.questionsLater}
+          </AppText>
+          <QuestionList />
+        </View>
+      ) : null}
       {showAnalysis ? (
         <Card>
           <View style={styles.row}>
@@ -220,45 +229,14 @@ export function AiScreen() {
         </Card>
       ) : null}
       {vehicle && !restricted && online && hasEvidence ? (
-        <Card>
-          <Button
-            label={a.askAnalysis}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'analysis' } })}
+        <View style={styles.details}>
+          <AppText variant="section" accessibilityRole="header">
+            {a.questionsTitle}
+          </AppText>
+          <QuestionList
+            onAsk={(focus) => router.navigate({ pathname: '/ia', params: { foco: focus } })}
           />
-          <Button
-            label={a.askCodes}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'codes' } })}
-          />
-          <Button
-            label={a.askTemperature}
-            variant="secondary"
-            onPress={() =>
-              router.navigate({ pathname: '/ia', params: { foco: 'sensor:COOLANT_TEMP' } })
-            }
-          />
-          <Button
-            label={a.askElectrical}
-            variant="secondary"
-            onPress={() =>
-              router.navigate({
-                pathname: '/ia',
-                params: { foco: 'sensor:CONTROL_MODULE_VOLTAGE' },
-              })
-            }
-          />
-          <Button
-            label={a.askMaintenance}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'maintenance' } })}
-          />
-          <Button
-            label={a.askTrip}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'trip' } })}
-          />
-        </Card>
+        </View>
       ) : null}
       {vehicle && context && online && !restricted ? (
         <Conversation
