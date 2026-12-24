@@ -16,8 +16,10 @@ export async function shareReportPdf(
   html: string,
   fallbackText: string,
   dialogTitle: string,
-  /** Nome do arquivo que a outra pessoa recebe, sem ".pdf". */
+  /** Nome do arquivo que a outra pessoa recebe, sem a data e sem ".pdf". */
   fileName: string,
+  /** Dia que vai no nome (hoje, se não disser). */
+  at = Date.now(),
 ): Promise<ShareOutcome> {
   if (!hasNativeModule('ExpoPrint') || !hasNativeModule('ExpoSharing'))
     return shareText(fallbackText);
@@ -34,7 +36,7 @@ export async function shareReportPdf(
   try {
     if (!(await Sharing.isAvailableAsync())) return shareText(fallbackText);
     const { uri } = await Print.printToFileAsync({ html, ...A4 });
-    await Sharing.shareAsync(await named(uri, fileName), {
+    await Sharing.shareAsync(await named(uri, `${fileName}-${fileDate(at)}`), {
       mimeType: 'application/pdf',
       UTI: 'com.adobe.pdf',
       dialogTitle,
@@ -43,6 +45,13 @@ export async function shareReportPdf(
   } catch {
     return 'FAILED';
   }
+}
+
+/** "2026-12-24", para nome de arquivo (a barra não pode). */
+function fileDate(epochMs: number): string {
+  const d = new Date(epochMs);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** O expo-print dá um código como nome. Se não der para renomear, vale o arquivo como veio. */

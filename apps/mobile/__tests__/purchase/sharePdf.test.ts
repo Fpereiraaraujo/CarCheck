@@ -57,9 +57,15 @@ describe('compartilhar o laudo', () => {
       },
     }));
     const { shareReportPdf } = load();
-    expect(await shareReportPdf('<html></html>', 'texto', 'Caderneta', 'caderneta')).toBe('PDF');
+    const day = new Date(2026, 11, 24, 12).getTime();
+    expect(await shareReportPdf('<html></html>', 'texto', 'Caderneta', 'caderneta', day)).toBe(
+      'PDF',
+    );
     expect(move).toHaveBeenCalled();
-    expect(shareAsync).toHaveBeenCalledWith('file:///cache/caderneta.pdf', expect.anything());
+    expect(shareAsync).toHaveBeenCalledWith(
+      'file:///cache/caderneta-2026-12-24.pdf',
+      expect.anything(),
+    );
     jest.dontMock('@/native/optionalModules');
     jest.dontMock('expo-file-system');
   });

@@ -86,12 +86,6 @@ export function formatShortWhen(epochMs: number, now: number): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${time}`;
 }
 
-/** "2026-12-24", para nome de arquivo (a barra não pode). */
-export function fileDate(epochMs: number): string {
-  const d = new Date(epochMs);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
 /** dd/mm/aaaa no fuso do aparelho. */
 export function formatDate(epochMs: number): string {
   const d = new Date(epochMs);

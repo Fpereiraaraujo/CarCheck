@@ -5,7 +5,7 @@ import { copy } from '@/copy/pt-BR';
 import { getLights } from '@/dashboard/dashboardLights';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
-import { fileDate, formatDateTime } from '@/design-system/format';
+import { formatDateTime } from '@/design-system/format';
 import { compareWithPrevious, eligibleComparisonEntries } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 
@@ -47,7 +47,8 @@ export function HistoryDetailScreen() {
         document.html,
         document.text,
         copy.benchmark.diagnosticPdf,
-        copy.pdfNames.diagnostic(fileDate(result.finishedAt)),
+        copy.pdfNames.diagnostic,
+        result.finishedAt,
       );
       if (outcome === 'FAILED') setNotice(copy.benchmark.exportFailed);
       if (outcome === 'TEXT_FALLBACK') setNotice(copy.benchmark.exportFallback);

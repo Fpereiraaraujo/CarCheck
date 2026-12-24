@@ -1525,9 +1525,9 @@ export const copy = {
 
   /** Nome dos arquivos compartilhados: sem acento nem espaço, para abrir em qualquer celular. */
   pdfNames: {
-    diagnostic: (day: string) => `raiox-motor-verificacao-${day}`,
-    purchase: (day: string) => `raiox-motor-laudo-${day}`,
-    carRecord: (day: string) => `raiox-motor-caderneta-${day}`,
+    diagnostic: 'raiox-motor-verificacao',
+    purchase: 'raiox-motor-laudo',
+    carRecord: 'raiox-motor-caderneta',
   },
 
   battery: {

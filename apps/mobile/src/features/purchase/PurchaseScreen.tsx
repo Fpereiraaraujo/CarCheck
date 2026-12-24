@@ -16,7 +16,7 @@ import {
   StatusPill,
   TextField,
 } from '@/design-system/components';
-import { fileDate, formatDateTime } from '@/design-system/format';
+import { formatDateTime } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useHistory } from '@/history/HistoryProvider';
@@ -93,7 +93,7 @@ function shareReport(report: NonNullable<ReturnType<typeof buildPurchaseReport>>
     buildPurchaseHtml(report, now),
     buildPurchaseText(report, now),
     p.reportTitle,
-    copy.pdfNames.purchase(fileDate(now)),
+    copy.pdfNames.purchase,
   );
 }
 
