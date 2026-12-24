@@ -8,12 +8,12 @@ import type { AlertCategory, AlertSeverity } from '@/alerts/types';
  */
 export type ChannelId =
   | 'alertas-criticos'
-  | 'alertas-falhas'
-  | 'alertas-combustivel'
-  | 'alertas-temperatura'
-  | 'alertas-eletrica'
-  | 'alertas-limites'
-  | 'alertas-conexao'
+  | 'alertas-falhas-v2'
+  | 'alertas-combustivel-v2'
+  | 'alertas-temperatura-v2'
+  | 'alertas-eletrica-v2'
+  | 'alertas-limites-v2'
+  | 'alertas-conexao-v2'
   | 'viagens'
   | 'manutencao'
   | 'avisos'
@@ -27,8 +27,11 @@ export interface ChannelSpec {
   /** Mostrar o conteúdo na tela de bloqueio (nada pessoal: só o carro e o alerta). */
   lockscreen: 'PUBLIC' | 'PRIVATE';
   /** Vibração própria (pausa, vibra, pausa...), para reconhecer sem olhar o celular. */
-  vibration?: number[];
+  vibration?: readonly number[];
 }
+
+/** Sem isto o canal nasce sem vibrar, e depois só a pessoa consegue mudar no Android. */
+const BUZZ = [0, 300, 200, 300];
 
 export const CHANNELS: readonly ChannelSpec[] = [
   // Superaquecimento: pede para parar o carro, então precisa ser percebido dirigindo.
@@ -38,12 +41,12 @@ export const CHANNELS: readonly ChannelSpec[] = [
     lockscreen: 'PUBLIC',
     vibration: [0, 600, 250, 600, 250, 600],
   },
-  { id: 'alertas-temperatura', importance: 'HIGH', lockscreen: 'PUBLIC' },
-  { id: 'alertas-falhas', importance: 'HIGH', lockscreen: 'PUBLIC' },
-  { id: 'alertas-eletrica', importance: 'HIGH', lockscreen: 'PUBLIC' },
-  { id: 'alertas-combustivel', importance: 'DEFAULT', lockscreen: 'PUBLIC' },
-  { id: 'alertas-limites', importance: 'DEFAULT', lockscreen: 'PUBLIC' },
-  { id: 'alertas-conexao', importance: 'DEFAULT', lockscreen: 'PUBLIC' },
+  { id: 'alertas-temperatura-v2', importance: 'HIGH', lockscreen: 'PUBLIC', vibration: BUZZ },
+  { id: 'alertas-falhas-v2', importance: 'HIGH', lockscreen: 'PUBLIC', vibration: BUZZ },
+  { id: 'alertas-eletrica-v2', importance: 'HIGH', lockscreen: 'PUBLIC', vibration: BUZZ },
+  { id: 'alertas-combustivel-v2', importance: 'DEFAULT', lockscreen: 'PUBLIC', vibration: BUZZ },
+  { id: 'alertas-limites-v2', importance: 'DEFAULT', lockscreen: 'PUBLIC', vibration: BUZZ },
+  { id: 'alertas-conexao-v2', importance: 'DEFAULT', lockscreen: 'PUBLIC' },
   { id: 'viagens', importance: 'DEFAULT', lockscreen: 'PRIVATE' },
   { id: 'manutencao', importance: 'DEFAULT', lockscreen: 'PRIVATE' },
   { id: 'avisos', importance: 'DEFAULT', lockscreen: 'PRIVATE' },
@@ -51,16 +54,24 @@ export const CHANNELS: readonly ChannelSpec[] = [
   { id: 'monitoramento', importance: 'LOW', lockscreen: 'PUBLIC' },
 ];
 
-/** Canal único das versões antigas (central de 19/12). */
-export const LEGACY_CHANNELS = ['alertas'] as const;
+/** Canal único de 19/12 e os canais que o Android criou sem vibração (até 24/12). */
+export const LEGACY_CHANNELS = [
+  'alertas',
+  'alertas-falhas',
+  'alertas-combustivel',
+  'alertas-temperatura',
+  'alertas-eletrica',
+  'alertas-limites',
+  'alertas-conexao',
+] as const;
 
 const BY_CATEGORY: Record<AlertCategory, ChannelId> = {
-  diagnostic: 'alertas-falhas',
-  fuel: 'alertas-combustivel',
-  temperature: 'alertas-temperatura',
-  electrical: 'alertas-eletrica',
-  sensor: 'alertas-limites',
-  connection: 'alertas-conexao',
+  diagnostic: 'alertas-falhas-v2',
+  fuel: 'alertas-combustivel-v2',
+  temperature: 'alertas-temperatura-v2',
+  electrical: 'alertas-eletrica-v2',
+  sensor: 'alertas-limites-v2',
+  connection: 'alertas-conexao-v2',
   maintenance: 'manutencao',
   trip: 'viagens',
   service: 'avisos',

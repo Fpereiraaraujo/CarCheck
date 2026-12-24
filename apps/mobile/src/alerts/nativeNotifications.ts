@@ -5,6 +5,7 @@ import { hasNativeModule } from '@/native/optionalModules';
 import { CHANNELS, LEGACY_CHANNELS, channelFor, type ChannelSpec } from '@/notifications/channels';
 import { EMPTY_GATE, gateAllows, type GateState } from '@/notifications/gate';
 
+import { getAlertSettings } from './settings';
 import type { Alert } from './types';
 
 /**
@@ -45,7 +46,7 @@ function importanceOf(N: NotificationsModule, spec: ChannelSpec) {
 
 /**
  * Cria (ou atualiza o nome de) todos os canais e apaga o canal antigo. Não pede permissão.
- * O som só vale na criação: depois, quem manda é a configuração do canal no Android.
+ * Som e vibração só valem na criação: depois, quem manda é a configuração do canal no Android.
  */
 export async function ensureChannels(sound = true): Promise<boolean> {
   const N = loadNotifications();
@@ -61,7 +62,9 @@ export async function ensureChannels(sound = true): Promise<boolean> {
             ? N.AndroidNotificationVisibility.PUBLIC
             : N.AndroidNotificationVisibility.PRIVATE,
         showBadge: false,
-        ...(spec.vibration ? { enableVibrate: true, vibrationPattern: spec.vibration } : {}),
+        ...(spec.vibration && getAlertSettings().vibration
+          ? { enableVibrate: true, vibrationPattern: [...spec.vibration] }
+          : {}),
         ...(sound && spec.importance !== 'LOW' ? {} : { sound: null }),
       });
     }

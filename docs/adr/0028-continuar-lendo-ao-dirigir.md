@@ -21,6 +21,7 @@ As leituras já eram permitidas com o carro andando (ADRs 0016, 0017, 0019 e 002
 4. **Uma leitura espera a outra** em vez de encontrar o scanner ocupado. Verificação e apagar códigos continuam passando na frente e com as mesmas conferências.
 5. **Notificações:**
    - Canal próprio para os alertas críticos, com vibração mais forte.
+   - Os canais dos alertas do carro passam a vibrar. Eles nasciam sem vibração, e o Android não deixa mudar um canal já criado, por isso têm id novo (`-v2`).
    - Resumo quando a viagem termina: distância, tempo e consumo estimado. Pode ser desligado.
    - A notificação fixa diz quando a viagem está sendo gravada e quando o app tenta reconectar.
    - Ligado sozinho, o monitoramento só avisa que parou se o scanner caiu com o carro andando. Estacionar e desligar não gera aviso.

@@ -1,6 +1,6 @@
 import type { LiveSnapshot } from '@carcheck/obd-core';
 
-import { channelFor } from '@/notifications/channels';
+import { CHANNELS, LEGACY_CHANNELS, channelFor } from '@/notifications/channels';
 import { getAlertsState, resetAlertsForTests } from '@/alerts/store';
 import { updateAlertSettings } from '@/alerts/settings';
 import { announceDrive } from '@/drives/announceDrive';
@@ -242,5 +242,11 @@ describe('resumo da viagem', () => {
 
 it('alerta crítico usa o canal próprio', () => {
   expect(channelFor('temperature', 'critical')).toBe('alertas-criticos');
-  expect(channelFor('temperature', 'warning')).toBe('alertas-temperatura');
+  expect(channelFor('temperature', 'warning')).toBe('alertas-temperatura-v2');
+});
+
+it('alertas do carro vibram, e nenhum canal em uso está na lista dos apagados', () => {
+  for (const c of ['fuel', 'temperature', 'electrical', 'diagnostic', 'sensor'] as const)
+    expect(CHANNELS.find((x) => x.id === channelFor(c))?.vibration?.length).toBeGreaterThan(0);
+  for (const c of CHANNELS) expect(LEGACY_CHANNELS).not.toContain(c.id);
 });
