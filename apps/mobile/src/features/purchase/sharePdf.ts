@@ -35,7 +35,7 @@ export async function shareReportPdf(
   }
   try {
     if (!(await Sharing.isAvailableAsync())) return shareText(fallbackText);
-    const { uri } = await Print.printToFileAsync({ html, ...A4 });
+    const { uri } = await inTime(Print.printToFileAsync({ html, ...A4 }));
     await Sharing.shareAsync(await named(uri, `${fileName}-${fileDate(at)}`), {
       mimeType: 'application/pdf',
       UTI: 'com.adobe.pdf',
@@ -52,6 +52,17 @@ function fileDate(epochMs: number): string {
   const d = new Date(epochMs);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Sem limite, uma geração travada deixaria o botão em "Gerando…" para sempre. */
+export const PRINT_TIMEOUT_MS = 30_000;
+
+function inTime<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('PRINT_TIMEOUT')), PRINT_TIMEOUT_MS);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 /** O expo-print dá um código como nome. Se não der para renomear, vale o arquivo como veio. */
