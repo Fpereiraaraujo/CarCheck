@@ -37,6 +37,28 @@ describe('motor de alertas', () => {
     expect(r.fresh).toHaveLength(1);
   });
 
+  it('uma leitura perdida no meio não zera a contagem; duas seguidas, sim', () => {
+    const need = { samples: 3, ms: 5000 };
+    const run = (levels: (number | null)[]) => {
+      let s = EMPTY_STATE;
+      levels.forEach((level, i) => {
+        s = applyObservations(s, [obs(level, i * 3000, { need })], i * 3000).state;
+      });
+      return s.alerts.length;
+    };
+    expect(run([2, 2, null, 2])).toBe(1);
+    expect(run([2, 2, null, null, 2])).toBe(0);
+  });
+
+  it('amostras de ontem não contam para o aviso de hoje', () => {
+    const need = { samples: 3, ms: 5000 };
+    const day = 24 * 3_600_000;
+    let s = applyObservations(EMPTY_STATE, [obs(2, 0, { need })], 0).state;
+    s = applyObservations(s, [obs(2, 3000, { need })], 3000).state;
+    s = applyObservations(s, [obs(2, day, { need })], day).state;
+    expect(s.alerts).toHaveLength(0);
+  });
+
   it('leitura sem dado (null) não fecha nem abre: alerta não some quando a conexão cai', () => {
     let s = applyObservations(EMPTY_STATE, [obs(2, 0)], 0).state;
     s = applyObservations(s, [obs(null, 1000)], 1000).state;

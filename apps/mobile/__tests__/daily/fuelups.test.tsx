@@ -98,6 +98,20 @@ describe('abastecimentos', () => {
     expect('error' in validateFuelUp({ ...base, km: '', total: '200' }, now)).toBe(true);
   });
 
+  it('quem trocou de combustível: o trecho conta para o que estava no tanque, não para o novo', () => {
+    const [i] = fuelIntervals([
+      fill(10_000, 40, 24_000, true, 'GASOLINE'),
+      fill(10_480, 40, 16_000, true, 'ETHANOL'),
+    ]);
+    expect(i?.fuel).toBe('GASOLINE');
+    const mixed = fuelIntervals([
+      fill(10_000, 40, 24_000, true, 'GASOLINE'),
+      fill(10_200, 10, 4_000, false, 'ETHANOL'),
+      fill(10_480, 30, 18_000, true, 'GASOLINE'),
+    ]);
+    expect(mixed[0]?.fuel).toBeNull();
+  });
+
   it('o tipo de combustível sobrevive à gravação', () => {
     const [e] = parseExpenses(JSON.stringify([fill(1, 1, 100, true, 'GASOLINE')]));
     expect(e?.fuelType).toBe('GASOLINE');

@@ -21,6 +21,9 @@ export const MAX_PROCESSED = 400;
 /** Intervalo mínimo entre avisos do mesmo assunto que fechou e voltou (ex.: boia oscilando). */
 export const DEFAULT_COOLDOWN_MS = 30 * 60_000;
 
+/** Amostras mais afastadas que isto são de outro momento (app fechado, conexão que caiu). */
+export const PENDING_MAX_GAP_MS = 60_000;
+
 export interface EngineResult {
   state: AlertsState;
   /** Alertas novos ou que subiram de gravidade agora: candidatos a banner e notificação. */
@@ -96,7 +99,8 @@ export function applyObservations(
     const ep: EpisodeState = { ...(episodes[obs.key] ?? NEW_EPISODE) };
     if (obs.level === null) {
       if (ep.pending) {
-        ep.pending = null;
+        // Uma leitura perdida no meio não pode adiar um aviso de superaquecimento.
+        ep.pending = ep.pending.missed ? null : { ...ep.pending, missed: true };
         episodes[obs.key] = ep;
         changed = true;
       }
@@ -117,9 +121,15 @@ export function applyObservations(
     }
     // Candidato a novo nível: precisa se manter.
     const pending =
-      ep.pending?.level === obs.level
-        ? { ...ep.pending, count: ep.pending.count + 1 }
-        : { level: obs.level, count: 1, since: obs.at };
+      ep.pending?.level === obs.level &&
+      obs.at - (ep.pending.last ?? ep.pending.since) <= PENDING_MAX_GAP_MS
+        ? {
+            level: obs.level,
+            count: ep.pending.count + 1,
+            since: ep.pending.since,
+            last: obs.at,
+          }
+        : { level: obs.level, count: 1, since: obs.at, last: obs.at };
     const need = obs.level === 0 ? { samples: 1, ms: 0 } : (obs.need ?? { samples: 1, ms: 0 });
     changed = true;
     if (pending.count < need.samples || obs.at - pending.since < need.ms) {

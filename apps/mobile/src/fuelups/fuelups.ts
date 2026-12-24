@@ -22,7 +22,7 @@ export interface FuelInterval {
   /** Soma paga nos abastecimentos do trecho (os de depois do primeiro tanque cheio). */
   costCents: number;
   costPerKmCents: number;
-  /** Combustível do trecho, se todos os abastecimentos dele foram do mesmo tipo. */
+  /** Combustível queimado no trecho, se foi de um tipo só. */
   fuel: FuelKind | null;
   endAt: number;
 }
@@ -70,7 +70,9 @@ export function fuelIntervals(fills: readonly Expense[]): FuelInterval[] {
     const liters = pending.reduce((sum, p) => sum + (p.liters ?? 0), 0);
     if (km > 0 && liters > 0 && !hasIncompleteFill(fills, start, e)) {
       const costCents = pending.reduce((sum, p) => sum + p.amountCents, 0);
-      const kinds = new Set(pending.map((p) => p.fuelType ?? null));
+      // O trecho foi rodado com o que já estava no tanque: o tanque cheio do começo e os
+      // parciais do meio. O abastecimento que fecha só repõe, e pode ser do outro combustível.
+      const kinds = new Set([start, ...pending.slice(0, -1)].map((p) => p.fuelType ?? null));
       const only = kinds.size === 1 ? ([...kinds][0] ?? null) : null;
       out.push({
         endId: e.id,
