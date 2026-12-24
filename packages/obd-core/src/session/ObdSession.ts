@@ -36,6 +36,8 @@ import type {
 import { CommandPolicy, ECU_REQUESTS } from '../policy/commands';
 import {
   errorCodeOf,
+  TransportError,
+  type Cancel,
   type CancelToken,
   type Clock,
   type Transport,
@@ -59,6 +61,9 @@ interface ReadyContext {
   responders: number;
 }
 
+/** Prazo para o Bluetooth abrir. Os scanners lentos levam até uns 25 s, com nova tentativa. */
+export const LINK_TIMEOUT_MS = 45_000;
+
 /**
  * Sessão OBD (plano técnico, seção 7.7): conexão em etapas que não pulam umas às outras
  * e verificação. A origem dos dados vem do transporte.
@@ -72,6 +77,8 @@ export class ObdSession {
   private ready: ReadyContext | null = null;
   private busy = false;
   private purchaseReadOnly = false;
+  /** Tentativa de conexão em curso: a próxima espera ela terminar de verdade. */
+  private attempt: Promise<void> = Promise.resolve();
   /** Fechamento do Bluetooth depois de um erro: a próxima conexão espera ele terminar. */
   private closing: Promise<void> = Promise.resolve();
   private readonly offTransport: Unsubscribe;
@@ -129,11 +136,20 @@ export class ObdSession {
   async connect(deviceId: string, token: CancelToken): Promise<ConnectionState> {
     const device = this.devices.find((d) => d.id === deviceId);
     if (!device) return this.fail('NO_DEVICE_FOUND');
+    // Cancelou e tentou de novo: a tentativa velha, ao terminar, fecharia o link da nova.
+    const previous = this.attempt;
+    let release: () => void = () => undefined;
+    this.attempt = new Promise<void>((resolve) => (release = resolve));
+    await previous;
+    if (token.cancelled) {
+      release();
+      return this.current;
+    }
     this.busy = true;
     try {
       await this.closing;
       try {
-        await this.transport.connect(deviceId);
+        await this.openLink(deviceId);
       } catch (error) {
         return this.fail(errorCodeOf(error, 'ADAPTER_INCOMPATIBLE'));
       }
@@ -214,6 +230,35 @@ export class ObdSession {
       });
     } finally {
       this.busy = false;
+      release();
+    }
+  }
+
+  /** Abre o Bluetooth com prazo: o Android às vezes nunca responde ao pedido de conexão. */
+  private async openLink(deviceId: string): Promise<void> {
+    let expired = false;
+    let cancelTimer: Cancel = () => undefined;
+    const link = this.transport.connect(deviceId);
+    const timeout = new Promise<never>((_, reject) => {
+      cancelTimer = this.clock.schedule(LINK_TIMEOUT_MS, () => {
+        expired = true;
+        reject(new TransportError('ADAPTER_NOT_RESPONDING'));
+      });
+    });
+    try {
+      await Promise.race([link, timeout]);
+    } catch (error) {
+      if (expired) {
+        this.closing = this.transport.disconnect().catch(() => undefined);
+        // Abriu depois do prazo: ninguém vai usar, então não pode ficar aberto.
+        link.then(
+          () => (this.busy ? undefined : this.transport.disconnect()),
+          () => undefined,
+        );
+      }
+      throw error;
+    } finally {
+      cancelTimer();
     }
   }
 
@@ -470,7 +515,7 @@ export class ObdSession {
   private abortConnect(): ConnectionState {
     this.queue?.close();
     this.queue = null;
-    void this.transport.disconnect();
+    this.closing = this.transport.disconnect().catch(() => undefined);
     return this.set({ step: 'IDLE' });
   }
 

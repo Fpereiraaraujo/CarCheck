@@ -105,7 +105,7 @@ export {
   type LiveRequest,
   type LiveSnapshot,
 } from './diagnostic/live';
-export { ObdSession, type VoltageOutcome } from './session/ObdSession';
+export { LINK_TIMEOUT_MS, ObdSession, type VoltageOutcome } from './session/ObdSession';
 export {
   ConversationRecorder,
   MAX_RX_CHARS_PER_STEP,

@@ -514,8 +514,13 @@ export class SessionObdService implements ObdService {
 
   private wait(token: CancelToken, ms: number): Promise<void> {
     return new Promise<void>((resolve) => {
-      const cancelTimer = this.clock.schedule(ms, resolve);
-      token.onCancel(() => {
+      // Solta o ouvinte a cada espera: o Ao vivo pode ficar horas ligado com o mesmo token.
+      let off: () => void = () => undefined;
+      const cancelTimer = this.clock.schedule(ms, () => {
+        off();
+        resolve();
+      });
+      off = token.onCancel(() => {
         cancelTimer();
         resolve();
       });
