@@ -65,7 +65,7 @@ export function inspectionDashboard(ctx: Ctx): FilmScene {
 
       const M0 = tVe;
       const out = ease(t, END - 0.4, END - 0.08, leave);
-      mais.position.set(0, 6.15, 0); mais.scale.setScalar(1.05);
+      mais.position.set(0, 5.95, 0); mais.scale.setScalar(1.05);
       mais.each((c, n) => { const k = ease(t, M0 + stagger(c.i, n, 0.03), M0 + 0.35 + stagger(c.i, n, 0.03), settle); c.o.position.y = -(1 - k) * 1.3 + out * 1.4; });
       mais.mask(-0.5, 0.6);
       // INFORMAÇÃO. abre do centro, como um leque.

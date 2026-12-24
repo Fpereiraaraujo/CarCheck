@@ -60,14 +60,14 @@ export function aiExplanation(ctx: Ctx): FilmScene {
         const k = ease(t, tEn - 0.12 + rand(i, 1) * 0.14, tEn + 0.2 + rand(i, 1) * 0.16, heavy);
         const a = i * 0.42 + (t - T0) * 3.2, y = (i / SOUP.length - 0.5) * 17;
         const goal = big.chars[i % big.chars.length]!;
-        m.position.set(lerp(Math.sin(a) * 3.3, goal.x * s, k), lerp(y + (t - T0) * 2, 5.3, k), lerp(Math.cos(a) * 3.3 + 2, 0.4, k));
+        m.position.set(lerp(Math.sin(a) * 3.3, goal.x * s, k), lerp(y + (t - T0) * 2, 4.75, k), lerp(Math.cos(a) * 3.3 + 2, 0.4, k));
         m.rotation.set(0, (1 - k) * a, 0);
         m.scale.setScalar(Math.max(0.001, 0.62 * (1 - k * 0.5) * ease(t, T0 - 0.3, T0 + 0.05)));
         m.visible = k < 0.97;
       });
       const up = ease(t, tIn - 0.35, tIn + 0.05, leave);
       const bk = spring(t - tEn - 0.14, 2.2, 0.55);
-      big.position.set(0, 5.3 + up * 4, 0.4);
+      big.position.set(0, 4.75 + up * 4, 0.4);
       big.scale.set(s, Math.max(0.0001, s * 1.1 * bk), 1);
       big.visible = bk > 0.01 && up < 0.99;
 

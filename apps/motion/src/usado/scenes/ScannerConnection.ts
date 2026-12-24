@@ -44,7 +44,7 @@ export function scannerConnection(ctx: Ctx): FilmScene {
   const inv = new Type('INVESTIGUE', { cut: 'CT', to: 'CB', size: 3, material: brandFill(U.coral, U.orange, -4, 4) });
   const antes = new Type('ANTES DE', { cut: 'XM', size: 0.9, tracking: 0.02, material: flat(0xf2f4ff) });
   const comprar = new Type('COMPRAR.', { cut: 'XB', size: 1.3, material: flat(0xf2f4ff) });
-  comprar.fit(7.6);
+  comprar.fit(7.0);
   scene.add(inv, antes, comprar);
 
   const phone = buildPhone(ctx.assets.live[0]!);
