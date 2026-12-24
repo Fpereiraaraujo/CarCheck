@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { Share } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import {
@@ -16,7 +17,7 @@ import { useTheme } from '@/design-system/theme';
 import type { StatusTone } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
 import { carPower, type CarPower } from '@/safety/engineState';
-import { useSafetyLog } from '@/safety/safetyLog';
+import { unstableScanner, useSafetyLog, type SafetyEvent } from '@/safety/safetyLog';
 
 import { useGoBack } from '../shared/navigation';
 
@@ -29,6 +30,15 @@ const POWER_TONE: Record<CarPower, StatusTone> = {
   ENGINE_OFF: 'ok',
   UNKNOWN: 'neutral',
 };
+
+const eventTime = (e: SafetyEvent) =>
+  e.origin === 'REAL' ? formatDateTime(e.at) : t.simulated(formatDateTime(e.at));
+
+/** Só horário e motivo: o registro não guarda nome de aparelho nem dado do carro. */
+function shareEvents(events: readonly SafetyEvent[]): void {
+  const lines = events.map((e) => `- ${eventTime(e)}: ${t.events[e.kind]}`);
+  void Share.share({ message: [t.shareTitle, ...lines].join('\n') }).catch(() => undefined);
+}
 
 interface Check {
   power: CarPower;
@@ -43,6 +53,7 @@ export function SafetyScreen() {
   const { colors } = useTheme();
   const { state, service } = useObd();
   const events = useSafetyLog();
+  const [openedAt] = useState(nowMs);
   const [checking, setChecking] = useState(false);
   const [check, setCheck] = useState<Check | null>(null);
   const [busyNotice, setBusyNotice] = useState(false);
@@ -133,6 +144,13 @@ export function SafetyScreen() {
         )}
       </Card>
 
+      {unstableScanner(events, openedAt) ? (
+        <Card testID="safety-unstable">
+          <SectionTitle icon="alert-circle-outline">{t.unstableTitle}</SectionTitle>
+          <AppText>{t.unstableBody}</AppText>
+        </Card>
+      ) : null}
+
       <Card>
         <SectionTitle icon="car-outline">{t.parkedTitle}</SectionTitle>
         <AppText color={colors.textSecondary}>{t.parkedBody}</AppText>
@@ -155,13 +173,20 @@ export function SafetyScreen() {
               <StatusRow
                 key={`${e.at}-${e.kind}`}
                 title={t.events[e.kind]}
-                status={
-                  e.origin === 'REAL' ? formatDateTime(e.at) : t.simulated(formatDateTime(e.at))
-                }
+                status={eventTime(e)}
                 tone={e.kind === 'BUS_FAULT' ? 'attention' : 'info'}
               />
             ))
         )}
+        {events.length ? (
+          <Button
+            label={t.shareEvents}
+            variant="ghost"
+            icon="share-outline"
+            onPress={() => shareEvents(events)}
+            testID="safety-share"
+          />
+        ) : null}
       </Card>
 
       <AppText color={colors.textSecondary}>{t.strange}</AppText>

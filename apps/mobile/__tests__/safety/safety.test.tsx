@@ -16,6 +16,8 @@ import {
   MAX_SAFETY_EVENTS,
   parseSafetyLog,
   recordSafetyEvent,
+  unstableScanner,
+  UNSTABLE_WINDOW_MS,
 } from '@/safety/safetyLog';
 
 const mockDisconnect = jest.fn();
@@ -89,6 +91,24 @@ describe('registro de interrupções', () => {
     expect(getSafetyLog()[0]?.at).toBe(MAX_SAFETY_EVENTS + 5);
     expect(parseSafetyLog('[{"at":1,"kind":"XX","origin":"REAL"},3]')).toEqual([]);
     expect(parseSafetyLog('{')).toEqual([]);
+  });
+});
+
+describe('scanner que falha muito', () => {
+  it('só avisa com três quedas de verdade na mesma semana', () => {
+    const now = 10 * UNSTABLE_WINDOW_MS;
+    const e = (kind: 'ADAPTER_RESET' | 'CONNECTION_LOST', ago = 0, origin = 'REAL' as const) => ({
+      at: now - ago,
+      kind,
+      origin,
+    });
+    const drop = e('ADAPTER_RESET');
+    expect(unstableScanner([drop, drop, drop], now)).toBe(true);
+    expect(unstableScanner([drop, drop, e('CONNECTION_LOST')], now)).toBe(false);
+    expect(unstableScanner([drop, drop, e('ADAPTER_RESET', UNSTABLE_WINDOW_MS + 1)], now)).toBe(
+      false,
+    );
+    expect(unstableScanner([drop, drop, { ...drop, origin: 'SIMULATED' }], now)).toBe(false);
   });
 });
 

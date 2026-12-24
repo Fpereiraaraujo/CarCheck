@@ -2317,6 +2317,11 @@ export const copy = {
     ],
     eventsTitle: 'Últimas interrupções',
     noEvents: 'Nenhuma até agora.',
+    unstableTitle: 'O scanner falhou várias vezes nesta semana',
+    unstableBody:
+      'Na hora da partida isso pode ser normal, porque a tensão cai. Fora dela, pode ser mau contato na tomada ou defeito do aparelho: com o carro parado, retire e encaixe de novo. Se continuar, pare de usar este scanner.',
+    shareEvents: 'Compartilhar registro',
+    shareTitle: 'Registro de interrupções do RaioX Motor',
     simulated: (when: string) => `${when} · simulação`,
     events: {
       VEHICLE_OFF: 'O carro foi desligado e o app desconectou',
