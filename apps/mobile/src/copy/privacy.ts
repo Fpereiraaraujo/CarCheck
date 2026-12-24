@@ -14,7 +14,7 @@ export const privacy = {
       items: [
         'Os carros que você cadastra: marca, modelo, ano, motor, combustível e quilometragem. O cadastro não pede placa, chassi nem o nome do dono.',
         'As verificações, as leituras do carro, as viagens, os alertas e os registros de quando a luz foi apagada.',
-        'O que você anota: manutenção, gastos, abastecimentos e a avaliação de um carro usado. Nessa avaliação a placa é opcional.',
+        'O que você anota: manutenção, vencimentos (só a data), gastos, abastecimentos e a avaliação de um carro usado. Nessa avaliação a placa é opcional.',
         'O nome e o endereço Bluetooth do último scanner usado, para conectar de novo.',
         'Suas preferências, como a aparência e os limites de alerta.',
       ],

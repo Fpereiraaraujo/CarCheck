@@ -10,23 +10,12 @@ import { radius, spacing, touch } from '@/design-system/tokens';
 import { useDrives } from '@/drives/driveStore';
 import { estimateOdometer } from '@/drives/odometerEstimate';
 import { useExpenses } from '@/expenses/expenses';
-import {
-  carStatus,
-  getMaintenance,
-  isHidden,
-  MAINTENANCE_ITEMS,
-  useMaintenance,
-} from '@/maintenance/maintenance';
-import {
-  disableReminders,
-  enableReminders,
-  remindersEnabled,
-  type EnableOutcome,
-} from '@/maintenance/reminders';
+import { carStatus, isHidden, MAINTENANCE_ITEMS, useMaintenance } from '@/maintenance/maintenance';
 import { forecastByUsage, kmPerDay } from '@/maintenance/usage';
-import { getGarage, useVehicle, vehicleName } from '@/vehicle/vehicle';
+import { useVehicle, vehicleName } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
+import { RemindersCard } from './RemindersCard';
 import { intervalText, STATUS_TONE, statusLines } from './maintenanceText';
 
 const m = copy.maintenance;
@@ -136,58 +125,8 @@ export function MaintenanceScreen() {
           ))}
         </Card>
       ) : null}
-      <RemindersCard />
+      <RemindersCard body={m.remindersBody} />
     </Screen>
-  );
-}
-
-const NOTICE: Record<Exclude<EnableOutcome, 'ENABLED'>, string> = {
-  DENIED: m.remindersDenied,
-  UNAVAILABLE: m.remindersUnavailable,
-};
-
-/** Liga/desliga os avisos. A permissão só é pedida quando a pessoa liga. */
-function RemindersCard() {
-  const { colors } = useTheme();
-  const [on, setOn] = useState(remindersEnabled);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const toggle = async () => {
-    setBusy(true);
-    setNotice(null);
-    if (on) {
-      await disableReminders(getGarage(), getMaintenance(), nowMs());
-      setOn(false);
-    } else {
-      const outcome = await enableReminders(getGarage(), getMaintenance(), nowMs());
-      if (outcome === 'ENABLED') setOn(true);
-      else setNotice(NOTICE[outcome]);
-    }
-    setBusy(false);
-  };
-
-  return (
-    <Card testID="maintenance-reminders">
-      <AppText variant="subtitle" accessibilityRole="header">
-        {m.remindersTitle}
-      </AppText>
-      <AppText color={colors.textSecondary}>{m.remindersBody}</AppText>
-      {on ? <AppText variant="bodyStrong">{m.remindersOn}</AppText> : null}
-      {notice ? (
-        <AppText accessibilityRole="alert" testID="maintenance-reminders-notice">
-          {notice}
-        </AppText>
-      ) : null}
-      <Button
-        label={on ? m.remindersTurnOff : m.remindersOff}
-        variant={on ? 'ghost' : 'secondary'}
-        icon={on ? 'notifications-off-outline' : 'notifications-outline'}
-        disabled={busy}
-        onPress={() => void toggle()}
-        testID="maintenance-reminders-toggle"
-      />
-    </Card>
   );
 }
 

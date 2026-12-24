@@ -25,6 +25,7 @@ export const R: Record<ResourceKey, Resource> = {
   drives: { key: 'drives', icon: 'map-outline', href: '/viagens' },
   // A consulta da FIPE fica no laudo de compra.
   fipe: { key: 'fipe', icon: 'cash-outline', href: '/comprar' },
+  documents: { key: 'documents', icon: 'calendar-outline', href: '/documentos' },
   maintenance: { key: 'maintenance', icon: 'construct-outline', href: '/manutencao' },
   fuelup: { key: 'fuelup', icon: 'water-outline', href: '/abastecimentos' },
   purchase: { key: 'purchase', icon: 'pricetag-outline', href: '/comprar' },
@@ -63,6 +64,7 @@ export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly R
       R.ai,
       R.consumption,
       R.expenses,
+      R.documents,
       R.alerts,
       R.style,
       R.recordings,

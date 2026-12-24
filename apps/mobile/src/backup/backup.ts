@@ -20,6 +20,7 @@ export const BACKUP_KEYS = [
   'garage',
   'maintenance',
   'expenses',
+  'documents',
   'reminders',
   'appearance',
   'dashboard.lights',
