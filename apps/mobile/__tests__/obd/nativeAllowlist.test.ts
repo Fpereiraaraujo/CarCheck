@@ -10,9 +10,14 @@ const quoted = (text: string, quote: string) =>
 
 it('a allowlist nativa é exatamente a mesma do núcleo', () => {
   const core = fs.readFileSync(`${app}../../packages/obd-core/src/policy/commands.ts`, 'utf8');
-  const blocks = [...core.matchAll(/export const [A-Z_]+ = \{(.*?)\n\} as const/gs)];
-  expect(blocks).toHaveLength(7);
-  const expected = blocks.flatMap((b) => quoted(b[1]!, "'"));
+  const blocks = [...core.matchAll(/export const ([A-Z_]+) = \{(.*?)\n\} as const/gs)];
+  const simulation = blocks.filter((b) => b[1] === 'EXPANDED_SIMULATION_REQUESTS');
+  const operational = blocks.filter((b) => b[1] !== 'EXPANDED_SIMULATION_REQUESTS');
+  expect(simulation).toHaveLength(1);
+  expect(operational).toHaveLength(7);
+  const simulationTexts = quoted(simulation[0]![2]!, "'");
+  expect(simulationTexts).toHaveLength(17);
+  const expected = operational.flatMap((b) => quoted(b[2]!, "'"));
 
   const kotlin = fs.readFileSync(
     `${app}modules/classic-serial/android/src/main/java/expo/modules/classicserial/CommandGuard.kt`,
@@ -22,4 +27,5 @@ it('a allowlist nativa é exatamente a mesma do núcleo', () => {
 
   expect(expected.length).toBeGreaterThan(90);
   expect([...native].sort()).toEqual([...expected].sort());
+  expect(native.filter((text) => simulationTexts.includes(text))).toEqual([]);
 });
