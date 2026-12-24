@@ -82,9 +82,7 @@ export function AlertSettingsScreen() {
   };
 
   return (
-    <Screen title={t.title} onBack={goBack} testID="alert-settings">
-      <MoreInfo text={t.intro} />
-
+    <Screen title={t.title} onBack={goBack} info={t.intro} testID="alert-settings">
       <Section title={t.sections.car}>
         <SwitchRow
           label={t.diagnostic}

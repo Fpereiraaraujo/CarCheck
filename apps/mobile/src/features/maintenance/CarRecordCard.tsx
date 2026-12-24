@@ -34,7 +34,7 @@ export function CarRecordCard({ car }: { car: Car }) {
     setBusy(true);
     setNotice(null);
     const { html, text } = carRecordDocument({ ...input, now: nowMs() });
-    const outcome = await shareReportPdf(html, text, c.title);
+    const outcome = await shareReportPdf(html, text, c.title, copy.pdfNames.carRecord);
     if (outcome === 'FAILED') setNotice(copy.benchmark.exportFailed);
     if (outcome === 'TEXT_FALLBACK') setNotice(copy.benchmark.exportFallback);
     setBusy(false);

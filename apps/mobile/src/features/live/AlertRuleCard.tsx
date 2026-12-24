@@ -71,7 +71,7 @@ export function AlertRuleCard({ sensor }: { sensor: LiveRequest }) {
             label={r.above}
             value={above}
             onChangeText={setAbove}
-            keyboardType="numbers-and-punctuation"
+            keyboardType="numeric"
             maxLength={8}
             testID="sensor-alert-above"
           />
@@ -81,7 +81,7 @@ export function AlertRuleCard({ sensor }: { sensor: LiveRequest }) {
             label={r.below}
             value={below}
             onChangeText={setBelow}
-            keyboardType="numbers-and-punctuation"
+            keyboardType="numeric"
             maxLength={8}
             testID="sensor-alert-below"
           />

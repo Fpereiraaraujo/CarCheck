@@ -9,7 +9,6 @@ import {
   Button,
   Card,
   EmptyState,
-  MoreInfo,
   RowList,
   Screen,
   StatusBadge,
@@ -95,8 +94,12 @@ export function HistoryScreen() {
     return car ? vehicleName(car) : null;
   };
   return (
-    <Screen title={copy.history.title} onBack={goBack} testID="history-screen">
-      <MoreInfo text={copy.history.intro} />
+    <Screen
+      title={copy.history.title}
+      onBack={goBack}
+      info={copy.history.intro}
+      testID="history-screen"
+    >
       {failed ? (
         <Card testID="history-failed">
           <AppText>{copy.history.failed}</AppText>

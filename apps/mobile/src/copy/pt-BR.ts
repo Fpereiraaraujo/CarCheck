@@ -1530,6 +1530,13 @@ export const copy = {
     },
   },
 
+  /** Nome dos arquivos compartilhados: sem acento nem espaço, para abrir em qualquer celular. */
+  pdfNames: {
+    diagnostic: 'raiox-motor-verificacao',
+    purchase: 'raiox-motor-laudo',
+    carRecord: 'raiox-motor-caderneta',
+  },
+
   battery: {
     lostInCrank:
       'O scanner desligou durante a partida. Isso pode acontecer quando a tensão cai muito. Repita o teste e, se acontecer de novo, meça a bateria numa oficina.',
@@ -2600,24 +2607,7 @@ export const copy = {
       history: 'Histórico',
     },
     whatYouCanDo: 'O que dá pra fazer',
-    openXray: 'Abrir Raio-X',
     openXrayLabel: 'Abrir o Raio-X do carro em 3D',
-    xray: {
-      title: 'Raio-X',
-      body: 'Veja o motor funcionando por dentro',
-      go: 'Explorar em 3D',
-    },
-    featureHints: {
-      fipe: 'Consulte a tabela e compare a oferta',
-      diagnostic: 'Descubra o que a luz do painel quer dizer',
-      live: 'Rotação, temperatura e mais na hora',
-      ai: 'Tire dúvidas sobre o seu carro',
-      purchase: 'Confira o carro antes de fechar',
-      battery: 'Teste a bateria e a partida',
-      drives: 'Distância, consumo e estilo',
-      maintenance: 'Trocas e revisões em dia',
-      history: 'Todas as verificações',
-    },
     faultsChip: { none: 'Nenhum', some: 'Ver quais', unknown: 'Não lido' },
     seeAll: 'Ver tudo',
     seeAllLabel: 'Ver tudo que o app faz',

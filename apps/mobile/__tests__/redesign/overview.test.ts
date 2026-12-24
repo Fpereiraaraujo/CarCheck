@@ -86,7 +86,7 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
 
 describe('recursos', () => {
   it('não duplica as abas no Início e mantém os 24 recursos acessíveis', () => {
-    const main = HOME_FEATURES.map((f) => f.resource);
+    const main = HOME_FEATURES;
     expect(main.every((r) => !r.tab)).toBe(true);
     expect(main.map((r) => r.href)).toEqual(
       expect.arrayContaining(['/fipe', '/historico', '/comprar']),

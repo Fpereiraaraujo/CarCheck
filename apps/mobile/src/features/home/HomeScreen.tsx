@@ -24,8 +24,9 @@ import { batteryCard, coolingCard, voltageOf, type SystemCard } from '../result/
 import { SettingsButton } from '../settings/SettingsButton';
 import { HeaderIcons } from '../shared/HeaderIcons';
 import { useScreenActive } from '../xray/useScreenActive';
-import { FeatureCards, XrayCard } from './FeatureCards';
+import { ResourceGrid } from '../resources/ResourceGrid';
 import { HomeDial } from './HomeDial';
+import { HOME_FEATURES } from './homeFeatures';
 
 /**
  * Quantos códigos a última verificação achou. Zero só quando a verificação terminou completa
@@ -40,8 +41,9 @@ export function faultCount(result: DiagnosticResult | null): string {
 const chipOf = (card: SystemCard) => ({ label: card.chip, tone: card.tone });
 
 /**
- * Início: o carro no anel abre o Raio-X, os 3 números da última verificação abrem a análise, e
- * as principais funções vêm em cartões grandes. Os números são sempre da última verificação
+ * Início: o carro no anel abre o Raio-X, os 3 números da última verificação abrem a análise, o
+ * "Verificar" é o único botão principal (inteiro na tela sem rolar) e as funções vêm numa grade
+ * de 3. Os números são sempre da última verificação
  * salva, nunca apresentados como "ao vivo". Os alertas ficam no sino.
  */
 export function HomeScreen() {
@@ -59,7 +61,19 @@ export function HomeScreen() {
   const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
   const h = copy.home;
-  const { width } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  // O carro cede altura para o "Verificar" caber acima das abas em telas baixas e com letra
+  // grande (o texto cresce, o carro encolhe na mesma proporção).
+  // Marca à esquerda, ícones à direita (IA, sino, ajustes): a letra da marca sai da largura que
+  // sobra (Michroma ~11,5 em para "RaioX Motor") e ela nunca passa por baixo do sino.
+  const brandSize = Math.min(
+    18,
+    (Math.min(width, 640) - 2 * (spacing.md + 4) - 3 * touch.minSize - 30 - 2 * spacing.sm) /
+      (11.5 * fontScale),
+  );
+  const dial = Math.round(
+    Math.min(width - 2 * spacing.md, (height * 0.36) / Math.max(1, fontScale), 300),
+  );
   const active = useScreenActive();
 
   // Boas-vindas e cadastro só no primeiro acesso sem carro; depois, abre no último carro usado.
@@ -102,15 +116,21 @@ export function HomeScreen() {
   return (
     <Screen origin={state.origin} inTabs testID="home-screen">
       <Appear index={0} style={styles.topBar}>
+        <View style={styles.brandRow}>
+          <BrandMark size={24} ink={colors.text} />
+          <AppText
+            variant="title"
+            accessibilityRole="header"
+            style={[styles.brand, { fontSize: brandSize, lineHeight: Math.round(brandSize * 1.4) }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {copy.common.appName}
+          </AppText>
+        </View>
         <HeaderIcons testID="home-ai-analyze" />
         <SettingsButton testID="home-settings" />
-      </Appear>
-
-      <Appear index={0} style={styles.brandRow}>
-        <BrandMark size={30} ink={colors.text} />
-        <AppText variant="title" accessibilityRole="header" style={styles.brand}>
-          {copy.common.appName}
-        </AppText>
       </Appear>
 
       <Appear index={1} style={styles.hero}>
@@ -121,12 +141,12 @@ export function HomeScreen() {
           pressedScale={0.98}
           testID="home-hero-xray"
         >
-          <HomeDial size={Math.min(width - 2 * spacing.md, 350)} active={active} />
+          <HomeDial size={dial} active={active} />
         </ScalePressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={vehicle ? copy.vehicleHero.open(name) : copy.vehicleHero.empty}
-          onPress={() => router.push('/meu-carro')}
+          onPress={() => router.navigate('/garagem')}
           testID="home-vehicle"
           style={styles.car}
         >
@@ -198,9 +218,7 @@ export function HomeScreen() {
         <Button label={h.checkCar} onPress={startCheck} testID="home-check" icon="scan" />
       </Appear>
 
-      <Appear index={3}>
-        <XrayCard />
-      </Appear>
+      <AutoConnectCard />
 
       <Appear index={3} style={styles.section}>
         <View style={styles.sectionHead}>
@@ -220,11 +238,7 @@ export function HomeScreen() {
             </AppText>
           </Pressable>
         </View>
-        <FeatureCards />
-      </Appear>
-
-      <Appear index={4}>
-        <AutoConnectCard />
+        <ResourceGrid items={HOME_FEATURES} testIDPrefix="home" />
       </Appear>
     </Screen>
   );
@@ -240,11 +254,12 @@ const useStyles = makeStyles(() => ({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
+    gap: 6,
+    flex: 1,
+    minWidth: 0,
   },
-  brand: { fontSize: 20, letterSpacing: 1.5, flexShrink: 1 },
-  hero: { alignItems: 'center', marginTop: -spacing.md },
+  brand: { letterSpacing: 1, flexShrink: 1 },
+  hero: { alignItems: 'center', marginTop: -spacing.sm },
   car: {
     alignItems: 'center',
     gap: 2,

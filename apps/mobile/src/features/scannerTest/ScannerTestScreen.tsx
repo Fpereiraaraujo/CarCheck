@@ -121,9 +121,13 @@ export function ScannerTestScreen() {
   };
 
   return (
-    <Screen title={t.title} origin={state.origin} onBack={goBack} testID="scanner-test-screen">
-      <MoreInfo text={t.intro} />
-
+    <Screen
+      title={t.title}
+      origin={state.origin}
+      onBack={goBack}
+      info={t.intro}
+      testID="scanner-test-screen"
+    >
       <Card>
         <AppText variant="subtitle" accessibilityRole="header">
           {t.safetyTitle}

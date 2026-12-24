@@ -17,7 +17,6 @@ import {
   Sparkline,
   RoundIconButton,
   StatTile,
-  EmptyState,
 } from '@/design-system/components';
 import { formatClock, formatNumber, formatReading, nowMs, unitLabel } from '@/design-system/format';
 import { readingParts } from '@/design-system/readingParts';
@@ -388,10 +387,40 @@ export function LiveScreen() {
   if (live.status === 'FAILED') {
     body = <ErrorState situation={live.code} onAction={() => router.push('/conexao')} />;
   } else if (!connected) {
+    // Sem scanner, a tela já mostra o painel, apagado e com traços (nunca zero): a pessoa vê o
+    // que vai aparecer e tem um passo só, conectar.
     body = (
-      <EmptyState icon="speedometer-outline" title={copy.live.notConnected}>
-        <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
-      </EmptyState>
+      <View style={styles.idle} testID="live-idle">
+        <Tachometer
+          value={null}
+          size={tachSize}
+          valueText="—"
+          unitText={copy.live.rpmUnitLong}
+          caption={copy.live.rpmCaption}
+          stale
+          accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${copy.common.notRequested}`}
+          testID="live-idle-rpm"
+        />
+        <View style={styles.row3}>
+          <StatTile icon="thermometer-outline" label={copy.home.engine} value="—" dim />
+          <StatTile icon="flash-outline" label={copy.home.battery} value="—" dim />
+          <StatTile
+            icon="speedometer-outline"
+            label={copy.live.tiles.VEHICLE_SPEED}
+            value="—"
+            dim
+          />
+        </View>
+        <AppText color={colors.textSecondary} style={styles.idleText}>
+          {copy.live.notConnected}
+        </AppText>
+        <Button
+          label={copy.live.connect}
+          icon="bluetooth"
+          onPress={() => router.push('/conexao')}
+          testID="live-connect"
+        />
+      </View>
     );
   } else {
     body = (
@@ -739,6 +768,8 @@ const useStyles = makeStyles(({ colors, statusPalette }) => ({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { textAlign: 'center', fontSize: 22, letterSpacing: 2 },
   row3: { flexDirection: 'row', gap: spacing.sm + 2 },
+  idle: { gap: spacing.md, alignItems: 'stretch' },
+  idleText: { textAlign: 'center' },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
