@@ -56,7 +56,7 @@ const Captions: React.FC<{ caps: string[]; words: Word[]; abs: number; cut: numb
         if (abs < p.from - 0.06 || abs >= to) return null;
         const o = in25(u(abs, to - 0.1, 0.1));
         return (
-          <div key={i} style={{ position: 'absolute', left: 90, right: 90, top: 1400, height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 1 - o }}>
+          <div key={i} style={{ position: 'absolute', left: 90, right: 90, top: 1374, height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: 1 - o }}>
             <div style={{ font: '700 68px/1.12 Exo2', textAlign: 'center', textWrap: 'balance', textShadow: SHADOW, padding: '14px 34px 18px', borderRadius: 30, ...(plate ? { background: '#090C28b8', backdropFilter: 'blur(14px)' } : {}) }}>
               {p.ws.map((w, j) => {
                 const g = spring(abs - w.t + 0.06, 20, 0.6);
@@ -122,7 +122,7 @@ export const Capa: React.FC<Props> = ({ tempo }) => {
       <Img src={staticFile(`q/${tempo.capa}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', transform: 'translateY(70px) scale(1.04)' }} />
       <div style={{ position: 'absolute', inset: '0 0 auto', height: 720, background: 'linear-gradient(#070920f0 45%,#07092000)' }} />
       <div style={{ position: 'absolute', inset: 'auto 0 0', height: 620, background: 'linear-gradient(#07092000,#070920e0 60%)' }} />
-      <div style={{ position: 'absolute', left: 70, right: 70, top: 290, whiteSpace: 'nowrap', font: '700 92px/1.08 Exo2', textShadow: SHADOW }}>
+      <div style={{ position: 'absolute', left: 70, right: 70, top: 262, whiteSpace: 'nowrap', font: '700 92px/1.08 Exo2', textShadow: SHADOW }}>
         Seu carro fala.<br /><span style={{ color: CORAL }}>Agora você entende.</span>
       </div>
       <Img src={staticFile('logo-branco.png')} style={{ position: 'absolute', left: 90, width: 900, top: 1440, filter: 'drop-shadow(0 4px 22px #04051a)' }} />
