@@ -83,6 +83,11 @@ export function Hero() {
           dive = createDive(host, {
             still,
             onFrame: ({ x, y }) => tag?.style.setProperty('translate', `${x}px ${y}px`),
+            onLost: () => {
+              el.removeAttribute('data-live');
+              dive?.dispose();
+              dive = null;
+            },
           });
           el.setAttribute('data-live', '');
           p = -1;
