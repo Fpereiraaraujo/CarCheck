@@ -233,11 +233,18 @@ describe('monitoramento em segundo plano (ADR 0019)', () => {
       f.setStep('READY');
       return Promise.resolve(true);
     };
+    const ingest = deps.ingest;
+    const resumed = new Promise<void>((resolve) => {
+      deps.ingest = (...args) => {
+        ingest(...args);
+        if (tries === 2) resolve();
+      };
+    });
     await startMonitoring(f.service, deps, true);
     await flush();
     const before = f.reads.length;
     f.setStep('ERROR');
-    await new Promise((r) => setTimeout(r, 100));
+    await resumed;
     expect(tries).toBe(2);
     expect(f.reads.length).toBeGreaterThan(before);
     const st = getMonitorState();
