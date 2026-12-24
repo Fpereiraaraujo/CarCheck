@@ -60,7 +60,7 @@ describe('modo "Vou comprar este carro"', () => {
     expect(screen.queryByTestId('purchase-screen')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('fipe-manual'), '50.000');
     await fireEvent.changeText(screen.getByTestId('fipe-asking'), '53.500');
-    expect(screen.getByTestId('fipe-difference')).toHaveTextContent(/7,00%/);
+    expect(screen.getByTestId('fipe-difference')).toHaveTextContent(/7,0% acima.*3\.500,00/);
     await fireEvent.changeText(screen.getByTestId('fipe-manual'), '0');
     expect(screen.queryByTestId('fipe-difference')).toBeNull();
     await pressBack();
@@ -120,7 +120,9 @@ describe('modo "Vou comprar este carro"', () => {
     await fireEvent.press(screen.getByTestId('purchase-check-BULB_CHECK-BAD'));
     await fireEvent.press(screen.getByTestId('purchase-next'));
     await fireEvent.press(screen.getByTestId('purchase-review'));
-    expect(screen.getByTestId('purchase-pending')).toHaveTextContent(p.pendingCount(12));
+    expect(screen.getByTestId('purchase-pending')).toHaveTextContent(
+      new RegExp(p.pendingCount(12)),
+    );
     await pressBack();
 
     await fireEvent.press(screen.getByTestId('purchase-consent'));
