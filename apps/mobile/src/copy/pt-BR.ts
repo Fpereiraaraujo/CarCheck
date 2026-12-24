@@ -1637,6 +1637,13 @@ export const copy = {
     checkAgain: 'Verificar de novo',
     tryAgain: 'Tentar de novo',
     back: 'Voltar',
+    returnedTitle: 'Voltou depois de apagado',
+    returned: (code: string, when: string, times: number) =>
+      times === 1
+        ? `${code}: apagado em ${when} e registrado de novo.`
+        : `${code}: já apagado ${times} vezes, a última em ${when}, e registrado de novo.`,
+    returnedHint:
+      'Se nada foi consertado, o defeito continua. Apagar outra vez não resolve: mostre este código a um mecânico.',
     resultNote: (when: string) =>
       `Você apagou os códigos com este celular às ${when}. Os autotestes zerados são esperados.`,
     otherLightsTitle: 'Airbag, ABS e outras luzes',

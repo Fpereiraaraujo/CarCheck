@@ -1,7 +1,13 @@
 import { CancelToken, ObdSession, type DiagnosticResult } from '@carcheck/obd-core';
 import { findScenario, MockTransport, VirtualClock } from '@carcheck/obd-sim';
 
-import { clearBefore, getClears, parseClearLog, recordClear } from '@/dtcClear/clearLog';
+import {
+  clearBefore,
+  getClears,
+  parseClearLog,
+  recordClear,
+  returnedCodes,
+} from '@/dtcClear/clearLog';
 import { clearableCodes } from '@/features/clearCodes/ClearCodesScreen';
 import { buildPurchaseReport } from '@/features/purchase/purchaseReport';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
@@ -54,6 +60,41 @@ describe('registro de apagar códigos (ADR 0011)', () => {
     // Outro carro ou demonstração não explicam esta verificação.
     expect(clearBefore(records, { ...check(2_000), carId: 'outro' })).toBeNull();
     expect(clearBefore(records, { ...check(2_000), origin: 'SIMULATED' })).toBeNull();
+  });
+});
+
+describe('código que voltou depois de apagado', () => {
+  const clear = (at: number, extra: object = {}) => ({
+    at,
+    codes: ['P0301', 'P0420'],
+    origin: 'REAL' as const,
+    carId: 'carro',
+    ...extra,
+  });
+  const check = {
+    startedAt: 100,
+    origin: 'REAL' as const,
+    carId: 'carro',
+    dtcs: [
+      { code: 'P0301', states: ['STORED', 'PERMANENT'] },
+      { code: 'P0420', states: ['PERMANENT'] },
+      { code: 'P0171', states: ['PENDING'] },
+    ],
+  };
+
+  it('conta as vezes e ignora permanente, código novo e apagar posterior', () => {
+    expect(returnedCodes([clear(50), clear(10), clear(200)], check)).toEqual([
+      { code: 'P0301', times: 2, lastClearedAt: 50 },
+    ]);
+  });
+
+  it('outro carro, sem carro ou demonstração não contam', () => {
+    const records = [
+      clear(50, { carId: 'outro' }),
+      clear(50, { carId: null }),
+      clear(50, { origin: 'SIMULATED' }),
+    ];
+    expect(returnedCodes(records, check)).toEqual([]);
   });
 });
 
