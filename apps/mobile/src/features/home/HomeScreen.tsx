@@ -5,7 +5,15 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { isCleanCheck } from '@/obd/cleanCheck';
-import { AppText, BrandMark, Button, Card, Screen, StatTile } from '@/design-system/components';
+import {
+  AppText,
+  BrandMark,
+  Button,
+  Card,
+  NavRow,
+  Screen,
+  StatTile,
+} from '@/design-system/components';
 import { formatShortWhen, nowMs } from '@/design-system/format';
 import { Appear, ScalePressable } from '@/design-system/motion';
 import { readingParts } from '@/design-system/readingParts';
@@ -219,6 +227,18 @@ export function HomeScreen() {
       </Appear>
 
       <AutoConnectCard />
+
+      <Appear index={3}>
+        <Card>
+          <NavRow
+            icon="analytics-outline"
+            title={copy.expanded.title}
+            subtitle={copy.expanded.subtitle}
+            onPress={() => router.push('/diagnostico-expandido')}
+            testID="home-expanded"
+          />
+        </Card>
+      </Appear>
 
       <Appear index={3} style={styles.section}>
         <View style={styles.sectionHead}>

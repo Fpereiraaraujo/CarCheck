@@ -53,7 +53,7 @@ export const copy = {
     intro:
       'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
     review:
-      'As novas leituras estão em revisão de segurança. Nesta versão, os dados reais abaixo são apenas a compatibilidade declarada; os novos valores podem ser ensaiados no cenário de laboratório.',
+      'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros no carro: essa leitura está bloqueada até ser testada e liberada.',
     simulated: 'Laboratório simulado — valores fictícios, não são dados do seu carro.',
     noConnection: 'Conecte o scanner para consultar o mapa de compatibilidade desta sessão.',
     protocol: 'Protocolo informado',
@@ -65,11 +65,12 @@ export const copy = {
       `${n} de ${total} candidatos cumprem os pré-requisitos iniciais`,
     pilotStatus: {
       HEADERS_REQUIRED: 'O adaptador não identificou os cabeçalhos das respostas.',
-      PROTOCOL_UNVERIFIED: 'Protocolo fora do piloto inicial CAN identificado.',
+      PROTOCOL_UNVERIFIED: 'O carro usa um protocolo que ainda não entrou nos testes iniciais.',
       RESPONDER_UNVERIFIED:
         'Não foi possível confirmar uma única central e a continuidade dos mapas.',
       SPEED_UNVERIFIED: 'Velocidade não anunciada pela mesma central.',
-      MAP_VERIFIED: 'Mapas consistentes de uma única central CAN, com velocidade anunciada.',
+      MAP_VERIFIED:
+        'Uma única central respondeu, de forma consistente, e ela informa a velocidade.',
     },
     pilotUnknown: 'Pré-requisitos ainda não avaliados nesta conexão.',
     pilotCandidate: 'Candidato à validação; leitura real bloqueada',
@@ -141,11 +142,15 @@ export const copy = {
     unsupported:
       'Não temos uma sondagem específica documentada para a marca cadastrada. As leituras OBD2 genéricas continuam disponíveis conforme a central.',
     noRecords: 'Nenhuma observação de módulos registrada para esta versão do veículo.',
-    storeBlocked: 'A busca de módulos está bloqueada nesta versão por segurança. Os registros anteriores são apenas históricos.',
+    storeBlocked:
+      'A busca de módulos está bloqueada nesta versão por segurança. Os registros anteriores são apenas históricos.',
     openTest: 'Abrir teste do scanner',
     openTestHint:
       'Sondagem existente de Kia/Hyundai, apenas leitura. Faça o teste com o carro parado.',
-    method: { CAN: 'Sondagem CAN (UDS / KWP)', KLINE: 'Sondagem linha K (KWP)' },
+    method: {
+      CAN: 'Busca pela rede principal do carro',
+      KLINE: 'Busca pela linha K (carros mais antigos)',
+    },
     attempts: { CAN: ['UDS', 'KWP'], KLINE: ['Pedido 1', 'Pedido 2'] },
     statuses: {
       DATA: 'Dados recebidos, não validados',
@@ -2777,6 +2782,8 @@ export const copy = {
     search: 'Buscar recurso',
     searchPlaceholder: 'Buscar (ex.: bateria, viagens)',
     noMatch: 'Nenhum recurso com esse nome.',
+    /** Outros nomes pelos quais a pessoa procura o diagnóstico expandido. */
+    expandedSearch: 'diagnóstico avançado sensores',
     groups: {
       health: 'Saúde do carro',
       live: 'Ao vivo e direção',
@@ -2810,6 +2817,7 @@ export const copy = {
       style: 'Estilo de direção',
       recordings: 'Sessões gravadas',
       centralTests: 'Testes da central',
+      expanded: 'Diagnóstico expandido',
       monitor: 'Monitorar',
       help: 'Ajuda',
       xray: 'Raio-X',

@@ -85,15 +85,15 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
 });
 
 describe('recursos', () => {
-  it('não duplica as abas no Início e mantém os 24 recursos acessíveis', () => {
+  it('não duplica as abas no Início e mantém os 25 recursos acessíveis', () => {
     const main = HOME_FEATURES;
     expect(main.every((r) => !r.tab)).toBe(true);
     expect(main.map((r) => r.href)).toEqual(
       expect.arrayContaining(['/fipe', '/historico', '/comprar']),
     );
-    expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 3, 3, 3]);
+    expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 4, 3, 3]);
     const all = RESOURCE_GROUPS.flatMap((g) => g.items);
-    expect(new Set(all.map((r) => r.key)).size).toBe(24);
+    expect(new Set(all.map((r) => r.key)).size).toBe(25);
     expect(all.find((r) => r.key === 'fuelup')?.href).toBe('/abastecimentos/novo');
     expect(all.filter((r) => matchesResource(r, 'diagnostico')).map((r) => r.key)).toContain(
       'diagnostic',
@@ -106,5 +106,20 @@ describe('recursos', () => {
       'maintenance',
     ]);
     expect(all.filter((r) => matchesResource(r, '')).length).toBe(all.length);
+  });
+});
+
+describe('atalho do diagnóstico expandido', () => {
+  const expanded = RESOURCE_GROUPS.flatMap((g) => g.items).find((r) => r.key === 'expanded');
+
+  it('fica em "Scanner e testes" e abre a tela', () => {
+    expect(RESOURCE_GROUPS.find((g) => g.group === 'scanner')?.items[0]).toBe(expanded);
+    expect(expanded?.href).toBe('/diagnostico-expandido');
+  });
+
+  it('também aparece para quem busca "avançado"', () => {
+    expect(matchesResource(expanded!, 'avancado')).toBe(true);
+    expect(matchesResource(expanded!, 'expandido')).toBe(true);
+    expect(matchesResource(expanded!, 'fipe')).toBe(false);
   });
 });
