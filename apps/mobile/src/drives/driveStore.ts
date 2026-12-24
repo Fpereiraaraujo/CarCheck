@@ -33,6 +33,8 @@ export interface DriveRecord {
   route: RoutePoint[] | null;
   origin: DataOrigin;
   end: DriveEnd;
+  /** Tempo da viagem sem leitura (ausente nas viagens antigas: não se sabe). */
+  missedMs?: number;
 }
 
 export interface DriveSettings {
@@ -117,6 +119,7 @@ export function parseDrives(json: string | null): DriveRecord[] {
         route: parseRoute(d.route),
         origin: ORIGINS.includes(d.origin as DataOrigin) ? (d.origin as DataOrigin) : 'REAL',
         end: ENDS.includes(d.end as DriveEnd) ? (d.end as DriveEnd) : 'STOPPED',
+        ...(isNum(d.missedMs) && d.missedMs > 0 ? { missedMs: d.missedMs } : {}),
       });
     }
     return out.sort((a, b) => b.startedAt - a.startedAt);

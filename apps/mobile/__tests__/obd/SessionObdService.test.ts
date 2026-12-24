@@ -98,6 +98,19 @@ describe('SessionObdService sobre o simulador', () => {
     h.service.dispose();
   });
 
+  it('duas leituras ao mesmo tempo não fazem o pedido de apagar sumir', async () => {
+    const h = build('apagar-codigos');
+    await connect(h);
+    const slow = h.service.readFreezeFrame();
+    await h.clock.advance(10);
+    const second = h.service.readTripSample(); // scanner ocupado: volta sem resposta
+    h.service.clearTroubleCodes();
+    const s = await h.until((st) => st.clear.status !== 'RUNNING');
+    expect(s.clear).toMatchObject({ status: 'DONE', outcome: { status: 'CLEARED' } });
+    await Promise.all([slow, second]);
+    h.service.dispose();
+  });
+
   it('ADR 0012: descoberta de módulos acha airbag e ABS e devolve o scanner ao padrão', async () => {
     const h = build('modulos-kia');
     await connect(h);

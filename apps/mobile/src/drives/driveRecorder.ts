@@ -147,7 +147,8 @@ export class DriveRecorder {
 
   /** "Encerrar viagem". */
   endNow(): void {
-    this.wantStop = true;
+    // Sem viagem em curso, o pedido não pode sobrar para a próxima.
+    this.wantStop = this.active !== null;
   }
 
   private busy(): boolean {
@@ -316,6 +317,7 @@ export class DriveRecorder {
       route: a.route.length >= 2 ? a.route : null,
       origin: t.origin,
       end,
+      ...(t.missedMs > 0 ? { missedMs: t.missedMs } : {}),
     };
   }
 

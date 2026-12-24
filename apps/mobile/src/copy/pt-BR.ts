@@ -1272,6 +1272,8 @@ export const copy = {
     consumption: 'Consumo (estimado)',
     noFuel: 'Sem estimativa de consumo nesta viagem (o carro não mandou as leituras necessárias).',
     fuelAssumed: 'Carro flex sem abastecimento registrado: a estimativa considerou gasolina.',
+    missed: (time: string) =>
+      `Ficaram ${time} sem leitura (outra tela usava o scanner ou ele não respondeu). A distância real pode ser maior.`,
     estimateNote:
       'Consumo estimado pela central (pode errar uns 15%). O real vem dos abastecimentos.',
     routeTitle: 'Caminho',
