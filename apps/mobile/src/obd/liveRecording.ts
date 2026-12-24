@@ -205,8 +205,12 @@ export function deleteRecording(id: string): void {
   save(stored().filter((r) => r.id !== id));
 }
 
-/** Carro removido da garagem: as gravações dele também saem. */
+/** Carro removido da garagem: as gravações dele também saem, inclusive a que está em curso. */
 export function forgetCarRecordings(carId: string): void {
+  if (active?.carId === carId) {
+    active = null;
+    emit();
+  }
   const list = stored();
   if (list.some((r) => r.carId === carId)) save(list.filter((r) => r.carId !== carId));
 }

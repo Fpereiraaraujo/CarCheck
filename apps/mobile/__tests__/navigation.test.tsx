@@ -7,6 +7,7 @@ import { MemoryHistoryStore } from '@/history/HistoryStore';
 import { resetRecordingForTests } from '@/obd/liveRecording';
 import { ObdProvider } from '@/obd/ObdProvider';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
+import { addCar } from '@/vehicle/vehicle';
 
 // Fluxos completos (conexão, verificação, histórico) passam de 5 s em PC lento ou ocupado.
 jest.setTimeout(30_000);
@@ -196,6 +197,18 @@ describe('fluxo principal (demonstração)', () => {
     await fireEvent.press(screen.getByTestId('live-layout-edit'));
     const rows = screen.getAllByTestId(/^live-row-/);
     expect(rows[0]?.props.testID).toBe('live-row-CONTROL_MODULE_VOLTAGE');
+    // Trocar de carro tira os valores do anterior.
+    await act(() => {
+      addCar({
+        make: 'Fiat',
+        model: 'Uno',
+        year: 2012,
+        engine: '1.0',
+        transmission: null,
+        fuel: null,
+      });
+    });
+    expect(screen.queryByTestId('live-frozen')).toBeNull();
   });
 
   it('detalhe do sensor: abre pelo ao vivo, lê enquanto aberto e mostra mín/máx/média', async () => {
