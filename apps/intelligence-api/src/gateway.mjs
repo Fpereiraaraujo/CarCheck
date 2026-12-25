@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { PROMPT_VERSION, validAnswer } from './provider.mjs';
+import { createPlateProvider, PlateError } from './plateLookup.mjs';
 import { createFipeProvider, MarketPriceError, requestMarketPrice } from './fipe.mjs';
 import { disabledHistoryProvider } from './vehicleHistory.mjs';
 import { createZapcarHistoryProvider, HistoryError } from './zapcarHistory.mjs';
@@ -172,6 +173,7 @@ export function createHandler({
   provider,
   marketProvider,
   historyProvider,
+  plateProvider,
   config = {},
 }) {
   const limits = {
@@ -197,6 +199,7 @@ export function createHandler({
     CREATE TABLE IF NOT EXISTS feedback (owner TEXT NOT NULL, request_id TEXT NOT NULL, helpful INTEGER NOT NULL, PRIMARY KEY (owner, request_id));
     CREATE TABLE IF NOT EXISTS fipe_calls (at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS market_attempts (owner TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS plate_lookups (owner TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS registrations (network TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS history_lookups (owner TEXT NOT NULL, at INTEGER NOT NULL, environment TEXT NOT NULL);`);
@@ -226,6 +229,10 @@ export function createHandler({
           },
         })
       : null);
+  const plates =
+    plateProvider ?? (config.plateKey ? createPlateProvider({ apiKey: config.plateKey }) : null);
+  const plateDaily = int(config.plateDaily, 5);
+  const plateMonthly = int(config.plateMonthly, 20);
   const cache = new Map();
   const inflight = new Map();
   let failures = 0;
@@ -382,6 +389,27 @@ export function createHandler({
             code === 'INVALID' ? 400 : code === 'NOT_FOUND' ? 404 : code === 'LIMIT' ? 429 : 503,
             { error: code },
           );
+        }
+      }
+      if (path === '/v1/plate-fipe') {
+        if (!plates) return send(503, { error: 'DISABLED' });
+        if (body?.consent !== true || typeof body.plate !== 'string')
+          return send(400, { error: 'INVALID' });
+        const now = Date.now();
+        db.prepare('DELETE FROM plate_lookups WHERE at<=?').run(now - 31 * 86400000);
+        const mine = db
+          .prepare('SELECT COUNT(*) AS count FROM plate_lookups WHERE owner=? AND at>?')
+          .get(owner, now - 86400000).count;
+        const total = db.prepare('SELECT COUNT(*) AS count FROM plate_lookups').get().count;
+        if (mine >= plateDaily || total >= plateMonthly) return send(429, { error: 'LIMIT' });
+        // Conta antes de sair: pedidos juntos não passam do teto. A placa não é gravada.
+        db.prepare('INSERT INTO plate_lookups VALUES (?,?)').run(owner, now);
+        try {
+          return send(200, await plates.lookup(body.plate));
+        } catch (error) {
+          const code = error instanceof PlateError ? error.code : 'UNAVAILABLE';
+          const status = { INVALID: 400, NO_BALANCE: 402, NOT_FOUND: 404, LIMIT: 429 }[code] ?? 503;
+          return send(status, { error: code });
         }
       }
       if (path === '/v1/usage') {

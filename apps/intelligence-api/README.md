@@ -50,6 +50,7 @@ Para experimentar no computador, `npx wrangler dev` com os segredos em `.dev.var
 - `POST /v1/feedback` registra a avaliação da resposta da própria conta.
 - `POST /v1/vehicle-history/capabilities` informa se o histórico está ligado, o ambiente (`test` ou `live`) e as categorias. `POST /v1/vehicle-history/quotes` permanece indisponível.
 - `POST /v1/vehicle-history/lookup` recebe `{ plate, consent: true }` e devolve as categorias normalizadas (ADR 0022). A placa não é gravada.
+- `POST /v1/plate-fipe` `{plate, consent: true}` devolve as versões FIPE de uma placa pelo Consulta de Placa (ADR 0031). Liga com o segredo `CARCHECK_PLATE_KEY`; `CARCHECK_PLATE_DAILY` (5 por aparelho) e `CARCHECK_PLATE_MONTHLY` (20 no total, em 31 dias) limitam o uso. Com chave `cdp_test_`, use as placas `TST0001` (achada), `TST0002` (não achada) e `TST0003` (indisponível).
 - `POST /v1/market-prices` permite seleção por referência, marca, modelo e ano/combustível através do adaptador FIPE de terceiros. O catálogo depende de habilitação explícita.
 
 ### Histórico por placa (ZapCar) — só teste
@@ -58,7 +59,7 @@ Ligue com `CARCHECK_HISTORY_ZAPCAR_KEY` = chave de teste da ZapCar (`zc_test_...
 
 ### FIPEAPI v2 — modo de desenvolvimento
 
-A integração inicia desabilitada. Após confirmar a autorização de uso com o provedor, a configuração é `CARCHECK_FIPE_ENABLED=1`, `CARCHECK_FIPE_DAILY_QUERIES` (padrão 400 por 24 horas, limitado a 450 sem token ou 900 com token) e opcionalmente `CARCHECK_FIPE_TOKEN` no servidor. O cache temporário de cotação requer `CARCHECK_FIPE_CACHE_AUTHORIZED=1`. O app só disponibiliza a seleção se compilado com `EXPO_PUBLIC_CARCHECK_FIPE_ENABLED=1`. Persistência local e exportação usam `EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED` e `EXPO_PUBLIC_CARCHECK_FIPE_EXPORT_AUTHORIZED` quando os direitos correspondentes estiverem confirmados. Os testes usam respostas sintéticas. O serviço não consulta placas.
+A integração inicia desabilitada. Após confirmar a autorização de uso com o provedor, a configuração é `CARCHECK_FIPE_ENABLED=1`, `CARCHECK_FIPE_DAILY_QUERIES` (padrão 400 por 24 horas, limitado a 450 sem token ou 900 com token) e opcionalmente `CARCHECK_FIPE_TOKEN` no servidor. O cache temporário de cotação requer `CARCHECK_FIPE_CACHE_AUTHORIZED=1`. O app só disponibiliza a seleção se compilado com `EXPO_PUBLIC_CARCHECK_FIPE_ENABLED=1`. Persistência local e exportação usam `EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED` e `EXPO_PUBLIC_CARCHECK_FIPE_EXPORT_AUTHORIZED` quando os direitos correspondentes estiverem confirmados. Os testes usam respostas sintéticas. Esta fonte não consulta placas; a versão pela placa vem da ADR 0031.
 
 O contexto enviado ao provedor tem uma projeção fechada. Identificadores locais, tokens de autenticação e campos extras ficam no gateway. Padrões comuns de placa, VIN, coordenadas, e-mail, CPF e credenciais são bloqueados, e a interface avisa para evitar dados pessoais no texto livre. O filtro não garante detectar qualquer dado pessoal digitado pelo usuário. A API usa `store:false`. As práticas de retenção do provedor devem ser revisadas antes do piloto com usuários: [controles de dados da OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 

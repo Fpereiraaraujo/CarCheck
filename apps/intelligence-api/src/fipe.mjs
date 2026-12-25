@@ -175,6 +175,10 @@ export function createFipeProvider({
         `/cars/brands/${requireCode(brand)}/models/${requireCode(model)}/years` + ref(reference),
         (data) => options(data, /^\d{4,5}-\d{1,3}$/),
       ),
+    listYearsByCode: (code, reference) =>
+      request(`/cars/${fipeCode(code)}/years` + ref(reference), (data) =>
+        options(data, /^\d{4,5}-\d{1,3}$/),
+      ),
     getPriceBySelection: (brand, model, year, reference) =>
       request(
         `/cars/brands/${requireCode(brand)}/models/${requireCode(model)}/years/${yearCode(year)}` +
@@ -201,6 +205,8 @@ export function requestMarketPrice(provider, body) {
       return provider.listYears(body.brandId, body.modelId, body.reference);
     case 'selection':
       return provider.getPriceBySelection(body.brandId, body.modelId, body.yearId, body.reference);
+    case 'code-years':
+      return provider.listYearsByCode(body.fipeCode, body.reference);
     case 'code':
       return provider.getPriceByFipeCode(body.fipeCode, body.yearId, body.reference);
     default:

@@ -119,6 +119,8 @@ export type MarketPriceRequest =
   | { action: 'brands'; reference: string }
   | { action: 'models'; reference: string; brandId: string }
   | { action: 'years'; reference: string; brandId: string; modelId: string }
+  | { action: 'code-years'; reference: string; fipeCode: string }
+  | { action: 'code'; reference: string; fipeCode: string; yearId: string }
   | { action: 'selection'; reference: string; brandId: string; modelId: string; yearId: string };
 
 /** Porta interna do servidor CarCheck. Nunca usa credencial ou endereço do provedor no app. */
@@ -129,6 +131,24 @@ export function queryMarketPrices(
   const url = gatewayUrl();
   if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
   return post(url, '/v1/market-prices', request, signal);
+}
+
+/**
+ * Versões FIPE de uma placa (ADR 0031). A chave do fornecedor fica no servidor; a placa vai só no
+ * corpo do pedido e não é guardada nem no app nem no servidor.
+ */
+export async function lookupPlateFipe(plate: string, signal: AbortSignal): Promise<unknown> {
+  const url = gatewayUrl();
+  if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
+  const response = await postAsDevice(url, '/v1/plate-fipe', { plate, consent: true }, signal);
+  if (response.ok) return response.json();
+  const reasons: Record<number, string> = {
+    400: 'PLATE_INVALID',
+    402: 'PLATE_LIMIT',
+    404: 'PLATE_NOT_FOUND',
+    429: 'PLATE_LIMIT',
+  };
+  throw new Error(reasons[response.status] ?? 'PLATE_UNAVAILABLE');
 }
 
 export function historyLookupEnabled(): boolean {

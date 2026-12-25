@@ -797,7 +797,9 @@ export function PurchaseScreen() {
               draft.year,
               draft.version,
               draft.fuel,
+              draft.plate,
             ])}
+            plate={draft.plate}
             price={car.askingPriceMinor ?? null}
             year={car.year}
             binding={draft.fipe}

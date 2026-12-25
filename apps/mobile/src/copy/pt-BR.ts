@@ -2028,10 +2028,25 @@ export const copy = {
     officialRecall: 'Recall',
     officialRecallHint: 'Consulta oficial da Senatran',
     fipeTitle: 'Valor de referência FIPE',
-    fipeSearch: 'Consultar tabela FIPE',
+    fipeSearch: 'Procurar por marca e modelo',
+    fipePlate: 'Placa',
+    fipePlateSearch: 'Ver o valor pela placa',
+    fipePlateNote:
+      'A placa vai ao Consulta de Placa só para achar a versão. O RaioX Motor não guarda.',
+    fipePlateFound: (car: string, year: string) => `${car} · ${year}`,
+    fipePlatePick: 'Qual é a versão do carro?',
+    fipePlatePickFuel: 'Qual é o combustível na tabela?',
+    /** Motivo do servidor → o que fazer. */
+    fipePlateErrors: {
+      PLATE_INVALID: 'Confira o formato da placa brasileira.',
+      PLATE_LIMIT: 'As consultas por placa acabaram por enquanto. Procure por marca e modelo.',
+      PLATE_NOT_FOUND: 'Não achamos essa placa. Confira as letras ou procure por marca e modelo.',
+      PLATE_UNAVAILABLE: 'A busca por placa não respondeu agora. Procure por marca e modelo.',
+      PLATE_NO_VERSION:
+        'Achamos o carro, mas não a versão dele na tabela FIPE. Procure por marca e modelo.',
+    },
     fipeLoading: 'Consultando a tabela…',
     fipeQuota: 'Limite de consultas da tabela atingido por hoje.',
-    fipeAgain: 'Consultar outro carro',
     fipeMonth: (month: string) => `Tabela de ${month}`,
     fipeBack: 'Voltar um passo',
     fipeStage: { brands: 'Marca', models: 'Modelo e versão', years: 'Ano e combustível' },
@@ -3676,7 +3691,7 @@ export const copy = {
       },
       {
         q: 'Meus dados saem do celular?',
-        a: 'As leituras e os registros ficam no seu aparelho. Só saem quando você compartilha um relatório ou um arquivo, ou quando pergunta à IA: aí a pergunta e o resumo do carro vão para a OpenAI. Veja os detalhes em Ajustes, Privacidade.',
+        a: 'As leituras e os registros ficam no seu aparelho. Só saem quando você compartilha um relatório ou um arquivo, ou quando pergunta à IA: aí a pergunta e o resumo do carro vão para a OpenAI. Na busca da FIPE pela placa, a placa vai ao Consulta de Placa e nós não guardamos. Veja os detalhes em Ajustes, Privacidade.',
       },
       {
         q: 'Funciona sem internet?',

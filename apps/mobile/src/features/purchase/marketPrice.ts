@@ -33,8 +33,9 @@ export const yearLabel = (text: string | number): string =>
   String(text).replace(/^32000\b/, 'Zero km');
 
 export interface FipeBinding {
-  brandId: string;
-  modelId: string;
+  /** Null quando a versão veio da placa: a tabela foi achada pelo código FIPE. */
+  brandId: string | null;
+  modelId: string | null;
   verifiedAt: number;
   reference: FipeReference;
 }
@@ -93,16 +94,17 @@ export function parseFipeReference(value: unknown): FipeReference | null {
   };
 }
 
+const listId = (value: unknown): value is string | null =>
+  value === null || (typeof value === 'string' && /^\d{1,10}$/.test(value));
+
 export function parseFipeBinding(value: unknown): FipeBinding | null {
   const r = record(value);
   const reference = parseFipeReference(r?.reference);
   if (
     !r ||
     !reference ||
-    typeof r.brandId !== 'string' ||
-    !/^\d{1,10}$/.test(r.brandId) ||
-    typeof r.modelId !== 'string' ||
-    !/^\d{1,10}$/.test(r.modelId) ||
+    !listId(r.brandId) ||
+    !listId(r.modelId) ||
     typeof r.verifiedAt !== 'number' ||
     !Number.isFinite(r.verifiedAt)
   )
@@ -127,6 +129,49 @@ export function parseFipeOptions(value: unknown): FipeOption[] | null {
     options.push({ code: item.code, name: item.name });
   }
   return options;
+}
+
+/** O que a placa revela do carro, já reduzido pelo servidor ao que a FIPE precisa. */
+export interface PlateMatch {
+  description: string;
+  modelYear: number;
+  fuel: string | null;
+  versions: { fipeCode: string; name: string }[];
+}
+
+export function parsePlateMatch(value: unknown): PlateMatch | null {
+  const r = record(value);
+  if (
+    !r ||
+    typeof r.description !== 'string' ||
+    !r.description ||
+    r.description.length > 300 ||
+    !Number.isInteger(r.modelYear) ||
+    !(r.fuel === null || (typeof r.fuel === 'string' && r.fuel.length <= 60)) ||
+    !Array.isArray(r.versions) ||
+    r.versions.length > 5
+  )
+    return null;
+  const versions: PlateMatch['versions'] = [];
+  for (const raw of r.versions) {
+    const v = record(raw);
+    if (
+      !v ||
+      typeof v.fipeCode !== 'string' ||
+      !/^\d{6}-\d$/.test(v.fipeCode) ||
+      typeof v.name !== 'string' ||
+      !v.name ||
+      v.name.length > 200
+    )
+      return null;
+    versions.push({ fipeCode: v.fipeCode, name: v.name });
+  }
+  return {
+    description: r.description,
+    modelYear: r.modelYear as number,
+    fuel: r.fuel,
+    versions,
+  };
 }
 
 export function comparePrice(askingMinor: number, referenceMinor: number) {
