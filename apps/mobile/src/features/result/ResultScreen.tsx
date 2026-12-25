@@ -42,6 +42,9 @@ import { readinessView } from './readinessView';
 import { buildShareText } from './shareText';
 import { AskAiCard, OverviewHero, systemCards } from './DiagnosticOverview';
 import { DriveAdviceCard, FaultCard, WorkshopCard } from './ResultCards';
+import { FindingRows } from '../xray/FindingRows';
+import { cardsWithFindings, type Finding } from '../xray/findings';
+import { useFindings } from '../xray/useFindings';
 import { SystemTiles } from './SystemTiles';
 import { summaryMetrics, systemRows, type SummaryMetric } from './summaryMetrics';
 
@@ -125,6 +128,11 @@ export function ResultScreen() {
       ? (checkCars[result.id] ?? garage.activeId)
       : garage.activeId;
   const resultCar = garage.cars.find((c) => c.id === resultCarId) ?? null;
+  const findings = useFindings(
+    result,
+    result?.origin ?? state.origin,
+    result?.context?.purchaseRequestAt == null && resultCarId === garage.activeId,
+  );
 
   if (!result) {
     return (
@@ -204,6 +212,7 @@ export function ResultScreen() {
         carName={resultCar ? carLabel(resultCar) : null}
         trend={coolantTrend(entries, result)}
         comparison={compareWithPrevious(result, entries)}
+        findings={findings}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
         onXray={(codigo) => router.push({ pathname: '/raio-x', params: { codigo } })}
         onClearCodes={
@@ -274,6 +283,7 @@ export function ResultBody({
   past = false,
   carName = null,
   trend = [],
+  findings = [],
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
@@ -286,6 +296,8 @@ export function ResultBody({
   /** Temperatura do motor nas últimas verificações (mais antiga primeiro). */
   trend?: readonly number[];
   comparison?: Comparison | null;
+  /** O que o app achou além dos códigos (ADR 0030); o histórico não passa. */
+  findings?: readonly Finding[];
   /** Só na aba Diagnóstico (verificação desta conexão); o histórico não oferece apagar. */
   onClearCodes?: (() => void) | undefined;
   /** Foto da falha e testes da central (ADR 0013), também só desta conexão. */
@@ -298,6 +310,8 @@ export function ResultBody({
   const severity = copy.severity[assessment.severity];
   const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
   const lights = useLights(result.id);
+  // Luzes têm cartão próprio aqui e troca vencida mora na Manutenção.
+  const extra = findings.filter((f) => !/^(light|maintenance|mil)/.test(f.topic));
   const clears = useClears();
   const returned = returnedCodes(clears, {
     startedAt: result.startedAt,
@@ -322,7 +336,7 @@ export function ResultBody({
       ? panelTone
       : clearedTone;
   const hero = statusPalette[heroTone];
-  const cards = systemCards(result);
+  const cards = cardsWithFindings(systemCards(result), findings);
   const points =
     cards.filter((c) => c.tone === 'attention' || c.tone === 'serious').length +
     (panelTone ? 1 : 0);
@@ -393,6 +407,8 @@ export function ResultBody({
           </Appear>
 
           <DashboardAlerts result={result} />
+
+          <FindingRows findings={extra} />
 
           {result.dtcs.map((dtc) => (
             <FaultCard

@@ -17,6 +17,7 @@ import {
 } from '@/intelligence/chatContext';
 import type { Evidence, VehicleContext } from '@/intelligence/context';
 import { copy } from '@/copy/pt-BR';
+import { evaluateBattery } from '@/battery/batteryTest';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
 const message = (n: number, vehicleId = 'car-a'): ChatMessage => ({
@@ -118,6 +119,29 @@ describe('conversa guardada no celular', () => {
 });
 
 describe('contexto da conversa', () => {
+  it('leva o teste de bateria e as luzes marcadas, com o reprovado como achado', () => {
+    const tests = [
+      {
+        ...evaluateBattery([12.6], [9.1, 14.1, 14.1, 14.1]),
+        at: 9,
+        origin: 'REAL',
+        carId: 'car-a',
+      },
+    ] as const;
+    const built = buildChatContext(sources({ tests, focus: 'part:battery' }));
+    const crank = built.evidence.find((e) => e.id === 'battery:crank');
+    expect(crank).toMatchObject({ source: 'RULE', status: 'OK', at: 9 });
+    expect(crank?.value).toMatch(/9,1 V/);
+    expect(built.evidence.find((e) => e.id === 'battery:charging')?.source).toBe('SCANNER');
+    expect(new Set(built.evidence.map((e) => e.id)).size).toBe(built.evidence.length);
+    // Teste simulado ou de outro carro não vai para a IA.
+    const other = [
+      { ...tests[0], origin: 'SIMULATED' as const },
+      { ...tests[0], carId: 'b' },
+    ];
+    expect(buildChatContext(sources({ tests: other })).evidence.some((e) => e.id.startsWith('battery:'))).toBe(false); // prettier-ignore
+  });
+
   it('leva o que a pessoa registrou mesmo sem leitura do scanner', () => {
     const built = buildChatContext(sources());
     expect(built.checkedAt).toBeNull();

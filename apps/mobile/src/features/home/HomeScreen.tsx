@@ -29,6 +29,8 @@ import {
 import { SystemTiles } from '../result/SystemTiles';
 import { SettingsButton } from '../settings/SettingsButton';
 import { HeaderIcons } from '../shared/HeaderIcons';
+import { cardsWithFindings, LEVEL_TONE } from '../xray/findings';
+import { useFindings } from '../xray/useFindings';
 import { useScreenActive } from '../xray/useScreenActive';
 import { ResourceGrid } from '../resources/ResourceGrid';
 import { HomeDial } from './HomeDial';
@@ -76,6 +78,7 @@ export function HomeScreen() {
   const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
   const due = dueSoon(useCarNow(vehicle));
+  const findings = useFindings(lastResult, lastResult?.origin ?? state.origin);
   const h = copy.home;
   const { width, height, fontScale } = useWindowDimensions();
   // O carro cede altura para o "Verificar" caber acima das abas em telas baixas e com letra
@@ -113,7 +116,9 @@ export function HomeScreen() {
   if (needsSetup) return <Redirect href="/boas-vindas" />;
 
   const analyse = (foco: AnalysisTab) => router.push({ pathname: '/analise', params: { foco } });
-  const cards = homeCards(lastResult);
+  const cards = cardsWithFindings(homeCards(lastResult), findings);
+  // Troca vencida já tem a linha própria logo abaixo.
+  const points = findings.filter((f) => !f.topic.startsWith('maintenance.'));
   const pill = lastCheckPill(lastResult);
   const name = vehicle
     ? [vehicle.make, vehicle.model, vehicle.year ? String(vehicle.year) : '']
@@ -205,6 +210,17 @@ export function HomeScreen() {
       </Appear>
 
       <AutoConnectCard />
+
+      {points[0] ? (
+        <NavRow
+          icon="alert-circle-outline"
+          tint={statusPalette[LEVEL_TONE[points[0].level]].foreground}
+          title={copy.xray.pointsTitle(points.length)}
+          subtitle={points.map((f) => f.title).join(' · ')}
+          onPress={() => router.push({ pathname: '/raio-x', params: { modo: 'diagnostic' } })}
+          testID="home-findings"
+        />
+      ) : null}
 
       {due ? (
         <NavRow

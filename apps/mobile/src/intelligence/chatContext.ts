@@ -1,7 +1,9 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 
 import type { Alert } from '@/alerts/types';
+import type { BatteryRecord } from '@/battery/batteryTest';
 import { copy } from '@/copy/pt-BR';
+import type { LightsAnswer } from '@/dashboard/dashboardLights';
 import { averageConsumption, type Expense } from '@/expenses/expenses';
 import type { ItemStatus } from '@/maintenance/maintenance';
 import type { SensorLog } from '@/obd/sensorLog';
@@ -11,6 +13,7 @@ import type { Car } from '@/vehicle/vehicle';
 import {
   buildVehicleContext,
   enrichContext,
+  focusedPart,
   withLiveReadings,
   type Evidence,
   type Intent,
@@ -39,6 +42,10 @@ export interface ChatSources {
   maintenance: readonly ItemStatus[];
   trips: readonly TripRecord[];
   expenses: readonly Expense[];
+  /** Testes de bateria, do mais novo para o mais antigo. */
+  tests?: readonly BatteryRecord[];
+  /** Luzes do painel que a pessoa marcou na última verificação. */
+  lights?: LightsAnswer | null;
   log: SensorLog;
   origin: DiagnosticResult['origin'];
   now: number;
@@ -84,10 +91,53 @@ function ownerEvidence({ car, maintenance, expenses }: ChatSources): Evidence[] 
   return evidence;
 }
 
+const BATTERY_ROWS = ['resting', 'crank', 'charging'] as const;
+
+/** Último teste de bateria real deste carro. Medida reprovada vai como regra: é um achado. */
+function batteryEvidence({ car, tests = [] }: ChatSources): Evidence[] {
+  const last = tests.find((t) => t.carId === car.id && t.origin === 'REAL');
+  if (!last) return [];
+  return BATTERY_ROWS.flatMap((key) => {
+    const { volts, verdict, tone } = last[key];
+    if (volts === null) return [];
+    const bad = tone === 'attention' || tone === 'serious';
+    return [
+      {
+        id: `battery:${key}`,
+        label: `${copy.battery.title}: ${copy.battery.rows[key]}`,
+        status: 'OK',
+        at: last.at,
+        source: bad ? ('RULE' as const) : ('SCANNER' as const),
+        value: `${copy.battery.volts(volts)}. ${copy.battery.verdicts[verdict]}`,
+        unit: null,
+        kind: 'MEASURED',
+      },
+    ];
+  });
+}
+
+/** Luz que a pessoa disse ver acesa: informada por ela, nunca lida do carro. */
+function lightEvidence({ result, lights }: ChatSources): Evidence[] {
+  if (!lights || result?.origin !== 'REAL') return [];
+  return lights.lights.map((light) => ({
+    id: `light:${light}`,
+    label: copy.dashboard.alerts[light].title,
+    status: 'OK',
+    at: lights.at,
+    source: 'USER' as const,
+    value: copy.dashboard.informedByYou,
+    unit: null,
+    kind: null,
+  }));
+}
+
+/** Peças que o teste de bateria mede. */
+const BATTERY_FOCUS: ReadonlySet<string> = new Set(['battery', 'starter', 'alternator', 'belt']);
+
 /** Do que mais importa para o que menos importa, para o corte por tamanho tirar do fim. */
 function rank(e: Evidence, focused: ReadonlySet<string>): number {
   if (focused.has(e.id)) return 0;
-  if (e.id === 'mil' || e.id.startsWith('dtc:') || e.source === 'RULE') return 1;
+  if (e.id === 'mil' || e.id.startsWith('dtc:') || e.id.startsWith('light:') || e.source === 'RULE') return 1; // prettier-ignore
   if (e.status === 'OK') return 2;
   return e.status === 'REFERENCE' ? 3 : 4;
 }
@@ -128,9 +178,12 @@ export function buildChatContext(sources: ChatSources): VehicleContext {
       on,
     );
   const whole = build(undefined);
-  const focused = focus ? build(focus).evidence : [];
+  const focused = focus ? [...build(focus).evidence] : [];
+  const battery = batteryEvidence(sources);
+  const part = focusedPart(focus);
+  if (part && BATTERY_FOCUS.has(part)) focused.push(...battery);
   const ids = new Set(focused.map((e) => e.id));
-  const owner = ownerEvidence(sources);
+  const owner = [...battery, ...lightEvidence(sources), ...ownerEvidence(sources)];
   return fitContext(
     {
       ...whole,

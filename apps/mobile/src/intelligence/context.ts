@@ -429,6 +429,7 @@ export function analyzeLocally(context: VehicleContext): LocalAnalysis {
     ...context.evidence
       .filter((item) => item.source === 'RULE' || item.id.startsWith('maintenance:'))
       .map((item) => `${item.label}: ${item.value}`),
+    ...context.evidence.filter((item) => item.id.startsWith('light:')).map((item) => item.label),
   );
   const available = context.evidence.filter((e) => e.status === 'OK').length;
   return {

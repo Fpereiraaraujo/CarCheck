@@ -30,6 +30,7 @@
 | [0026](0026-travas-de-seguranca-do-scanner.md)           | Travas de segurança do scanner (só restringe)         | Implementada, aguarda revisão             |
 | [0028](0028-continuar-lendo-ao-dirigir.md)               | Continuar lendo ao dirigir                            | Implementada, aguarda revisão             |
 | [0029](0029-conversa-com-a-ia-e-servidor-na-internet.md) | Conversa com a IA e servidor na internet              | Implementada e publicada, aguarda revisão |
+| [0030](0030-raio-x-aponta-todo-problema-encontrado.md)   | O Raio-X aponta todo problema que o app encontra      | Aceita (pedido do Fernando, 25/12)        |
 | [0101](0101-diagnostico-expandido-e-compatibilidade.md)  | Diagnóstico expandido e compatibilidade observada     | Laboratório, aguarda revisão              |
 | [0102](0102-cobertura-observada-de-modulos.md)           | Histórico local de cobertura de módulos               | Implementada, sem novas consultas         |
 | [0103](0103-pre-validacao-leituras-expandidas.md)        | Pré-validação de leituras expandidas                  | Laboratório, aguarda revisão              |

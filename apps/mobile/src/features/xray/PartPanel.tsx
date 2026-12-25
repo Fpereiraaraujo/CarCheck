@@ -10,6 +10,7 @@ import { spacing } from '@/design-system/tokens';
 
 import { localAnswer, QUESTIONS, type QuestionId } from './answers';
 import { Chip, ReadingGrid } from './controls';
+import { LEVEL_TONE, type Finding } from './findings';
 import {
   partReadings,
   STATE_TONE,
@@ -25,10 +26,14 @@ export function PartPanel({
   part,
   state,
   codes,
+  findings,
+  fact,
   checkedAt,
   readings,
   source,
   onOpenFault,
+  onOpenFinding,
+  onTestBattery,
   onAskAi,
   onNext,
 }: {
@@ -36,10 +41,16 @@ export function PartPanel({
   /** Null no Explorar: ali não se fala do estado do carro. */
   state: PartState | null;
   codes: readonly XrayCode[];
+  /** Outros achados do app nesta peça, do mais grave para o menos (ADR 0030). */
+  findings: readonly Finding[];
+  /** Último teste de bateria, bom ou ruim, nas peças que ele mede. */
+  fact: string | null;
   checkedAt: number | null;
   readings: XrayReadings;
   source: 'check' | 'live' | 'simulated' | 'none';
   onOpenFault: ((code: string) => void) | null;
+  onOpenFinding: (finding: Finding) => void;
+  onTestBattery: (() => void) | null;
   onAskAi: (() => void) | null;
   onNext: (step: 1 | -1) => void;
 }) {
@@ -68,7 +79,38 @@ export function PartPanel({
           </View>
         ) : null}
       </View>
+      {findings.map((f) => (
+        <View key={f.topic} style={styles.block} testID={`xray-part-finding-${f.topic}`}>
+          <AppText variant="bodyStrong" color={statusPalette[LEVEL_TONE[f.level]].foreground}>
+            {f.title}
+          </AppText>
+          <AppText>{f.body}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {x.findings.line(f.evidence, formatDateTime(f.at))}
+          </AppText>
+          <Button
+            label={f.action}
+            variant="secondary"
+            onPress={() => onOpenFinding(f)}
+            testID={`xray-open-${f.topic}`}
+          />
+        </View>
+      ))}
       <AppText>{p.role}</AppText>
+      {fact ? (
+        <AppText variant="caption" color={colors.textSecondary} testID="xray-battery-fact">
+          {fact}
+        </AppText>
+      ) : null}
+      {onTestBattery ? (
+        <Button
+          label={x.testBattery}
+          icon="battery-half-outline"
+          variant="secondary"
+          onPress={onTestBattery}
+          testID="xray-test-battery"
+        />
+      ) : null}
       {codes.map(({ code }) => (
         <View key={code} style={styles.block}>
           <AppText variant="bodyStrong" color={statusPalette.attention.foreground}>
@@ -131,7 +173,14 @@ export function PartPanel({
           {question ? (
             <View accessibilityLiveRegion="polite" testID="xray-answer">
               <BulletList
-                items={localAnswer(question, { part, state, codes, checkedAt, readings })}
+                items={localAnswer(question, {
+                  part,
+                  state,
+                  codes,
+                  findings,
+                  checkedAt,
+                  readings,
+                })}
               />
             </View>
           ) : null}

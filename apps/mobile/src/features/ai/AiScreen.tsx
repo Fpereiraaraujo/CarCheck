@@ -23,6 +23,8 @@ import { useConfirmDestructive } from '@/design-system/confirm';
 import { HeaderIcons } from '@/features/shared/HeaderIcons';
 import { useHistory } from '@/history/HistoryProvider';
 import { forgetCarChat } from '@/intelligence/chat';
+import { useBatteryTests } from '@/battery/batteryTest';
+import { useLights } from '@/dashboard/dashboardLights';
 import { buildChatContext } from '@/intelligence/chatContext';
 import {
   analyzeLocally,
@@ -117,9 +119,14 @@ function CarChat({ car }: { car: Car }) {
   const confirmDestructive = useConfirmDestructive();
   const restricted = trip.status === 'RUNNING' || moving;
   const connected = state.connection.step === 'READY';
+  const result = selectVehicleResults(entries, car.id)[0] ?? null;
+  const tests = useBatteryTests();
+  const lights = useLights(result?.id ?? '');
   const context = buildChatContext({
     car,
-    result: selectVehicleResults(entries, car.id)[0] ?? null,
+    result,
+    tests,
+    lights,
     connected,
     focus: foco || undefined,
     alerts: alerts.alerts,

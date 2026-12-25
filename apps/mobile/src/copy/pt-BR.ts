@@ -2940,7 +2940,9 @@ export const copy = {
     simulationNote: 'Nada aqui vem do seu carro nem vai para ele.',
     states: {
       serious: 'Aviso crítico',
+      problem: 'Problema encontrado',
       attention: 'Investigar',
+      warning: 'Ponto de atenção',
       pending: 'Falha pendente',
       clear: 'Nenhuma falha registrada',
       partial: 'Verificação incompleta',
@@ -2952,7 +2954,9 @@ export const copy = {
     stateNotes: {
       serious:
         'A central de alertas confirmou uma leitura fora do limite. Abra o alerta antes de continuar.',
+      problem: 'Confirme com a conferência indicada antes de trocar peças.',
       attention: 'O código indica uma região para investigar. Ele não diz qual peça trocar.',
+      warning: 'É um sinal para conferir, não a certeza de um defeito.',
       pending:
         'O carro notou algo, mas ainda não confirmou. Vale verificar de novo em alguns dias.',
       clear: 'Não ter código não garante que a peça está boa.',
@@ -2969,6 +2973,91 @@ export const copy = {
     checkCar: 'Verificar meu carro',
     faultsTitle: (n: number) => (n === 1 ? '1 falha encontrada' : `${n} falhas encontradas`),
     noFaults: 'Nenhuma falha registrada nos sistemas consultados',
+    pointsTitle: (n: number) => (n === 1 ? '1 ponto para resolver' : `${n} pontos para resolver`),
+    seeInXray: 'Ver no Raio-X',
+    batteryFact: (when: string, values: string) => `Teste de bateria de ${when}. ${values}`,
+    testBattery: 'Testar a bateria',
+    /** O que o app achou além dos códigos (ADR 0030). */
+    findings: {
+      line: (evidence: string, when: string) => `${evidence} · ${when}`,
+      batteryEvidence: (row: string, value: string) => `${row}: ${value}`,
+      readingEvidence: (name: string, value: string) => `${name}: ${value}, lido na verificação`,
+      alertEvidence: 'Medido pelo app durante o uso',
+      serviceTitle: (name: string) => `${name}: troca vencida`,
+      serviceBody: 'Passou do prazo ou da quilometragem desde o último registro.',
+      serviceCustom: 'Pelo intervalo que você definiu',
+      serviceGeneric: 'Por um intervalo genérico; confira o manual',
+      serviceUrgent:
+        'Agende logo. Não é um defeito confirmado, mas atrasar esta troca desgasta outras peças.',
+      urgentWarning: 'Ainda não é emergência, mas confira nos próximos dias.',
+      actions: {
+        battery: 'Abrir o teste de bateria',
+        check: 'Abrir a verificação',
+        alert: 'Abrir o alerta',
+        service: 'Abrir a manutenção',
+      },
+      electrical: {
+        'battery.resting': {
+          title: 'Bateria com pouca carga',
+          body: 'A tensão está abaixo do esperado para a bateria em repouso.',
+          causes: [
+            'Bateria no fim da vida útil',
+            'Muitos trajetos curtos, que não completam a carga',
+            'Algo ligado gastando energia com o carro parado',
+            'Alternador que não carrega o suficiente',
+          ],
+          urgent:
+            'O carro pode não dar a próxima partida. Carregue ou teste a bateria antes de uma viagem.',
+        },
+        'battery.crank': {
+          title: 'Bateria fraca na partida',
+          body: 'A tensão caiu mais que o esperado durante a partida.',
+          causes: [
+            'Bateria no fim da vida útil',
+            'Bateria com pouca carga no momento do teste',
+            'Polos frouxos ou oxidados',
+            'Motor de partida pesado, que puxa corrente demais',
+          ],
+          urgent:
+            'O carro pode não dar a próxima partida. Faça um teste de carga numa loja de baterias antes de uma viagem.',
+        },
+        'charging.low': {
+          title: 'Bateria recebendo pouca carga',
+          body: 'Com o motor ligado, a tensão ficou abaixo do usual.',
+          causes: [
+            'Alternador ou regulador de tensão com desgaste',
+            'Correia do alternador frouxa ou gasta',
+            'Mau contato nos polos ou no aterramento',
+          ],
+          urgent:
+            'Resolva logo. Sem a carga do alternador, o carro usa só a bateria e pode parar quando ela acabar.',
+        },
+        'charging.high': {
+          title: 'Bateria recebendo carga demais',
+          body: 'A tensão ficou acima do usual.',
+          causes: ['Regulador de tensão do alternador', 'Mau contato no circuito de carga'],
+          urgent:
+            'Resolva logo. Carga em excesso estraga a bateria e pode danificar módulos eletrônicos.',
+        },
+      },
+      temperature: {
+        title: 'Motor quente demais',
+        body: 'A temperatura passou do limite que o app usa como referência.',
+        causes: [
+          'Nível baixo do líquido de arrefecimento ou vazamento',
+          'Ventoinha que não liga',
+          'Válvula termostática travada',
+          'Bomba d’água ou radiador com problema',
+        ],
+        urgent:
+          'Sim. Pare em um lugar seguro, desligue o motor e espere esfriar. Não abra o reservatório quente.',
+      },
+      mil: {
+        title: 'Luz da injeção acesa sem código lido',
+        body: 'A central informa a luz acesa, mas nenhum código respondeu. O desenho não tem como dizer a região. Verifique de novo.',
+        evidence: 'Lido na central do motor',
+      },
+    },
     unmapped: (codes: string) => `Não mapeado no desenho: ${codes}.`,
     codeLine: (code: string, title: string | null) => (title ? `${code}: ${title}` : code),
     where: (parts: string) => `Região: ${parts}`,
@@ -3026,6 +3115,10 @@ export const copy = {
       signsLead: (signs: string) => `Sinais comuns quando ela tem problema: ${signs}`,
       mechanicCode: (codes: string, when: string, check: string) =>
         `“O scanner mostrou ${codes} em ${when}. Antes de trocar peças, você pode fazer estes testes e me mostrar o resultado? ${check}”`,
+      mechanicFinding: (title: string, evidence: string, when: string, check: string) =>
+        `“O app apontou: ${title} (${evidence}, em ${when}). Antes de trocar peças, você pode fazer estes testes e me mostrar o resultado? ${check}”`,
+      dataFinding: (title: string, evidence: string, when: string) =>
+        `${title}. ${evidence}, em ${when}`,
       mechanicNone: (part: string, check: string) =>
         `“Quero avaliar esta peça: ${part.toLowerCase()}. Você pode fazer estes testes e me mostrar o resultado? ${check}”`,
       cost: 'Ainda não temos uma fonte confiável de preços para a sua região, então não vamos chutar. Peça o orçamento por escrito, com peça e mão de obra separadas.',
