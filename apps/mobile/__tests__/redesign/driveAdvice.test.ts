@@ -81,6 +81,16 @@ describe('"Posso rodar?"', () => {
       answer: 'CAUTION',
       reasons: [weak[0].urgent],
     });
+    // Com código junto, o motivo da bateria continua à vista.
+    expect(driveAdvice(check({ codes: ['P0301'] }), null, weak).reasons).toContain(weak[0].urgent);
+    // Alerta crítico manda parar, sozinho ou com código.
+    const hot = [{ level: 'critical', urgent: 'Pare em um lugar seguro.' }] as const;
+    for (const result of [check(), check({ codes: ['P0301'] }), check({ milOn: true })])
+      expect(driveAdvice(result, null, [...hot, ...weak])).toEqual({
+        answer: 'STOP',
+        tone: 'serious',
+        reasons: [hot[0].urgent],
+      });
     const a = driveAdvice(check(), null);
     expect(a.answer).toBe('CLEAR');
     expect(a.tone).toBe('info');

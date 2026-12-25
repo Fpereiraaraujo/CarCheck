@@ -66,7 +66,12 @@ export function driveAdvice(
   const coolant = result.readings.COOLANT_TEMP;
   const hot = coolingCard(coolant).tone === 'attention';
   const stopLights = lit.filter((l) => STOP_LIGHTS.has(l));
+  const urgent = (level: Finding['level']) => [
+    ...new Set(findings.filter((f) => f.level === level).map((f) => f.urgent)),
+  ];
+  // Alerta crítico ativo já manda parar: vem antes de qualquer "com cuidado".
   const stop = [
+    ...urgent('critical'),
     ...(hot && coolant ? [d.stopHot(formatReading(coolant).text)] : []),
     ...(stopLights.length
       ? [d.stopLight(stopLights.map((l) => copy.dashboard.short[l]).join(', '))]
@@ -80,7 +85,7 @@ export function driveAdvice(
     return {
       answer: 'CAUTION',
       tone: lit.some((l) => SERIOUS_LIGHTS.has(l)) ? 'serious' : 'attention',
-      reasons: [d.caution, ...(badVoltage ? [d.cautionVoltage] : [])],
+      reasons: [d.caution, ...(badVoltage ? [d.cautionVoltage] : []), ...urgent('problem')],
     };
   if (findings.length)
     return {
