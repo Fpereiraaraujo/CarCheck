@@ -24,7 +24,7 @@ export const privacy = {
       items: [
         'Nada sai sozinho. O RaioX Motor não usa serviço de estatística, de anúncio ou de rastreamento.',
         'Quando você pergunta à RaioX AI, a pergunta, as últimas mensagens e o resumo dos dados do carro passam pelo nosso servidor e vão para a OpenAI. Placa, chassi e localização não entram nesse resumo.',
-        'Quando você busca a FIPE pela placa, ela passa pelo nosso servidor e vai para o Consulta de Placa, só para achar a versão do carro. Nós não guardamos a placa. O fornecedor informa que guarda o resultado por 30 dias.',
+        'Quando você busca a FIPE pela placa, ela passa pelo nosso servidor e vai para o Consulta de Placa, só para achar a versão do carro. Nosso servidor não guarda a placa. O fornecedor informa que guarda o resultado por 30 dias.',
         'Para limitar o uso, o servidor guarda um código sorteado para esta instalação e a contagem de consultas, sem nome, telefone ou e-mail.',
         'Quando você compartilha um relatório, uma planilha, o teste do scanner ou uma cópia de segurança, o arquivo vai para o aplicativo que você escolher.',
         'Quando você toca em um link, como o da tabela FIPE ou o do gov.br, ele abre fora do app e vale a política daquele site.',

@@ -2032,7 +2032,7 @@ export const copy = {
     fipePlate: 'Placa',
     fipePlateSearch: 'Ver o valor pela placa',
     fipePlateNote:
-      'A placa vai ao Consulta de Placa só para achar a versão. O RaioX Motor não guarda.',
+      'A placa vai ao Consulta de Placa só para achar a versão. Nosso servidor não guarda.',
     fipePlateFound: (car: string, year: string) => `${car} · ${year}`,
     fipePlatePick: 'Qual é a versão do carro?',
     fipePlatePickFuel: 'Qual é o combustível na tabela?',
@@ -3691,7 +3691,7 @@ export const copy = {
       },
       {
         q: 'Meus dados saem do celular?',
-        a: 'As leituras e os registros ficam no seu aparelho. Só saem quando você compartilha um relatório ou um arquivo, ou quando pergunta à IA: aí a pergunta e o resumo do carro vão para a OpenAI. Na busca da FIPE pela placa, a placa vai ao Consulta de Placa e nós não guardamos. Veja os detalhes em Ajustes, Privacidade.',
+        a: 'As leituras e os registros ficam no seu aparelho. Só saem quando você compartilha um relatório ou um arquivo, ou quando pergunta à IA: aí a pergunta e o resumo do carro vão para a OpenAI. Na busca da FIPE pela placa, a placa vai ao Consulta de Placa e nosso servidor não guarda. Veja os detalhes em Ajustes, Privacidade.',
       },
       {
         q: 'Funciona sem internet?',
