@@ -88,21 +88,17 @@ describe('cartão do histórico', () => {
       </ThemeProvider>,
     );
 
-  it('só consulta com placa válida, código e consentimento', async () => {
+  it('só consulta com placa válida e consentimento', async () => {
     jest.mocked(lookupVehicleHistory).mockResolvedValue(response);
     const onResult = jest.fn();
     await renderCard('TST0002', onResult);
     const lookup = screen.getByTestId('purchase-history-lookup');
     await fireEvent.press(lookup);
     expect(lookupVehicleHistory).not.toHaveBeenCalled();
-    await fireEvent.changeText(screen.getByLabelText(copy.ai.intelligence.accessCode), 'codigo');
     await fireEvent(screen.getByTestId('purchase-history-consent'), 'valueChange', true);
     await fireEvent.press(screen.getByTestId('purchase-history-lookup'));
     await waitFor(() => expect(onResult).toHaveBeenCalled());
-    expect(jest.mocked(lookupVehicleHistory).mock.calls[0]!.slice(0, 2)).toEqual([
-      'codigo',
-      'TST0002',
-    ]);
+    expect(jest.mocked(lookupVehicleHistory).mock.calls[0]![0]).toBe('TST0002');
     expect(onResult.mock.calls[0][0].environment).toBe('test');
   });
 

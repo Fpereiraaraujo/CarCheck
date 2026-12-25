@@ -1,6 +1,6 @@
 import type { DataOrigin } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -33,6 +33,8 @@ export interface ScreenProps {
    * solto no topo). Aviso de segurança e confirmação não vão aqui: ficam sempre visíveis.
    */
   info?: string | readonly string[];
+  /** Conversa: a cada valor novo, a lista rola até o fim (a mensagem mais nova). */
+  scrollToEnd?: string | undefined;
 }
 
 /** Largura de uma maiúscula da Michroma, em relação ao tamanho da letra, com o espaçamento. */
@@ -62,6 +64,7 @@ export function Screen({
   headerRight,
   headerLeft,
   info,
+  scrollToEnd,
 }: ScreenProps) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -109,6 +112,12 @@ export function Screen({
   // Sem provedor (testes de tela isolada): sem margens.
   const insets = useContext(SafeAreaInsetsContext) ?? NO_INSETS;
   const { root, scroll, space: keyboardSpace, onScroll, onLayout } = useKeyboardSpace();
+  const endPending = useRef(false);
+  useEffect(() => {
+    if (scrollToEnd === undefined) return;
+    endPending.current = true;
+    scroll.current?.scrollToEnd({ animated: true });
+  }, [scrollToEnd, scroll]);
   return (
     <View
       ref={root}
@@ -129,6 +138,11 @@ export function Screen({
         onScroll={onScroll}
         scrollEventThrottle={16}
         onLayout={onLayout}
+        onContentSizeChange={() => {
+          // O conteúdo novo só tem tamanho depois do efeito acima.
+          if (endPending.current) scroll.current?.scrollToEnd({ animated: true });
+          endPending.current = false;
+        }}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >

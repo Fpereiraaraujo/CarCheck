@@ -4,55 +4,64 @@ import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { isCleanCheck } from '@/obd/cleanCheck';
-import {
-  AppText,
-  BrandMark,
-  Button,
-  Card,
-  NavRow,
-  Screen,
-  StatTile,
-} from '@/design-system/components';
+import { AppText, BrandMark, Button, Card, NavRow, Screen } from '@/design-system/components';
 import { formatShortWhen, nowMs } from '@/design-system/format';
 import { Appear, ScalePressable } from '@/design-system/motion';
-import { readingParts } from '@/design-system/readingParts';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing, touch } from '@/design-system/tokens';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { preferences } from '@/preferences/preferences';
+import { useCarNow } from '@/vehicle/useCarNow';
 import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
 import type { AnalysisTab } from '../analysis/analysis';
 import { AutoConnectCard } from '../autoConnect/AutoConnectCard';
 import { lastCheckPill } from '../garage/VehicleHero';
-import { batteryCard, coolingCard, voltageOf, type SystemCard } from '../result/DiagnosticOverview';
+import { dueSoon } from '../garage/carNowText';
+import {
+  batteryCard,
+  coolingCard,
+  systemCards,
+  type SystemCard,
+} from '../result/DiagnosticOverview';
+import { SystemTiles } from '../result/SystemTiles';
 import { SettingsButton } from '../settings/SettingsButton';
 import { HeaderIcons } from '../shared/HeaderIcons';
+import { cardsWithFindings, LEVEL_TONE } from '../xray/findings';
+import { useFindings } from '../xray/useFindings';
 import { useScreenActive } from '../xray/useScreenActive';
 import { ResourceGrid } from '../resources/ResourceGrid';
 import { HomeDial } from './HomeDial';
-import { HOME_FEATURES } from './homeFeatures';
+import { Highlights } from './Highlights';
+import { HOME_TOOLS } from './homeFeatures';
 
-/**
- * Quantos códigos a última verificação achou. Zero só quando a verificação terminou completa
- * sem códigos: ausência de resposta não é ausência de falha (fica "—").
- */
-export function faultCount(result: DiagnosticResult | null): string {
-  if (!result) return '—';
-  if (result.dtcs.length > 0) return String(result.dtcs.length);
-  return isCleanCheck(result) ? '0' : '—';
+const TILES: Record<SystemCard['key'], { testID: string; foco?: AnalysisTab }> = {
+  engine: { testID: 'home-faults', foco: 'faults' },
+  cooling: { testID: 'home-coolant', foco: 'engine' },
+  battery: { testID: 'home-voltage', foco: 'battery' },
+  emissions: { testID: 'home-emissions' },
+};
+
+/** Os 4 sistemas da última verificação. Sem nenhuma, os mesmos blocos com "—" e "Não lido". */
+export function homeCards(result: DiagnosticResult | null): SystemCard[] {
+  if (result) return systemCards(result);
+  const o = copy.result.overview;
+  const empty = { detail: o.notRead, short: '—', chip: o.chips.unread, tone: 'neutral' as const };
+  return [
+    { key: 'engine', icon: 'cog-outline', title: o.engine, ...empty },
+    coolingCard(undefined),
+    batteryCard(undefined),
+    { key: 'emissions', icon: 'leaf-outline', title: o.emissions, ...empty },
+  ];
 }
 
-const chipOf = (card: SystemCard) => ({ label: card.chip, tone: card.tone });
-
 /**
- * Início: o carro no anel abre o Raio-X, os 3 números da última verificação abrem a análise, o
- * "Verificar" é o único botão principal (inteiro na tela sem rolar) e as funções vêm numa grade
- * de 3. Os números são sempre da última verificação
- * salva, nunca apresentados como "ao vivo". Os alertas ficam no sino.
+ * Início: o carro no anel abre o Raio-X, os 4 sistemas da última verificação abrem a análise e o
+ * "Verificar" é o único botão principal (inteiro na tela sem rolar). Embaixo, o que o app tem de
+ * melhor em cartões (compra com laudo, FIPE, IA, Raio-X) e as ferramentas à vista, por momento
+ * de uso. Os números são sempre da última verificação salva, nunca apresentados como "ao vivo".
  */
 export function HomeScreen() {
   const { colors, statusPalette } = useTheme();
@@ -68,6 +77,8 @@ export function HomeScreen() {
   const last = entries[0] ?? null;
   const lastResult = last?.result ?? null;
   const connected = connection.step === 'READY';
+  const due = dueSoon(useCarNow(vehicle));
+  const findings = useFindings(lastResult, lastResult?.origin ?? state.origin);
   const h = copy.home;
   const { width, height, fontScale } = useWindowDimensions();
   // O carro cede altura para o "Verificar" caber acima das abas em telas baixas e com letra
@@ -80,7 +91,7 @@ export function HomeScreen() {
       (11.5 * fontScale),
   );
   const dial = Math.round(
-    Math.min(width - 2 * spacing.md, (height * 0.36) / Math.max(1, fontScale), 300),
+    Math.min(width - 2 * spacing.md, (height * 0.32) / Math.max(1, fontScale), 290),
   );
   const active = useScreenActive();
 
@@ -104,11 +115,10 @@ export function HomeScreen() {
 
   if (needsSetup) return <Redirect href="/boas-vindas" />;
 
-  const coolant = readingParts(lastResult?.readings.COOLANT_TEMP, h.celsius);
-  const volts = lastResult ? voltageOf(lastResult) : undefined;
-  const voltage = readingParts(volts, h.volts);
-  const faults = faultCount(lastResult);
   const analyse = (foco: AnalysisTab) => router.push({ pathname: '/analise', params: { foco } });
+  const cards = cardsWithFindings(homeCards(lastResult), findings);
+  // Troca vencida já tem a linha própria logo abaixo.
+  const points = findings.filter((f) => !f.topic.startsWith('maintenance.'));
   const pill = lastCheckPill(lastResult);
   const name = vehicle
     ? [vehicle.make, vehicle.model, vehicle.year ? String(vehicle.year) : '']
@@ -142,15 +152,6 @@ export function HomeScreen() {
       </Appear>
 
       <Appear index={1} style={styles.hero}>
-        <ScalePressable
-          accessibilityRole="button"
-          accessibilityLabel={h.openXrayLabel}
-          onPress={() => router.push('/raio-x')}
-          pressedScale={0.98}
-          testID="home-hero-xray"
-        >
-          <HomeDial size={dial} active={active} />
-        </ScalePressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={vehicle ? copy.vehicleHero.open(name) : copy.vehicleHero.empty}
@@ -168,46 +169,28 @@ export function HomeScreen() {
             </AppText>
           </View>
         </Pressable>
+        <ScalePressable
+          accessibilityRole="button"
+          accessibilityLabel={h.openXrayLabel}
+          onPress={() => router.push('/raio-x')}
+          pressedScale={0.98}
+          testID="home-hero-xray"
+        >
+          <HomeDial size={dial} active={active} />
+        </ScalePressable>
       </Appear>
 
       <Appear index={2}>
-        <View style={styles.row} testID="home-summary">
-          <StatTile
-            icon="thermometer-outline"
-            label={h.engine}
-            value={coolant.value}
-            unit={coolant.unit}
-            dim={!coolant.available || coolant.stale}
-            chip={chipOf(coolingCard(lastResult?.readings.COOLANT_TEMP))}
-            onPress={() => analyse('engine')}
-            testID="home-coolant"
-          />
-          <StatTile
-            icon="flash-outline"
-            label={h.battery}
-            value={voltage.value}
-            unit={voltage.unit === 'V' ? h.volts : voltage.unit}
-            dim={!voltage.available || voltage.stale}
-            chip={chipOf(batteryCard(volts))}
-            onPress={() => analyse('battery')}
-            testID="home-voltage"
-          />
-          <StatTile
-            icon="alert-circle-outline"
-            label={h.faults}
-            value={faults}
-            unit={h.faultsUnit}
-            chip={
-              faults === '—'
-                ? { label: h.faultsChip.unknown, tone: 'neutral' }
-                : faults === '0'
-                  ? { label: h.faultsChip.none, tone: 'ok' }
-                  : { label: h.faultsChip.some, tone: 'attention' }
-            }
-            onPress={() => analyse('faults')}
-            testID="home-faults"
-          />
-        </View>
+        <SystemTiles
+          cards={cards}
+          idOf={(c) => TILES[c.key].testID}
+          onPress={(c) => {
+            const { foco } = TILES[c.key];
+            if (foco) analyse(foco);
+            else router.navigate('/resultado');
+          }}
+          testID="home-summary"
+        />
       </Appear>
 
       {state.purchaseInspection ? (
@@ -226,40 +209,70 @@ export function HomeScreen() {
         <Button label={h.checkCar} onPress={startCheck} testID="home-check" icon="scan" />
       </Appear>
 
-      <Appear index={3}>
-        <Card>
-          <NavRow
-            icon="analytics-outline"
-            title={copy.expanded.title}
-            subtitle={copy.expanded.subtitle}
-            onPress={() => router.push('/diagnostico-expandido')}
-            testID="home-expanded"
-          />
-        </Card>
-      </Appear>
-
       <AutoConnectCard />
 
+      {points[0] ? (
+        <NavRow
+          icon="alert-circle-outline"
+          tint={statusPalette[LEVEL_TONE[points[0].level]].foreground}
+          title={copy.xray.pointsTitle(points.length)}
+          subtitle={points.map((f) => f.title).join(' · ')}
+          onPress={() =>
+            router.push({
+              pathname: '/raio-x',
+              // O Raio-X escolhe sozinho a última verificação real; a simulada vai pelo id.
+              params:
+                last && last.result.origin !== 'REAL'
+                  ? { modo: 'diagnostic', verificacao: last.id }
+                  : { modo: 'diagnostic' },
+            })
+          }
+          testID="home-findings"
+        />
+      ) : null}
+
+      {due ? (
+        <NavRow
+          icon={due.icon}
+          tint={statusPalette[due.tone].foreground}
+          title={due.title}
+          subtitle={due.detail}
+          onPress={() => router.push(due.href)}
+          testID="home-due"
+        />
+      ) : null}
+
       <Appear index={3} style={styles.section}>
-        <View style={styles.sectionHead}>
-          <AppText variant="section" accessibilityRole="header" style={styles.flex}>
-            {h.whatYouCanDo}
-          </AppText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={h.seeAllLabel}
-            onPress={() => router.push('/recursos')}
-            hitSlop={10}
-            style={styles.link}
-            testID="home-see-all"
-          >
-            <AppText variant="bodyStrong" color={colors.accent}>
-              {h.seeAll}
-            </AppText>
-          </Pressable>
-        </View>
-        <ResourceGrid items={HOME_FEATURES} testIDPrefix="home" />
+        <AppText variant="section" accessibilityRole="header">
+          {h.highlights.title}
+        </AppText>
+        <Highlights />
       </Appear>
+
+      {HOME_TOOLS.map((g, i) => (
+        <Appear key={g.group} index={4 + i} style={styles.section}>
+          <View style={styles.sectionHead}>
+            <AppText variant="section" accessibilityRole="header" style={styles.flex}>
+              {h.tools[g.group]}
+            </AppText>
+            {i === 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={h.seeAllLabel}
+                onPress={() => router.push('/recursos')}
+                hitSlop={10}
+                style={styles.link}
+                testID="home-see-all"
+              >
+                <AppText variant="bodyStrong" color={colors.accent}>
+                  {h.seeAll}
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
+          <ResourceGrid items={g.items} testIDPrefix="home" compact />
+        </Appear>
+      ))}
     </Screen>
   );
 }
@@ -279,11 +292,11 @@ const useStyles = makeStyles(() => ({
     minWidth: 0,
   },
   brand: { letterSpacing: 1, flexShrink: 1 },
-  hero: { alignItems: 'center', marginTop: -spacing.sm },
+  hero: { alignItems: 'center', marginTop: -spacing.sm, marginBottom: -spacing.md },
   car: {
     alignItems: 'center',
     gap: 2,
-    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
     minHeight: touch.minSize,
     justifyContent: 'center',
   },
@@ -291,8 +304,7 @@ const useStyles = makeStyles(() => ({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { flexShrink: 1, textAlign: 'center' },
-  row: { flexDirection: 'row', gap: spacing.sm + 2 },
-  section: { gap: spacing.sm + 2 },
+  section: { gap: spacing.sm + 2, marginTop: spacing.sm },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',

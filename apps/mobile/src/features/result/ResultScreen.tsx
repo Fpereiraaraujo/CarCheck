@@ -1,4 +1,3 @@
-import { partsForDtc } from '@carcheck/car-xray';
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -41,7 +40,12 @@ import { assessmentBadges, assessmentSummary, nextStepsFor } from './assessmentV
 import { ReadinessCard } from './ReadinessCard';
 import { readinessView } from './readinessView';
 import { buildShareText } from './shareText';
-import { AskAiCard, OverviewHero, SystemRows, systemCards } from './DiagnosticOverview';
+import { AskAiCard, OverviewHero, systemCards } from './DiagnosticOverview';
+import { DriveAdviceCard, FaultCard, WorkshopCard } from './ResultCards';
+import { FindingRows } from '../xray/FindingRows';
+import { cardsWithFindings, type Finding } from '../xray/findings';
+import { useFindings } from '../xray/useFindings';
+import { SystemTiles } from './SystemTiles';
 import { summaryMetrics, systemRows, type SummaryMetric } from './summaryMetrics';
 
 const READING_ORDER = [
@@ -124,6 +128,11 @@ export function ResultScreen() {
       ? (checkCars[result.id] ?? garage.activeId)
       : garage.activeId;
   const resultCar = garage.cars.find((c) => c.id === resultCarId) ?? null;
+  const findings = useFindings(
+    result,
+    result?.origin ?? state.origin,
+    result?.context?.purchaseRequestAt == null && resultCarId === garage.activeId,
+  );
 
   if (!result) {
     return (
@@ -203,8 +212,9 @@ export function ResultScreen() {
         carName={resultCar ? carLabel(resultCar) : null}
         trend={coolantTrend(entries, result)}
         comparison={compareWithPrevious(result, entries)}
+        findings={findings}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
-        onXray={() => router.push('/raio-x')}
+        onXray={(codigo) => router.push({ pathname: '/raio-x', params: { codigo } })}
         onClearCodes={
           state.lastResult?.id === result.id &&
           !state.purchaseInspection &&
@@ -270,18 +280,24 @@ export function ResultBody({
   onClearCodes,
   onCentralTests,
   onXray,
+  past = false,
   carName = null,
   trend = [],
+  findings = [],
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
-  /** Abre o Raio-X com as peças destes códigos acesas. */
-  onXray?: () => void;
+  /** Abre o Raio-X na peça deste código. */
+  onXray?: (code: string) => void;
+  /** Aberta pelo histórico: não responde "posso rodar?" no presente. */
+  past?: boolean;
   /** Nome do carro na linha de data do cartão de cima. */
   carName?: string | null;
   /** Temperatura do motor nas últimas verificações (mais antiga primeiro). */
   trend?: readonly number[];
   comparison?: Comparison | null;
+  /** O que o app achou além dos códigos (ADR 0030); o histórico não passa. */
+  findings?: readonly Finding[];
   /** Só na aba Diagnóstico (verificação desta conexão); o histórico não oferece apagar. */
   onClearCodes?: (() => void) | undefined;
   /** Foto da falha e testes da central (ADR 0013), também só desta conexão. */
@@ -294,6 +310,8 @@ export function ResultBody({
   const severity = copy.severity[assessment.severity];
   const recentlyCleared = readinessView(result.readiness)?.recentlyClearedHint ?? false;
   const lights = useLights(result.id);
+  // Luzes têm cartão próprio aqui e troca vencida mora na Manutenção.
+  const extra = findings.filter((f) => !/^(light|maintenance|mil)/.test(f.topic));
   const clears = useClears();
   const returned = returnedCodes(clears, {
     startedAt: result.startedAt,
@@ -318,7 +336,7 @@ export function ResultBody({
       ? panelTone
       : clearedTone;
   const hero = statusPalette[heroTone];
-  const cards = systemCards(result);
+  const cards = cardsWithFindings(systemCards(result), findings);
   const points =
     cards.filter((c) => c.tone === 'attention' || c.tone === 'serious').length +
     (panelTone ? 1 : 0);
@@ -385,42 +403,22 @@ export function ResultBody({
       {tab === 'SUMMARY' ? (
         <>
           <Appear index={1}>
-            <View testID="result-tiles">
-              <SystemRows cards={cards} />
-            </View>
+            <DriveAdviceCard result={result} past={past} findings={extra} />
           </Appear>
 
-          {result.context?.purchaseRequestAt == null ? (
-            <Appear index={2}>
-              <AskAiCard onPress={() => router.navigate('/ia')} />
-            </Appear>
-          ) : null}
-        </>
-      ) : null}
-      <MoreInfo text={assessmentSummary(assessment)} label={r.overview.aboutResult} />
+          <DashboardAlerts result={result} />
 
-      <DashboardAlerts result={result} />
+          <FindingRows findings={extra} />
 
-      {tab === 'SUMMARY' ? (
-        <>
-          {outside.length > 0 ? (
-            <View style={styles.section}>
-              <AppText variant="subtitle" accessibilityRole="header">
-                {r.outsideTitle}
-              </AppText>
-              <Card>
-                {outside.map((row) => (
-                  <CoverageRow
-                    key={row.title}
-                    title={row.title}
-                    hint={row.tone === 'neutral' ? r.hints.outside : copy.dashboard.informedByYou}
-                    status={row.tone === 'neutral' ? '—' : row.status}
-                    tone={row.tone}
-                  />
-                ))}
-              </Card>
-            </View>
-          ) : null}
+          {result.dtcs.map((dtc) => (
+            <FaultCard
+              key={dtc.code}
+              dtc={dtc}
+              isNew={comparison?.newCodes.has(dtc.code) ?? false}
+              onOpen={() => onOpenFault(dtc.code)}
+              onXray={onXray ? () => onXray(dtc.code) : undefined}
+            />
+          ))}
 
           {appClear?.freeze ? (
             <Card testID="result-kept-freeze">
@@ -442,50 +440,33 @@ export function ResultBody({
             </Card>
           ) : null}
 
-          {result.dtcs.length > 0 ? (
-            <Card>
-              <SectionTitle icon="warning-outline">{r.faultsTitle}</SectionTitle>
-              {onXray && result.dtcs.some((d) => partsForDtc(d.code).length > 0) ? (
-                <NavRow
-                  icon="cube-outline"
-                  title={copy.xray.entry}
-                  subtitle={copy.xray.entryFaultHint}
-                  onPress={onXray}
-                  testID="result-xray"
-                />
-              ) : null}
-              {result.dtcs.map((dtc) => (
-                <View key={dtc.code} style={styles.dtc} testID={`dtc-${dtc.code}`}>
-                  <AppText variant="bodyStrong">{r.faultCode(dtc.code)}</AppText>
-                  {copy.fault.explain(dtc.code) ? (
-                    <AppText>{copy.fault.explain(dtc.code)?.title}</AppText>
-                  ) : null}
-                  <AppText color={colors.textSecondary}>
-                    {copy.fault.heading(copy.dtcSystems[dtc.system])}
-                  </AppText>
-                  <View style={styles.badges}>
-                    {comparison?.newCodes.has(dtc.code) ? (
-                      <StatusBadge tone="info" label={copy.compare.newCode} />
-                    ) : null}
-                    {dtc.states.map((st) => (
-                      <StatusBadge
-                        key={st}
-                        tone={st === 'PENDING' ? 'info' : 'attention'}
-                        label={copy.dtcStates[st].label}
-                      />
-                    ))}
-                  </View>
-                  <Button
-                    label={r.seeDetails}
-                    variant="secondary"
-                    accessibilityHint={r.faultCode(dtc.code)}
-                    onPress={() => onOpenFault(dtc.code)}
-                  />
-                </View>
-              ))}
-            </Card>
-          ) : null}
+          <WorkshopCard result={result} />
 
+          <Appear index={2} style={styles.section}>
+            <AppText variant="subtitle" accessibilityRole="header">
+              {r.overview.systemsTitle}
+            </AppText>
+            <SystemTiles cards={cards} testID="result-tiles" />
+          </Appear>
+
+          <DashboardLightsCard resultId={result.id} />
+
+          <View style={styles.section}>
+            <AppText variant="subtitle" accessibilityRole="header">
+              {r.nextStepsTitle}
+            </AppText>
+            <Card>
+              <Bullets
+                items={[
+                  ...(panelTone ? [copy.dashboard.nextStepFirst] : []),
+                  // O aviso da luz piscando já está em "Posso rodar?".
+                  ...nextStepsFor(assessment, result.dtcs.length).filter(
+                    (step) => step !== copy.nextSteps.ATTENTION[2],
+                  ),
+                ]}
+              />
+            </Card>
+          </View>
           {onClearCodes &&
           (clearableCodes(result).clearable.length > 0 || clearableCodes(result).milOn) ? (
             <NavRow
@@ -507,21 +488,11 @@ export function ResultBody({
             />
           ) : null}
 
-          <DashboardLightsCard resultId={result.id} />
+          {result.context?.purchaseRequestAt == null ? (
+            <AskAiCard onPress={() => router.navigate('/ia')} />
+          ) : null}
 
-          <View style={styles.section}>
-            <AppText variant="subtitle" accessibilityRole="header">
-              {r.nextStepsTitle}
-            </AppText>
-            <Card>
-              <Bullets
-                items={[
-                  ...(panelTone ? [copy.dashboard.nextStepFirst] : []),
-                  ...nextStepsFor(assessment, result.dtcs.length),
-                ]}
-              />
-            </Card>
-          </View>
+          <MoreInfo text={assessmentSummary(assessment)} label={r.overview.aboutResult} />
         </>
       ) : null}
 
@@ -558,6 +529,25 @@ export function ResultBody({
               />
             </Card>
           </View>
+
+          {outside.length > 0 ? (
+            <View style={styles.section}>
+              <AppText variant="subtitle" accessibilityRole="header">
+                {r.outsideTitle}
+              </AppText>
+              <Card>
+                {outside.map((row) => (
+                  <CoverageRow
+                    key={row.title}
+                    title={row.title}
+                    hint={row.tone === 'neutral' ? r.hints.outside : copy.dashboard.informedByYou}
+                    status={row.tone === 'neutral' ? '—' : row.status}
+                    tone={row.tone}
+                  />
+                ))}
+              </Card>
+            </View>
+          ) : null}
 
           {assessment.completeness !== 'COMPLETE' || assessment.execution !== 'COMPLETED' ? (
             <Card testID={`completeness-${assessment.completeness}`}>

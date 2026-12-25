@@ -43,6 +43,7 @@ export function ExpandedScreen() {
   const [confirmed, setConfirmed] = useState<{ connection: ConnectionState; carId: string } | null>(
     null,
   );
+  const [onCar, setOnCar] = useState<{ connection: ConnectionState; carId: string } | null>(null);
   const [notice, setNotice] = useState<{
     connection: ConnectionState;
     carId: string;
@@ -81,13 +82,16 @@ export function ExpandedScreen() {
   );
   // No scanner real, só o carro liberado (ADR 0104); a sessão e a fila conferem de novo.
   const realAllowed = state.origin === 'REAL' && allowsExpandedReal(car);
+  // O app não sabe em que carro o scanner está: a pessoa confirma a cada conexão.
+  const onCarHere = onCar?.connection === connected && onCar?.carId === car?.id;
   const canRead =
-    (simulation || realAllowed) && Boolean(connected) && Boolean(service.readExpanded);
-  const readable = canRead
-    ? EXPANDED_PID_IDS.filter(
-        (id) => expandedSupport(id, evidence) === 'ADVERTISED' && pilot?.candidateIds.includes(id),
-      )
-    : [];
+    (simulation || (realAllowed && onCarHere)) &&
+    Boolean(connected) &&
+    Boolean(service.readExpanded);
+  const offered = EXPANDED_PID_IDS.filter(
+    (id) => expandedSupport(id, evidence) === 'ADVERTISED' && pilot?.candidateIds.includes(id),
+  );
+  const readable = canRead ? offered : [];
 
   /** Um pedido de cada vez. Qualquer coisa além de uma leitura concluída encerra a sequência. */
   const read = async (ids: readonly ExpandedPidId[]) => {
@@ -249,6 +253,19 @@ export function ExpandedScreen() {
         </Card>
       ) : null}
       {state.origin === 'REAL' ? <ManufacturerCoverage car={car} /> : null}
+      {realAllowed && connected && car && offered.length > 0 && !onCarHere ? (
+        <Card testID="expanded-confirm-car">
+          <AppText variant="subtitle" accessibilityRole="header">
+            {c.confirmCarTitle(vehicleName(car))}
+          </AppText>
+          <AppText>{c.confirmCarBody}</AppText>
+          <Button
+            label={c.confirmCar}
+            onPress={() => setOnCar({ connection: connected, carId: car.id })}
+            testID="expanded-confirm-car-yes"
+          />
+        </Card>
+      ) : null}
       {realAllowed && readable.length > 0 ? (
         <Button
           label={busy ? c.reading : c.readAll(readable.length)}
@@ -274,7 +291,7 @@ export function ExpandedScreen() {
               {outcome !== undefined ? (
                 <AppText variant="subtitle">{shown(outcome)}</AppText>
               ) : null}
-              {support === 'ADVERTISED' && pilot && !(realAllowed && readable.includes(id)) ? (
+              {support === 'ADVERTISED' && pilot && !(realAllowed && offered.includes(id)) ? (
                 <AppText variant="caption" color={colors.textSecondary}>
                   {pilot.candidateIds.includes(id)
                     ? simulation

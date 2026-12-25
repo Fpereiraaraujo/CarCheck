@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { boundedHistory } from '../src/gateway.mjs';
 import { createGateway, validContext } from '../src/server.mjs';
 import { validAnswer } from '../src/provider.mjs';
 
@@ -34,6 +35,7 @@ const answer = {
   recommendedChecks: [],
   missingData: ['Rotação'],
   limitations: ['Dados insuficientes'],
+  followUps: ['Como leio a rotação?'],
 };
 const tokenHash = (token) => createHash('sha256').update(token).digest('hex');
 
@@ -177,4 +179,111 @@ test('limite do plano da conta, consumo por conta e pergunta sobre uma peça', a
   const other = await (await post('/v1/usage', {}, 'beta')).json();
   assert.equal(other.count, 0);
   assert.equal(other.limits.monthly, 100);
+});
+
+test('conversa: turnos anteriores chegam limitados, sem dado pessoal, e mudam a resposta em cache', async (t) => {
+  const seen = [];
+  const server = createGateway({
+    accounts: [{ id: 'a', tokenHash: tokenHash('alpha') }],
+    provider: {
+      async analyze(request) {
+        seen.push(request.conversation);
+        return { answer, usage: { input: 100, output: 50 } };
+      },
+    },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  assert.deepEqual(await (await fetch(`${url}/health`)).json(), { ok: true });
+  const post = (path, body) =>
+    fetch(url + path, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer alpha', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const { id } = await (await post('/v1/vehicles', { localId: 'car-1' })).json();
+  const input = {
+    vehicleId: id,
+    intent: 'question',
+    question: 'E isso é grave?',
+    context: fixture,
+    consent: true,
+  };
+  const turn = { question: 'O que é P0420?', answer: 'É sobre o catalisador.', extra: 'fora' };
+  assert.equal((await post('/v1/analyze', { ...input, history: [turn] })).status, 200);
+  assert.equal((await post('/v1/analyze', input)).status, 200);
+  assert.equal((await post('/v1/analyze', { ...input, history: 'texto' })).status, 400);
+  assert.deepEqual(seen, [[{ question: turn.question, answer: turn.answer }], []]);
+});
+
+test('histórico da conversa guarda os turnos mais novos que cabem', () => {
+  const turn = (n, answer = 'ok') => ({ question: `Pergunta ${n}`, answer });
+  assert.deepEqual(
+    boundedHistory(Array.from({ length: 9 }, (_, n) => turn(n))).map((item) => item.question),
+    ['Pergunta 3', 'Pergunta 4', 'Pergunta 5', 'Pergunta 6', 'Pergunta 7', 'Pergunta 8'],
+  );
+  assert.deepEqual(boundedHistory([turn(1), { ...turn(2), question: 'minha placa ABC1D23' }]), [
+    turn(1),
+  ]);
+  const long = 'a'.repeat(1700);
+  assert.equal(boundedHistory([1, 2, 3, 4, 5].map((n) => turn(n, long))).length, 3);
+  assert.equal(boundedHistory([{ question: 1, answer: 'x' }]), null);
+  assert.equal(boundedHistory([turn(1, 'a'.repeat(1801))]), null);
+});
+
+test('limites por dia valem por aparelho e no total; histórico pago exige conta', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createHandler } = await import('../src/gateway.mjs');
+  let lookups = 0;
+  const build = (config) => {
+    const handle = createHandler({
+      db: new DatabaseSync(':memory:'),
+      provider: {
+        analyze: async () => ({ answer, usage: { input: 100, output: 50 } }),
+      },
+      historyProvider: { environment: 'live', lookup: async () => void lookups++ },
+      config: { devicesEnabled: true, historyMonthlyLive: 10, ...config },
+    });
+    const call = (path, body, token) =>
+      handle({
+        method: 'POST',
+        path,
+        client: '203.0.113.1',
+        authorization: token && `Bearer ${token}`,
+        readBody: async () => JSON.stringify(body),
+      });
+    const device = async () => {
+      const { token } = (await call('/v1/devices', {})).data;
+      const { id } = (await call('/v1/vehicles', { localId: 'car-1' }, token)).data;
+      const ask = (question) =>
+        call(
+          '/v1/analyze',
+          { vehicleId: id, intent: 'question', question, context: fixture, consent: true },
+          token,
+        );
+      return { token, ask };
+    };
+    return { call, device };
+  };
+
+  const perDevice = build({ daily: 1 });
+  const first = await perDevice.device();
+  const second = await perDevice.device();
+  assert.equal((await first.ask('Um?')).status, 200);
+  assert.equal((await first.ask('Dois?')).status, 429);
+  assert.equal((await second.ask('Um?')).status, 200);
+
+  // Uma pergunta reserva 1.900 e gasta 35: a segunda reserva não cabe mais no dia.
+  const total = build({ dailyMicroUsd: 1_920 });
+  assert.equal((await (await total.device()).ask('Um?')).status, 200);
+  assert.equal((await (await total.device()).ask('Um?')).status, 429);
+
+  const paid = await perDevice.call(
+    '/v1/vehicle-history/lookup',
+    { plate: 'TST0001', consent: true },
+    first.token,
+  );
+  assert.equal(paid.status, 503);
+  assert.equal(lookups, 0);
 });

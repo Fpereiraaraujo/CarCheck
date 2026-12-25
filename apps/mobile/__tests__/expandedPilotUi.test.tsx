@@ -119,15 +119,31 @@ describe('pré-validação dos PIDs no app', () => {
       mockRead.mockImplementation((id) => Promise.resolve(done(id, 'OK')));
       await render(<ExpandedScreen />);
       expect(mockRead).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
       await fireEvent.press(screen.getByTestId('expanded-read-all'));
       expect(mockRead).toHaveBeenCalledTimes(2);
       expect(screen.getAllByText('88,0 °C')).toHaveLength(2);
+    });
+
+    it('não lê nada antes de a pessoa confirmar o carro, e pede de novo ao reconectar', async () => {
+      useCar('Cerato');
+      const view = await render(<ExpandedScreen />);
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      expect(screen.queryByRole('button', { name: copy.expanded.readOne })).toBeNull();
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
+      expect(screen.getByTestId('expanded-read-all')).toBeTruthy();
+      mockState = { ...mockState, connection: { ...mockState.connection } };
+      await view.rerender(<ExpandedScreen />);
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      expect(screen.getByTestId('expanded-confirm-car')).toBeTruthy();
+      expect(mockRead).not.toHaveBeenCalled();
     });
 
     it('para a sequência no primeiro problema', async () => {
       useCar('Cerato');
       mockRead.mockImplementation((id) => Promise.resolve(done(id, 'TIMEOUT')));
       await render(<ExpandedScreen />);
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
       await fireEvent.press(screen.getByTestId('expanded-read-all'));
       expect(mockRead).toHaveBeenCalledTimes(1);
     });
@@ -135,6 +151,7 @@ describe('pré-validação dos PIDs no app', () => {
     it('outro carro e a versão da loja não têm botão de leitura', async () => {
       useCar('Sportage');
       const first = await render(<ExpandedScreen />);
+      expect(screen.queryByTestId('expanded-confirm-car')).toBeNull();
       expect(screen.queryByTestId('expanded-read-all')).toBeNull();
       expect(screen.queryByRole('button', { name: copy.expanded.readOne })).toBeNull();
       await first.unmount();

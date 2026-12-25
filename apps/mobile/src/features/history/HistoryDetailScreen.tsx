@@ -93,11 +93,14 @@ export function HistoryDetailScreen() {
       ) : null}
       <ResultBody
         result={result}
+        past
         comparison={compareWithPrevious(result, baseline ? [baseline] : [])}
         onOpenFault={(codigo) =>
           router.push({ pathname: '/falha/[codigo]', params: { codigo, verificacao: entry.id } })
         }
-        onXray={() => router.push({ pathname: '/raio-x', params: { verificacao: entry.id } })}
+        onXray={(codigo) =>
+          router.push({ pathname: '/raio-x', params: { codigo, verificacao: entry.id } })
+        }
       />
       <Button
         label={busy ? copy.benchmark.exportBusy : copy.benchmark.diagnosticPdf}
