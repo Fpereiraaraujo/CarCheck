@@ -119,7 +119,9 @@ export function XrayScreen() {
       XRAY_MODES.find((m) => m === modo) ?? (codigo || verificacao || peca ? 'diagnostic' : null),
   );
   // Uma verificação antiga ou de compra fala só dela: o que se sabe hoje é do carro em uso.
-  const today = requested === null || requested.id === own?.id;
+  // Demonstração sem nenhuma verificação real: a simulada é a de hoje, com dados simulados.
+  const demo = own === null && requested?.origin !== 'REAL';
+  const today = requested === null || requested.id === own?.id || (demo && !isPurchase(requested));
   const carOrigin = own?.origin ?? state.origin;
   const requestedFindings = useFindings(requested, requested?.origin ?? carOrigin, today);
   const ownFindings = useFindings(own, carOrigin);

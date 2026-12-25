@@ -75,7 +75,8 @@ const LIGHT_PARTS: Record<DashboardLight, readonly PartId[]> = {
   BRAKE: ['brakes'],
   OIL: ['oilPan'],
   TEMPERATURE: HOT_PARTS,
-  BATTERY: CHARGING_PARTS,
+  // A pessoa viu o símbolo da bateria: é nela que o toque abre.
+  BATTERY: ['battery', 'alternator', 'belt'],
   ENGINE: [],
   ABS: ['abs'],
   STEERING: [],

@@ -199,6 +199,18 @@ describe('Diagnóstico', () => {
     expect(screen.getByTestId('xray-state-electrical')).toHaveTextContent(new RegExp(x.states.problem)); // prettier-ignore
   });
 
+  it('demonstração: verificação simulada mostra o teste simulado, nunca o real', async () => {
+    const save = (origin: 'SIMULATED' | 'REAL', volts: number, at: number) =>
+      saveBatteryTest({ ...evaluateBattery([12.6], [volts, 14.1, 14.1, 14.1]), at, origin, carId: 'car' }); // prettier-ignore
+    save('SIMULATED', 9.1, Date.now() - 1000);
+    save('REAL', 8.8, Date.now());
+    mockParams = { verificacao: 'v1' };
+    mockEntries = [{ id: 'v1', result: result([], { id: 'v1', origin: 'SIMULATED' }) }];
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    expect(screen.getByTestId('xray-finding-battery.crank')).toHaveTextContent(/9,1 V/);
+  });
+
   it('sem teste de bateria, a peça oferece fazer o teste', async () => {
     mockParams = { peca: 'battery' };
     mockState = state({ status: 'IDLE' }, result([]));

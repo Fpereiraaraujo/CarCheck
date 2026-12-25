@@ -217,7 +217,16 @@ export function HomeScreen() {
           tint={statusPalette[LEVEL_TONE[points[0].level]].foreground}
           title={copy.xray.pointsTitle(points.length)}
           subtitle={points.map((f) => f.title).join(' · ')}
-          onPress={() => router.push({ pathname: '/raio-x', params: { modo: 'diagnostic' } })}
+          onPress={() =>
+            router.push({
+              pathname: '/raio-x',
+              // O Raio-X escolhe sozinho a última verificação real; a simulada vai pelo id.
+              params:
+                last && last.result.origin !== 'REAL'
+                  ? { modo: 'diagnostic', verificacao: last.id }
+                  : { modo: 'diagnostic' },
+            })
+          }
           testID="home-findings"
         />
       ) : null}
