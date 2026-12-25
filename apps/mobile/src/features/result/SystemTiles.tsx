@@ -27,6 +27,8 @@ export function SystemTiles({
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
   const cell = fontScale > 1.3 ? styles.full : styles.half;
+  // Letra aumentada: o nome quebra em duas linhas em vez de ser cortado.
+  const lines = fontScale > 1.05 ? 2 : 1;
   return (
     <View style={styles.grid} testID={testID}>
       {cards.map((c) => {
@@ -39,7 +41,7 @@ export function SystemTiles({
               <Ionicons name={c.icon} size={22} color={tint} importantForAccessibility="no" />
             </View>
             <View style={styles.text}>
-              <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+              <AppText variant="caption" color={colors.textSecondary} numberOfLines={lines}>
                 {c.title}
               </AppText>
               <View style={styles.valueRow}>
@@ -58,7 +60,7 @@ export function SystemTiles({
                   </AppText>
                 ) : null}
               </View>
-              <AppText variant="label" color={tint} numberOfLines={1}>
+              <AppText variant="label" color={tint} numberOfLines={lines}>
                 {c.chip}
               </AppText>
             </View>

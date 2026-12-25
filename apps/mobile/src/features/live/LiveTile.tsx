@@ -104,7 +104,7 @@ export function LiveTile({
 }) {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
-  // Letra grande: um indicador por linha, para o nome não ser cortado.
+  // Letra aumentada: o nome quebra em duas linhas e, se for grande, vira um indicador por linha.
   const { fontScale } = useWindowDimensions();
   const label = copy.live.tiles[request];
   const v = shownValue(reading);
@@ -143,7 +143,12 @@ export function LiveTile({
           color={colors.accent}
           importantForAccessibility="no"
         />
-        <AppText variant="label" color={colors.textSecondary} numberOfLines={1} style={styles.flex}>
+        <AppText
+          variant="label"
+          color={colors.textSecondary}
+          numberOfLines={fontScale > 1.05 ? 2 : 1}
+          style={styles.flex}
+        >
           {label}
         </AppText>
         {off ? (
