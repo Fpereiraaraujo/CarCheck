@@ -5,7 +5,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { ScannerView } from '@/components/ScannerView';
 import { parseOrder, STATES, type Order, type OrderErrors } from '@/lib/order';
 import type { PaymentStatus, PixCharge } from '@/lib/pix';
-import { brl, SCANNER, SETTINGS, type StoreMode, totalCents } from '@/lib/store';
+import { brl, INSTAGRAM, SCANNER, SETTINGS, type StoreMode, totalCents } from '@/lib/store';
 
 const SAVED = 'carcheck.pix';
 
@@ -122,29 +122,44 @@ export function Checkout({ mode }: { mode: StoreMode }) {
 
   const total = totalCents(quantity);
   return (
-    <div className="wrap grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_1.15fr]">
+    <div className="wrap grid grid-cols-1 items-start gap-12 lg:grid-cols-[1fr_1.1fr]">
       <div className="lg:sticky lg:top-24">
-        <h2 className="title">Leve o seu</h2>
+        <h2 className="title">Scanner RaioX Motor</h2>
         <ScannerView />
-        <p className="text-5xl font-bold">{brl(SCANNER.priceCents)}</p>
-        <p className="mt-1 text-lg text-soft">Pagamento único, com o app grátis.</p>
+        <p className="text-6xl font-semibold tracking-tight md:text-7xl">
+          {brl(SCANNER.priceCents)}
+        </p>
+        <p className="mt-3 text-lg text-soft">Pagamento único, com o app grátis.</p>
         <p className="mt-4 text-soft">Representação em 3D. O aparelho final pode ser diferente.</p>
       </div>
 
-      <div className="rounded-3xl border border-line bg-night p-5 min-[360px]:p-6 md:p-9">
+      <div className="light rounded-3xl bg-night p-5 min-[360px]:p-6 md:p-9">
         {mode === 'demo' || mode === 'test' ? (
-          <p className="mb-6 rounded-2xl bg-[#4a3a2e] px-4 py-3 font-semibold">
+          <p className="mb-6 rounded-2xl bg-deep px-4 py-3 font-semibold">
             {mode === 'demo'
               ? 'Demonstração: nada é cobrado e os dados não saem desta página.'
               : 'Ambiente de teste: nenhum pagamento é real.'}
           </p>
+        ) : null}
+        {mode === 'closed' ? (
+          <div className="grid justify-items-start gap-5 py-2 md:py-6">
+            <h3 className="text-3xl font-semibold tracking-tight md:text-4xl">
+              As vendas abrem em breve
+            </h3>
+            <p className="text-lg">
+              Siga o {INSTAGRAM.name} no Instagram. A data da abertura vai ser avisada por lá.
+            </p>
+            <a className="cta w-full sm:w-auto" href={INSTAGRAM.url}>
+              Seguir {INSTAGRAM.name}
+            </a>
+          </div>
         ) : null}
         {pix ? <PixPanel pix={pix} demo={mode === 'demo'} onRestart={() => keep(null)} /> : null}
         <form
           ref={form}
           noValidate
           onSubmit={submit}
-          hidden={pix !== null}
+          hidden={pix !== null || mode === 'closed'}
           className="grid grid-cols-1 gap-5"
         >
           <fieldset className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -196,12 +211,12 @@ export function Checkout({ mode }: { mode: StoreMode }) {
             />
             <Field name="street" label="Rua" auto="address-line1" error={errors.street} />
           </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_2fr]">
+          <div className="grid grid-cols-[1fr_1.6fr] gap-4 sm:grid-cols-[1fr_2fr] sm:gap-5">
             <Field name="number" label="Número" error={errors.number} />
-            <Field name="complement" label="Complemento (se tiver)" auto="address-line2" />
+            <Field name="complement" label="Complemento" auto="address-line2" />
           </div>
           <Field name="district" label="Bairro" auto="address-level3" error={errors.district} />
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[2fr_1fr]">
+          <div className="grid grid-cols-[1.6fr_1fr] gap-4 sm:grid-cols-[2fr_1fr] sm:gap-5">
             <Field name="city" label="Cidade" auto="address-level2" error={errors.city} />
             <Labeled name="state" label="Estado" error={errors.state}>
               <select
@@ -242,12 +257,8 @@ export function Checkout({ mode }: { mode: StoreMode }) {
               {problem}
             </p>
           ) : null}
-          <button className="cta w-full" disabled={sending || mode === 'closed'}>
-            {mode === 'closed'
-              ? 'As vendas abrem em breve'
-              : sending
-                ? 'Gerando o Pix…'
-                : 'Pagar com Pix'}
+          <button className="cta w-full" disabled={sending}>
+            {sending ? 'Gerando o Pix…' : 'Pagar com Pix'}
           </button>
           <p className="text-soft">
             Pagamento processado pela Stripe. Você tem 7 dias depois de receber para desistir.
@@ -337,7 +348,7 @@ function PixPanel({
         Pague {brl(pix.totalCents)} com Pix
       </h3>
       {demo ? (
-        <div className="grid size-60 place-content-center rounded-2xl bg-white p-6 text-lg font-semibold text-night">
+        <div className="grid size-60 place-content-center rounded-2xl bg-deep p-6 text-lg font-semibold text-ink max-md:order-3 max-md:size-48">
           O QR Code do Pix aparece aqui
         </div>
       ) : (
@@ -346,16 +357,20 @@ function PixPanel({
           alt="QR Code do Pix"
           width={240}
           height={240}
-          className="size-60 rounded-2xl bg-white p-3"
+          className="size-60 rounded-2xl bg-white p-3 max-md:order-3 max-md:size-48"
         />
       )}
-      <p>
-        Abra o app do seu banco e aponte a câmera, ou copie o código e cole em{' '}
+      {/* No celular o código vem antes: ninguém aponta a câmera para a própria tela. */}
+      <p className="max-md:order-1">
+        <span className="max-md:hidden">
+          Abra o app do seu banco e aponte a câmera, ou copie o código e cole em{' '}
+        </span>
+        <span className="md:hidden">Copie o código, abra o app do seu banco e cole em </span>
         <strong>Pix copia e cola</strong>.
       </p>
       <button
         type="button"
-        className="cta w-full"
+        className="cta w-full max-md:order-1"
         onClick={() =>
           navigator.clipboard.writeText(pix.code).then(
             () => setCopied('ok'),
@@ -366,16 +381,16 @@ function PixPanel({
         {copied === 'ok' ? 'Código copiado' : 'Copiar código Pix'}
       </button>
       {copied === 'failed' ? (
-        <p className="w-full rounded-xl bg-deep p-3 text-left text-base break-all select-all">
+        <p className="w-full rounded-xl bg-deep p-3 text-left text-base break-all select-all max-md:order-1">
           {pix.code}
         </p>
       ) : null}
-      <p className="text-soft" role="timer">
+      <p className="text-soft max-md:order-2" role="timer">
         {seconds > 0
           ? `Vence em ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. A confirmação aparece aqui sozinha.`
           : 'Conferindo o pagamento…'}
       </p>
-      <div className="flex flex-wrap justify-center gap-3">
+      <div className="flex flex-wrap justify-center gap-3 max-md:order-4">
         {demo ? (
           <button type="button" className="chip" onClick={() => setStatus('paid')}>
             Simular pagamento

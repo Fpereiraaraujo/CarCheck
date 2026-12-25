@@ -2,22 +2,30 @@ import type { Metadata, Viewport } from 'next';
 import { Exo_2, Michroma } from 'next/font/google';
 import type { ReactNode } from 'react';
 
+import { currentMode } from '@/lib/store';
+
 import './globals.css';
 
 const exo = Exo_2({ subsets: ['latin'], weight: ['400', '600', '700'], variable: '--font-exo' });
 const michroma = Michroma({ subsets: ['latin'], weight: '400', variable: '--font-michroma' });
 
-const title = 'RaioX Motor: seu carro fala, agora você entende';
+const title = 'RaioX Motor: seu carro, por dentro';
 const description =
   'Scanner Bluetooth e app grátis para Android. Veja em 3D onde está a falha do seu carro, com explicação em português simples.';
 
+// Sem SITE_URL, usa o endereço que a Vercel dá ao projeto.
+const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const site = process.env.SITE_URL ?? (host ? `https://${host}` : 'http://localhost:3000');
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL ?? 'http://localhost:3000'),
+  metadataBase: new URL(site),
   title,
   description,
   openGraph: { title, description, locale: 'pt_BR', type: 'website', images: '/compartilhar.jpg' },
+  // Fora do Google enquanto a compra é demonstração ou teste.
+  robots: { index: currentMode() === 'live' },
 };
-export const viewport: Viewport = { themeColor: '#0e1235' };
+export const viewport: Viewport = { themeColor: '#0a0d27' };
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (

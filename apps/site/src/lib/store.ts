@@ -33,7 +33,8 @@ export function missingToSell(s: Settings = SETTINGS): (keyof Settings)[] {
 
 /**
  * demo: sem chave, nada é cobrado. test: sandbox da Stripe. live: cobrança real.
- * closed: chave real, mas falta algum dado obrigatório da loja.
+ * closed: chave real sem algum dado obrigatório da loja, ou site no ar ainda sem chave. No lugar do
+ * formulário aparece o convite para acompanhar a abertura: ninguém digita CPF em uma demonstração.
  */
 export type StoreMode = 'demo' | 'test' | 'live' | 'closed';
 
@@ -42,6 +43,14 @@ export function storeMode(key: string | undefined, settings: Settings = SETTINGS
   if (/^(sk|rk)_test_/.test(key)) return 'test';
   return missingToSell(settings).length ? 'closed' : 'live';
 }
+
+/** Modo do site em execução. Só no servidor. */
+export function currentMode(env: Record<string, string | undefined> = process.env): StoreMode {
+  const published = env.VERCEL_ENV === 'production';
+  return published && !env.STRIPE_SECRET_KEY ? 'closed' : storeMode(env.STRIPE_SECRET_KEY);
+}
+
+export const INSTAGRAM = { name: '@raioxmotor', url: 'https://www.instagram.com/raioxmotor' };
 
 export function totalCents(quantity: number, shippingCents = SETTINGS.shippingCents): number {
   return SCANNER.priceCents * quantity + (shippingCents ?? 0);
