@@ -3,6 +3,7 @@ import { forgetCarClears } from '@/dtcClear/clearLog';
 import { forgetCarDocuments } from '@/documents/documents';
 import { forgetCarExpenses } from '@/expenses/expenses';
 import { forgetCarChecks } from '@/history/checkCars';
+import { forgetCarChat } from '@/intelligence/chat';
 import { forgetCarAnalysis } from '@/intelligence/history';
 import { forgetCarLayout } from '@/features/live/liveLayout';
 import { forgetCarShape } from '@/features/xray/settings';
@@ -29,6 +30,7 @@ export function removeCarAndData(carId?: string): void {
     forgetCarRecordings(id);
     forgetCarChecks(id);
     forgetCarAnalysis(id);
+    forgetCarChat(id);
     forgetCarTrips(id);
     forgetCarDrives(id);
     forgetCarPerformance(id);

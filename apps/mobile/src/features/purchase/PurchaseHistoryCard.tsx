@@ -14,12 +14,6 @@ import {
 import { formatDateTime } from '@/design-system/format';
 import { useTheme } from '@/design-system/theme';
 import type { StatusTone } from '@/design-system/tokens';
-import { AccessCodeField } from '@/features/shared/AccessCodeField';
-import {
-  forgetAccessCode,
-  rememberAccessCode,
-  useSavedAccessCode,
-} from '@/intelligence/accessCode';
 import { historyLookupEnabled, lookupVehicleHistory } from '@/intelligence/client';
 
 import { normalizePlate, validPlate } from './purchaseDraft';
@@ -48,7 +42,6 @@ const TONE: Record<HistoryStatus, StatusTone> = {
 
 const ERRORS: Record<string, string> = {
   LIMIT: p.historyLimit,
-  UNAUTHORIZED: copy.ai.intelligence.badCode,
   NOT_FOUND: p.historyNotFound,
   NO_BALANCE: p.historyNoBalance,
 };
@@ -69,8 +62,6 @@ export function PurchaseHistoryCard({
   const { colors } = useTheme();
   const enabled = historyLookupEnabled();
   const testMode = process.env.EXPO_PUBLIC_CARCHECK_HISTORY_LIVE !== '1';
-  const [typed, setTyped] = useState('');
-  const token = useSavedAccessCode() || typed.trim();
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -79,7 +70,7 @@ export function PurchaseHistoryCard({
   const plateOk = validPlate(plate);
 
   async function lookup() {
-    if (!enabled || !plateOk || !consent || !token || active.current) return;
+    if (!enabled || !plateOk || !consent || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -88,15 +79,13 @@ export function PurchaseHistoryCard({
     const timeout = setTimeout(() => controller.abort(), 60000);
     try {
       const result = parseVehicleHistory(
-        await lookupVehicleHistory(token, normalizePlate(plate), controller.signal),
+        await lookupVehicleHistory(normalizePlate(plate), controller.signal),
       );
       if (controller.signal.aborted) return;
       if (!result) throw new Error('INVALID');
-      rememberAccessCode(token);
       onResult(result);
       setConsent(false);
     } catch (error) {
-      if (error instanceof Error && error.message === 'UNAUTHORIZED') forgetAccessCode();
       if (!controller.signal.aborted)
         setMessage(ERRORS[error instanceof Error ? error.message : ''] ?? p.historyError);
       else setMessage(p.historyError);
@@ -142,7 +131,6 @@ export function PurchaseHistoryCard({
             </AppText>
           ) : null}
           {plateOk ? null : <AppText>{p.historyPlateNeeded}</AppText>}
-          <AccessCodeField value={typed} onChange={setTyped} />
           <SwitchRow
             label={p.historyConsent(PROVIDER)}
             value={consent}
@@ -157,7 +145,7 @@ export function PurchaseHistoryCard({
                   ? p.historyLookupTest
                   : p.historyLookup
             }
-            disabled={busy || !plateOk || !consent || !token}
+            disabled={busy || !plateOk || !consent}
             onPress={() => void lookup()}
             testID="purchase-history-lookup"
           />

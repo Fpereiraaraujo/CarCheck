@@ -1,124 +1,58 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Share, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Share, View } from 'react-native';
 
+import { useAlertsState } from '@/alerts/store';
 import { copy } from '@/copy/pt-BR';
 import {
   AppText,
   Button,
   Card,
   EmptyState,
-  IconBadge,
-  MoreInfo,
+  ExpandRow,
+  RowList,
   Screen,
-  StatusPill,
-  TextField,
 } from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing } from '@/design-system/tokens';
+import { radius, spacing, touch } from '@/design-system/tokens';
+import { useExpenses } from '@/expenses/expenses';
+import { SettingsButton } from '@/features/settings/SettingsButton';
+import { useConfirmDestructive } from '@/design-system/confirm';
+import { HeaderIcons } from '@/features/shared/HeaderIcons';
 import { useHistory } from '@/history/HistoryProvider';
-import { useAlertsState } from '@/alerts/store';
-import { askIntelligence, gatewayUrl, sendFeedback, type AiAnswer } from '@/intelligence/client';
-import { forgetCarAnalysis, saveAnalysis, useAnalysisHistory } from '@/intelligence/history';
+import { forgetCarChat } from '@/intelligence/chat';
+import { useBatteryTests } from '@/battery/batteryTest';
+import { useLights } from '@/dashboard/dashboardLights';
+import { buildChatContext } from '@/intelligence/chatContext';
 import {
   analyzeLocally,
-  buildVehicleContext,
-  enrichContext,
   focusedPart,
   selectVehicleResults,
-  withLiveReadings,
   type VehicleContext,
-  type Intent,
 } from '@/intelligence/context';
-import {
-  forgetAccessCode,
-  rememberAccessCode,
-  useSavedAccessCode,
-} from '@/intelligence/accessCode';
 import { evidenceText } from '@/intelligence/evidenceText';
-import { useObd } from '@/obd/ObdProvider';
-import { useMoving } from '@/obd/useMoving';
-import { useSensorLog } from '@/obd/sensorLog';
-import { useVehicle } from '@/vehicle/vehicle';
-import { useTripState, useTrips } from '@/trip/tripRecorder';
+import { forgetCarAnalysis, useAnalysisHistory } from '@/intelligence/history';
 import { carStatus, useMaintenance } from '@/maintenance/maintenance';
+import { useObd } from '@/obd/ObdProvider';
+import { useSensorLog } from '@/obd/sensorLog';
+import { useMoving } from '@/obd/useMoving';
+import { useTrips, useTripState } from '@/trip/tripRecorder';
+import { useVehicle, vehicleName, type Car } from '@/vehicle/vehicle';
 
-import { AccessCodeField } from '@/features/shared/AccessCodeField';
-import { HeaderIcons } from '@/features/shared/HeaderIcons';
-import { SettingsButton } from '@/features/settings/SettingsButton';
 import { ActiveCarChip } from '../vehicleSetup/ActiveCarChip';
+import { ChatComposer } from './ChatComposer';
+import { AiBubble, ChatThread, Suggestions } from './ChatThread';
+import { useChat } from './useChat';
 
+const a = copy.ai.intelligence;
+
+/** Aba da IA: uma conversa por carro da garagem. */
 export function AiScreen() {
-  const { colors } = useTheme();
-  const styles = useStyles();
   const router = useRouter();
-  const { foco } = useLocalSearchParams<{ foco?: string }>();
   const vehicle = useVehicle();
-  const { entries } = useHistory();
-  const { state, service } = useObd();
-  const trip = useTripState();
-  const trips = useTrips(vehicle?.id ?? '');
-  const alerts = useAlertsState();
-  const maintenance = useMaintenance();
-  const log = useSensorLog();
-  const saved = useAnalysisHistory(vehicle?.id ?? '');
-  const [expanded, setExpanded] = useState(false);
-  const [notice, setNotice] = useState('');
-  const a = copy.ai.intelligence;
-  const focusPart = focusedPart(foco);
-  const connected = state.connection.step === 'READY';
-  const result = vehicle ? (selectVehicleResults(entries, vehicle.id)[0] ?? null) : null;
-  const context = vehicle
-    ? enrichContext(
-        withLiveReadings(
-          buildVehicleContext(vehicle, result, connected, foco),
-          vehicle.id,
-          log,
-          state.origin,
-          nowMs(),
-        ),
-        vehicle.id,
-        alerts.alerts,
-        carStatus(maintenance.cars[vehicle.id], vehicle.odometerKm, nowMs()),
-        trips,
-        foco,
-      )
-    : null;
-  const analysis = context ? analyzeLocally(context) : null;
-  const moving = useMoving();
-  const online = !!gatewayUrl();
-  const hasEvidence = (analysis?.available ?? 0) > 0;
-  const localReport =
-    context && analysis
-      ? [
-          copy.ai.title,
-          `${context.vehicle.make} ${context.vehicle.model} ${context.vehicle.year ?? ''}`,
-          context.checkedAt === null ? a.noReading : a.checkedAt(formatDateTime(context.checkedAt)),
-          analysis.summary,
-          ...analysis.findings,
-          ...context.evidence.map(
-            (e) => `${e.label}: ${evidenceText(e)} · ${evidenceDescription(e)}`,
-          ),
-          ...context.limitations,
-        ].join('\n')
-      : '';
-  const restricted = trip.status === 'RUNNING' || moving;
-  const showAnalysis = hasEvidence || (analysis?.findings.length ?? 0) > 0;
-  const checkCar = (
-    <Button
-      label={copy.home.checkCar}
-      variant={hasEvidence ? 'secondary' : 'primary'}
-      onPress={() => {
-        if (state.purchaseInspection) router.push('/comprar');
-        else if (connected) {
-          service.runDiagnostic();
-          router.push('/diagnostico');
-        } else router.push('/conexao');
-      }}
-      disabled={restricted}
-    />
-  );
+  if (vehicle) return <CarChat key={vehicle.id} car={vehicle} />;
   return (
     <Screen
       title={copy.ai.title}
@@ -127,444 +61,280 @@ export function AiScreen() {
       headerLeft={<HeaderIcons testID="ai-header-ai" />}
       headerRight={<SettingsButton testID="ai-settings" />}
     >
-      <ActiveCarChip car={vehicle} testID="ai-car" />
-      {focusPart ? (
-        <StatusPill
-          tone="info"
-          label={a.partTitle(copy.xray.parts[focusPart].name)}
-          testID="ai-part"
+      <EmptyState icon="sparkles-outline" title={a.noCar} body={a.chat.noCarBody} testID="ai-empty">
+        <Button
+          label={copy.vehicleSetup.welcomeStart}
+          onPress={() => router.push('/veiculo/novo')}
         />
-      ) : null}
-      {!showAnalysis ? (
-        <EmptyState
-          icon="sparkles-outline"
-          title={vehicle ? a.emptyTitle : a.noCar}
-          body={a.emptyBody}
-          testID="ai-empty"
-        >
-          {checkCar}
-        </EmptyState>
-      ) : null}
-      {showAnalysis ? (
-        <Card>
-          <View style={styles.row}>
-            <IconBadge name="sparkles-outline" />
-            <View style={styles.flex}>
-              <AppText variant="subtitle">
-                {online ? a.localTitle : copy.purchase.localOnly}
-              </AppText>
-              <StatusPill tone="neutral" label={connected ? a.connected : a.disconnected} />
-            </View>
-          </View>
-          {context?.checkedAt != null ? (
-            <AppText variant="caption" color={colors.textSecondary}>
-              {a.checkedAt(formatDateTime(context.checkedAt))}
-            </AppText>
-          ) : null}
-          <AppText variant="bodyStrong">{analysis?.summary ?? a.noCar}</AppText>
-          <MoreInfo text={a.stoppedOnly} />
-          {analysis?.findings.map((finding) => (
-            <AppText key={finding}>{finding}</AppText>
-          ))}
-          {analysis ? (
-            <AppText color={colors.textSecondary}>{a.evidenceCount(analysis.available)}</AppText>
-          ) : null}
-          <Button
-            label={a.analyze}
-            onPress={() => setExpanded((previous) => !previous)}
-            testID="ai-analyze"
-            disabled={!context || restricted}
-            variant={hasEvidence ? 'primary' : 'secondary'}
-          />
-          {expanded && context && analysis && !restricted ? (
-            <View style={styles.details} testID="ai-local-result">
-              <AppText variant="subtitle">{a.evidence}</AppText>
-              {context.evidence.map((e) => (
-                <View key={e.id} style={styles.details}>
-                  <AppText variant="bodyStrong">{e.label}</AppText>
-                  <AppText color={colors.textSecondary}>{evidenceText(e)}</AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {evidenceDescription(e)}
-                  </AppText>
-                </View>
-              ))}
-              {context.limitations.length ? (
-                <MoreInfo label={copy.ai.limitations} text={context.limitations} />
-              ) : null}
-              <Button
-                label={a.report}
-                variant="secondary"
-                onPress={() => void Share.share({ message: localReport })}
-              />
-              {vehicle ? (
-                <Button
-                  label={a.saveAnalysis}
-                  variant="ghost"
-                  onPress={() => {
-                    const at = nowMs();
-                    saveAnalysis({
-                      vehicleId: vehicle.id,
-                      id: `local-${at}`,
-                      at,
-                      source: 'LOCAL',
-                      report: localReport.slice(0, 20000),
-                    });
-                    setNotice(a.analysisSaved);
-                  }}
-                />
-              ) : null}
-              {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
-            </View>
-          ) : null}
-          {!result ? checkCar : null}
-        </Card>
-      ) : null}
-      {vehicle && !restricted && online && hasEvidence ? (
-        <Card>
-          <Button
-            label={a.askAnalysis}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'analysis' } })}
-          />
-          <Button
-            label={a.askCodes}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'codes' } })}
-          />
-          <Button
-            label={a.askTemperature}
-            variant="secondary"
-            onPress={() =>
-              router.navigate({ pathname: '/ia', params: { foco: 'sensor:COOLANT_TEMP' } })
-            }
-          />
-          <Button
-            label={a.askElectrical}
-            variant="secondary"
-            onPress={() =>
-              router.navigate({
-                pathname: '/ia',
-                params: { foco: 'sensor:CONTROL_MODULE_VOLTAGE' },
-              })
-            }
-          />
-          <Button
-            label={a.askMaintenance}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'maintenance' } })}
-          />
-          <Button
-            label={a.askTrip}
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/ia', params: { foco: 'trip' } })}
-          />
-        </Card>
-      ) : null}
-      {vehicle && context && online && !restricted ? (
-        <Conversation
-          key={`${vehicle.id}:${foco ?? ''}`}
-          vehicleId={vehicle.id}
-          context={context}
-          focus={foco}
-        />
-      ) : null}
-      {vehicle && !restricted && saved.length > 0 ? (
-        <Card>
-          <AppText variant="subtitle">{a.history}</AppText>
-          {saved.map((entry) => (
-            <View key={entry.id} style={styles.details}>
-              <AppText variant="bodyStrong">
-                {entry.source === 'AI' ? a.aiSaved : a.localSaved} · {formatDateTime(entry.at)}
-              </AppText>
-              <AppText numberOfLines={4}>{entry.report}</AppText>
-              <Button
-                label={a.shareAnalysis}
-                variant="ghost"
-                onPress={() => void Share.share({ message: entry.report })}
-              />
-            </View>
-          ))}
-          <Button
-            label={a.clearHistory}
-            variant="ghost"
-            onPress={() =>
-              Alert.alert(a.clearHistory, undefined, [
-                { text: copy.common.cancel, style: 'cancel' },
-                {
-                  text: a.clearHistory,
-                  style: 'destructive',
-                  onPress: () => forgetCarAnalysis(vehicle.id),
-                },
-              ])
-            }
-          />
-        </Card>
-      ) : null}
-      <Button
-        label={copy.vehicleSetup.welcomePurchase}
-        icon="pricetag-outline"
-        variant="secondary"
-        onPress={() => router.push('/comprar')}
-        testID="ai-purchase"
-      />
-      <MoreInfo text={a.scope} />
+      </EmptyState>
     </Screen>
   );
 }
 
-export function Conversation({
-  vehicleId,
-  context,
-  focus,
-}: {
-  vehicleId: string;
-  context: VehicleContext;
-  focus: string | undefined;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles();
-  const a = copy.ai.intelligence;
-  const url = gatewayUrl();
-  const part = focusedPart(focus);
-  const [typed, setTyped] = useState('');
-  const token = useSavedAccessCode() || typed.trim();
-  const [question, setQuestion] = useState(
-    focus === 'purchase'
-      ? copy.purchase.aiQuestion
-      : focus === 'analysis'
-        ? a.askAnalysis
-        : focus === 'codes'
-          ? a.askCodes
-          : focus === 'maintenance'
-            ? a.askMaintenance
-            : focus === 'trip'
-              ? a.askTrip
-              : focus === 'sensor:COOLANT_TEMP'
-                ? a.askTemperature
-                : focus === 'sensor:CONTROL_MODULE_VOLTAGE'
-                  ? a.askElectrical
-                  : part
-                    ? copy.xray.ask.aiQuestion(
-                        copy.xray.parts[part].name.toLowerCase(),
-                        partCodes(context),
-                      )
-                    : focus
-                      ? a.explain
-                      : '',
-  );
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [messages, setMessages] = useState<
-    { question: string; answer: AiAnswer; evidence: VehicleContext['evidence'] }[]
-  >([]);
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
-  async function ask() {
-    if (!url || !token || !question.trim() || abort.current) return;
-    const controller = new AbortController();
-    abort.current = controller;
-    const timer = setTimeout(() => controller.abort(), 25000);
-    setBusy(true);
-    setNotice('');
-    const submitted = question.trim();
-    const intent: Intent =
-      focus === 'purchase'
-        ? 'purchase'
-        : focus === 'analysis'
-          ? 'analysis'
-          : focus?.startsWith('dtc:') || focus === 'codes'
-            ? 'dtc'
-            : focus?.startsWith('sensor:')
-              ? 'sensor'
-              : part
-                ? 'component'
-                : focus === 'trip'
-                  ? 'trip'
-                  : focus?.startsWith('alert:')
-                    ? 'alert'
-                    : 'question';
-    try {
-      const answer = await askIntelligence(
-        url,
-        token,
-        vehicleId,
-        intent,
-        submitted,
-        context,
-        controller.signal,
-      );
-      if (!controller.signal.aborted) {
-        rememberAccessCode(token);
-        setMessages((prior) =>
-          [...prior, { question: submitted, answer, evidence: context.evidence }].slice(-10),
-        );
-        setQuestion('');
-      }
-    } catch (error) {
-      const code = error instanceof Error ? error.message : '';
-      if (code === 'UNAUTHORIZED') forgetAccessCode();
-      setNotice(code === 'LIMIT' ? a.quota : code === 'UNAUTHORIZED' ? a.badCode : a.failure);
-    } finally {
-      clearTimeout(timer);
-      abort.current = null;
-      setBusy(false);
-    }
+/** Do que a conversa parte quando a pessoa veio de um código, peça, sensor ou alerta. */
+function focusOf(
+  foco: string | undefined,
+  context: VehicleContext,
+): { label: string; question: string } | null {
+  const c = a.chat;
+  if (!foco) return null;
+  const part = focusedPart(foco);
+  if (part) {
+    const name = copy.xray.parts[part].name;
+    const codes = [
+      ...new Set(context.evidence.filter((e) => e.id.startsWith('dtc:')).map((e) => e.label)),
+    ];
+    return {
+      label: name,
+      question: copy.xray.ask.aiQuestion(name.toLowerCase(), codes.join(', ')),
+    };
   }
+  if (foco.startsWith('dtc:')) {
+    const code = foco.slice(4);
+    return { label: code, question: c.askCode(code) };
+  }
+  if (foco.startsWith('sensor:')) {
+    const name = context.evidence.find((e) => e.id === foco)?.label;
+    return name ? { label: name, question: c.askSensor(name) } : null;
+  }
+  if (foco.startsWith('alert:')) return { label: c.alert, question: c.askAlert };
+  return null;
+}
+
+function CarChat({ car }: { car: Car }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const { foco } = useLocalSearchParams<{ foco?: string }>();
+  const { entries } = useHistory();
+  const { state, service } = useObd();
+  const trip = useTripState();
+  const trips = useTrips(car.id);
+  const alerts = useAlertsState();
+  const maintenance = useMaintenance();
+  const expenses = useExpenses();
+  const log = useSensorLog();
+  const saved = useAnalysisHistory(car.id);
+  const moving = useMoving();
+  const confirmDestructive = useConfirmDestructive();
+  const restricted = trip.status === 'RUNNING' || moving;
+  const connected = state.connection.step === 'READY';
+  const result = selectVehicleResults(entries, car.id)[0] ?? null;
+  const tests = useBatteryTests();
+  const lights = useLights(result?.id ?? '');
+  const context = buildChatContext({
+    car,
+    result,
+    tests,
+    lights,
+    connected,
+    focus: foco || undefined,
+    alerts: alerts.alerts,
+    maintenance: carStatus(maintenance.cars[car.id], car.odometerKm, nowMs()),
+    trips,
+    expenses,
+    log,
+    origin: state.origin,
+    now: nowMs(),
+  });
+  const chat = useChat(car.id, context, foco || undefined);
+  const focus = focusOf(foco, context);
+  // Chegar com outro foco troca a pergunta sugerida no campo, sem enviar.
+  const [draft, setDraft] = useState({ foco, text: focus?.question ?? '' });
+  if (draft.foco !== foco) setDraft({ foco, text: focus?.question ?? draft.text });
+
+  const ask = (question: string) => {
+    if (chat.send(question)) setDraft({ foco, text: '' });
+  };
+  const checkCar = () => {
+    if (state.purchaseInspection) router.push('/comprar');
+    else if (connected) {
+      service.runDiagnostic();
+      router.push('/diagnostico');
+    } else router.push('/conexao');
+  };
+  const canTalk = chat.url !== null && !restricted;
+  const checked = context.checkedAt !== null;
+
   return (
-    <Card>
-      <AppText variant="subtitle">{a.onlineTitle}</AppText>
-      {!url ? (
-        <AppText color={colors.textSecondary}>{a.notConfigured}</AppText>
-      ) : (
-        <>
-          <AccessCodeField
-            value={typed}
-            onChange={(value) => {
-              abort.current?.abort();
-              setMessages([]);
-              setTyped(value);
-            }}
-          />
-          {messages.map(({ question: asked, answer, evidence }, index) => (
-            <View key={`${answer.requestId}:${index}`} style={styles.details}>
-              <AppText variant="bodyStrong">{asked}</AppText>
-              <AppText>{answer.summary}</AppText>
-              {SECTIONS.map((section) =>
-                answer[section].length ? (
-                  <View key={section} style={styles.details}>
-                    <AppText variant="bodyStrong" accessibilityRole="header">
-                      {a.sections[section]}
-                    </AppText>
-                    {answer[section].map((item, i) => (
-                      <AppText key={`${i}:${item}`}>• {item}</AppText>
-                    ))}
-                  </View>
-                ) : null,
-              )}
-              {context.severity ? (
-                <View style={styles.details}>
-                  <AppText variant="bodyStrong" accessibilityRole="header">
-                    {a.severityTitle}
-                  </AppText>
-                  <AppText>{copy.severity[context.severity].title}</AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {a.severityScope}
-                  </AppText>
-                </View>
-              ) : null}
-              <AppText variant="caption" color={colors.textSecondary}>
-                {a.sources}
-              </AppText>
-              {answer.evidence.map((id) => (
-                <AppText key={id} variant="caption">
-                  {evidence.find((e) => e.id === id)?.label ?? id}
+    <Screen
+      title={copy.ai.title}
+      inTabs
+      testID="ai-screen"
+      headerLeft={<HeaderIcons testID="ai-header-ai" />}
+      headerRight={<SettingsButton testID="ai-settings" />}
+      scrollToEnd={
+        chat.messages.length || chat.pending || chat.failed
+          ? `${chat.messages.length}:${chat.pending ?? ''}:${chat.failed?.reason ?? ''}`
+          : undefined
+      }
+      footer={
+        canTalk ? (
+          <>
+            {focus ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={a.chat.clearFocus(focus.label)}
+                onPress={() => router.setParams({ foco: '' })}
+                style={styles.focus}
+                testID="ai-focus"
+              >
+                <AppText variant="caption" numberOfLines={1} style={styles.focusText}>
+                  {a.partTitle(focus.label)}
                 </AppText>
-              ))}
-              <Button
-                label={a.shareAnalysis}
-                variant="secondary"
-                onPress={() => void Share.share({ message: answerReport(answer, evidence) })}
-              />
-              <Button
-                label={a.saveAnalysis}
-                variant="ghost"
-                onPress={() => {
-                  saveAnalysis({
-                    vehicleId,
-                    id: answer.requestId,
-                    at: answer.generatedAt,
-                    source: 'AI',
-                    report: answerReport(answer, evidence).slice(0, 20000),
-                  });
-                  setNotice(a.analysisSaved);
-                }}
-              />
-              <AppText variant="caption">{a.feedback}</AppText>
-              <Button
-                label={a.useful}
-                variant="ghost"
-                onPress={() =>
-                  void sendFeedback(url, token, answer.requestId, true)
-                    .then(() => setNotice(a.feedbackSaved))
-                    .catch(() => setNotice(a.failure))
-                }
-              />
-              <Button
-                label={a.notUseful}
-                variant="ghost"
-                onPress={() =>
-                  void sendFeedback(url, token, answer.requestId, false)
-                    .then(() => setNotice(a.feedbackSaved))
-                    .catch(() => setNotice(a.failure))
-                }
-              />
-            </View>
-          ))}
-          <TextField
-            label={a.question}
-            value={question}
-            onChangeText={setQuestion}
-            multiline
-            maxLength={1000}
-            testID="ai-question"
-          />
-          <AppText variant="caption" color={colors.textSecondary}>
-            {a.consent}
-          </AppText>
-          <Button
-            label={busy ? a.processing : a.send}
-            onPress={() => void ask()}
-            disabled={busy || !token || !question.trim()}
-            testID="ai-send"
-          />
-          {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
-          {messages.length ? (
+                <Ionicons name="close" size={16} color={colors.textSecondary} />
+              </Pressable>
+            ) : null}
+            <ChatComposer
+              chat={chat}
+              value={draft.text}
+              onChange={(text) => setDraft({ foco, text })}
+              onSend={() => ask(draft.text)}
+            />
+          </>
+        ) : undefined
+      }
+    >
+      <ActiveCarChip car={car} testID="ai-car" />
+      <RowList>
+        <ExpandRow title={a.chat.knows(vehicleName(car))} testID="ai-knows">
+          <KnownData context={context} />
+          {chat.messages.length ? (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {a.consent}
+            </AppText>
+          ) : null}
+          {chat.messages.length ? (
             <Button
               label={a.clear}
               variant="ghost"
-              disabled={busy}
-              onPress={() => setMessages([])}
+              disabled={chat.pending !== null}
+              onPress={() =>
+                confirmDestructive(a.chat.clearTitle, a.chat.clearBody, () => forgetCarChat(car.id))
+              }
+              testID="ai-clear"
             />
           ) : null}
+        </ExpandRow>
+        {saved.length ? (
+          <ExpandRow title={a.history} testID="ai-saved">
+            {saved.map((entry) => (
+              <View key={entry.id} style={styles.saved}>
+                <AppText variant="bodyStrong">
+                  {entry.source === 'AI' ? a.aiSaved : a.localSaved} · {formatDateTime(entry.at)}
+                </AppText>
+                <AppText numberOfLines={4}>{entry.report}</AppText>
+                <Button
+                  label={a.shareAnalysis}
+                  variant="ghost"
+                  onPress={() => void Share.share({ message: entry.report })}
+                />
+              </View>
+            ))}
+            <Button
+              label={a.clearHistory}
+              variant="ghost"
+              onPress={() =>
+                confirmDestructive(a.clearHistory, a.chat.clearBody, () =>
+                  forgetCarAnalysis(car.id),
+                )
+              }
+            />
+          </ExpandRow>
+        ) : null}
+      </RowList>
+
+      <Greeting car={car} context={context} />
+      {!checked ? (
+        <Button
+          label={copy.home.checkCar}
+          variant="secondary"
+          disabled={restricted}
+          onPress={checkCar}
+          testID="ai-check"
+        />
+      ) : null}
+
+      {!chat.url ? (
+        <Card>
+          <AppText color={colors.textSecondary}>{a.notConfigured}</AppText>
+        </Card>
+      ) : restricted ? (
+        <Card testID="ai-restricted">
+          <AppText variant="bodyStrong">{a.stoppedOnly}</AppText>
+        </Card>
+      ) : (
+        <>
+          {chat.messages.length === 0 && chat.pending === null && !chat.failed ? (
+            <Suggestions
+              items={checked ? a.chat.starters : a.chat.generalStarters}
+              onPick={ask}
+              testID="ai-questions"
+            />
+          ) : null}
+          <ChatThread chat={chat} onAsk={ask} />
         </>
       )}
-    </Card>
+    </Screen>
   );
 }
 
-/** A resposta sempre na mesma ordem: o que se sabe, o que pode ser, o que falta e o que fazer. */
-const SECTIONS = [
-  'findings',
-  'possibleCauses',
-  'missingData',
-  'recommendedChecks',
-  'limitations',
-] as const;
-
-const partCodes = (context: VehicleContext): string =>
-  [...new Set(context.evidence.filter((e) => e.id.startsWith('dtc:')).map((e) => e.label))].join(
-    ', ',
+/** Primeiro balão: o que o app já achou, calculado no celular, sem consultar a IA. */
+function Greeting({ car, context }: { car: Car; context: VehicleContext }) {
+  const { colors } = useTheme();
+  if (context.checkedAt === null)
+    return (
+      <AiBubble testID="ai-greeting">
+        <AppText>{a.chat.helloUnchecked(vehicleName(car))}</AppText>
+      </AiBubble>
+    );
+  const analysis = analyzeLocally(context);
+  return (
+    <AiBubble testID="ai-greeting">
+      <AppText variant="bodyStrong">
+        {a.chat.hello(vehicleName(car), formatDateTime(context.checkedAt))}
+      </AppText>
+      <AppText>
+        {context.severity ? copy.severity[context.severity].title : analysis.summary}
+      </AppText>
+      {analysis.findings.map((finding) => (
+        <AppText key={finding}>• {finding}</AppText>
+      ))}
+      <AppText variant="caption" color={colors.textSecondary}>
+        {a.chat.localNote}
+      </AppText>
+    </AiBubble>
   );
+}
 
-function answerReport(answer: AiAnswer, evidence: VehicleContext['evidence']): string {
-  const a = copy.ai.intelligence;
-  return [
-    copy.ai.title,
-    formatDateTime(answer.generatedAt),
-    answer.summary,
-    ...answer.findings,
-    ...answer.possibleCauses,
-    ...answer.recommendedChecks,
-    ...answer.missingData,
-    ...answer.limitations,
-    a.sources,
-    ...answer.evidence.map((id) => evidence.find((item) => item.id === id)?.label ?? id),
-    `${answer.model} · ${answer.promptVersion}`,
-  ].join('\n');
+/** Tudo o que vai junto com a pergunta, com data e origem. */
+function KnownData({ context }: { context: VehicleContext }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <View style={styles.known} testID="ai-known">
+      {context.evidence.length === 0 ? (
+        <AppText color={colors.textSecondary}>{a.noReading}</AppText>
+      ) : null}
+      {context.evidence.map((e) => (
+        <View key={e.id}>
+          <AppText variant="bodyStrong">{e.label}</AppText>
+          <AppText color={colors.textSecondary}>{evidenceText(e)}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {evidenceDescription(e)}
+          </AppText>
+        </View>
+      ))}
+      {context.limitations.map((text) => (
+        <AppText key={text} variant="caption" color={colors.textSecondary}>
+          {text}
+        </AppText>
+      ))}
+    </View>
+  );
 }
 
 function evidenceDescription(e: VehicleContext['evidence'][number]): string {
-  const a = copy.ai.intelligence;
   const statuses: Record<string, string> = {
     ...copy.queryStatus,
     OK: a.readingAvailable,
@@ -583,8 +353,19 @@ function evidenceDescription(e: VehicleContext['evidence'][number]): string {
     .join(' · ');
 }
 
-const useStyles = makeStyles(() => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  flex: { flex: 1, gap: spacing.xs },
-  details: { gap: spacing.xs },
+const useStyles = makeStyles(({ colors }) => ({
+  saved: { gap: spacing.xs },
+  known: { gap: spacing.sm },
+  focus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.sm,
+    minHeight: touch.minSize - 12,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    maxWidth: '100%',
+  },
+  focusText: { flexShrink: 1 },
 }));

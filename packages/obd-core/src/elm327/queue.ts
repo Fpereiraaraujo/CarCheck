@@ -1,4 +1,9 @@
-import { CommandPolicy, type AllowedCommand } from '../policy/commands';
+import {
+  CommandPolicy,
+  assertExpandedSimulationCommand,
+  isExpandedSimulationLine,
+  type AllowedCommand,
+} from '../policy/commands';
 import type { Cancel, CancelToken, Clock, Transport, Unsubscribe } from '../transport/types';
 import { cleanFrame, ResponseFramer } from './framer';
 import { showsAdapterReset } from './response';
@@ -134,7 +139,11 @@ export class CommandQueue {
     if (!this.connected) return { status: 'DISCONNECTED' };
 
     if (this.readOnly) CommandPolicy.assertAllowedLine(command.text);
-    CommandPolicy.assertSendable(command);
+    if (isExpandedSimulationLine(command.text)) {
+      assertExpandedSimulationCommand(command, this.transport.origin);
+    } else {
+      CommandPolicy.assertSendable(command);
+    }
     if (this.modulesBlocked) CommandPolicy.assertNotModule(command);
 
     return new Promise<QueueResult>((resolve) => {

@@ -18,17 +18,17 @@ export default function FipeScreen() {
   const price = parseBrlMinor(asking);
   return (
     <Screen title={copy.features.items.fipe} onBack={goBack} testID="fipe-screen">
+      <PurchaseFipeCard
+        price={typeof price === 'number' && price > 0 ? price : null}
+        year={null}
+        binding={null}
+      />
       <FipeOffer
         asking={asking}
         onAsking={setAsking}
         askingTestID="fipe-asking"
         reference={reference}
         onReference={setReference}
-      />
-      <PurchaseFipeCard
-        price={typeof price === 'number' && price > 0 ? price : null}
-        year={null}
-        binding={null}
       />
       <RowList>
         <ListRow

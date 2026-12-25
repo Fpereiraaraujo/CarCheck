@@ -1,6 +1,7 @@
 import type { DiagnosticResult, LiveSnapshot, Reading } from '@carcheck/obd-core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { evaluateBattery, saveBatteryTest } from '@/battery/batteryTest';
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
 import { XrayScreen } from '@/features/xray/XrayScreen';
@@ -164,6 +165,58 @@ describe('Diagnóstico', () => {
     mockState = state({ status: 'IDLE' }, result([]));
     await show();
     expect(screen.getByTestId('xray-part-state')).toHaveTextContent(x.states.serious);
+  });
+
+  it('teste de bateria reprovado abre no Diagnóstico e aponta a bateria, mesmo sem verificação', async () => {
+    saveBatteryTest({
+      ...evaluateBattery([12.6], [9.1, 14.1, 14.1, 14.1]),
+      at: Date.now(),
+      origin: 'REAL',
+      carId: 'car',
+    });
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    expect(screen.getByText(x.pointsTitle(1))).toBeTruthy();
+    await tap('xray-finding-battery.crank');
+    expect(screen.getByTestId('xray-part')).toHaveTextContent(x.parts.battery.name);
+    expect(screen.getByTestId('xray-part-state')).toHaveTextContent(x.states.problem);
+    expect(screen.getByTestId('xray-battery-fact')).toHaveTextContent(/9,1 V/);
+    await tap('xray-open-battery.crank');
+    expect(mockPush).toHaveBeenCalledWith('/bateria');
+  });
+
+  it('com a verificação sem código, o achado tira o "nenhuma falha" do título', async () => {
+    saveBatteryTest({
+      ...evaluateBattery([11.8], [9.1]),
+      at: Date.now(),
+      origin: 'REAL',
+      carId: 'car',
+    });
+    mockState = state({ status: 'IDLE' }, result([]));
+    await show();
+    expect(screen.queryByText(x.noFaults)).toBeNull();
+    expect(screen.getByText(x.pointsTitle(2))).toBeTruthy();
+    expect(screen.getByTestId('xray-state-electrical')).toHaveTextContent(new RegExp(x.states.problem)); // prettier-ignore
+  });
+
+  it('demonstração: verificação simulada mostra o teste simulado, nunca o real', async () => {
+    const save = (origin: 'SIMULATED' | 'REAL', volts: number, at: number) =>
+      saveBatteryTest({ ...evaluateBattery([12.6], [volts, 14.1, 14.1, 14.1]), at, origin, carId: 'car' }); // prettier-ignore
+    save('SIMULATED', 9.1, Date.now() - 1000);
+    save('REAL', 8.8, Date.now());
+    mockParams = { verificacao: 'v1' };
+    mockEntries = [{ id: 'v1', result: result([], { id: 'v1', origin: 'SIMULATED' }) }];
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    expect(screen.getByTestId('xray-finding-battery.crank')).toHaveTextContent(/9,1 V/);
+  });
+
+  it('sem teste de bateria, a peça oferece fazer o teste', async () => {
+    mockParams = { peca: 'battery' };
+    mockState = state({ status: 'IDLE' }, result([]));
+    await show();
+    await tap('xray-test-battery');
+    expect(mockPush).toHaveBeenCalledWith('/bateria');
   });
 
   it('sem verificação leva a verificar, sem afirmar nada', async () => {

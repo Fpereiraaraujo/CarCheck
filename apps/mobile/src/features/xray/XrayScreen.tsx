@@ -1,5 +1,6 @@
 import {
   DEFAULT_SHAPE,
+  hasPart,
   isPartId,
   isSimulationId,
   partsForDtc,
@@ -35,6 +36,7 @@ import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhi
 import { useTripState } from '@/trip/tripRecorder';
 import { useGarage, vehicleName } from '@/vehicle/vehicle';
 
+import { BATTERY_TEST_PARTS, batteryFact, LEVEL_TONE, litParts, type Finding } from './findings';
 import { Chip, ModeTabs, PartsList, ReadingGrid, SystemChips, ToolButton } from './controls';
 import {
   buildScene,
@@ -59,6 +61,7 @@ import {
 import { PartPanel } from './PartPanel';
 import { setCarShape, useXraySettings } from './settings';
 import { SettingsPanel } from './SettingsPanel';
+import { useCurrentCar, useFindings } from './useFindings';
 import { useScreenActive } from './useScreenActive';
 import { useSimulation } from './useSimulation';
 import { XrayFlat } from './XrayFlat';
@@ -115,7 +118,16 @@ export function XrayScreen() {
     () =>
       XRAY_MODES.find((m) => m === modo) ?? (codigo || verificacao || peca ? 'diagnostic' : null),
   );
-  const mode = picked ?? (connected || requested ? 'diagnostic' : 'explore');
+  // Uma verificação antiga ou de compra fala só dela: o que se sabe hoje é do carro em uso.
+  // Demonstração sem nenhuma verificação real: a simulada é a de hoje, com dados simulados.
+  const demo = own === null && requested?.origin !== 'REAL';
+  const today = requested === null || requested.id === own?.id || (demo && !isPurchase(requested));
+  const carOrigin = own?.origin ?? state.origin;
+  const requestedFindings = useFindings(requested, requested?.origin ?? carOrigin, today);
+  const ownFindings = useFindings(own, carOrigin);
+  const car = useCurrentCar(carOrigin);
+  const mode =
+    picked ?? (connected || requested || requestedFindings.length ? 'diagnostic' : 'explore');
   const [part, setPart] = useState<PartId | null>(() =>
     isPartId(peca) ? peca : codigo ? (partsForDtc(codigo)[0] ?? null) : null,
   );
@@ -170,9 +182,14 @@ export function XrayScreen() {
       ? []
       : seriousParts(alerts.alerts, alertCarId(state.origin, garage));
   const now = nowMs();
+  const findings: readonly Finding[] = (
+    mode === 'diagnostic' ? requestedFindings : mode === 'live' && !visiting ? ownFindings : []
+  ).map((f) => ({ ...f, parts: f.parts.filter((p) => hasPart(shape, p)) }));
+  const found = litParts(findings);
   const input: StateInput = {
     faults,
     serious,
+    found,
     now,
     result: mode === 'simulate' ? { finishedAt: now, assessment: SIMULATED_ASSESSMENT } : source,
   };
@@ -189,20 +206,25 @@ export function XrayScreen() {
 
   const flat = settings.flat || failed || !canDraw3d();
   const hasRpm = readings.ENGINE_RPM?.status === 'OK';
-  const scene = buildScene(faults, readings, {
-    shape,
-    quality: settings.quality,
-    effects: settings.effects,
-    serious,
-    focus: part,
-    system,
-    view: engineView ? 'engine' : 'car',
-    exploded,
-    shell,
-    recenter,
-    sound: sound && hasRpm && !busy,
-    paused: !active,
-  });
+  const scene = buildScene(
+    faults,
+    readings,
+    {
+      shape,
+      quality: settings.quality,
+      effects: settings.effects,
+      serious: [...new Set([...serious, ...found.problem])],
+      focus: part,
+      system,
+      view: engineView ? 'engine' : 'car',
+      exploded,
+      shell,
+      recenter,
+      sound: sound && hasRpm && !busy,
+      paused: !active,
+    },
+    found.warning,
+  );
 
   const choose = (next: PartId | null) => {
     setPicked(mode);
@@ -247,6 +269,35 @@ export function XrayScreen() {
       params: { foco: `part:${id}` },
     });
 
+  // Os testes de bateria são do carro em uso: não valem para a compra nem para o histórico.
+  const testable =
+    part !== null &&
+    BATTERY_TEST_PARTS.has(part) &&
+    ((mode === 'diagnostic' && today && !purchase) || (mode === 'live' && !visiting));
+  const lastTest = testable ? batteryFact(car, now) : null;
+  const findingRow = (f: Finding) => {
+    const tone = statusPalette[LEVEL_TONE[f.level]];
+    return (
+      <Pressable
+        key={f.topic}
+        accessibilityRole="button"
+        onPress={() => (f.parts[0] ? choose(f.parts[0]) : router.push(f.route))}
+        style={styles.code}
+        testID={`xray-finding-${f.topic}`}
+      >
+        <Ionicons name={tone.icon} size={22} color={tone.foreground} />
+        <View style={styles.codeText}>
+          <AppText variant="bodyStrong">{f.title}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {x.findings.line(f.evidence, formatDateTime(f.at))}
+          </AppText>
+        </View>
+      </Pressable>
+    );
+  };
+  const urgentRows = findings.filter((f) => f.level !== 'warning').map(findingRow);
+  const warningRows = findings.filter((f) => f.level === 'warning').map(findingRow);
+
   const partCodes = part ? faults.codes.filter((c) => c.parts.includes(part)) : [];
   // A falha aberta pelo código precisa existir na verificação: senão é só a peça.
   const checkTime = mode === 'simulate' ? null : (source?.finishedAt ?? null);
@@ -284,6 +335,10 @@ export function XrayScreen() {
         part={part}
         state={stateOf?.(part) ?? null}
         codes={partCodes}
+        findings={findings.filter((f) => f.parts.includes(part))}
+        fact={lastTest && x.batteryFact(formatDateTime(lastTest.at), lastTest.values)}
+        onTestBattery={testable && !lastTest ? () => router.push('/bateria') : null}
+        onOpenFinding={(f) => router.push(f.route)}
         checkedAt={checkTime}
         readings={mode === 'diagnostic' ? (source?.readings ?? {}) : readings}
         source={
@@ -376,8 +431,10 @@ export function XrayScreen() {
     content = (
       <>
         <AppText variant="subtitle" accessibilityRole="header">
-          {x.noDiagnosticTitle}
+          {findings.length ? x.pointsTitle(findings.length) : x.noDiagnosticTitle}
         </AppText>
+        {urgentRows}
+        {warningRows}
         <AppText>{x.noDiagnosticBody}</AppText>
         <Button
           label={x.checkCar}
@@ -390,11 +447,16 @@ export function XrayScreen() {
     content = (
       <>
         <AppText variant="subtitle" accessibilityRole="header">
-          {faults.codes.length ? x.faultsTitle(faults.codes.length) : x.noFaults}
+          {findings.length
+            ? x.pointsTitle(faults.codes.length + findings.length)
+            : faults.codes.length
+              ? x.faultsTitle(faults.codes.length)
+              : x.noFaults}
         </AppText>
         <AppText variant="caption" color={colors.textSecondary}>
           {x.diagnosticAt(formatDateTime(source.finishedAt))}
         </AppText>
+        {urgentRows}
         {faults.codes
           .filter((c) => c.parts.length > 0)
           .map(({ code, parts }) => (
@@ -425,6 +487,7 @@ export function XrayScreen() {
               </View>
             </Pressable>
           ))}
+        {warningRows}
         {faults.unmapped.length ? (
           <AppText testID="xray-unmapped">{x.unmapped(faults.unmapped.join(', '))}</AppText>
         ) : null}
@@ -444,7 +507,11 @@ export function XrayScreen() {
           </Pressable>
         ))}
         <AppText variant="caption" color={colors.textSecondary}>
-          {faults.codes.length ? x.stateNotes.attention : x.stateNotes.clear}
+          {faults.codes.length
+            ? x.stateNotes.attention
+            : findings.length
+              ? x.stateNotes.problem
+              : x.stateNotes.clear}
         </AppText>
       </>
     );

@@ -14,6 +14,8 @@ export type AlertCategory =
   | 'maintenance'
   | 'diagnostic'
   | 'connection'
+  /** Resumo da viagem que terminou (ADR 0028). */
+  | 'trip'
   /** Avisos do CarCheck vindos do servidor (FCM, ADR 0019). */
   | 'service';
 
@@ -25,6 +27,7 @@ export const ALERT_CATEGORIES: readonly AlertCategory[] = [
   'sensor',
   'maintenance',
   'connection',
+  'trip',
   'service',
 ];
 
@@ -45,6 +48,7 @@ export type RuleId =
   | 'dtc.new'
   | 'dtc.mil'
   | 'monitor.stopped'
+  | 'drive.done'
   | 'remote.message'
   | 'diagnostic.done'
   | 'maintenance.due'

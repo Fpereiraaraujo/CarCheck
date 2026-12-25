@@ -126,11 +126,26 @@ describe('SessionObdService sobre o simulador', () => {
     await connect(h);
     const slow = h.service.readFreezeFrame();
     await h.clock.advance(10);
-    const second = h.service.readTripSample(); // scanner ocupado: volta sem resposta
+    const second = h.service.readTripSample(); // na fila: o apagar passa na frente
     h.service.clearTroubleCodes();
     const s = await h.until((st) => st.clear.status !== 'RUNNING');
     expect(s.clear).toMatchObject({ status: 'DONE', outcome: { status: 'CLEARED' } });
     await Promise.all([slow, second]);
+    h.service.dispose();
+  });
+
+  it('ADR 0028: pedido da pessoa espera a rodada do monitoramento, e o "cancelar" vale para ele', async () => {
+    const h = build('modulos-kia');
+    await connect(h);
+    const round = h.service.readWatchRound(0);
+    const probe = h.service.probeModules();
+    const trip = h.service.readTripSample(); // não toma o lugar da busca no "cancelar"
+    await h.clock.advance(1_000);
+    h.service.cancel();
+    await h.clock.advance(20_000);
+    expect(await round).toMatchObject({ stop: null });
+    expect(await probe).toMatchObject({ status: 'CANCELLED' });
+    expect(await trip).toMatchObject({ status: 'OK' });
     h.service.dispose();
   });
 

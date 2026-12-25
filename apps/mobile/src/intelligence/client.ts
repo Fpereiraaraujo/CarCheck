@@ -1,4 +1,6 @@
+import type { ChatTurn } from './chat';
 import type { Intent, VehicleContext } from './context';
+import { postAsDevice } from './device';
 
 export interface AiAnswer {
   summary: string;
@@ -8,6 +10,8 @@ export interface AiAnswer {
   recommendedChecks: string[];
   missingData: string[];
   limitations: string[];
+  /** Perguntas que a pessoa pode fazer em seguida (servidor antigo não manda). */
+  followUps: string[];
   requestId: string;
   generatedAt: number;
   model: string;
@@ -47,44 +51,37 @@ export function gatewayUrl(): string | null {
 
 async function post(
   url: string,
-  token: string,
   path: string,
   body: object,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const response = await fetch(`${url}${path}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    ...(signal ? { signal } : {}),
-  });
+  const response = await postAsDevice(url, path, body, signal);
   if (!response.ok)
     throw new Error(
-      response.status === 429 ? 'LIMIT' : response.status === 401 ? 'UNAUTHORIZED' : 'UNAVAILABLE',
+      response.status === 429 ? 'LIMIT' : response.status === 400 ? 'INVALID' : 'UNAVAILABLE',
     );
   return response.json();
 }
 
 export async function askIntelligence(
   url: string,
-  token: string,
   carId: string,
   intent: Intent,
   question: string,
   context: VehicleContext,
+  history: readonly ChatTurn[],
   signal: AbortSignal,
 ): Promise<AiAnswer> {
-  const registration = (await post(url, token, '/v1/vehicles', { localId: carId }, signal)) as {
+  const registration = (await post(url, '/v1/vehicles', { localId: carId }, signal)) as {
     id?: unknown;
   };
   if (typeof registration.id !== 'string') throw new Error('UNAVAILABLE');
   const result = (await post(
     url,
-    token,
     '/v1/analyze',
-    { vehicleId: registration.id, intent, question, context, consent: true },
+    { vehicleId: registration.id, intent, question, context, history, consent: true },
     signal,
-  )) as AiAnswer;
+  )) as Omit<AiAnswer, 'followUps'> & { followUps?: unknown };
   const fields = [
     'findings',
     'evidence',
@@ -103,16 +100,18 @@ export async function askIntelligence(
     fields.some((k) => !Array.isArray(result[k]) || result[k].some((v) => typeof v !== 'string'))
   )
     throw new Error('UNAVAILABLE');
-  return result;
+  const followUps = Array.isArray(result.followUps)
+    ? result.followUps.filter((v): v is string => typeof v === 'string').slice(0, 3)
+    : [];
+  return { ...result, followUps };
 }
 
 export async function sendFeedback(
   url: string,
-  token: string,
   requestId: string,
   helpful: boolean,
 ): Promise<void> {
-  await post(url, token, '/v1/feedback', { requestId, helpful });
+  await post(url, '/v1/feedback', { requestId, helpful });
 }
 
 export type MarketPriceRequest =
@@ -120,17 +119,36 @@ export type MarketPriceRequest =
   | { action: 'brands'; reference: string }
   | { action: 'models'; reference: string; brandId: string }
   | { action: 'years'; reference: string; brandId: string; modelId: string }
+  | { action: 'code-years'; reference: string; fipeCode: string }
+  | { action: 'code'; reference: string; fipeCode: string; yearId: string }
   | { action: 'selection'; reference: string; brandId: string; modelId: string; yearId: string };
 
 /** Porta interna do servidor CarCheck. Nunca usa credencial ou endereço do provedor no app. */
 export function queryMarketPrices(
-  token: string,
   request: MarketPriceRequest,
   signal: AbortSignal,
 ): Promise<unknown> {
   const url = gatewayUrl();
   if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
-  return post(url, token, '/v1/market-prices', request, signal);
+  return post(url, '/v1/market-prices', request, signal);
+}
+
+/**
+ * Versões FIPE de uma placa (ADR 0031). A chave do fornecedor fica no servidor; a placa vai só no
+ * corpo do pedido e não é guardada nem no app nem no servidor.
+ */
+export async function lookupPlateFipe(plate: string, signal: AbortSignal): Promise<unknown> {
+  const url = gatewayUrl();
+  if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
+  const response = await postAsDevice(url, '/v1/plate-fipe', { plate, consent: true }, signal);
+  if (response.ok) return response.json();
+  const reasons: Record<number, string> = {
+    400: 'PLATE_INVALID',
+    402: 'PLATE_LIMIT',
+    404: 'PLATE_NOT_FOUND',
+    429: 'PLATE_LIMIT',
+  };
+  throw new Error(reasons[response.status] ?? 'PLATE_UNAVAILABLE');
 }
 
 export function historyLookupEnabled(): boolean {
@@ -141,29 +159,23 @@ export function historyLookupEnabled(): boolean {
  * Histórico por placa via servidor CarCheck (ADR 0022). A chave do fornecedor fica no servidor;
  * o app só manda a placa, com o consentimento dado na tela.
  */
-export async function lookupVehicleHistory(
-  token: string,
-  plate: string,
-  signal: AbortSignal,
-): Promise<unknown> {
+export async function lookupVehicleHistory(plate: string, signal: AbortSignal): Promise<unknown> {
   const url = gatewayUrl();
   if (!url || !historyLookupEnabled()) throw new Error('UNAVAILABLE');
-  const response = await fetch(`${url}/v1/vehicle-history/lookup`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plate, consent: true }),
+  const response = await postAsDevice(
+    url,
+    '/v1/vehicle-history/lookup',
+    { plate, consent: true },
     signal,
-  });
+  );
   if (response.ok) return response.json();
   throw new Error(
     response.status === 429
       ? 'LIMIT'
-      : response.status === 401
-        ? 'UNAUTHORIZED'
-        : response.status === 404
-          ? 'NOT_FOUND'
-          : response.status === 402
-            ? 'NO_BALANCE'
-            : 'UNAVAILABLE',
+      : response.status === 404
+        ? 'NOT_FOUND'
+        : response.status === 402
+          ? 'NO_BALANCE'
+          : 'UNAVAILABLE',
   );
 }

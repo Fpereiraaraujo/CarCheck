@@ -65,9 +65,11 @@ import { PurchaseComparisonCard } from './PurchaseComparisonCard';
 import { FipeOffer, PurchaseFipeCard } from './PurchaseFipeCard';
 import { OfficialSources, PurchaseHistoryCard } from './PurchaseHistoryCard';
 import { AnswerOption, AnswerTrack, ConfirmRow } from './PurchaseParts';
+import { ReportSteps, type ReportStep } from './ReportSteps';
 import { historyReportLines } from './vehicleHistory';
-import { Conversation } from '@/features/ai/AiScreen';
+import { Conversation } from '@/features/ai/Conversation';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';
+import { forgetCarChat } from '@/intelligence/chat';
 import { forgetCarAnalysis, useAnalysisHistory } from '@/intelligence/history';
 
 const p = copy.purchase;
@@ -239,6 +241,11 @@ export function PurchaseScreen() {
     draft.fipe ||
     car.askingPriceMinor !== null;
   const concerns = PURCHASE_CHECKS.filter((id) => draft.answers[id] === 'BAD').length;
+  const doneSteps: ReportStep[] = [
+    ...(answered === PURCHASE_CHECKS.length ? (['inspection'] as const) : []),
+    ...(usable ? (['scanner'] as const) : []),
+    ...(draft.fipe && car.askingPriceMinor !== null ? (['fipe'] as const) : []),
+  ];
   const nextOpen = ORDER.find((id) => draft.answers[id] == null) ?? null;
   const answersOf = (ids: readonly CheckId[]) => ids.map((id) => draft.answers[id] ?? null);
   const report = hasData
@@ -452,6 +459,11 @@ export function PurchaseScreen() {
             </Pressable>
           </View>
 
+          <Card testID="purchase-steps">
+            <AppText color={colors.textSecondary}>{copy.home.highlights.purchase.body}</AppText>
+            <ReportSteps done={doneSteps} />
+          </Card>
+
           <SegmentedTabs
             label={p.modality}
             options={[
@@ -645,6 +657,7 @@ export function PurchaseScreen() {
                 setPanel('main');
                 setConsentCandidate(null);
                 forgetCarAnalysis(draft.id);
+                forgetCarChat(draft.id);
                 void (async () => {
                   for (const record of records) await remove(record.id);
                 })();
@@ -784,7 +797,9 @@ export function PurchaseScreen() {
               draft.year,
               draft.version,
               draft.fuel,
+              draft.plate,
             ])}
+            plate={draft.plate}
             price={car.askingPriceMinor ?? null}
             year={car.year}
             binding={draft.fipe}

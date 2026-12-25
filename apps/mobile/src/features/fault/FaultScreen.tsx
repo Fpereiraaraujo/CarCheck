@@ -24,6 +24,7 @@ import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useGarage } from '@/vehicle/vehicle';
 
+import { WorkshopCard } from '../result/ResultCards';
 import { useGoBack } from '../shared/navigation';
 import { RepairQuoteCard } from './RepairQuoteCard';
 
@@ -161,6 +162,8 @@ export function FaultScreen() {
           </AppText>
         </Card>
       ) : null}
+
+      <WorkshopCard result={result} codes={[dtc.code]} />
 
       {dtc.states.map((st) => (
         <Card key={st}>

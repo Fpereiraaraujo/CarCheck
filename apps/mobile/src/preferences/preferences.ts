@@ -5,7 +5,7 @@
  * de compra (carro avaliado e respostas do comprador, também sem placa ou chassi) e as luzes do
  * painel que a pessoa marcou em cada verificação, e quando o app apagou os códigos do motor, o catálogo de veículos
  * instalado, as vezes em que o app parou de falar com o carro (horário e motivo) e qual carro estava em uso em cada verificação,
- * e o código de acesso ao servidor RaioX Motor depois de aceito.
+ * e a credencial aleatória desta instalação no servidor RaioX Motor.
  */
 export interface Preferences {
   get(key: PreferenceKey): string | null;
@@ -35,6 +35,7 @@ export type PreferenceKey =
   | 'battery.tests'
   | 'alerts'
   | 'alerts.settings'
+  | 'monitor.asked'
   | 'catalog.pack'
   | 'checks.car'
   | 'autoconnect.settings'
@@ -45,9 +46,13 @@ export type PreferenceKey =
   | 'widget.snapshot'
   | 'ai.history'
   | 'ai.access'
+  | 'ai.device'
+  | 'ai.chat'
   | 'push.installation'
   | 'push.registration'
   | 'xray.settings'
+  | 'expanded.profiles'
+  | 'expanded.modules'
   | 'safety.log'
   | 'backup.undo';
 

@@ -1,4 +1,15 @@
 export { parseHexBytes } from './decoder/hex';
+export {
+  EXPANDED_PID_IDS,
+  EXPANDED_PID_SPECS,
+  expandedSupport,
+  decodeExpandedPid,
+  type ExpandedPidId,
+  type ExpandedSupport,
+  type PidSupportEvidence,
+} from './diagnostic/expandedCatalog';
+export type { ExpandedOutcome } from './diagnostic/expandedRead';
+export type { ExpandedPilotReadiness, ExpandedPilotStatus } from './diagnostic/expandedPilot';
 export { decodeCoolantTemperature, decodeEngineRpm } from './decoder/pids';
 export {
   decodeDtcBytes,

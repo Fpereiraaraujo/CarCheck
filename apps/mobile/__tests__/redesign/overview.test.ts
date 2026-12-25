@@ -2,10 +2,10 @@ import { CancelToken, ObdSession, type DiagnosticResult } from '@carcheck/obd-co
 import { findScenario, MockTransport, VirtualClock } from '@carcheck/obd-sim';
 
 import { copy } from '@/copy/pt-BR';
-import { faultCount } from '@/features/home/HomeScreen';
+import { homeCards } from '@/features/home/HomeScreen';
 import { systemCards } from '@/features/result/DiagnosticOverview';
 import { coolantTrend } from '@/features/result/ResultScreen';
-import { HOME_FEATURES } from '@/features/home/homeFeatures';
+import { HOME_TOOLS } from '@/features/home/homeFeatures';
 import { matchesResource, RESOURCE_GROUPS } from '@/features/resources/resources';
 
 async function resultOf(id: string) {
@@ -49,16 +49,24 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
     expect(cards.every((c) => c.chip === o.chips.unread && c.tone === 'neutral')).toBe(true);
   });
 
-  it('falhas no Início: zero só com verificação completa sem códigos', async () => {
+  it('blocos do Início: sem verificação ou sem conclusão é "—", nunca "Sem códigos"', async () => {
     const ok = await resultOf('sem-falhas');
-    expect(faultCount(null)).toBe('—');
-    expect(faultCount(ok)).toBe('0');
-    expect(faultCount(await resultOf('falha-combustao'))).toBe('1');
+    expect(homeCards(null).map((c) => c.key)).toEqual([
+      'engine',
+      'cooling',
+      'battery',
+      'emissions',
+    ]);
+    expect(homeCards(null).every((c) => c.short === '—' && c.chip === o.chips.unread)).toBe(true);
+    expect(homeCards(ok)[0]?.short).toBe(o.short.noCodes);
+    expect(homeCards(ok)[1]).toMatchObject({ short: '92', unit: '°C' });
+    expect(homeCards(await resultOf('falha-combustao'))[0]?.short).toBe('1 código');
     expect(
-      faultCount({
+      homeCards({
         ...ok,
+        mil: silent,
         assessment: { ...ok.assessment, severity: 'UNKNOWN', completeness: 'INCONCLUSIVE' },
-      }),
+      })[0]?.short,
     ).toBe('—');
   });
 
@@ -85,15 +93,16 @@ describe('topo do Diagnóstico (estilo de 21/12)', () => {
 });
 
 describe('recursos', () => {
-  it('não duplica as abas no Início e mantém os 24 recursos acessíveis', () => {
-    const main = HOME_FEATURES;
+  it('não duplica as abas no Início e mantém os 25 recursos acessíveis', () => {
+    const main = HOME_TOOLS.flatMap((g) => g.items);
     expect(main.every((r) => !r.tab)).toBe(true);
-    expect(main.map((r) => r.href)).toEqual(
-      expect.arrayContaining(['/fipe', '/historico', '/comprar']),
-    );
-    expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 3, 3, 3]);
+    expect(new Set(main.map((r) => r.key)).size).toBe(main.length);
+    // Fileiras de 4 completas; compra, FIPE, IA e Raio-X têm cartão próprio e não se repetem.
+    expect(HOME_TOOLS.every((g) => g.items.length % 4 === 0)).toBe(true);
+    expect(main.some((r) => ['purchase', 'fipe', 'ai', 'xray'].includes(r.key))).toBe(false);
+    expect(RESOURCE_GROUPS.slice(0, 4).map((g) => g.items.length)).toEqual([3, 4, 3, 3]);
     const all = RESOURCE_GROUPS.flatMap((g) => g.items);
-    expect(new Set(all.map((r) => r.key)).size).toBe(24);
+    expect(new Set(all.map((r) => r.key)).size).toBe(25);
     expect(all.find((r) => r.key === 'fuelup')?.href).toBe('/abastecimentos/novo');
     expect(all.filter((r) => matchesResource(r, 'diagnostico')).map((r) => r.key)).toContain(
       'diagnostic',
@@ -106,5 +115,20 @@ describe('recursos', () => {
       'maintenance',
     ]);
     expect(all.filter((r) => matchesResource(r, '')).length).toBe(all.length);
+  });
+});
+
+describe('atalho do diagnóstico expandido', () => {
+  const expanded = RESOURCE_GROUPS.flatMap((g) => g.items).find((r) => r.key === 'expanded');
+
+  it('fica em "Scanner e testes" e abre a tela', () => {
+    expect(RESOURCE_GROUPS.find((g) => g.group === 'scanner')?.items[0]).toBe(expanded);
+    expect(expanded?.href).toBe('/diagnostico-expandido');
+  });
+
+  it('também aparece para quem busca "avançado"', () => {
+    expect(matchesResource(expanded!, 'avancado')).toBe(true);
+    expect(matchesResource(expanded!, 'expandido')).toBe(true);
+    expect(matchesResource(expanded!, 'fipe')).toBe(false);
   });
 });

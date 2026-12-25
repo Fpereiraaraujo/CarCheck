@@ -74,6 +74,7 @@ export function Tachometer({
   size = 260,
   valueText,
   unitText,
+  subText,
   caption,
   footnote,
   stale = false,
@@ -85,6 +86,8 @@ export function Tachometer({
   size?: number;
   valueText: string;
   unitText?: string;
+  /** Segunda linha em destaque: a rotação, quando o número grande é a velocidade. */
+  subText?: string;
   caption: string;
   footnote?: string;
   /** Leitura antiga: tudo mais apagado. */
@@ -213,9 +216,12 @@ export function Tachometer({
         ) : null}
         {/* O texto do meio é parte do desenho: fica dentro do anel, com letra grande também. */}
         <View style={[styles.center, { top: c - 46, paddingHorizontal: size * 0.2 }]}>
-          <Ionicons name="pulse" size={22} color="#FF5A5F" importantForAccessibility="no" />
+          {subText ? null : (
+            <Ionicons name="pulse" size={22} color="#FF5A5F" importantForAccessibility="no" />
+          )}
           <AppText
             variant="hero"
+            style={subText ? styles.big : undefined}
             numberOfLines={1}
             adjustsFontSizeToFit
             maxFontSizeMultiplier={1.2}
@@ -234,6 +240,17 @@ export function Tachometer({
           >
             {unitText ?? caption}
           </AppText>
+          {subText ? (
+            <AppText
+              variant="bodyStrong"
+              color={colors.accent}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.1}
+            >
+              {subText}
+            </AppText>
+          ) : null}
         </View>
       </View>
       {footnote ? (
@@ -251,5 +268,6 @@ const useStyles = makeStyles(() => ({
   needle: { position: 'absolute', top: 0, left: 0 },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   unit: { fontSize: 14 },
+  big: { fontSize: 60, lineHeight: 64 },
   foot: { textAlign: 'center', marginTop: -spacing.sm },
 }));

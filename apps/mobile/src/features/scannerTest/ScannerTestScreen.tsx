@@ -1,5 +1,6 @@
 import {
   summarizeTrace,
+  type ConnectionState,
   type KLineModuleResult,
   type KLineProbeOutcome,
   type ProbeOutcome,
@@ -7,7 +8,7 @@ import {
 } from '@carcheck/obd-core';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -24,12 +25,30 @@ import { nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { useObd } from '@/obd/ObdProvider';
+import { getGarage, useVehicle, vehicleName, type Car } from '@/vehicle/vehicle';
+import {
+  hasProbeFamily,
+  saveModuleCoverage,
+  type CoverageMethod,
+} from '../expanded/moduleCoverage';
 
 import { useGoBack } from '../shared/navigation';
 import { buildConversationText, summaryLines, TEST_READINGS } from './conversationReport';
 import { shareConversation } from './shareConversation';
 
 const t = copy.scannerTest;
+const coverage = copy.manufacturerCoverage;
+type PendingCoverage = {
+  connection: Extract<ConnectionState, { step: 'READY' }>;
+  car: Car;
+  method: CoverageMethod;
+  outcome: ProbeOutcome | KLineProbeOutcome;
+  at: number;
+};
+function activeCar(): Car | null {
+  const garage = getGarage();
+  return garage.cars.find((car) => car.id === garage.activeId) ?? null;
+}
 
 /** O que mostrar de um módulo: resposta com dados vence recusa, que vence silêncio. */
 function bestReply(a: ProbeReply, b: ProbeReply): ProbeReply {
@@ -75,6 +94,14 @@ export function ScannerTestScreen() {
   const router = useRouter();
   const goBack = useGoBack();
   const { state, service } = useObd();
+  const car = useVehicle();
+  const scanInFlight = useRef(false);
+  const [pending, setPending] = useState<PendingCoverage | null>(null);
+  const [coverageNotice, setCoverageNotice] = useState<{
+    connection: ConnectionState;
+    car: Car;
+    text: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [probing, setProbing] = useState(false);
@@ -82,19 +109,94 @@ export function ScannerTestScreen() {
 
   const [kline, setKline] = useState<KLineProbeOutcome | null>(null);
   const [klineRunning, setKlineRunning] = useState(false);
+  // A captura observa exclusivamente a sondagem que a pessoa já pediu.
+  // Não acrescenta comandos, nem atribui a resposta a um carro trocado durante o teste.
+  const observe = (
+    method: CoverageMethod,
+    before: typeof state,
+    selected: Car | null,
+    outcome: ProbeOutcome | KLineProbeOutcome | null,
+  ) => {
+    const current = service.getState();
+    if (
+      selected &&
+      hasProbeFamily(selected) &&
+      activeCar() === selected &&
+      before.origin === 'REAL' &&
+      current.origin === 'REAL' &&
+      !before.purchaseInspection &&
+      !current.purchaseInspection &&
+      before.connection.step === 'READY' &&
+      before.connection === current.connection &&
+      before.connection.capabilities.protocol &&
+      outcome?.status === 'DONE' &&
+      outcome.restored
+    )
+      setPending({ connection: before.connection, car: selected, method, outcome, at: nowMs() });
+  };
   const runKLine = async () => {
+    if (!moduleSearchAvailable() || scanInFlight.current) return;
+    scanInFlight.current = true;
+    const before = service.getState();
+    const selected = activeCar();
+    setPending(null);
+    setCoverageNotice(null);
     setKlineRunning(true);
     setKline(null);
-    setKline(await service.probeKLine().catch(() => null));
-    setKlineRunning(false);
+    try {
+      const out = await service.probeKLine().catch(() => null);
+      setKline(out);
+      observe('KLINE', before, selected, out);
+    } finally {
+      setKlineRunning(false);
+      scanInFlight.current = false;
+    }
   };
 
   const runProbe = async () => {
+    if (!moduleSearchAvailable() || scanInFlight.current) return;
+    scanInFlight.current = true;
+    const before = service.getState();
+    const selected = activeCar();
+    setPending(null);
+    setCoverageNotice(null);
     setProbing(true);
     setProbe(null);
-    const out = await service.probeModules().catch(() => null);
-    setProbe(out);
-    setProbing(false);
+    try {
+      const out = await service.probeModules().catch(() => null);
+      setProbe(out);
+      observe('CAN', before, selected, out);
+    } finally {
+      setProbing(false);
+      scanInFlight.current = false;
+    }
+  };
+  const saveCoverage = () => {
+    const current = service.getState();
+    if (
+      !moduleSearchAvailable() ||
+      !pending ||
+      scanInFlight.current ||
+      current.origin !== 'REAL' ||
+      current.purchaseInspection ||
+      current.connection !== pending.connection ||
+      activeCar() !== pending.car
+    )
+      return;
+    const ok = saveModuleCoverage(
+      pending.car,
+      pending.connection.capabilities.protocol,
+      pending.method,
+      pending.outcome,
+      current.origin,
+      pending.at,
+    );
+    setCoverageNotice({
+      connection: pending.connection,
+      car: pending.car,
+      text: ok ? coverage.saved : coverage.failed,
+    });
+    setPending(null);
   };
 
   const { connection, adapter } = state;
@@ -209,6 +311,28 @@ export function ScannerTestScreen() {
             onPress={() => void runKLine()}
             testID="kline-run"
           />
+          {pending &&
+          pending.connection === connection &&
+          pending.car === car &&
+          state.origin === 'REAL' ? (
+            <Card testID="module-coverage-confirm">
+              <AppText variant="bodyStrong">{coverage.method[pending.method]}</AppText>
+              <AppText>
+                {vehicleName(pending.car)} · {pending.car.engine}
+              </AppText>
+              <AppText variant="caption">{coverage.scope}</AppText>
+              <Button
+                label={coverage.confirm}
+                onPress={saveCoverage}
+                testID="module-coverage-save"
+              />
+            </Card>
+          ) : null}
+          {coverageNotice &&
+          coverageNotice.connection === connection &&
+          coverageNotice.car === car ? (
+            <AppText variant="caption">{coverageNotice.text}</AppText>
+          ) : null}
         </Card>
       ) : null}
 
