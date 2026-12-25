@@ -14,6 +14,16 @@ const show = () =>
       <SystemTiles
         cards={[
           {
+            key: 'battery',
+            icon: 'flash-outline',
+            title: 'Carga da bateria',
+            detail: '12,6 V',
+            short: '12,6',
+            unit: 'V',
+            chip: 'Normal',
+            tone: 'ok',
+          },
+          {
             key: 'cooling',
             icon: 'thermometer-outline',
             title: 'Arrefecimento',
@@ -46,7 +56,10 @@ describe('nomes dos blocos com letra aumentada', () => {
   ])('letra em %sx: até %s linha(s)', async (scale, max) => {
     at(scale);
     await show();
-    expect(lines('Arrefecimento')).toBe(max);
+    expect(lines('Carga da bateria')).toBe(max);
+    // Uma palavra só nunca quebra no meio: fica em uma linha e diminui até caber.
+    expect(lines('Arrefecimento')).toBe(1);
+    expect(screen.getByText('Arrefecimento').props.adjustsFontSizeToFit).toBe(true);
     expect(lines(copy.live.tiles.CONTROL_MODULE_VOLTAGE)).toBe(max);
   });
 });

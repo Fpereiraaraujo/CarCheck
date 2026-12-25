@@ -26,7 +26,7 @@ export function SystemTiles({
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const { fontScale } = useWindowDimensions();
-  const cell = fontScale > 1.3 ? styles.full : styles.half;
+  const cell = fontScale > 1.2 ? styles.full : styles.half;
   // Letra aumentada: o nome quebra em duas linhas em vez de ser cortado.
   const lines = fontScale > 1.05 ? 2 : 1;
   return (
@@ -41,7 +41,14 @@ export function SystemTiles({
               <Ionicons name={c.icon} size={22} color={tint} importantForAccessibility="no" />
             </View>
             <View style={styles.text}>
-              <AppText variant="caption" color={colors.textSecondary} numberOfLines={lines}>
+              <AppText
+                variant="caption"
+                color={colors.textSecondary}
+                // O Android parte a palavra que não cabe ("Arrefecime/nto"): uma palavra só diminui.
+                numberOfLines={c.title.includes(' ') ? lines : 1}
+                adjustsFontSizeToFit={!c.title.includes(' ')}
+                minimumFontScale={0.7}
+              >
                 {c.title}
               </AppText>
               <View style={styles.valueRow}>
