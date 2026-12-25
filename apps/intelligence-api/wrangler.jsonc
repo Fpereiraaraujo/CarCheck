@@ -1,4 +1,4 @@
-// Servidor da RaioX AI e da FIPE na Cloudflare (ADR 0029). Publicar depende do ok do Fernando.
+// Servidor da RaioX AI e da FIPE na Cloudflare (ADR 0029). Sem plano pago sem novo ok do Fernando.
 // Nenhum segredo aqui: OPENAI_API_KEY e CARCHECK_AI_ACCOUNTS entram pelo painel ou por
 // `wrangler secret put`, digitados pelo Fernando.
 {

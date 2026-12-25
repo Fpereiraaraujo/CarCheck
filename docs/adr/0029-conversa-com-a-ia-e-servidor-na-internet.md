@@ -1,6 +1,6 @@
 # ADR 0029 — Conversa com a IA e servidor na internet
 
-**Status:** Conversa pedida pelo Fernando em 24/12/2026 ("devemos ter um chat com a ia que fala sobre nosso veículo") e implementada. O servidor na internet está preparado e **não publicado**: publicar, criar conta e colocar chaves dependem do ok dele. Falta a revisão independente. Nenhum comando novo vai ao carro e a allowlist não muda.
+**Status:** Conversa pedida pelo Fernando em 24/12/2026 ("devemos ter um chat com a ia que fala sobre nosso veículo") e implementada. Publicação na Cloudflare aprovada pelo Fernando no cartão de 24/12/2026, 23:14, e feita às 23:20, com conta e chave dele. Falta a revisão independente. Nenhum comando novo vai ao carro e a allowlist não muda.
 
 ## Contexto
 
@@ -45,4 +45,4 @@ Preços pesquisados em 24/12/2026 ([Fly.io](https://fly.io/docs/about/pricing/),
 - O app muda de servidor na compilação: `EXPO_PUBLIC_CARCHECK_AI_URL` com o endereço HTTPS e sem `EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT`.
 - A Cloudflare divide endereços de saída entre clientes. Sem token, a cota grátis da FIPE por endereço pode acabar antes; o token grátis do fipe.api.br resolve.
 - Código de acesso único serve para o piloto. Antes de abrir para clientes ainda faltam conta por pessoa, cobrança e retenção definida. A licença da FIPE para uso comercial continua pendente (ADR 0021).
-- A qualidade das respostas em conversa precisa ser avaliada com a chave real.
+- Primeiro teste no servidor publicado (24/12, dados de exemplo): 5 de 5 perguntas respondidas em 1 a 3 s, cerca de US$ 0,001 no total. As respostas estavam corretas, mas repetiam ressalvas e fugiam do conselho prático; o prompt `carcheck-ai-6` trata disso. Falta a avaliação técnica automotiva.

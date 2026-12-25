@@ -29,7 +29,7 @@ Para não digitar as chaves a cada teste, crie `.env.pilot` na raiz do repositó
 
 ### Na internet (Cloudflare, ADR 0029)
 
-**Publicar depende do ok do Fernando.** `src/worker.mjs` roda as mesmas regras (`src/gateway.mjs`) na Cloudflare, com `wrangler.jsonc` e um Durable Object SQLite no lugar do arquivo. O plano grátis basta para o piloto.
+Publicação aprovada pelo Fernando em 24/12/2026; plano pago ou aumento de teto dependem de novo ok. `src/worker.mjs` roda as mesmas regras (`src/gateway.mjs`) na Cloudflare, com `wrangler.jsonc` e um Durable Object SQLite no lugar do arquivo. O plano grátis basta para o piloto.
 
 1. Criar a conta na Cloudflare (Fernando).
 2. Nesta pasta, `npx wrangler login` e `npx wrangler deploy`.
