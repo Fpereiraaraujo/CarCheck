@@ -3583,7 +3583,7 @@ export const copy = {
       },
       {
         q: 'Meus dados saem do celular?',
-        a: 'As leituras e os registros ficam no seu aparelho. Só saem quando você compartilha um relatório ou um arquivo. Veja os detalhes em Ajustes, Privacidade.',
+        a: 'As leituras e os registros ficam no seu aparelho. Só saem quando você compartilha um relatório ou um arquivo, ou quando pergunta à IA: aí a pergunta e o resumo do carro vão para a OpenAI. Veja os detalhes em Ajustes, Privacidade.',
       },
       {
         q: 'Funciona sem internet?',

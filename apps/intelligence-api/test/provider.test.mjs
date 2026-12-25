@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { createFipeProvider, monthLabel } from '../src/fipe.mjs';
-import { cleanAnswer, responseSchema, validAnswer } from '../src/provider.mjs';
+import {
+  cleanAnswer,
+  createOpenAIProvider,
+  keepOnTopic,
+  OFF_TOPIC,
+  RESPONSE_SCHEMA,
+  responseSchema,
+  validAnswer,
+} from '../src/provider.mjs';
 
 const answer = (over = {}) => ({
   summary: 'Há um código registrado.',
@@ -67,6 +75,52 @@ test('sugestão de pergunta imprópria cai sem derrubar a resposta', () => {
   );
   assert.deepEqual(clean.followUps, ['O que pode causar isso?', 'E a bateria?']);
   assert.ok(validAnswer(clean, evidence));
+});
+
+test('fora do assunto, o texto do modelo nunca chega à pessoa', async (t) => {
+  // O assunto é decidido antes de o modelo escrever a resposta.
+  assert.equal(Object.keys(RESPONSE_SCHEMA.properties)[0], 'topic');
+  assert.deepEqual(keepOnTopic({ topic: 'VEHICLE', ...answer() }), answer());
+  assert.deepEqual(keepOnTopic({ topic: 'APP', ...answer() }), answer());
+  assert.throws(() => keepOnTopic(answer()), /INVALID_RESPONSE/);
+  assert.ok(validAnswer(OFF_TOPIC, []));
+  assert.deepEqual(cleanAnswer(OFF_TOPIC, []), OFF_TOPIC);
+
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      status: 'completed',
+      usage: { input_tokens: 10, output_tokens: 5 },
+      output: [
+        {
+          type: 'message',
+          content: [
+            {
+              type: 'output_text',
+              text: JSON.stringify({
+                topic: 'OTHER',
+                ...answer({ summary: 'Parâmetro é a variável do método.', findings: ['Java'] }),
+              }),
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const provider = createOpenAIProvider({
+    apiKey: 'teste',
+    model: 'teste',
+    outputTokens: 100,
+    timeoutMs: 1000,
+  });
+  const result = await provider.analyze({
+    intent: 'question',
+    question: 'Em java, qual a diferença de parâmetro para argumento?',
+    context: { evidence },
+    consent: true,
+  });
+  assert.deepEqual(result.answer, OFF_TOPIC);
+  // A pergunta foi paga, então conta no limite.
+  assert.deepEqual(result.usage, { input: 10, output: 5 });
 });
 
 test('mês da lista e da cotação saem na mesma forma', async () => {

@@ -15,7 +15,8 @@
 4. **"O que a IA sabe do seu carro"** mostra na tela cada dado que vai junto, com data e origem.
 5. **Guardada só no celular** (40 mensagens por carro, 120 no total). Não entra na cópia de segurança, é apagada com o carro e tem botão de apagar.
 6. A conversa espera o carro parar, como antes. A IA não gera comando para o carro. O filtro de resposta passa a recusar também "pode rodar tranquilo", "pode viajar sem problema" e parecidos.
-7. O consentimento fica à vista até a primeira resposta e depois junto dos dados enviados.
+7. **Só carro e aplicativo** (pedido do Fernando em 25/12, 00:00). O modelo classifica o assunto antes de escrever (`VEHICLE`, `APP`, `GREETING`, `OTHER`). Em `OTHER`, o servidor descarta o texto do modelo e devolve uma resposta fixa. Vale mecânica, manutenção, documentos, custos e compra de usado; não vale usar o carro como desculpa para outro pedido. A classificação é do próprio modelo e pode errar. A pergunta recusada conta no limite.
+8. O consentimento fica à vista até a primeira resposta e depois junto dos dados enviados.
 
 ## Decisão: onde o servidor roda
 
