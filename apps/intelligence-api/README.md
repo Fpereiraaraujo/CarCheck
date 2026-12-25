@@ -5,7 +5,9 @@ Gateway HTTP isolado do Bluetooth e do núcleo OBD. Usa Node 24, SQLite e a API 
 ## Configuração de desenvolvimento
 
 - Node 24 e as dependências do monorepo instaladas por `npm ci`.
-- `CARCHECK_AI_ACCOUNTS` — JSON de contas, por exemplo `[{"id":"piloto","tokenHash":"HASH_SHA256_DO_CODIGO"}]`. Gere um código longo e aleatório por conta, e configure seu hash no servidor. O código de acesso é informado no app. Cada conta aceita `limits` opcional (`{"monthly":30,"microUsd":50000}`) para o limite de consultas e de custo do plano dela.
+- `CARCHECK_DEVICES_ENABLED=1` — o app se registra sozinho (`POST /v1/devices`) e recebe uma credencial por instalação. Limites: 20 cadastros por rede e 500 no total por dia.
+- `CARCHECK_AI_ACCOUNTS` — opcional: contas com código próprio, `[{"id":"piloto","tokenHash":"HASH_SHA256_DO_CODIGO"}]`. Cada conta aceita `limits` (`{"monthly":30,"microUsd":50000}`). Sem contas e sem cadastro ligado, o servidor não abre.
+- `CARCHECK_AI_DAILY_QUERIES` e `CARCHECK_AI_DAILY_BUDGET_MICRO_USD` — padrões de 60 perguntas por instalação e US$0,50 no total a cada 24 horas.
 - `OPENAI_API_KEY` — credencial exclusivamente do servidor, provisionada por variável de ambiente ou gestor de segredos. Não inclua em arquivos versionados nem no app.
 - `CARCHECK_AI_DB` — caminho para a base SQLite, em volume privado. Padrão `carcheck-ai.sqlite`.
 - `CARCHECK_AI_MODEL` — padrão `gpt-6-luna`.
@@ -23,9 +25,9 @@ Os testes `npm run test --workspace @carcheck/intelligence-api` usam um provedor
 
 Para uma build interna, defina `EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT=1` e `EXPO_PUBLIC_CARCHECK_AI_URL=http://127.0.0.1:4317` no prebuild e na compilação do APK. O plugin Android permite tráfego HTTP apenas para o endereço de loopback. Sem a opção de piloto, o APK distribuído exige HTTPS.
 
-Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC Windows. O script cria o túnel ADB reverso, solicita a chave da OpenAI de forma mascarada e fornece um código de acesso aleatório a ser informado no aplicativo. Mantenha a janela aberta enquanto testa. As consultas externas ocorrem quando a pessoa envia a pergunta com consentimento. O gateway escuta somente no computador local.
+Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC Windows. O script cria o túnel ADB reverso, solicita a chave da OpenAI de forma mascarada e liga o cadastro automático do app. Mantenha a janela aberta enquanto testa. As consultas externas ocorrem quando a pessoa envia a pergunta com consentimento. O gateway escuta somente no computador local.
 
-Para não digitar as chaves a cada teste, crie `.env.pilot` na raiz do repositório (o git ignora `.env.*`), com uma linha por valor: `OPENAI_API_KEY=...`, `CARCHECK_PILOT_CODE=...` (código de acesso fixo, 16 caracteres ou mais) e, se quiser, `CARCHECK_FIPE_TOKEN` e `CARCHECK_HISTORY_ZAPCAR_KEY`. O app guarda o código no celular depois que o servidor o aceita, e o mesmo código vale para IA, FIPE e histórico.
+Para não digitar as chaves a cada teste, crie `.env.pilot` na raiz do repositório (o git ignora `.env.*`), com uma linha por valor: `OPENAI_API_KEY=...` e, se quiser, `CARCHECK_FIPE_TOKEN` e `CARCHECK_HISTORY_ZAPCAR_KEY`.
 
 ### Na internet (Cloudflare, ADR 0029)
 
@@ -33,7 +35,7 @@ Publicação aprovada pelo Fernando em 24/12/2026; plano pago ou aumento de teto
 
 1. Criar a conta na Cloudflare (Fernando).
 2. Nesta pasta, `npx wrangler login` e `npx wrangler deploy`.
-3. Segredos, digitados pelo Fernando no painel (Workers > raiox-servidor > Settings > Variables and Secrets) ou por `npx wrangler secret put NOME`: `OPENAI_API_KEY` (chave própria, com limite de gasto), `CARCHECK_AI_ACCOUNTS` (só o hash do código de acesso) e, se quiser, `CARCHECK_FIPE_TOKEN`. Enquanto faltar `CARCHECK_AI_ACCOUNTS`, tudo responde 503.
+3. Segredos, digitados pelo Fernando no painel (Workers > raiox-servidor > Settings > Variables and Secrets) ou por `npx wrangler secret put NOME`: `OPENAI_API_KEY` (chave própria, com limite de gasto) e `CARCHECK_FIPE_TOKEN`. O cadastro automático já vem ligado em `wrangler.jsonc`.
 4. Conferir `https://ENDERECO/health` e compilar o app com `EXPO_PUBLIC_CARCHECK_AI_URL=https://ENDERECO` e sem `EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT`.
 
 Para experimentar no computador, `npx wrangler dev` com os segredos em `.dev.vars` (ignorado pelo git). O wrangler não é dependência do projeto: só quem publica precisa dele.
@@ -41,7 +43,8 @@ Para experimentar no computador, `npx wrangler dev` com os segredos em `.dev.var
 ## Contratos
 
 - `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.
-- `GET /health` responde `{ ok: true }`, sem código de acesso.
+- `GET /health` responde `{ ok: true }`, sem credencial.
+- `POST /v1/devices` registra a instalação e devolve `{ token }`. As outras rotas exigem `Authorization: Bearer TOKEN`.
 - `POST /v1/analyze` valida conta, veículo, intenção, contexto, consentimento, tamanho e orçamento. `history` (opcional) leva os turnos anteriores, `[{ question, answer }]`: valem os 6 mais novos, até 6.000 bytes, sem os que tiverem dado pessoal. A resposta traz até 3 `followUps`. Responde com achados, possíveis causas, verificações sugeridas, limitações, IDs de evidência e metadados da geração.
 - `POST /v1/usage` devolve o consumo do mês da própria conta: consultas, tokens, custo em milionésimos de dólar e os limites do plano.
 - `POST /v1/feedback` registra a avaliação da resposta da própria conta.

@@ -5,8 +5,9 @@ import { createOpenAIProvider } from './provider.mjs';
 export function gatewayOptions(env) {
   const model = env.CARCHECK_AI_MODEL ?? 'gpt-6-luna';
   const accounts = JSON.parse(env.CARCHECK_AI_ACCOUNTS ?? '[]');
-  if (!Array.isArray(accounts) || accounts.length === 0)
-    throw new Error('Configure CARCHECK_AI_ACCOUNTS');
+  const devicesEnabled = env.CARCHECK_DEVICES_ENABLED === '1';
+  if (!Array.isArray(accounts) || (accounts.length === 0 && !devicesEnabled))
+    throw new Error('Configure CARCHECK_DEVICES_ENABLED ou CARCHECK_AI_ACCOUNTS');
   const outputTokens = int(env.CARCHECK_AI_OUTPUT_TOKENS, 1000);
   return {
     accounts,
@@ -17,10 +18,13 @@ export function gatewayOptions(env) {
       timeoutMs: 20000,
     }),
     config: {
+      devicesEnabled,
       model,
       outputTokens,
       monthly: int(env.CARCHECK_AI_MONTHLY_QUERIES, 100),
       globalMicroUsd: int(env.CARCHECK_AI_BUDGET_MICRO_USD, 5_000_000),
+      daily: int(env.CARCHECK_AI_DAILY_QUERIES, 60),
+      dailyMicroUsd: int(env.CARCHECK_AI_DAILY_BUDGET_MICRO_USD, 500_000),
       userMicroUsd: int(env.CARCHECK_AI_USER_MICRO_USD, 150_000),
       inputPrice: Number(env.CARCHECK_AI_INPUT_RATE ?? 0.1),
       outputPrice: Number(env.CARCHECK_AI_OUTPUT_RATE ?? 0.5),

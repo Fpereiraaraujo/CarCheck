@@ -27,6 +27,7 @@ export function createGateway({ dbPath = ':memory:', ...options }) {
       method: req.method,
       path: req.url,
       authorization: req.headers.authorization,
+      client: req.socket.remoteAddress,
       readBody: () => readBody(req),
     });
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

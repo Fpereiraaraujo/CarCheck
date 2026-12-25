@@ -129,7 +129,7 @@ function Answer({ message, chat }: { message: ChatMessage; chat: Chat }) {
   const rate = (helpful: boolean) => {
     if (!chat.url) return;
     setNotice('');
-    sendFeedback(chat.url, chat.token, message.id, helpful)
+    sendFeedback(chat.url, message.id, helpful)
       .then(() => {
         rateChatMessage(message.vehicleId, message.id, helpful);
         setNotice(a.feedbackSaved);
@@ -212,7 +212,6 @@ function Answer({ message, chat }: { message: ChatMessage; chat: Chat }) {
 
 const FAILURES = {
   LIMIT: a.quota,
-  UNAUTHORIZED: a.badCode,
   INVALID: a.chat.invalid,
   UNAVAILABLE: a.failure,
 } as const;

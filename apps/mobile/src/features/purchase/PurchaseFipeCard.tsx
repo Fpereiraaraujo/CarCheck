@@ -6,13 +6,7 @@ import { AppText, Button, Card, ListRow, MoneyField, RowList } from '@/design-sy
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing } from '@/design-system/tokens';
-import { AccessCodeField } from '@/features/shared/AccessCodeField';
 import { OptionList } from '@/features/vehicleSetup/OptionList';
-import {
-  forgetAccessCode,
-  rememberAccessCode,
-  useSavedAccessCode,
-} from '@/intelligence/accessCode';
 import { gatewayUrl, queryMarketPrices, type MarketPriceRequest } from '@/intelligence/client';
 import {
   formatBrlMinor,
@@ -47,8 +41,6 @@ export function PurchaseFipeCard({
   const styles = useStyles();
   const enabled = process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' && !!gatewayUrl();
   const storeAllowed = process.env.EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED === '1';
-  const [typed, setTyped] = useState('');
-  const token = useSavedAccessCode() || typed.trim();
   const [stage, setStage] = useState<Stage | null>(null);
   const [options, setOptions] = useState<FipeOption[]>([]);
   const [reference, setReference] = useState('');
@@ -66,7 +58,7 @@ export function PurchaseFipeCard({
 
   /** Uma consulta por vez; o servidor guarda o que já buscou, então voltar um passo não gasta. */
   async function run(task: (ask: Ask) => Promise<void>) {
-    if (!enabled || !token || active.current) return;
+    if (!enabled || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -74,21 +66,13 @@ export function PurchaseFipeCard({
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
       await task(async (request) => {
-        const result = await queryMarketPrices(token, request, controller.signal);
+        const result = await queryMarketPrices(request, controller.signal);
         if (controller.signal.aborted) throw new Error('ABORTED');
-        rememberAccessCode(token);
         return result;
       });
     } catch (error) {
       const code = error instanceof Error ? error.message : '';
-      if (code === 'UNAUTHORIZED') forgetAccessCode();
-      setMessage(
-        code === 'LIMIT'
-          ? p.fipeQuota
-          : code === 'UNAUTHORIZED'
-            ? copy.ai.intelligence.badCode
-            : p.fipeError,
-      );
+      setMessage(code === 'LIMIT' ? p.fipeQuota : p.fipeError);
     } finally {
       clearTimeout(timeout);
       active.current = null;
@@ -197,11 +181,10 @@ export function PurchaseFipeCard({
           ) : null}
           {enabled ? (
             <>
-              <AccessCodeField value={typed} onChange={setTyped} />
               <Button
                 label={busy ? p.fipeLoading : displayed || stage ? p.fipeAgain : p.fipeSearch}
                 variant={stage ? 'ghost' : 'primary'}
-                disabled={busy || !token}
+                disabled={busy}
                 onPress={() => void start()}
                 testID="fipe-search"
               />

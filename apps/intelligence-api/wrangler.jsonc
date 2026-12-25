@@ -1,5 +1,5 @@
 // Servidor da RaioX AI e da FIPE na Cloudflare (ADR 0029). Sem plano pago sem novo ok do Fernando.
-// Nenhum segredo aqui: OPENAI_API_KEY e CARCHECK_AI_ACCOUNTS entram pelo painel ou por
+// Nenhum segredo aqui: OPENAI_API_KEY e CARCHECK_FIPE_TOKEN entram pelo painel ou por
 // `wrangler secret put`, digitados pelo Fernando.
 {
   "name": "raiox-servidor",
@@ -13,10 +13,14 @@
   "durable_objects": { "bindings": [{ "name": "GATEWAY", "class_name": "Gateway" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gateway"] }],
   "vars": {
+    // O app se registra sozinho, um cadastro por instalação.
+    "CARCHECK_DEVICES_ENABLED": "1",
     "CARCHECK_FIPE_ENABLED": "1",
     "CARCHECK_FIPE_CACHE_AUTHORIZED": "1",
     "CARCHECK_AI_MONTHLY_QUERIES": "300",
+    "CARCHECK_AI_DAILY_QUERIES": "60",
     "CARCHECK_AI_BUDGET_MICRO_USD": "5000000",
-    "CARCHECK_AI_USER_MICRO_USD": "500000",
+    "CARCHECK_AI_DAILY_BUDGET_MICRO_USD": "500000",
+    "CARCHECK_AI_USER_MICRO_USD": "150000",
   },
 }

@@ -5,7 +5,6 @@ import { copy } from '@/copy/pt-BR';
 import { AppText } from '@/design-system/components';
 import { useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
-import { AccessCodeField } from '@/features/shared/AccessCodeField';
 import { fitContext } from '@/intelligence/chatContext';
 import type { VehicleContext } from '@/intelligence/context';
 
@@ -32,7 +31,6 @@ export function Conversation({
     return <AppText color={colors.textSecondary}>{copy.ai.intelligence.notConfigured}</AppText>;
   return (
     <View style={{ gap: spacing.md }}>
-      <AccessCodeField value={chat.typed} onChange={chat.setTyped} />
       <ChatThread chat={chat} onAsk={chat.send} />
       <ChatComposer
         chat={chat}

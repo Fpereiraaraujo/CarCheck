@@ -76,3 +76,53 @@ test('sem contas configuradas o worker fica indisponível, nunca aberto', async 
   const { env } = environment({ CARCHECK_AI_ACCOUNTS: undefined });
   assert.equal((await worker.fetch(post('/v1/usage', {}), env)).status, 503);
 });
+
+test('aparelho se registra sozinho, usa a própria credencial e tem limite por rede', async () => {
+  const { env, wakes } = environment({
+    CARCHECK_AI_ACCOUNTS: undefined,
+    CARCHECK_DEVICES_ENABLED: '1',
+  });
+  const register = (ip) =>
+    worker.fetch(
+      new Request('https://servidor.example/v1/devices', {
+        method: 'POST',
+        headers: { 'cf-connecting-ip': ip },
+        body: '{}',
+      }),
+      env,
+    );
+  const response = await register('203.0.113.1');
+  assert.equal(response.status, 201);
+  const { token } = await response.json();
+  const other = await (await register('203.0.113.1')).json();
+  assert.notEqual(token, other.token);
+
+  const mine = await (
+    await worker.fetch(post('/v1/vehicles', { localId: 'car-1' }, token), env)
+  ).json();
+  const theirs = await (
+    await worker.fetch(post('/v1/vehicles', { localId: 'car-1' }, other.token), env)
+  ).json();
+  assert.notEqual(mine.id, theirs.id);
+
+  // Forma certa, mas nunca emitida: recusa. Forma errada nem acorda o objeto.
+  assert.equal(
+    (await worker.fetch(post('/v1/usage', {}, `rx_${'a'.repeat(43)}`), env)).status,
+    401,
+  );
+  const before = wakes();
+  assert.equal((await worker.fetch(post('/v1/usage', {}, 'qualquer'), env)).status, 401);
+  assert.equal(wakes(), before);
+
+  for (let i = 0; i < 18; i++) assert.equal((await register('203.0.113.1')).status, 201);
+  assert.equal((await register('203.0.113.1')).status, 429);
+  assert.equal((await register('203.0.113.2')).status, 201);
+  for (let i = 0; i < 20; i++) await register(`2001:db8:1:2:${i}::1`);
+  assert.equal((await register('2001:db8:1:2:ffff::1')).status, 429);
+});
+
+test('sem o cadastro ligado, ninguém se registra', async () => {
+  const { env } = environment();
+  const request = new Request('https://servidor.example/v1/devices', { method: 'POST' });
+  assert.equal((await worker.fetch(request, env)).status, 401);
+});

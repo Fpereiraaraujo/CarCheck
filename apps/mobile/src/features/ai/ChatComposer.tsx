@@ -25,7 +25,7 @@ export function ChatComposer({
   const { colors } = useTheme();
   const styles = useStyles();
   const busy = chat.pending !== null;
-  const blocked = !busy && (!chat.token || !value.trim());
+  const blocked = !busy && !value.trim();
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>

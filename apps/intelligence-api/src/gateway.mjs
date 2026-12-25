@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { PROMPT_VERSION, validAnswer } from './provider.mjs';
 import { createFipeProvider, MarketPriceError, requestMarketPrice } from './fipe.mjs';
 import { disabledHistoryProvider } from './vehicleHistory.mjs';
@@ -100,11 +100,31 @@ function minimalContext(c) {
   };
 }
 
-/** Só quem tem um código conhecido passa. Devolve o id da conta ou null. */
+const bearer = (header) =>
+  typeof header === 'string' && header.startsWith('Bearer ') && header.length <= 300
+    ? header.slice(7)
+    : null;
+
+const DEVICE_TOKEN = /^rx_[A-Za-z0-9_-]{43}$/;
+/** Credencial com a forma das de aparelho. Se ela existe mesmo, só o banco sabe. */
+export function deviceToken(header) {
+  const token = bearer(header);
+  return token && DEVICE_TOKEN.test(token) ? token : null;
+}
+
+/** Rede do pedido, só para limitar cadastros: resumo com o dia, apagado em 24 h. */
+function networkOf(client, now) {
+  const ip = String(client ?? 'desconhecido');
+  // Em IPv6 cada casa recebe uma faixa inteira: vale o prefixo.
+  const network = ip.includes(':') && !ip.includes('.') ? ip.split(':').slice(0, 4).join(':') : ip;
+  return hash(`${new Date(now).toISOString().slice(0, 10)}:${network}`);
+}
+
+/** Contas com código próprio, definidas por quem opera o servidor. Devolve o id ou null. */
 export function authenticate(header, accounts) {
-  if (typeof header !== 'string' || !header.startsWith('Bearer ') || header.length > 300)
-    return null;
-  const digest = Buffer.from(hash(header.slice(7)), 'hex');
+  const code = bearer(header);
+  if (!code) return null;
+  const digest = Buffer.from(hash(code), 'hex');
   return (
     accounts.find(
       (a) =>
@@ -157,6 +177,10 @@ export function createHandler({
   const limits = {
     monthly: 100,
     perMinute: 6,
+    daily: 60,
+    dailyMicroUsd: 500_000,
+    devicesPerNetwork: 20,
+    devicesPerDay: 500,
     globalMicroUsd: 5_000_000,
     userMicroUsd: 150_000,
     inputTokens: 14000,
@@ -173,6 +197,8 @@ export function createHandler({
     CREATE TABLE IF NOT EXISTS feedback (owner TEXT NOT NULL, request_id TEXT NOT NULL, helpful INTEGER NOT NULL, PRIMARY KEY (owner, request_id));
     CREATE TABLE IF NOT EXISTS fipe_calls (at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS market_attempts (owner TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS registrations (network TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS history_lookups (owner TEXT NOT NULL, at INTEGER NOT NULL, environment TEXT NOT NULL);`);
   const history =
     historyProvider ??
@@ -231,8 +257,17 @@ export function createHandler({
     const total = db
       .prepare('SELECT COALESCE(SUM(cost),0) AS cost FROM usage WHERE month=?')
       .get(current).cost;
+    const lastDay = now - 86400000;
+    const daily = db
+      .prepare('SELECT COUNT(*) AS count FROM usage WHERE owner=? AND at>?')
+      .get(owner, lastDay).count;
+    const totalDay = db
+      .prepare('SELECT COALESCE(SUM(cost),0) AS cost FROM usage WHERE at>?')
+      .get(lastDay).cost;
     const cost = rate(limits.inputTokens, limits.outputTokens);
     if (
+      daily >= limits.daily ||
+      totalDay + cost > limits.dailyMicroUsd ||
       user.count >= plan.monthly ||
       minute >= limits.perMinute ||
       user.cost + cost > plan.microUsd ||
@@ -246,10 +281,38 @@ export function createHandler({
   const authorizeVehicle = (owner, id) =>
     !!db.prepare('SELECT id FROM vehicles WHERE id=? AND owner=?').get(id, owner);
   const send = (status, data) => ({ status, data });
-  /** `readBody` só é chamado depois do código aceito. Devolve `{ status, data }`. */
-  return async function handle({ method, path, authorization, readBody }) {
+  /** Cada instalação do app ganha uma credencial própria, sem nome, e-mail ou código digitado. */
+  const registerDevice = (client, now) => {
+    const network = networkOf(client, now);
+    db.prepare('DELETE FROM registrations WHERE at<=?').run(now - 86400000);
+    const total = db.prepare('SELECT COUNT(*) AS count FROM registrations').get().count;
+    const here = db
+      .prepare('SELECT COUNT(*) AS count FROM registrations WHERE network=?')
+      .get(network).count;
+    if (total >= limits.devicesPerDay || here >= limits.devicesPerNetwork)
+      return send(429, { error: 'LIMIT' });
+    const token = `rx_${randomBytes(32).toString('base64url')}`;
+    db.prepare('INSERT INTO registrations VALUES (?,?)').run(network, now);
+    db.prepare('INSERT INTO devices VALUES (?,?,?)').run(
+      `device:${randomUUID()}`,
+      hash(token),
+      now,
+    );
+    return send(201, { token });
+  };
+  const deviceOf = (header) => {
+    const token = config.devicesEnabled ? deviceToken(header) : null;
+    return token
+      ? (db.prepare('SELECT id FROM devices WHERE token_hash=?').get(hash(token))?.id ?? null)
+      : null;
+  };
+  /** `readBody` só é chamado depois da credencial aceita. Devolve `{ status, data }`. */
+  return async function handle({ method, path, authorization, client, readBody }) {
     if (method === 'GET' && path === '/health') return send(200, { ok: true });
-    const owner = authenticate(authorization, accounts);
+    if (config.devicesEnabled && method === 'POST' && path === '/v1/devices')
+      return registerDevice(client, Date.now());
+    const account = authenticate(authorization, accounts);
+    const owner = account ?? deviceOf(authorization);
     if (!owner) return send(401, { error: 'UNAUTHORIZED' });
     try {
       if (method !== 'POST') return send(405, { error: 'METHOD' });
@@ -257,7 +320,9 @@ export function createHandler({
       if (path === '/v1/vehicle-history/capabilities')
         return send(200, (history ?? disabledHistoryProvider).capabilities());
       if (path === '/v1/vehicle-history/lookup') {
-        if (!history) return send(503, { error: 'HISTORY_DISABLED' });
+        // Consulta paga nunca sai de um aparelho sem conta.
+        if (!history || (history.environment === 'live' && !account))
+          return send(503, { error: 'HISTORY_DISABLED' });
         if (body?.consent !== true || typeof body.plate !== 'string')
           return send(400, { error: 'INVALID' });
         const now = Date.now();

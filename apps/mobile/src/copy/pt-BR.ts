@@ -1060,17 +1060,11 @@ export const copy = {
         'Dados disponíveis para interpretação. Uma leitura isolada não confirma o estado geral do carro.',
       notConfigured:
         'A conversa ainda não está disponível nesta versão. A análise feita no celular funciona normalmente.',
-      accessCode: 'Código de acesso',
-      changeCode: 'Trocar código de acesso',
-      badCode: 'O servidor não aceitou o código de acesso. Confira e digite de novo.',
-      accessHint:
-        'Use o código de acesso fornecido pelo servidor RaioX Motor. A chave da OpenAI fica no servidor.',
       question: 'Sua pergunta',
       send: 'Perguntar',
       processing: 'Consultando a inteligência…',
       failure: 'Não consegui falar com a IA agora. Confira a internet e tente de novo.',
-      quota:
-        'O limite de perguntas foi atingido. Espere um minuto; se continuar, a cota do mês acabou.',
+      quota: 'O limite de perguntas foi atingido. Espere um minuto; se continuar, tente amanhã.',
       consent:
         'Ao perguntar, você autoriza o RaioX Motor a enviar à OpenAI a pergunta, as últimas mensagens e o resumo dos dados do carro. Não inclua placa, VIN, localização, nomes ou dados pessoais.',
       explain: 'Entender com a RaioX AI',

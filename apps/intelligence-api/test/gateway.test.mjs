@@ -231,3 +231,59 @@ test('histórico da conversa guarda os turnos mais novos que cabem', () => {
   assert.equal(boundedHistory([{ question: 1, answer: 'x' }]), null);
   assert.equal(boundedHistory([turn(1, 'a'.repeat(1801))]), null);
 });
+
+test('limites por dia valem por aparelho e no total; histórico pago exige conta', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { createHandler } = await import('../src/gateway.mjs');
+  let lookups = 0;
+  const build = (config) => {
+    const handle = createHandler({
+      db: new DatabaseSync(':memory:'),
+      provider: {
+        analyze: async () => ({ answer, usage: { input: 100, output: 50 } }),
+      },
+      historyProvider: { environment: 'live', lookup: async () => void lookups++ },
+      config: { devicesEnabled: true, historyMonthlyLive: 10, ...config },
+    });
+    const call = (path, body, token) =>
+      handle({
+        method: 'POST',
+        path,
+        client: '203.0.113.1',
+        authorization: token && `Bearer ${token}`,
+        readBody: async () => JSON.stringify(body),
+      });
+    const device = async () => {
+      const { token } = (await call('/v1/devices', {})).data;
+      const { id } = (await call('/v1/vehicles', { localId: 'car-1' }, token)).data;
+      const ask = (question) =>
+        call(
+          '/v1/analyze',
+          { vehicleId: id, intent: 'question', question, context: fixture, consent: true },
+          token,
+        );
+      return { token, ask };
+    };
+    return { call, device };
+  };
+
+  const perDevice = build({ daily: 1 });
+  const first = await perDevice.device();
+  const second = await perDevice.device();
+  assert.equal((await first.ask('Um?')).status, 200);
+  assert.equal((await first.ask('Dois?')).status, 429);
+  assert.equal((await second.ask('Um?')).status, 200);
+
+  // Uma pergunta reserva 1.900 e gasta 35: a segunda reserva não cabe mais no dia.
+  const total = build({ dailyMicroUsd: 1_920 });
+  assert.equal((await (await total.device()).ask('Um?')).status, 200);
+  assert.equal((await (await total.device()).ask('Um?')).status, 429);
+
+  const paid = await perDevice.call(
+    '/v1/vehicle-history/lookup',
+    { plate: 'TST0001', consent: true },
+    first.token,
+  );
+  assert.equal(paid.status, 503);
+  assert.equal(lookups, 0);
+});

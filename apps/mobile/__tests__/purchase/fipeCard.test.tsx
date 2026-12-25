@@ -1,11 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
 import { PurchaseFipeCard } from '@/features/purchase/PurchaseFipeCard';
-import { forgetAccessCode, rememberAccessCode } from '@/intelligence/accessCode';
 import { queryMarketPrices, type MarketPriceRequest } from '@/intelligence/client';
-import { preferences } from '@/preferences/preferences';
 
 jest.mock('@/intelligence/client', () => ({
   gatewayUrl: () => 'http://127.0.0.1:4317',
@@ -57,9 +55,8 @@ const show = () =>
 
 beforeEach(() => {
   process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED = '1';
-  forgetAccessCode();
   query.mockReset();
-  query.mockImplementation((_token, request) => Promise.resolve(answers(request)));
+  query.mockImplementation((request) => Promise.resolve(answers(request)));
 });
 afterAll(() => {
   if (previous === undefined) delete process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED;
@@ -67,9 +64,8 @@ afterAll(() => {
 });
 
 describe('consulta FIPE', () => {
-  it('usa a tabela mais nova, chega ao valor e guarda o código aceito', async () => {
+  it('usa a tabela mais nova, chega ao valor sem pedir código', async () => {
     await show();
-    await fireEvent.changeText(screen.getByTestId('access-code'), 'codigo-do-servidor');
     await fireEvent.press(screen.getByTestId('fipe-search'));
     await fireEvent.press(await screen.findByTestId('fipe-brands-29'));
     await fireEvent.press(await screen.findByTestId('fipe-models-5000'));
@@ -77,16 +73,12 @@ describe('consulta FIPE', () => {
     await fireEvent.press(screen.getByTestId('fipe-years-2011-1'));
     expect(await screen.findByText('R$ 35.123,00')).toBeTruthy();
     expect(query).toHaveBeenCalledWith(
-      'codigo-do-servidor',
       expect.objectContaining({ action: 'selection', reference: '340', yearId: '2011-1' }),
       expect.anything(),
     );
-    expect(preferences().get('ai.access')).toBe('codigo-do-servidor');
-    expect(screen.queryByTestId('access-code')).toBeNull();
   });
 
   it('volta um passo sem perder a marca', async () => {
-    rememberAccessCode('codigo-do-servidor');
     await show();
     await fireEvent.press(screen.getByTestId('fipe-search'));
     await fireEvent.press(await screen.findByTestId('fipe-brands-29'));
@@ -96,13 +88,11 @@ describe('consulta FIPE', () => {
     expect(await screen.findByTestId('fipe-models-5000')).toBeTruthy();
   });
 
-  it('código recusado é esquecido e pedido de novo', async () => {
-    rememberAccessCode('codigo-antigo-errado');
-    query.mockRejectedValue(new Error('UNAUTHORIZED'));
+  it('servidor fora do ar avisa e deixa tentar de novo', async () => {
+    query.mockRejectedValue(new Error('UNAVAILABLE'));
     await show();
     await fireEvent.press(screen.getByTestId('fipe-search'));
-    expect(await screen.findByText(copy.ai.intelligence.badCode)).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId('access-code')).toBeTruthy());
-    expect(preferences().get('ai.access')).toBeNull();
+    expect(await screen.findByText(copy.purchase.fipeError)).toBeTruthy();
+    expect(screen.getByTestId('fipe-search')).toBeEnabled();
   });
 });

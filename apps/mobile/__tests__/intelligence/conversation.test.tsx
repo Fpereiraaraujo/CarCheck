@@ -67,7 +67,7 @@ const ask = async (text: string) => {
 };
 
 beforeEach(() => {
-  setPreferencesForTests(new MemoryPreferences({ 'ai.access': 'codigo' }));
+  setPreferencesForTests(new MemoryPreferences());
   asked.mockReset();
 });
 
@@ -75,9 +75,11 @@ it('mostra a resposta, os dados usados e segue a conversa com os turnos anterior
   asked.mockResolvedValueOnce(answer());
   await show();
   expect(screen.getByText(a.consent)).toBeTruthy();
+  // Nada a digitar além da pergunta.
+  expect(screen.queryByText(/código de acesso/i)).toBeNull();
   await ask('A bateria está boa?');
   expect(await screen.findByText('A bateria marcou 12,6 V.')).toBeTruthy();
-  expect(asked.mock.calls[0]?.[6]).toEqual([]);
+  expect(asked.mock.calls[0]?.[5]).toEqual([]);
 
   // O detalhe começa fechado: primeiro a resposta.
   expect(screen.queryByText(a.sources)).toBeNull();
@@ -87,19 +89,14 @@ it('mostra a resposta, os dados usados e segue a conversa com os turnos anterior
   asked.mockResolvedValueOnce(answer({ requestId: 'r2', summary: 'Não foi lido.', followUps: [] }));
   await fireEvent.press(screen.getByRole('button', { name: 'E o alternador?' }));
   expect(await screen.findByText('Não foi lido.')).toBeTruthy();
-  expect(asked.mock.calls[1]?.[4]).toBe('E o alternador?');
-  expect(asked.mock.calls[1]?.[6]).toEqual([
+  expect(asked.mock.calls[1]?.[3]).toBe('E o alternador?');
+  expect(asked.mock.calls[1]?.[5]).toEqual([
     { question: 'A bateria está boa?', answer: 'A bateria marcou 12,6 V.' },
   ]);
 
   await fireEvent.press(screen.getAllByRole('button', { name: a.chat.good })[0]!);
   expect(await screen.findByText(a.feedbackSaved)).toBeTruthy();
-  expect(jest.mocked(sendFeedback)).toHaveBeenCalledWith(
-    'https://servidor.example',
-    'codigo',
-    'r1',
-    true,
-  );
+  expect(jest.mocked(sendFeedback)).toHaveBeenCalledWith('https://servidor.example', 'r1', true);
 });
 
 it('sem resposta mantém a pergunta e deixa tentar de novo', async () => {
@@ -118,7 +115,7 @@ it('parar cancela sem mostrar erro', async () => {
   asked.mockImplementationOnce(
     (...args) =>
       new Promise((_resolve, reject) => {
-        args[7].addEventListener('abort', () => reject(new Error('Aborted')));
+        args[6].addEventListener('abort', () => reject(new Error('Aborted')));
       }),
   );
   await show();
@@ -129,12 +126,4 @@ it('parar cancela sem mostrar erro', async () => {
   });
   expect(screen.queryByTestId('ai-pending')).toBeNull();
   expect(screen.queryByTestId('ai-failed')).toBeNull();
-});
-
-it('código recusado é esquecido e pedido de novo', async () => {
-  asked.mockRejectedValueOnce(new Error('UNAUTHORIZED'));
-  await show();
-  await ask('Oi');
-  expect(await screen.findByText(a.badCode)).toBeTruthy();
-  expect(screen.getByTestId('access-code')).toBeTruthy();
 });

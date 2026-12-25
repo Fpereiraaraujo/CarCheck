@@ -33,10 +33,14 @@ Preços pesquisados em 24/12/2026 ([Fly.io](https://fly.io/docs/about/pricing/),
 
 ### Proteções
 
-- Sem código de acesso válido, o pedido para na entrada (401) e não chega ao banco. Só `/health` é público, e não diz nada além de que está no ar.
-- Tetos: 6 perguntas por minuto e 300 por mês por conta, US$ 0,50 por conta e **US$ 5 no total por mês**. O objeto é único, então pedidos simultâneos não furam o teto.
-- `OPENAI_API_KEY` e `CARCHECK_AI_ACCOUNTS` são segredos da Cloudflare, digitados pelo Fernando. Não ficam no git, no app nem em mensagem.
-- Sem contas configuradas, o servidor responde indisponível, nunca aberto.
+- **Sem código para digitar** (pedido do Fernando em 24/12, 23:44). No primeiro uso o app chama `POST /v1/devices` e recebe uma credencial aleatória própria, guardada só no celular, sem nome, placa ou identificador do aparelho. O servidor guarda só o hash. Credencial desconhecida faz o app se registrar de novo, uma vez. Não há segredo fixo no APK.
+- Cadastro limitado a 20 por rede e 500 no total por dia. Da rede fica um resumo do IP com a data, apagado em 24 h no cadastro seguinte.
+- Pedido sem credencial para na entrada (401) e não chega ao banco. Públicos são só `/health` e o cadastro.
+- Tetos: 6 perguntas por minuto, 60 por dia e 300 por mês por instalação, US$ 0,15 por instalação, US$ 0,50 no total por dia e **US$ 5 no total por mês**.
+- Risco aceito: qualquer pessoa com o endereço consegue se registrar. Ela não passa dos tetos, mas pode gastar a cota do dia de todos. Antes de abrir a clientes, avaliar a prova de app original (Play Integrity).
+- Consulta paga de histórico por placa não aceita aparelho registrado sozinho, só conta. O objeto é único, então pedidos simultâneos não furam o teto.
+- `OPENAI_API_KEY` e `CARCHECK_FIPE_TOKEN` são segredos da Cloudflare, digitados pelo Fernando. Não ficam no git, no app nem em mensagem.
+- Sem o cadastro ligado (`CARCHECK_DEVICES_ENABLED=1`) nem contas, o servidor responde indisponível, nunca aberto.
 - Pergunta, contexto, placa e resposta não são gravados nem registrados no servidor. Ficam só o consumo, o identificador aleatório do carro e a avaliação da resposta.
 
 ## Consequências
@@ -44,5 +48,5 @@ Preços pesquisados em 24/12/2026 ([Fly.io](https://fly.io/docs/about/pricing/),
 - O token da OpenAI dado para testes não deve ir para o servidor público: ele pede uma chave própria, com limite de gasto no painel da OpenAI.
 - O app muda de servidor na compilação: `EXPO_PUBLIC_CARCHECK_AI_URL` com o endereço HTTPS e sem `EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT`.
 - A Cloudflare divide endereços de saída entre clientes. Sem token, a cota grátis da FIPE por endereço pode acabar antes; o token grátis do fipe.api.br resolve.
-- Código de acesso único serve para o piloto. Antes de abrir para clientes ainda faltam conta por pessoa, cobrança e retenção definida. A licença da FIPE para uso comercial continua pendente (ADR 0021).
+- Credencial por instalação serve para o piloto. Antes de abrir para clientes ainda faltam conta por pessoa, cobrança e retenção definida. A licença da FIPE para uso comercial continua pendente (ADR 0021).
 - Primeiro teste no servidor publicado (24/12, dados de exemplo): 5 de 5 perguntas respondidas em 1 a 3 s, cerca de US$ 0,001 no total. As respostas estavam corretas, mas repetiam ressalvas e fugiam do conselho prático; o prompt `carcheck-ai-6` trata disso. Falta a avaliação técnica automotiva.

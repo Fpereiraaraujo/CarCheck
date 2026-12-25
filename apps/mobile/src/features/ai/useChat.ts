@@ -1,11 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
 import {
-  useSavedAccessCode,
-  forgetAccessCode,
-  rememberAccessCode,
-} from '@/intelligence/accessCode';
-import {
   addChatMessage,
   recentTurns,
   toChatMessage,
@@ -19,14 +14,10 @@ import { evidenceText } from '@/intelligence/evidenceText';
 
 const TIMEOUT_MS = 25_000;
 
-export type ChatFailure = 'LIMIT' | 'UNAUTHORIZED' | 'INVALID' | 'UNAVAILABLE';
+export type ChatFailure = 'LIMIT' | 'INVALID' | 'UNAVAILABLE';
 
 export interface Chat {
   url: string | null;
-  /** Código aceito antes ou digitado agora. */
-  token: string;
-  typed: string;
-  setTyped: (code: string) => void;
   messages: ChatMessage[];
   /** Pergunta que espera resposta. */
   pending: string | null;
@@ -37,7 +28,7 @@ export interface Chat {
 
 const reasonOf = (error: unknown): ChatFailure => {
   const code = error instanceof Error ? error.message : '';
-  return code === 'LIMIT' || code === 'UNAUTHORIZED' || code === 'INVALID' ? code : 'UNAVAILABLE';
+  return code === 'LIMIT' || code === 'INVALID' ? code : 'UNAVAILABLE';
 };
 
 /** Uma conversa por carro: manda a pergunta, os dados atuais do carro e os últimos turnos. */
@@ -47,8 +38,6 @@ export function useChat(
   focus: string | undefined,
 ): Chat {
   const url = gatewayUrl();
-  const [typed, setTyped] = useState('');
-  const token = useSavedAccessCode() || typed.trim();
   const messages = useChatMessages(vehicleId);
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState<Chat['failed']>(null);
@@ -69,7 +58,6 @@ export function useChat(
     try {
       const answer = await askIntelligence(
         server,
-        token,
         vehicleId,
         chatIntent(focus),
         question,
@@ -78,16 +66,13 @@ export function useChat(
         controller.signal,
       );
       if (controller.signal.aborted) return;
-      rememberAccessCode(token);
       const sources = answer.evidence.flatMap((id) => {
         const item = context.evidence.find((e) => e.id === id);
         return item ? [{ label: item.label, value: evidenceText(item) }] : [];
       });
       addChatMessage(toChatMessage(vehicleId, question, answer, sources));
     } catch (error) {
-      const reason = reasonOf(error);
-      if (reason === 'UNAUTHORIZED') forgetAccessCode();
-      if (!stopped) setFailed({ question, reason });
+      if (!stopped) setFailed({ question, reason: reasonOf(error) });
     } finally {
       clearTimeout(timer);
       if (abort.current === controller) {
@@ -99,15 +84,12 @@ export function useChat(
 
   return {
     url,
-    token,
-    typed,
-    setTyped,
     messages,
     pending,
     failed,
     send: (question) => {
       const text = question.trim();
-      if (!url || !token || !text || abort.current) return false;
+      if (!url || !text || abort.current) return false;
       void run(text, url);
       return true;
     },

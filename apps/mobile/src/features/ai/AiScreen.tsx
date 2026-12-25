@@ -19,7 +19,6 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
 import { useExpenses } from '@/expenses/expenses';
 import { SettingsButton } from '@/features/settings/SettingsButton';
-import { AccessCodeField } from '@/features/shared/AccessCodeField';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { HeaderIcons } from '@/features/shared/HeaderIcons';
 import { useHistory } from '@/history/HistoryProvider';
@@ -139,8 +138,6 @@ function CarChat({ car }: { car: Car }) {
 
   const ask = (question: string) => {
     if (chat.send(question)) setDraft({ foco, text: '' });
-    // Sem código de acesso ainda: a pergunta fica pronta no campo.
-    else if (chat.pending === null) setDraft({ foco, text: question });
   };
   const checkCar = () => {
     if (state.purchaseInspection) router.push('/comprar');
@@ -199,9 +196,6 @@ function CarChat({ car }: { car: Car }) {
             <AppText variant="caption" color={colors.textSecondary}>
               {a.consent}
             </AppText>
-          ) : null}
-          {chat.url && chat.messages.length ? (
-            <AccessCodeField value={chat.typed} onChange={chat.setTyped} />
           ) : null}
           {chat.messages.length ? (
             <Button
@@ -264,11 +258,6 @@ function CarChat({ car }: { car: Car }) {
         </Card>
       ) : (
         <>
-          {!chat.token || (chat.typed && !chat.messages.length) ? (
-            <Card>
-              <AccessCodeField value={chat.typed} onChange={chat.setTyped} />
-            </Card>
-          ) : null}
           {chat.messages.length === 0 && chat.pending === null && !chat.failed ? (
             <Suggestions
               items={checked ? a.chat.starters : a.chat.generalStarters}

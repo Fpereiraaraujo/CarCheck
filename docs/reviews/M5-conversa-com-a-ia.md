@@ -12,4 +12,4 @@ Data: 2026-12-24 · Base: `30cb0b6` · Autor: Claude
 8. **Servidor publicado (24/12, 23:31).** `https://raiox-servidor.raiox-motor.workers.dev`, conta do Fernando, plano grátis. Pela internet: IA com 11 de 11 perguntas respondidas em 1 a 3 s (US$ 0,002 nas 10 primeiras) e FIPE completa do Cerato 1.6 16V Aut. 2011, R$ 42.254,00 (dezembro de 2026). Sem o token gratuito, a FIPE recusava a lista de modelos por limite.
 9. **Não testado.** Conversa no S24 com o servidor novo e avaliação das respostas por um mecânico.
 10. **Riscos.** O filtro de dado pessoal não garante pegar tudo. Licença da FIPE para uso comercial segue pendente (ADR 0021).
-11. **Débitos.** Código de acesso único. Conta por pessoa e cobrança ficam para antes de abrir a clientes.
+11. **Débitos.** Credencial por instalação, sem login (o código de acesso saiu em 24/12). Conta por pessoa e cobrança ficam para antes de abrir a clientes.

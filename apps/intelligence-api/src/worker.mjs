@@ -1,5 +1,5 @@
 import { gatewayOptions } from './config.mjs';
-import { authenticate, createHandler, MAX_BODY } from './gateway.mjs';
+import { authenticate, createHandler, deviceToken, MAX_BODY } from './gateway.mjs';
 
 const json = (status, data) =>
   new Response(JSON.stringify(data), {
@@ -38,6 +38,7 @@ export class Gateway {
       method: request.method,
       path: new URL(request.url).pathname,
       authorization: request.headers.get('authorization'),
+      client: request.headers.get('cf-connecting-ip'),
       readBody: () => readBody(request),
     });
     return json(status, data);
@@ -45,18 +46,21 @@ export class Gateway {
 }
 
 export default {
-  /** Pedido sem código válido ou grande demais para aqui, sem gastar a cota do objeto. */
+  /** Pedido sem credencial ou grande demais para aqui, sem gastar a cota do objeto. */
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (request.method === 'GET' && pathname === '/health') return json(200, { ok: true });
     if (!pathname.startsWith('/v1/')) return json(404, { error: 'NOT_FOUND' });
-    let accounts;
+    let options;
     try {
-      ({ accounts } = gatewayOptions(env));
+      options = gatewayOptions(env);
     } catch {
       return json(503, { error: 'UNAVAILABLE' });
     }
-    if (!authenticate(request.headers.get('authorization'), accounts))
+    const header = request.headers.get('authorization');
+    const device =
+      options.config.devicesEnabled && (pathname === '/v1/devices' || deviceToken(header));
+    if (!device && !authenticate(header, options.accounts))
       return json(401, { error: 'UNAUTHORIZED' });
     if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY)
       return json(400, { error: 'INVALID' });

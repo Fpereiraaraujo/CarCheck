@@ -37,7 +37,7 @@ function Read-Secret([string]$Prompt) {
 
 $fromFile = Test-Path -LiteralPath $EnvFile
 if ($fromFile) {
-    $allowed = 'OPENAI_API_KEY', 'CARCHECK_FIPE_TOKEN', 'CARCHECK_HISTORY_ZAPCAR_KEY', 'CARCHECK_PILOT_CODE'
+    $allowed = 'OPENAI_API_KEY', 'CARCHECK_FIPE_TOKEN', 'CARCHECK_HISTORY_ZAPCAR_KEY'
     foreach ($line in Get-Content -LiteralPath $EnvFile) {
         if ($line -match '^\s*([A-Z_]+)=(.+?)\s*$' -and $allowed -contains $Matches[1]) {
             Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2]
@@ -59,20 +59,8 @@ if ($zapcarKey -and -not $zapcarKey.StartsWith('zc_test_')) {
     throw 'Use a chave de teste da ZapCar (zc_test_). A chave real cobra e ainda não foi autorizada.'
 }
 
-$code = $env:CARCHECK_PILOT_CODE
-if ($code -and $code.Length -lt 16) { throw 'CARCHECK_PILOT_CODE precisa ter 16 caracteres ou mais.' }
-if (-not $code) {
-    $random = [Security.Cryptography.RandomNumberGenerator]::Create()
-    $bytes = New-Object byte[] 12
-    $random.GetBytes($bytes)
-    $random.Dispose()
-    $code = [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=')
-}
-$sha = [Security.Cryptography.SHA256]::Create()
-$digest = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($code))).Replace('-', '').ToLowerInvariant()
-$sha.Dispose()
-
-$env:CARCHECK_AI_ACCOUNTS = ConvertTo-Json -Compress -InputObject @(@{ id = 'android-pilot'; tokenHash = $digest })
+# O app se registra sozinho neste servidor, que só escuta neste computador.
+$env:CARCHECK_DEVICES_ENABLED = '1'
 $env:CARCHECK_AI_HOST = '127.0.0.1'
 $env:CARCHECK_AI_DB = $DatabasePath
 $env:PORT = '4317'
@@ -85,7 +73,6 @@ if ($zapcarKey) { $env:CARCHECK_HISTORY_ZAPCAR_KEY = $zapcarKey }
 
 try {
     Write-Host ''
-    Write-Host "Código de acesso no aplicativo: $code" -ForegroundColor Green
     Write-Host ("FIPE: ligada (plano grátis)  ·  Histórico: " + $(if ($zapcarKey) { 'ZapCar TESTE, sem cobrança' } else { 'desligado' }))
     Write-Host 'Mantenha esta janela aberta durante o teste. Para encerrar, pressione Ctrl+C.'
     & $NodePath $server
@@ -93,7 +80,6 @@ try {
     Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
     Remove-Item Env:CARCHECK_FIPE_TOKEN -ErrorAction SilentlyContinue
     Remove-Item Env:CARCHECK_HISTORY_ZAPCAR_KEY -ErrorAction SilentlyContinue
-    Remove-Item Env:CARCHECK_PILOT_CODE -ErrorAction SilentlyContinue
-    Remove-Item Env:CARCHECK_AI_ACCOUNTS -ErrorAction SilentlyContinue
+    Remove-Item Env:CARCHECK_DEVICES_ENABLED -ErrorAction SilentlyContinue
     & adb reverse --remove tcp:4317
 }
