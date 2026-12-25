@@ -46,6 +46,7 @@ export type PreferenceKey =
   | 'widget.snapshot'
   | 'ai.history'
   | 'ai.access'
+  | 'ai.chat'
   | 'push.installation'
   | 'push.registration'
   | 'xray.settings'

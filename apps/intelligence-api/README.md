@@ -27,10 +27,22 @@ Com o telefone conectado ao ADB, execute `scripts/start-ai-adb-pilot.ps1` no PC 
 
 Para não digitar as chaves a cada teste, crie `.env.pilot` na raiz do repositório (o git ignora `.env.*`), com uma linha por valor: `OPENAI_API_KEY=...`, `CARCHECK_PILOT_CODE=...` (código de acesso fixo, 16 caracteres ou mais) e, se quiser, `CARCHECK_FIPE_TOKEN` e `CARCHECK_HISTORY_ZAPCAR_KEY`. O app guarda o código no celular depois que o servidor o aceita, e o mesmo código vale para IA, FIPE e histórico.
 
+### Na internet (Cloudflare, ADR 0029)
+
+**Publicar depende do ok do Fernando.** `src/worker.mjs` roda as mesmas regras (`src/gateway.mjs`) na Cloudflare, com `wrangler.jsonc` e um Durable Object SQLite no lugar do arquivo. O plano grátis basta para o piloto.
+
+1. Criar a conta na Cloudflare (Fernando).
+2. Nesta pasta, `npx wrangler login` e `npx wrangler deploy`.
+3. Segredos, digitados pelo Fernando no painel (Workers > raiox-servidor > Settings > Variables and Secrets) ou por `npx wrangler secret put NOME`: `OPENAI_API_KEY` (chave própria, com limite de gasto), `CARCHECK_AI_ACCOUNTS` (só o hash do código de acesso) e, se quiser, `CARCHECK_FIPE_TOKEN`. Enquanto faltar `CARCHECK_AI_ACCOUNTS`, tudo responde 503.
+4. Conferir `https://ENDERECO/health` e compilar o app com `EXPO_PUBLIC_CARCHECK_AI_URL=https://ENDERECO` e sem `EXPO_PUBLIC_CARCHECK_AI_ADB_PILOT`.
+
+Para experimentar no computador, `npx wrangler dev` com os segredos em `.dev.vars` (ignorado pelo git). O wrangler não é dependência do projeto: só quem publica precisa dele.
+
 ## Contratos
 
 - `POST /v1/vehicles` registra um identificador local e devolve um UUID vinculado à conta.
-- `POST /v1/analyze` valida conta, veículo, intenção, contexto, consentimento, tamanho e orçamento. Responde com achados, possíveis causas, verificações sugeridas, limitações, IDs de evidência e metadados da geração.
+- `GET /health` responde `{ ok: true }`, sem código de acesso.
+- `POST /v1/analyze` valida conta, veículo, intenção, contexto, consentimento, tamanho e orçamento. `history` (opcional) leva os turnos anteriores, `[{ question, answer }]`: valem os 6 mais novos, até 6.000 bytes, sem os que tiverem dado pessoal. A resposta traz até 3 `followUps`. Responde com achados, possíveis causas, verificações sugeridas, limitações, IDs de evidência e metadados da geração.
 - `POST /v1/usage` devolve o consumo do mês da própria conta: consultas, tokens, custo em milionésimos de dólar e os limites do plano.
 - `POST /v1/feedback` registra a avaliação da resposta da própria conta.
 - `POST /v1/vehicle-history/capabilities` informa se o histórico está ligado, o ambiente (`test` ou `live`) e as categorias. `POST /v1/vehicle-history/quotes` permanece indisponível.
@@ -47,7 +59,7 @@ A integração inicia desabilitada. Após confirmar a autorização de uso com o
 
 O contexto enviado ao provedor tem uma projeção fechada. Identificadores locais, tokens de autenticação e campos extras ficam no gateway. Padrões comuns de placa, VIN, coordenadas, e-mail, CPF e credenciais são bloqueados, e a interface avisa para evitar dados pessoais no texto livre. O filtro não garante detectar qualquer dado pessoal digitado pelo usuário. A API usa `store:false`. As práticas de retenção do provedor devem ser revisadas antes do piloto com usuários: [controles de dados da OpenAI](https://developers.openai.com/api/docs/guides/your-data).
 
-O SQLite guarda vínculos, consumo de tokens, reserva/custo estimado e feedback. O cache de respostas é limitado a 100 entradas e cinco minutos. Em falhas, indisponibilidade ou limite, o app continua com a análise local. O serviço foi desenhado para um processo de desenvolvimento. Autenticação de produção, autorização do vínculo físico com o veículo, concorrência distribuída, política de retenção e exclusão, métricas operacionais e observabilidade são pendências antes da distribuição pública.
+O SQLite guarda vínculos, consumo de tokens, reserva/custo estimado e feedback. O cache de respostas é limitado a 100 entradas e cinco minutos. Em falhas, indisponibilidade ou limite, o app continua com a análise local. O serviço foi desenhado para um processo só (no PC ou um único Durable Object). Autenticação de produção, autorização do vínculo físico com o veículo, concorrência distribuída, política de retenção e exclusão, métricas operacionais e observabilidade são pendências antes da distribuição pública.
 
 ## Avaliação
 

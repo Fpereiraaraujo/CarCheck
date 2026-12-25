@@ -358,11 +358,11 @@ export function enrichContext(
           item.origin === 'REAL' &&
           item.status === 'active' &&
           item.archivedAt === undefined &&
-          (item.severity === 'warning' || item.severity === 'critical') &&
-          (!focus || focus === 'analysis' || focus === `alert:${item.id}`),
+          (item.severity === 'warning' || item.severity === 'critical'),
       )
-      .slice(0, 5)
       .entries()) {
+      // O id vem da lista inteira: o mesmo alerta tem o mesmo id com ou sem foco.
+      if (focus?.startsWith('alert:') ? focus !== `alert:${alert.id}` : index >= 5) continue;
       evidence.push({
         id: `alert:${index}`,
         label: alert.title,

@@ -12,6 +12,7 @@ const answer = (over = {}) => ({
   recommendedChecks: [],
   missingData: [],
   limitations: [],
+  followUps: [],
   ...over,
 });
 const evidence = [{ id: 'dtc:P0301:7E8' }, { id: 'mil' }];
@@ -45,7 +46,27 @@ test('negar a segurança é permitido; afirmar continua recusado', () => {
   assert.ok(!ok('O carro é seguro para dirigir.'));
   assert.ok(!ok('Não há falhas, é seguro para dirigir.'));
   assert.ok(!ok('Não se preocupe, pode continuar dirigindo.'));
+  assert.ok(!ok('Pode viajar com ele sem problema.'));
+  assert.ok(!ok('Pode rodar tranquilo até a oficina.'));
+  assert.ok(ok('Os dados não permitem confirmar se o carro é seguro para viajar.'));
+  assert.ok(ok('Pode rodar a bomba de combustível fora do carro para testar.'));
   assert.ok(!ok('Não é seguro para dirigir hoje. Amanhã é seguro para dirigir.'));
+});
+
+test('sugestão de pergunta imprópria cai sem derrubar a resposta', () => {
+  const clean = cleanAnswer(
+    answer({
+      followUps: [
+        'O que pode causar isso?',
+        'É seguro dirigir assim?',
+        'a'.repeat(91),
+        'E a bateria?',
+      ],
+    }),
+    ids,
+  );
+  assert.deepEqual(clean.followUps, ['O que pode causar isso?', 'E a bateria?']);
+  assert.ok(validAnswer(clean, evidence));
 });
 
 test('mês da lista e da cotação saem na mesma forma', async () => {

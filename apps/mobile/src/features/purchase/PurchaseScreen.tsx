@@ -67,8 +67,9 @@ import { OfficialSources, PurchaseHistoryCard } from './PurchaseHistoryCard';
 import { AnswerOption, AnswerTrack, ConfirmRow } from './PurchaseParts';
 import { ReportSteps, type ReportStep } from './ReportSteps';
 import { historyReportLines } from './vehicleHistory';
-import { Conversation } from '@/features/ai/AiScreen';
+import { Conversation } from '@/features/ai/Conversation';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';
+import { forgetCarChat } from '@/intelligence/chat';
 import { forgetCarAnalysis, useAnalysisHistory } from '@/intelligence/history';
 
 const p = copy.purchase;
@@ -656,6 +657,7 @@ export function PurchaseScreen() {
                 setPanel('main');
                 setConsentCandidate(null);
                 forgetCarAnalysis(draft.id);
+                forgetCarChat(draft.id);
                 void (async () => {
                   for (const record of records) await remove(record.id);
                 })();

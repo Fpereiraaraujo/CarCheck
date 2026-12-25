@@ -1,3 +1,4 @@
+import type { ChatTurn } from './chat';
 import type { Intent, VehicleContext } from './context';
 
 export interface AiAnswer {
@@ -8,6 +9,8 @@ export interface AiAnswer {
   recommendedChecks: string[];
   missingData: string[];
   limitations: string[];
+  /** Perguntas que a pessoa pode fazer em seguida (servidor antigo não manda). */
+  followUps: string[];
   requestId: string;
   generatedAt: number;
   model: string;
@@ -60,7 +63,13 @@ async function post(
   });
   if (!response.ok)
     throw new Error(
-      response.status === 429 ? 'LIMIT' : response.status === 401 ? 'UNAUTHORIZED' : 'UNAVAILABLE',
+      response.status === 429
+        ? 'LIMIT'
+        : response.status === 401
+          ? 'UNAUTHORIZED'
+          : response.status === 400
+            ? 'INVALID'
+            : 'UNAVAILABLE',
     );
   return response.json();
 }
@@ -72,6 +81,7 @@ export async function askIntelligence(
   intent: Intent,
   question: string,
   context: VehicleContext,
+  history: readonly ChatTurn[],
   signal: AbortSignal,
 ): Promise<AiAnswer> {
   const registration = (await post(url, token, '/v1/vehicles', { localId: carId }, signal)) as {
@@ -82,9 +92,9 @@ export async function askIntelligence(
     url,
     token,
     '/v1/analyze',
-    { vehicleId: registration.id, intent, question, context, consent: true },
+    { vehicleId: registration.id, intent, question, context, history, consent: true },
     signal,
-  )) as AiAnswer;
+  )) as Omit<AiAnswer, 'followUps'> & { followUps?: unknown };
   const fields = [
     'findings',
     'evidence',
@@ -103,7 +113,10 @@ export async function askIntelligence(
     fields.some((k) => !Array.isArray(result[k]) || result[k].some((v) => typeof v !== 'string'))
   )
     throw new Error('UNAVAILABLE');
-  return result;
+  const followUps = Array.isArray(result.followUps)
+    ? result.followUps.filter((v): v is string => typeof v === 'string').slice(0, 3)
+    : [];
+  return { ...result, followUps };
 }
 
 export async function sendFeedback(
