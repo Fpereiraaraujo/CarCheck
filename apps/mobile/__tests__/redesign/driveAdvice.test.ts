@@ -75,6 +75,12 @@ describe('"Posso rodar?"', () => {
   });
 
   it('sem nada na leitura: nunca responde que pode, e lembra o que o scanner não vê', () => {
+    // Bateria reprovada no teste: não dá para dizer "nada encontrado".
+    const weak = [{ level: 'problem', urgent: 'Pode não dar a próxima partida.' }] as const;
+    expect(driveAdvice(check(), null, weak)).toMatchObject({
+      answer: 'CAUTION',
+      reasons: [weak[0].urgent],
+    });
     const a = driveAdvice(check(), null);
     expect(a.answer).toBe('CLEAR');
     expect(a.tone).toBe('info');

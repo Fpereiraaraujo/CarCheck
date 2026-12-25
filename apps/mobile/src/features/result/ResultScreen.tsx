@@ -403,7 +403,7 @@ export function ResultBody({
       {tab === 'SUMMARY' ? (
         <>
           <Appear index={1}>
-            <DriveAdviceCard result={result} past={past} />
+            <DriveAdviceCard result={result} past={past} findings={extra} />
           </Appear>
 
           <DashboardAlerts result={result} />

@@ -12,6 +12,7 @@ import type { StatusTone } from '@/design-system/tokens';
 import type { ClearRecord } from '@/dtcClear/clearLog';
 import { isCleanCheck } from '@/obd/cleanCheck';
 
+import type { Finding } from '../xray/findings';
 import { batteryCard, coolingCard, voltageOf } from './DiagnosticOverview';
 
 export type DriveAnswer = 'STOP' | 'CAUTION' | 'UNKNOWN' | 'CLEAR';
@@ -55,7 +56,12 @@ const d = copy.result.drive;
  * pessoa, temperatura no limite do alerta, código ou luz da injeção presentes. Não dá gravidade a
  * um código em particular (ADR 0006: espera a revisão de um mecânico) e nunca responde "sim".
  */
-export function driveAdvice(result: DiagnosticResult, lights: LightsAnswer | null): DriveAdvice {
+export function driveAdvice(
+  result: DiagnosticResult,
+  lights: LightsAnswer | null,
+  /** Outros achados do app (ADR 0030): a resposta não pode dizer "nada encontrado" com um deles. */
+  findings: readonly Pick<Finding, 'level' | 'urgent'>[] = [],
+): DriveAdvice {
   const lit = sortBySeriousness(lights?.lights ?? []);
   const coolant = result.readings.COOLANT_TEMP;
   const hot = coolingCard(coolant).tone === 'attention';
@@ -75,6 +81,12 @@ export function driveAdvice(result: DiagnosticResult, lights: LightsAnswer | nul
       answer: 'CAUTION',
       tone: lit.some((l) => SERIOUS_LIGHTS.has(l)) ? 'serious' : 'attention',
       reasons: [d.caution, ...(badVoltage ? [d.cautionVoltage] : [])],
+    };
+  if (findings.length)
+    return {
+      answer: 'CAUTION',
+      tone: findings.some((f) => f.level !== 'warning') ? 'serious' : 'attention',
+      reasons: findings.slice(0, 2).map((f) => f.urgent),
     };
   return isCleanCheck(result)
     ? { answer: 'CLEAR', tone: 'info', reasons: [d.clear] }

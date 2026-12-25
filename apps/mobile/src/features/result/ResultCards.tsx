@@ -13,6 +13,7 @@ import { radius, spacing } from '@/design-system/tokens';
 
 import { useClears } from '@/dtcClear/clearLog';
 
+import type { Finding } from '../xray/findings';
 import { ADVICE_VALID_MS, adviceStale, driveAdvice } from './driveAdvice';
 import { workshopText } from './workshopText';
 
@@ -37,15 +38,17 @@ function useNowUntil(expiresAt: number): number {
 export function DriveAdviceCard({
   result,
   past = false,
+  findings = [],
 }: {
   result: DiagnosticResult;
   past?: boolean;
+  findings?: readonly Finding[];
 }) {
   const { statusPalette } = useTheme();
   const styles = useStyles();
   const now = useNowUntil(result.finishedAt + ADVICE_VALID_MS);
   const stale = adviceStale(result, useClears(), now);
-  const fresh = driveAdvice(result, useLights(result.id));
+  const fresh = driveAdvice(result, useLights(result.id), findings);
   const again = past || (stale !== null && fresh.answer !== 'STOP');
   const advice = again
     ? {
