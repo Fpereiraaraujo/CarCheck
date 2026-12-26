@@ -143,10 +143,14 @@ export type AllowedText =
   | (typeof SERVICE_REQUESTS)[ServiceRequestId]
   | (typeof PROBE_COMMANDS)[ProbeCommandId]
   | (typeof MODULE_SERVICE_REQUESTS)[ModuleServiceRequestId]
-  | (typeof EXPANDED_SIMULATION_REQUESTS)[ExpandedPidId];
+  | (typeof EXPANDED_REQUESTS)[ExpandedPidId];
 
-/** ADR 0101: proposta exclusivamente de laboratório, fora da allowlist operacional. */
-export const EXPANDED_SIMULATION_REQUESTS = {
+/**
+ * Parâmetros do diagnóstico expandido (ADRs 0101 e 0104), só leitura do modo 01. Ficam fora de
+ * `isAllowedLine`: só `ObdSession.readExpanded` cria estes comandos, e a fila só os aceita no
+ * simulador ou quando a sessão real foi liberada por `allowExpandedReal`.
+ */
+export const EXPANDED_REQUESTS = {
   ENGINE_OIL_TEMP: '015C',
   FUEL_PRESSURE_GAUGE: '010A',
   FUEL_RAIL_RELATIVE: '0122',
@@ -166,10 +170,10 @@ export const EXPANDED_SIMULATION_REQUESTS = {
   ENGINE_FUEL_RATE: '015E',
 } as const satisfies Record<ExpandedPidId, string>;
 
-const expandedTexts: ReadonlySet<string> = new Set(Object.values(EXPANDED_SIMULATION_REQUESTS));
+const expandedTexts: ReadonlySet<string> = new Set(Object.values(EXPANDED_REQUESTS));
 const expandedMinted = new WeakSet<object>();
 
-export function isExpandedSimulationLine(text: string): boolean {
+export function isExpandedLine(text: string): boolean {
   return expandedTexts.has(text);
 }
 
@@ -255,17 +259,22 @@ function make(text: AllowedText): AllowedCommand {
   return Object.freeze({ text }) as AllowedCommand;
 }
 
-/** Uso interno, por ID fechado; a fila recusa este objeto em transporte real/replay. */
-export function mintExpandedSimulationCommand(id: ExpandedPidId): AllowedCommand {
-  const text = EXPANDED_SIMULATION_REQUESTS[id];
+/** Uso interno, por ID fechado; a fila ainda confere a origem e a liberação (ADR 0104). */
+export function mintExpandedCommand(id: ExpandedPidId): AllowedCommand {
+  const text = EXPANDED_REQUESTS[id];
   if (!expandedTexts.has(text)) throw new ForbiddenCommandError(String(text));
   const command = make(text);
   expandedMinted.add(command);
   return command;
 }
 
-export function assertExpandedSimulationCommand(command: AllowedCommand, origin: string): void {
-  if (origin !== 'SIMULATED' || !expandedTexts.has(command.text) || !expandedMinted.has(command)) {
+export function assertExpandedCommand(
+  command: AllowedCommand,
+  origin: string,
+  realAllowed: boolean,
+): void {
+  const open = origin === 'SIMULATED' || (origin === 'REAL' && realAllowed);
+  if (!open || !expandedTexts.has(command.text) || !expandedMinted.has(command)) {
     throw new ForbiddenCommandError(command.text);
   }
 }

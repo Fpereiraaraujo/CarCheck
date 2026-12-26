@@ -1,4 +1,4 @@
-import { CommandPolicy, ObdSession, type Reading } from '@carcheck/obd-core';
+import { CancelToken, CommandPolicy, ObdSession, type Reading } from '@carcheck/obd-core';
 import { MockTransport, VirtualClock, findScenario, type SimScenario } from '@carcheck/obd-sim';
 
 import { liveMotion } from '@/obd/motion';
@@ -147,6 +147,27 @@ describe('SessionObdService sobre o simulador', () => {
     expect(await probe).toMatchObject({ status: 'CANCELLED' });
     expect(await trip).toMatchObject({ status: 'OK' });
     h.service.dispose();
+  });
+
+  it('ADR 0104: trocar de carro durante a espera recusa a leitura expandida real', async () => {
+    let allowed = true;
+    const clock = new VirtualClock();
+    const transport = new MockTransport(findScenario('diagnostico-expandido'), clock);
+    Object.defineProperty(transport, 'origin', { value: 'REAL' });
+    const session = new ObdSession(transport, clock);
+    session.allowExpandedReal();
+    const service = new SessionObdService(session, 'LIVE', { clock, expandedReal: () => allowed });
+    await clock.drive(session.scan());
+    await clock.drive(session.connect('sim-obdii', new CancelToken()));
+    expect(await clock.drive(service.readExpanded('ENGINE_OIL_TEMP'))).toMatchObject({
+      status: 'DONE',
+    });
+    const sent = transport.writtenLines.length;
+    const late = service.readExpanded('ENGINE_OIL_TEMP');
+    allowed = false;
+    expect(await clock.drive(late)).toEqual({ status: 'REVIEW_REQUIRED' });
+    expect(transport.writtenLines).toHaveLength(sent);
+    service.dispose();
   });
 
   it('ADR 0012: descoberta de módulos acha airbag e ABS e devolve o scanner ao padrão', async () => {

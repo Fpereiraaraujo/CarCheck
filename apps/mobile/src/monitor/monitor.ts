@@ -343,6 +343,11 @@ export async function startMonitoring(
   return 'STARTED';
 }
 
+/** Outra proteção encerrou a conexão por motor desligado: o monitoramento termina pelo mesmo motivo. */
+export function endMonitoringEngineOff(): void {
+  run?.stop('ENGINE_OFF');
+}
+
 /** Para a pedido da pessoa (botão na tela). */
 export async function stopMonitoring(): Promise<void> {
   const r = run;

@@ -7,7 +7,7 @@ import {
   type ExpandedPidId,
 } from './expandedCatalog';
 
-/** Pré-requisitos apenas: não autorizam consultas em transporte real. */
+/** Pré-requisitos apenas: quem autoriza o scanner real é a sessão (ADR 0104). */
 export type ExpandedPilotStatus =
   | 'HEADERS_REQUIRED'
   | 'PROTOCOL_UNVERIFIED'
@@ -31,7 +31,7 @@ export interface PilotMap {
 
 /**
  * Usa exclusivamente os mapas já recebidos na conexão. A primeira homologação proposta é
- * conservadora: CAN com cabeçalhos, uma única central OBD do motor conhecida, sequência de
+ * conservadora: CAN com cabeçalhos, a central do motor respondendo uma vez a cada mapa, sequência de
  * mapas consistente e velocidade anunciada pela mesma central. Não infere suporte OEM.
  */
 export function buildExpandedPilotEvidence(
@@ -54,11 +54,13 @@ export function buildExpandedPilotEvidence(
       map.base !== index * 32 ||
       index > 2 ||
       (index > 0 && !pids.has(map.base)) ||
-      map.messages.length !== 1 ||
-      map.messages[0]?.ecu !== expected
+      map.messages.some((m) => m.ecu === null)
     )
       return blocked('RESPONDER_UNVERIFIED');
-    const supported = validatedPidSupportMap(map.messages, map.base);
+    // Outra central (o câmbio automático, por exemplo) pode responder junto: só vale a do motor.
+    const own = map.messages.filter((m) => m.ecu === expected);
+    if (own.length !== 1) return blocked('RESPONDER_UNVERIFIED');
+    const supported = validatedPidSupportMap(own, map.base);
     if (!supported) return blocked('RESPONDER_UNVERIFIED');
     for (const pid of supported) pids.add(pid);
   }
@@ -75,11 +77,13 @@ export function buildExpandedPilotEvidence(
   };
 }
 
-/** Exatamente uma resposta da central previamente identificada, não o primeiro valor disponível. */
+/** Exatamente uma resposta da central identificada; as de outras centrais identificadas não contam. */
 export function matchingPilotReply(messages: EcuMessage[], ecu: string): EcuMessage | null {
-  const m = messages[0];
-  return messages.length === 1 &&
-    m?.ecu === ecu &&
+  const own = messages.filter((o) => o.ecu === ecu);
+  const m = own[0];
+  return m &&
+    own.length === 1 &&
+    messages.every((o) => o.ecu !== null) &&
     m.data.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)
     ? m
     : null;

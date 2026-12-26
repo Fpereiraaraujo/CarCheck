@@ -1,7 +1,7 @@
 import {
   CommandPolicy,
-  assertExpandedSimulationCommand,
-  isExpandedSimulationLine,
+  assertExpandedCommand,
+  isExpandedLine,
   type AllowedCommand,
 } from '../policy/commands';
 import type { Cancel, CancelToken, Clock, Transport, Unsubscribe } from '../transport/types';
@@ -68,6 +68,7 @@ export class CommandQueue {
   private connected = true;
   private readOnly = false;
   private modulesBlocked = false;
+  private expandedReal = false;
   /** Motivo do encerramento, para diagnóstico (null enquanto a fila está viva). */
   private closedReason: LostReason | null = null;
   private resetSeen = false;
@@ -102,6 +103,11 @@ export class CommandQueue {
   /** Irreversível nesta fila: nada de airbag, ABS ou câmbio (versão da loja, ADR 0026). */
   blockModules(): void {
     this.modulesBlocked = true;
+  }
+
+  /** Aceita os parâmetros do diagnóstico expandido no scanner real (ADR 0104). */
+  allowExpandedReal(): void {
+    this.expandedReal = true;
   }
 
   /** O próximo comando espera um pouco: insistir sem pausa piora adaptador ou rede com defeito. */
@@ -139,8 +145,12 @@ export class CommandQueue {
     if (!this.connected) return { status: 'DISCONNECTED' };
 
     if (this.readOnly) CommandPolicy.assertAllowedLine(command.text);
-    if (isExpandedSimulationLine(command.text)) {
-      assertExpandedSimulationCommand(command, this.transport.origin);
+    if (isExpandedLine(command.text)) {
+      assertExpandedCommand(
+        command,
+        this.transport.origin,
+        this.expandedReal && !this.modulesBlocked,
+      );
     } else {
       CommandPolicy.assertSendable(command);
     }

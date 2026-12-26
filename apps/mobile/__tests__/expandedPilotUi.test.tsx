@@ -3,7 +3,10 @@ import type { ExpandedOutcome } from '@carcheck/obd-core';
 import { copy } from '@/copy/pt-BR';
 import { ExpandedScreen } from '@/features/expanded/ExpandedScreen';
 import type { ObdViewState } from '@/obd/ObdService';
+
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
+import { allowsExpandedReal } from '@/vehicle/expandedCar';
+import { addCar } from '@/vehicle/vehicle';
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
@@ -14,7 +17,7 @@ let mockState: ObdViewState;
 const mockRead = jest.fn<Promise<ExpandedOutcome | null>, [string]>();
 const mockService = {
   getState: () => mockState,
-  readExpandedSimulation: mockRead,
+  readExpanded: mockRead,
   cancel: jest.fn(),
 };
 jest.mock('@/obd/ObdProvider', () => ({
@@ -66,10 +69,134 @@ describe('pré-validação dos PIDs no app', () => {
   it('permite ensaiar apenas o candidato elegível na simulação', async () => {
     mockState = { ...mockState, origin: 'SIMULATED' };
     await render(<ExpandedScreen />);
+    expect(screen.queryByText(copy.expanded.pilotSafety)).toBeNull();
     expect(screen.getAllByRole('button', { name: copy.expanded.test })).toHaveLength(1);
     await fireEvent.press(screen.getByRole('button', { name: copy.expanded.test }));
     expect(mockRead).toHaveBeenCalledTimes(1);
     expect(mockRead).toHaveBeenCalledWith('ENGINE_OIL_TEMP');
     expect(screen.getByText(copy.expanded.results.MOVING)).toBeTruthy();
+  });
+
+  describe('ADR 0104: scanner real', () => {
+    const useCar = (model: string) =>
+      addCar({
+        make: 'Kia',
+        model,
+        year: 2011,
+        engine: '1.6',
+        transmission: 'AUTOMATIC',
+        fuel: 'GASOLINE',
+      });
+    const done = (id: string, status: 'OK' | 'TIMEOUT') =>
+      ({
+        status: 'DONE',
+        id,
+        reading:
+          status === 'OK'
+            ? { status, value: 88, unit: 'celsius', kind: 'MEASURED', origin: 'REAL', at: 1 }
+            : { status, origin: 'REAL', at: 1 },
+      }) as ExpandedOutcome;
+    beforeEach(() => {
+      if (mockState.connection.step !== 'READY') throw new Error('conexão');
+      mockState = {
+        ...mockState,
+        connection: {
+          ...mockState.connection,
+          capabilities: {
+            ...mockState.connection.capabilities,
+            expandedPilot: {
+              status: 'MAP_VERIFIED',
+              candidateIds: ['ENGINE_OIL_TEMP', 'FUEL_PRESSURE_GAUGE'],
+            },
+          },
+        },
+      };
+    });
+    afterEach(() => {
+      delete process.env.EXPO_PUBLIC_CARCHECK_STORE;
+    });
+
+    it('no Cerato, lê todos os oferecidos com um toque e mostra os valores', async () => {
+      useCar('Cerato');
+      mockRead.mockImplementation((id) => Promise.resolve(done(id, 'OK')));
+      await render(<ExpandedScreen />);
+      expect(mockRead).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
+      await fireEvent.press(screen.getByTestId('expanded-read-all'));
+      expect(mockRead).toHaveBeenCalledTimes(2);
+      expect(screen.getAllByText('88,0 °C')).toHaveLength(2);
+    });
+
+    it('na Amarok 2012, a confirmação diz o nome do carro e só lê os oferecidos', async () => {
+      addCar({
+        make: 'VOLKSWAGEN',
+        model: 'AMAROK',
+        year: 2012,
+        engine: '2.0',
+        transmission: 'MANUAL',
+        fuel: 'DIESEL',
+      });
+      mockRead.mockImplementation((id) => Promise.resolve(done(id, 'OK')));
+      await render(<ExpandedScreen />);
+      expect(screen.getByText(/AMAROK 2012\?$/i)).toBeTruthy();
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
+      await fireEvent.press(screen.getByTestId('expanded-read-all'));
+      expect(mockRead.mock.calls).toEqual([['ENGINE_OIL_TEMP'], ['FUEL_PRESSURE_GAUGE']]);
+    });
+
+    it('só o Cerato e a Amarok 2012 estão liberados, e nunca na versão da loja', () => {
+      const car = (make: string, model: string, year: number) => ({ make, model, year });
+      const amarok = car('VW', 'Amarok Trendline', 2012);
+      expect(allowsExpandedReal(amarok)).toBe(true);
+      expect(allowsExpandedReal(car('Kia', 'Cerato', 2011))).toBe(true);
+      for (const other of [
+        car('Volkswagen', 'Amarok', 2011),
+        car('Volkswagen', 'Amarok', 2013),
+        car('Volkswagen', 'Gol', 2012),
+        car('Kia', 'Amarok', 2012),
+        car('Volkswagen', 'Cerato', 2012),
+      ])
+        expect(allowsExpandedReal(other)).toBe(false);
+      expect(allowsExpandedReal(null)).toBe(false);
+      process.env.EXPO_PUBLIC_CARCHECK_STORE = '1';
+      expect(allowsExpandedReal(amarok)).toBe(false);
+    });
+
+    it('não lê nada antes de a pessoa confirmar o carro, e pede de novo ao reconectar', async () => {
+      useCar('Cerato');
+      const view = await render(<ExpandedScreen />);
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      expect(screen.queryByRole('button', { name: copy.expanded.readOne })).toBeNull();
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
+      expect(screen.getByTestId('expanded-read-all')).toBeTruthy();
+      mockState = { ...mockState, connection: { ...mockState.connection } };
+      await view.rerender(<ExpandedScreen />);
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      expect(screen.getByTestId('expanded-confirm-car')).toBeTruthy();
+      expect(mockRead).not.toHaveBeenCalled();
+    });
+
+    it('para a sequência no primeiro problema', async () => {
+      useCar('Cerato');
+      mockRead.mockImplementation((id) => Promise.resolve(done(id, 'TIMEOUT')));
+      await render(<ExpandedScreen />);
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
+      await fireEvent.press(screen.getByTestId('expanded-read-all'));
+      expect(mockRead).toHaveBeenCalledTimes(1);
+    });
+
+    it('outro carro e a versão da loja não têm botão de leitura', async () => {
+      useCar('Sportage');
+      const first = await render(<ExpandedScreen />);
+      expect(screen.queryByTestId('expanded-confirm-car')).toBeNull();
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      expect(screen.queryByRole('button', { name: copy.expanded.readOne })).toBeNull();
+      await first.unmount();
+      useCar('Cerato');
+      process.env.EXPO_PUBLIC_CARCHECK_STORE = '1';
+      await render(<ExpandedScreen />);
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+    });
   });
 });

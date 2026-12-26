@@ -1,5 +1,5 @@
 import { decodeSupportedPids } from '../decoder/obd';
-import { readExpandedSimulation, type ExpandedOutcome } from '../diagnostic/expandedRead';
+import { readExpanded, type ExpandedOutcome } from '../diagnostic/expandedRead';
 import {
   EXPANDED_PID_SPECS,
   expandedSupport,
@@ -91,6 +91,7 @@ export class ObdSession {
   private busy = false;
   private purchaseReadOnly = false;
   private modulesBlocked = false;
+  private expandedReal = false;
   /** Tentativa de conexão em curso: a próxima espera ela terminar de verdade. */
   private attempt: Promise<void> = Promise.resolve();
   /** Fechamento do Bluetooth depois de um erro: a próxima conexão espera ele terminar. */
@@ -132,6 +133,15 @@ export class ObdSession {
   blockModules(): void {
     this.modulesBlocked = true;
     this.queue?.blockModules();
+  }
+
+  /**
+   * Libera nesta sessão a leitura expandida no scanner real (ADR 0104). Desligada por padrão; a
+   * versão da loja (`blockModules`) e a inspeção de compra continuam recusando.
+   */
+  allowExpandedReal(): void {
+    this.expandedReal = true;
+    this.queue?.allowExpandedReal();
   }
 
   state(): ConnectionState {
@@ -183,6 +193,7 @@ export class ObdSession {
       this.queue = new CommandQueue(this.transport, this.clock, this.timeouts.commandMs);
       if (this.purchaseReadOnly) this.queue.restrictToReadOnly();
       if (this.modulesBlocked) this.queue.blockModules();
+      if (this.expandedReal) this.queue.allowExpandedReal();
       this.protocol = new Elm327Protocol(this.queue, this.timeouts);
 
       const init = await this.protocol.initialize(token);
@@ -423,13 +434,12 @@ export class ObdSession {
     return this.exclusive((ctx) => readMonitorTests(ctx, token));
   }
 
-  /** ADR 0101: execução de laboratório somente em transporte simulado, até revisão. */
-  async readExpandedSimulation(
-    token: CancelToken,
-    id: ExpandedPidId,
-  ): Promise<ExpandedOutcome | null> {
+  /** Um parâmetro expandido por vez, com o carro parado (ADRs 0101 e 0104). */
+  async readExpanded(token: CancelToken, id: ExpandedPidId): Promise<ExpandedOutcome | null> {
     if (this.purchaseReadOnly) return null;
-    if (this.transport.origin !== 'SIMULATED') return { status: 'REVIEW_REQUIRED' };
+    const origin = this.transport.origin;
+    const realAllowed = origin === 'REAL' && this.expandedReal && !this.modulesBlocked;
+    if (origin !== 'SIMULATED' && !realAllowed) return { status: 'REVIEW_REQUIRED' };
     if (this.current.step !== 'READY' || this.busy) return null;
     if (token.cancelled) return { status: 'CANCELLED' };
     if (!Object.prototype.hasOwnProperty.call(EXPANDED_PID_SPECS, id)) return null;
@@ -441,12 +451,12 @@ export class ObdSession {
         reading: {
           status: support === 'UNKNOWN' ? 'NOT_REQUESTED' : 'UNSUPPORTED',
           at: this.clock.now(),
-          origin: 'SIMULATED',
+          origin,
         },
       };
     if (!this.ready?.expandedPilot.readiness.candidateIds.includes(id))
       return { status: 'PILOT_INELIGIBLE' };
-    return this.exclusive((ctx) => readExpandedSimulation(ctx, token, id));
+    return this.exclusive((ctx) => readExpanded(ctx, token, id));
   }
 
   /** Procura airbag e ABS na linha K (ADR 0012). Sem voltar ao padrão, pede reconexão. */

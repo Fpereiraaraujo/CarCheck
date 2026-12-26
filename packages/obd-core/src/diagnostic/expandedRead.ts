@@ -1,7 +1,7 @@
 import { parseFrames } from '../decoder/frames';
 import { PID_SPECS } from '../decoder/obd';
 import type { Reading } from '../model/types';
-import { CommandPolicy, mintExpandedSimulationCommand } from '../policy/commands';
+import { CommandPolicy, mintExpandedCommand } from '../policy/commands';
 import type { CancelToken } from '../transport/types';
 import type { EngineContext } from './engine';
 import { decodeExpandedPid, EXPANDED_PID_SPECS, type ExpandedPidId } from './expandedCatalog';
@@ -37,16 +37,26 @@ async function checkSpeed(
   const m = parsed.ok ? matchingPilotReply(parsed.messages, ecu) : null;
   if (!m || m.data.length !== 3 || m.data[0] !== 0x41 || m.data[1] !== PID_SPECS.VEHICLE_SPEED.pid)
     return 'SPEED_UNKNOWN';
-  return m.data[2] === 0 ? 'STOPPED' : 'MOVING';
+  // Outra central (câmbio, por exemplo) dizendo que o carro anda também vale.
+  const moving =
+    parsed.ok &&
+    parsed.messages.some(
+      (o) =>
+        o.data[0] === 0x41 && o.data[1] === PID_SPECS.VEHICLE_SPEED.pid && (o.data[2] ?? 0) > 0,
+    );
+  return moving ? 'MOVING' : 'STOPPED';
 }
 
-/** Uma consulta selecionada pelo usuário. Até revisão independente, somente laboratório simulado. */
-export async function readExpandedSimulation(
+/**
+ * Uma consulta pedida pela pessoa: velocidade zero, o parâmetro, velocidade zero de novo. Quem
+ * libera o scanner real é `ObdSession.readExpanded` (ADR 0104); gravação nunca.
+ */
+export async function readExpanded(
   ctx: EngineContext,
   token: CancelToken,
   id: ExpandedPidId,
 ): Promise<ExpandedOutcome> {
-  if (ctx.origin !== 'SIMULATED') return { status: 'REVIEW_REQUIRED' };
+  if (ctx.origin === 'REPLAY') return { status: 'REVIEW_REQUIRED' };
   if (token.cancelled) return { status: 'CANCELLED' };
   const at = () => ctx.clock.now();
   const done = (reading: Reading<number>): ExpandedOutcome => ({ status: 'DONE', id, reading });
@@ -58,7 +68,6 @@ export async function readExpandedSimulation(
   if (
     !evidence?.ecu ||
     !ctx.profile.headersEnabled ||
-    ctx.ecus.size !== 1 ||
     !ctx.ecus.has(evidence.ecu) ||
     !evidence.readiness.candidateIds.includes(id)
   )
@@ -66,7 +75,7 @@ export async function readExpandedSimulation(
   const before = await checkSpeed(ctx, token, evidence.ecu);
   if (before !== 'STOPPED') return { status: before };
   if (token.cancelled) return { status: 'CANCELLED' };
-  const r = await ctx.protocol.request(mintExpandedSimulationCommand(id), token);
+  const r = await ctx.protocol.request(mintExpandedCommand(id), token);
   if (r.kind === 'CANCELLED' || token.cancelled) return { status: 'CANCELLED' };
   if (r.kind === 'DISCONNECTED') return { status: 'CONNECTION_LOST' };
   if (r.kind === 'TIMEOUT') return missing('TIMEOUT');

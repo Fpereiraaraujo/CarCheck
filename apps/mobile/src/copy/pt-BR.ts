@@ -53,10 +53,21 @@ export const copy = {
     intro:
       'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
     review:
-      'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros no carro: essa leitura está bloqueada até ser testada e liberada.',
+      'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros neste carro: por enquanto a leitura só está liberada nos carros de teste.',
+    realReady:
+      'Teste no carro liberado: o app lê só o que a central diz oferecer, com o carro parado.',
+    realSafety:
+      'Estacione em local aberto e ventilado, câmbio em P (ou ponto morto, no manual) e freio de mão puxado. O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema. Se algo estranho aparecer no painel, desconecte o scanner.',
+    confirmCarTitle: (car: string) => `O scanner está no ${car}?`,
+    confirmCarBody:
+      'O app não sabe em que carro o scanner está. Se for outro carro, não continue: esta leitura só está liberada para o carro acima.',
+    confirmCar: 'Sim: parado, em P ou ponto morto, freio puxado',
+    readOne: 'Ler agora',
+    readAll: (n: number) => (n === 1 ? 'Ler o parâmetro oferecido' : `Ler os ${n} oferecidos`),
     simulated: 'Laboratório simulado — valores fictícios, não são dados do seu carro.',
     noConnection: 'Conecte o scanner para consultar o mapa de compatibilidade desta sessão.',
     protocol: 'Protocolo informado',
+    engine: (value: string) => `motor ${value.trim() || 'não informado'}`,
     unknownProtocol: 'Não informado',
     pilotTitle: 'Pré-validação das leituras reais',
     pilotIntro:
@@ -66,17 +77,17 @@ export const copy = {
     pilotStatus: {
       HEADERS_REQUIRED: 'O adaptador não identificou os cabeçalhos das respostas.',
       PROTOCOL_UNVERIFIED: 'O carro usa um protocolo que ainda não entrou nos testes iniciais.',
-      RESPONDER_UNVERIFIED:
-        'Não foi possível confirmar uma única central e a continuidade dos mapas.',
+      RESPONDER_UNVERIFIED: 'Não foi possível confirmar a central do motor.',
       SPEED_UNVERIFIED: 'Velocidade não anunciada pela mesma central.',
-      MAP_VERIFIED:
-        'Uma única central respondeu, de forma consistente, e ela informa a velocidade.',
+      MAP_VERIFIED: 'A central do motor respondeu de forma consistente e informa a velocidade.',
     },
     pilotUnknown: 'Pré-requisitos ainda não avaliados nesta conexão.',
     pilotCandidate: 'Candidato à validação; leitura real bloqueada',
     pilotBlocked: 'Fora dos pré-requisitos do piloto inicial',
     pilotSafety:
       'A próxima etapa exige revisão independente, comparação com equipamento de referência e teste estacionado. Nenhuma consulta adicional é enviada agora.',
+    simulatedSafety:
+      'Ensaio com valores fictícios: nada é pedido a um carro de verdade nesta tela.',
     simulatedPilotCandidate: 'Candidato ao ensaio no laboratório',
 
     observed: 'Último mapa salvo para este veículo',
@@ -120,10 +131,10 @@ export const copy = {
     reading: 'Lendo…',
     busy: 'Outra operação está em andamento ou o scanner não está pronto.',
     results: {
-      REVIEW_REQUIRED: 'Leitura real bloqueada até revisão independente.',
+      REVIEW_REQUIRED: 'Leitura não liberada para este carro ou esta versão do app.',
       PILOT_INELIGIBLE: 'Não cumpre os pré-requisitos do piloto inicial.',
       SPEED_UNKNOWN: 'Não foi possível confirmar velocidade zero.',
-      MOVING: 'Pare o veículo para ensaiar a leitura.',
+      MOVING: 'O carro está andando. Pare para ler.',
       CANCELLED: 'Consulta cancelada.',
       CONNECTION_LOST: 'Conexão encerrada.',
     },
@@ -2642,6 +2653,7 @@ export const copy = {
       'Só apaga códigos depois de confirmar que o motor está desligado e o carro parado.',
       'Para de perguntar quando o carro é desligado ou quando a rede dele dá erro.',
       'Fecha o Bluetooth quando o app fica fora da tela sem nada para ler.',
+      'Também fecha, mesmo com a tela aberta, depois de 10 minutos sem sinal de motor ligado e sem você pedir nada.',
     ],
     eventsTitle: 'Últimas interrupções',
     noEvents: 'Nenhuma até agora.',
@@ -2658,6 +2670,7 @@ export const copy = {
       ADAPTER_NOT_RESPONDING: 'O scanner parou de responder',
       CONNECTION_LOST: 'A conexão com o scanner caiu',
       IDLE_CLOSED: 'O app desconectou por falta de uso',
+      ENGINE_OFF_CLOSED: 'Sem sinal de motor ligado por 10 minutos: o app desconectou',
     },
     strange:
       'Se o carro apresentar qualquer comportamento estranho, pare em local seguro, desligue o motor e retire o scanner. Se continuar, procure uma oficina.',
@@ -3166,6 +3179,25 @@ export const copy = {
   },
 
   connection: {
+    bluetoothOff: {
+      title: 'O que este aparelho informa',
+      body: 'Em algumas multimídias o Bluetooth só serve para música e ligação, e os aplicativos não conseguem usá-lo.',
+      turnOn: 'Ligar o Bluetooth',
+      turningOn: 'Ligando...',
+      failed: 'O aparelho não deixou o aplicativo ligar o Bluetooth.',
+      adapter: 'Bluetooth para aplicativos',
+      noAdapter: 'Não existe neste aparelho',
+      unknown: 'Não informado',
+      states: {
+        10: 'Desligado',
+        11: 'Ligando',
+        12: 'Ligado',
+        13: 'Desligando',
+      } as Readonly<Record<number, string>>,
+      paired: 'Aparelhos pareados que o aplicativo enxerga',
+      nonePaired: 'Nenhum',
+      unnamed: 'Sem nome',
+    },
     title: 'Conectar o scanner',
     instructionsIntro: 'Siga estes passos com o carro parado:',
     instructions: [
