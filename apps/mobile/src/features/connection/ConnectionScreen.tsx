@@ -25,6 +25,7 @@ import { preferences } from '@/preferences/preferences';
 
 import { connectionErrorAction } from '../shared/connectionError';
 import { useGoBack } from '../shared/navigation';
+import { BluetoothOffHelp } from './BluetoothOffHelp';
 
 type Phase = 'instructions' | 'permission' | 'flow';
 
@@ -172,14 +173,24 @@ export function ConnectionScreen() {
     );
   } else if (connection.step === 'ERROR') {
     body = (
-      <ErrorState
-        situation={connection.code}
-        onAction={() => {
-          setConnecting(false);
-          connectionErrorAction(connection.code, service, goHome)();
-        }}
-        secondary={{ label: copy.common.backHome, onPress: goHome }}
-      />
+      <>
+        <ErrorState
+          situation={connection.code}
+          onAction={() => {
+            setConnecting(false);
+            connectionErrorAction(connection.code, service, goHome)();
+          }}
+          secondary={{ label: copy.common.backHome, onPress: goHome }}
+        />
+        {connection.code === 'BLUETOOTH_OFF' ? (
+          <BluetoothOffHelp
+            onReady={() => {
+              setConnecting(false);
+              service.startScan();
+            }}
+          />
+        ) : null}
+      </>
     );
   } else if (connection.step === 'SCANNING') {
     body = (

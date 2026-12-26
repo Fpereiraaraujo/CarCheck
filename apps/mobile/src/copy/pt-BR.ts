@@ -3175,6 +3175,25 @@ export const copy = {
   },
 
   connection: {
+    bluetoothOff: {
+      title: 'O que este aparelho informa',
+      body: 'Em algumas multimídias o Bluetooth só serve para música e ligação, e os aplicativos não conseguem usá-lo.',
+      turnOn: 'Ligar o Bluetooth',
+      turningOn: 'Ligando...',
+      failed: 'O aparelho não deixou o aplicativo ligar o Bluetooth.',
+      adapter: 'Bluetooth para aplicativos',
+      noAdapter: 'Não existe neste aparelho',
+      unknown: 'Não informado',
+      states: {
+        10: 'Desligado',
+        11: 'Ligando',
+        12: 'Ligado',
+        13: 'Desligando',
+      } as Readonly<Record<number, string>>,
+      paired: 'Aparelhos pareados que o aplicativo enxerga',
+      nonePaired: 'Nenhum',
+      unnamed: 'Sem nome',
+    },
     title: 'Conectar o scanner',
     instructionsIntro: 'Siga estes passos com o carro parado:',
     instructions: [
