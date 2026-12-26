@@ -35,6 +35,6 @@
 | [0101](0101-diagnostico-expandido-e-compatibilidade.md)  | Diagnóstico expandido e compatibilidade observada     | Laboratório, aguarda revisão                                |
 | [0102](0102-cobertura-observada-de-modulos.md)           | Histórico local de cobertura de módulos               | Implementada, sem novas consultas                           |
 | [0103](0103-pre-validacao-leituras-expandidas.md)        | Pré-validação de leituras expandidas                  | Laboratório, aguarda revisão                                |
-| [0104](0104-leitura-expandida-no-cerato.md)              | Leitura expandida real, só no Cerato de teste parado  | Aprovada (Fernando, 25/12), aguarda revisão independente    |
+| [0104](0104-leitura-expandida-no-cerato.md)              | Leitura expandida real, Cerato e Amarok 2012 parados  | Aprovada (Fernando, 25/12), aguarda revisão independente    |
 
 Formato: contexto, decisão, alternativas, consequências. Uma ADR aceita não é editada; é substituída por outra.

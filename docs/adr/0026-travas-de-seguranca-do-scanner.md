@@ -26,3 +26,16 @@ A auditoria de 20/12 deixou abertos: "motor desligado" decidido só pela rotaç�
 - Carro que não informa velocidade não consegue mais apagar códigos pelo app.
 - Logo depois de desligar o motor, a bateria pode ficar acima de 13,2 V por alguns instantes: a tela pede para esperar um minuto.
 - Continuam abertos: consumo do próprio adaptador (depende de medição em bancada), teto central de pedidos e classificação de adaptadores.
+
+## Adendo de 25/12/2026: conexão esquecida com o app na tela
+
+Pedido do Fernando, com o app na central multimídia: "certifique que isso nao vai descarregar a bateria do carro". Falta a revisão independente. Nenhum comando novo.
+
+A revisão do código achou duas falhas. Com a chave ligada, o motor parado e o app na tela, o diário continuava perguntando a cada 20 s, e o Ao vivo e o HUD liam sem parar, sem limite de tempo e segurando o Bluetooth. E uma central que acordasse só para responder ao app podia ser reconectada a cada minuto, sem fim.
+
+1. **Dez minutos sem motor:** sem rotação ou velocidade acima de zero e sem pedido da pessoa por 10 min, o app para tudo e fecha o Bluetooth, com a tela aberta ou não (`watchEngineOff`). Rotação sem resposta não conta como motor ligado. As leituras automáticas não renovam o prazo; um toque da pessoa renova.
+2. **Reconexão com fim:** se o carro desligar e o motor não tiver girado naquela conexão, o "conectar sozinho" continua a contagem de tentativas em vez de recomeçar, e desiste.
+3. **Segundo plano:** o vigia do item 7 continua ativo enquanto o monitoramento tenta reconectar.
+4. Carro que para de responder continua encerrando a conexão em poucos segundos (ADR 0024).
+
+Limites: a pré-compra fica de fora, porque nada lê sozinho nela e fechar perderia a avaliação. O Android pode congelar o app antes do prazo; nesse caso o app não pergunta nada, mas o Bluetooth pode ficar aberto. O consumo do scanner na tomada e o da própria central multimídia não dependem do app e não foram medidos. Depois de fechar sozinho, é preciso conectar de novo, ou reabrir o app com "conectar sozinho" ligado.

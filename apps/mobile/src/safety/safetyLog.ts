@@ -13,7 +13,9 @@ export type SafetyEventKind =
       'VEHICLE_OFF' | 'BUS_FAULT' | 'ADAPTER_RESET' | 'ADAPTER_NOT_RESPONDING' | 'CONNECTION_LOST'
     >
   /** O app ficou em segundo plano sem nada para ler e fechou o Bluetooth. */
-  | 'IDLE_CLOSED';
+  | 'IDLE_CLOSED'
+  /** Muito tempo sem sinal de motor ligado, com o app na tela ou fora dela. */
+  | 'ENGINE_OFF_CLOSED';
 
 export interface SafetyEvent {
   at: number;
@@ -29,6 +31,7 @@ const KINDS: readonly SafetyEventKind[] = [
   'ADAPTER_NOT_RESPONDING',
   'CONNECTION_LOST',
   'IDLE_CLOSED',
+  'ENGINE_OFF_CLOSED',
 ];
 const ORIGINS: readonly DataOrigin[] = ['SIMULATED', 'REPLAY', 'REAL'];
 
