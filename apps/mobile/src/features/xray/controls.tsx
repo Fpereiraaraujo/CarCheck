@@ -2,7 +2,7 @@ import type { PartId, SystemId, VehicleShape } from '@carcheck/car-xray';
 import { SYSTEM_IDS, systemOf } from '@carcheck/car-xray';
 import type { LiveRequest, Reading } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText } from '@/design-system/components';
@@ -25,8 +25,10 @@ export function ModeTabs({
   mode,
   locked,
   onChange,
+  style,
 }: {
   mode: XrayMode;
+  style?: StyleProp<ViewStyle>;
   /** Carro andando: nada de trocar de modo. */
   locked: boolean;
   onChange: (mode: XrayMode) => void;
@@ -34,7 +36,11 @@ export function ModeTabs({
   const { colors } = useTheme();
   const styles = useStyles();
   return (
-    <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel={x.modesLabel}>
+    <View
+      style={[styles.tabs, style]}
+      accessibilityRole="tablist"
+      accessibilityLabel={x.modesLabel}
+    >
       {XRAY_MODES.map((m) => {
         const on = m === mode;
         const color = on ? colors.text : colors.textSecondary;

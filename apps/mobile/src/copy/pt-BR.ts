@@ -2953,6 +2953,7 @@ export const copy = {
       settings: 'Ajustes do desenho',
     },
     allSystems: 'Tudo',
+    wideBack: 'Todos os sistemas',
     systemsLabel: 'Escolha um sistema',
     systems: XRAY_SYSTEMS,
     parts: XRAY_PARTS,

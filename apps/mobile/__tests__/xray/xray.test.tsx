@@ -373,3 +373,34 @@ describe('ajustes e desenho simples', () => {
     expect(screen.queryByTestId('xray-item-cyl4')).toBeNull();
   });
 });
+
+describe('tela deitada (multimídia)', () => {
+  const dimensions = jest.spyOn(jest.requireActual('react-native'), 'useWindowDimensions');
+  beforeEach(() => {
+    dimensions.mockReturnValue({ width: 1024, height: 540, scale: 1, fontScale: 1 });
+  });
+  afterAll(() => dimensions.mockRestore());
+
+  it('mostra carro e lista lado a lado, sem o painel que cobria os botões', async () => {
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    expect(screen.getByTestId('xray-wide-car')).toBeTruthy();
+    expect(screen.queryByTestId('xray-expand')).toBeNull();
+    expect(screen.queryByTestId('xray-flat')).toBeNull();
+    await tap('xray-wide-engine');
+    await tap('xray-item-cyl3');
+    await tap('xray-wide-back');
+    await tap('xray-wide-back');
+    expect(screen.getByTestId('xray-wide-fuel')).toBeTruthy();
+  });
+
+  it('o estado aparece em texto na lista e a falha continua no topo', async () => {
+    mockState = state({ status: 'IDLE' }, result(['P0303']));
+    await show();
+    expect(screen.getByTestId('xray-code-P0303')).toBeTruthy();
+    expect(screen.getByTestId('xray-wide-engine')).toHaveTextContent(
+      new RegExp(x.states.attention),
+    );
+    expect(screen.queryByTestId('xray-state-engine')).toBeNull();
+  });
+});
