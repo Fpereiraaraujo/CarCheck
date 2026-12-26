@@ -252,9 +252,13 @@ export class AutoConnectController {
     else if (this.phase === 'checking') this.afterCheck(state);
     else if (this.status.status === 'CONNECTED' && connection.step !== 'READY') {
       // Carro desligado com o app aberto (posto, padaria): tenta de novo só mais duas vezes,
-      // espaçadas. Qualquer outra queda espera o próximo "abrir o app".
+      // espaçadas. Se o motor nem chegou a ligar nesta conexão, as tentativas seguem de onde
+      // estavam: sem isso, uma central que acorda só para responder ao app nunca descansaria.
+      // Qualquer outra queda espera o próximo "abrir o app".
       if (!this.asleep && connection.step === 'ERROR' && connection.code === 'VEHICLE_OFF') {
-        this.attempt = VEHICLE_OFF_FIRST_ATTEMPT;
+        this.attempt = this.service.activity().engineSeen
+          ? VEHICLE_OFF_FIRST_ATTEMPT
+          : Math.max(this.attempt, VEHICLE_OFF_FIRST_ATTEMPT);
         this.retryLater();
       } else this.set({ status: 'IDLE' });
     }

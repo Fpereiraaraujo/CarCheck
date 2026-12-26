@@ -68,6 +68,13 @@ export interface ObdViewState {
   purchaseReadingFreezeFrame?: boolean;
 }
 
+export interface ConnectionActivity {
+  /** Último sinal de motor girando, carro andando ou pedido da pessoa; no mínimo, a conexão. */
+  at: number;
+  /** O motor girou ou o carro andou em alguma leitura desta conexão. */
+  engineSeen: boolean;
+}
+
 /**
  * Porta que a interface usa para falar com o scanner. As telas não sabem nada de
  * comandos AT/OBD. No M1 a implementação é a demonstração; no M2 vira a sessão real
@@ -75,6 +82,8 @@ export interface ObdViewState {
  */
 export interface ObdService {
   getState(): ObdViewState;
+  /** Uso da conexão atual, para não deixar o scanner aberto com o motor desligado (ADR 0026). */
+  activity(): ConnectionActivity;
   subscribe(listener: () => void): () => void;
   startScan(): void;
   connect(deviceId: string): void;

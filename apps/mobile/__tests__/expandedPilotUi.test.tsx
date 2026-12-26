@@ -5,6 +5,7 @@ import { ExpandedScreen } from '@/features/expanded/ExpandedScreen';
 import type { ObdViewState } from '@/obd/ObdService';
 
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
+import { allowsExpandedReal } from '@/vehicle/expandedCar';
 import { addCar } from '@/vehicle/vehicle';
 
 jest.mock('expo-router', () => ({
@@ -68,6 +69,7 @@ describe('pré-validação dos PIDs no app', () => {
   it('permite ensaiar apenas o candidato elegível na simulação', async () => {
     mockState = { ...mockState, origin: 'SIMULATED' };
     await render(<ExpandedScreen />);
+    expect(screen.queryByText(copy.expanded.pilotSafety)).toBeNull();
     expect(screen.getAllByRole('button', { name: copy.expanded.test })).toHaveLength(1);
     await fireEvent.press(screen.getByRole('button', { name: copy.expanded.test }));
     expect(mockRead).toHaveBeenCalledTimes(1);
@@ -123,6 +125,42 @@ describe('pré-validação dos PIDs no app', () => {
       await fireEvent.press(screen.getByTestId('expanded-read-all'));
       expect(mockRead).toHaveBeenCalledTimes(2);
       expect(screen.getAllByText('88,0 °C')).toHaveLength(2);
+    });
+
+    it('na Amarok 2012, a confirmação diz o nome do carro e só lê os oferecidos', async () => {
+      addCar({
+        make: 'VOLKSWAGEN',
+        model: 'AMAROK',
+        year: 2012,
+        engine: '2.0',
+        transmission: 'MANUAL',
+        fuel: 'DIESEL',
+      });
+      mockRead.mockImplementation((id) => Promise.resolve(done(id, 'OK')));
+      await render(<ExpandedScreen />);
+      expect(screen.getByText(/AMAROK 2012\?$/i)).toBeTruthy();
+      expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
+      await fireEvent.press(screen.getByTestId('expanded-read-all'));
+      expect(mockRead.mock.calls).toEqual([['ENGINE_OIL_TEMP'], ['FUEL_PRESSURE_GAUGE']]);
+    });
+
+    it('só o Cerato e a Amarok 2012 estão liberados, e nunca na versão da loja', () => {
+      const car = (make: string, model: string, year: number) => ({ make, model, year });
+      const amarok = car('VW', 'Amarok Trendline', 2012);
+      expect(allowsExpandedReal(amarok)).toBe(true);
+      expect(allowsExpandedReal(car('Kia', 'Cerato', 2011))).toBe(true);
+      for (const other of [
+        car('Volkswagen', 'Amarok', 2011),
+        car('Volkswagen', 'Amarok', 2013),
+        car('Volkswagen', 'Gol', 2012),
+        car('Kia', 'Amarok', 2012),
+        car('Volkswagen', 'Cerato', 2012),
+      ])
+        expect(allowsExpandedReal(other)).toBe(false);
+      expect(allowsExpandedReal(null)).toBe(false);
+      process.env.EXPO_PUBLIC_CARCHECK_STORE = '1';
+      expect(allowsExpandedReal(amarok)).toBe(false);
     });
 
     it('não lê nada antes de a pessoa confirmar o carro, e pede de novo ao reconectar', async () => {

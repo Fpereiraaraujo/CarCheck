@@ -53,15 +53,15 @@ export const copy = {
     intro:
       'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
     review:
-      'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros neste carro: por enquanto a leitura só está liberada no carro de teste.',
+      'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros neste carro: por enquanto a leitura só está liberada nos carros de teste.',
     realReady:
       'Teste no carro liberado: o app lê só o que a central diz oferecer, com o carro parado.',
     realSafety:
-      'Estacione em local aberto e ventilado, câmbio em P e freio de mão puxado. O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema. Se algo estranho aparecer no painel, desconecte o scanner.',
+      'Estacione em local aberto e ventilado, câmbio em P (ou ponto morto, no manual) e freio de mão puxado. O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema. Se algo estranho aparecer no painel, desconecte o scanner.',
     confirmCarTitle: (car: string) => `O scanner está no ${car}?`,
     confirmCarBody:
-      'O app não sabe em que carro o scanner está. Se for outro carro, não continue: esta leitura só está liberada neste.',
-    confirmCar: 'Sim, e ele está parado, em P e com freio de mão',
+      'O app não sabe em que carro o scanner está. Se for outro carro, não continue: esta leitura só está liberada para o carro acima.',
+    confirmCar: 'Sim: parado, em P ou ponto morto, freio puxado',
     readOne: 'Ler agora',
     readAll: (n: number) => (n === 1 ? 'Ler o parâmetro oferecido' : `Ler os ${n} oferecidos`),
     simulated: 'Laboratório simulado — valores fictícios, não são dados do seu carro.',
@@ -86,6 +86,8 @@ export const copy = {
     pilotBlocked: 'Fora dos pré-requisitos do piloto inicial',
     pilotSafety:
       'A próxima etapa exige revisão independente, comparação com equipamento de referência e teste estacionado. Nenhuma consulta adicional é enviada agora.',
+    simulatedSafety:
+      'Ensaio com valores fictícios: nada é pedido a um carro de verdade nesta tela.',
     simulatedPilotCandidate: 'Candidato ao ensaio no laboratório',
 
     observed: 'Último mapa salvo para este veículo',
@@ -2651,6 +2653,7 @@ export const copy = {
       'Só apaga códigos depois de confirmar que o motor está desligado e o carro parado.',
       'Para de perguntar quando o carro é desligado ou quando a rede dele dá erro.',
       'Fecha o Bluetooth quando o app fica fora da tela sem nada para ler.',
+      'Também fecha, mesmo com a tela aberta, depois de 10 minutos sem sinal de motor ligado e sem você pedir nada.',
     ],
     eventsTitle: 'Últimas interrupções',
     noEvents: 'Nenhuma até agora.',
@@ -2667,6 +2670,7 @@ export const copy = {
       ADAPTER_NOT_RESPONDING: 'O scanner parou de responder',
       CONNECTION_LOST: 'A conexão com o scanner caiu',
       IDLE_CLOSED: 'O app desconectou por falta de uso',
+      ENGINE_OFF_CLOSED: 'Sem sinal de motor ligado por 10 minutos: o app desconectou',
     },
     strange:
       'Se o carro apresentar qualquer comportamento estranho, pare em local seguro, desligue o motor e retire o scanner. Se continuar, procure uma oficina.',

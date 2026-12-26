@@ -219,7 +219,7 @@ export function ExpandedScreen() {
           <AppText>{c.pilotUnknown}</AppText>
         )}
         <AppText variant="caption" color={colors.textSecondary}>
-          {realAllowed ? c.realSafety : c.pilotSafety}
+          {simulation ? c.simulatedSafety : realAllowed ? c.realSafety : c.pilotSafety}
         </AppText>
       </Card>
       {saved && state.origin === 'REAL' ? (

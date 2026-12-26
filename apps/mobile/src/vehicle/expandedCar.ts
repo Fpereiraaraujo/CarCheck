@@ -1,13 +1,18 @@
 import { getGarage, type Car } from './vehicle';
 
 /**
- * Carro liberado para ler os parâmetros expandidos com o scanner real (ADR 0104): só o Kia Cerato
- * de teste do Fernando, e nunca na versão da loja. Ampliar a lista exige nova decisão dele.
+ * Carros liberados para ler os parâmetros expandidos com o scanner real (ADR 0104): só o Kia
+ * Cerato e a Volkswagen Amarok 2012 de teste do Fernando, e nunca na versão da loja. Ampliar a
+ * lista exige nova decisão dele.
  */
-export function allowsExpandedReal(car: Pick<Car, 'make' | 'model'> | null): boolean {
+export function allowsExpandedReal(car: Pick<Car, 'make' | 'model' | 'year'> | null): boolean {
   if (process.env.EXPO_PUBLIC_CARCHECK_STORE === '1' || !car) return false;
+  const make = car.make.trim().toLowerCase();
+  const model = car.model.trim().toLowerCase();
+  if (make === 'kia') return /^cerato\b/.test(model);
+  // A marca pode ter sido digitada à mão no cadastro.
   return (
-    car.make.trim().toLowerCase() === 'kia' && /^cerato\b/.test(car.model.trim().toLowerCase())
+    ['volkswagen', 'vw', 'volks'].includes(make) && /^amarok\b/.test(model) && car.year === 2012
   );
 }
 
