@@ -1,9 +1,18 @@
+import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { useConfirmDestructive } from '@/design-system/confirm';
-import { AppText, Button, Card, Screen } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  Screen,
+  EmptyState,
+  ListRow,
+  RowList,
+} from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -21,6 +30,7 @@ import type { RunKind } from '@/performance/runs';
 import { useVehicle } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
+import { RemoveButton } from '../shared/RemoveButton';
 
 const p = copy.performance;
 const KINDS: RunKind[] = ['ZERO_100', 'SIXTY_100'];
@@ -44,7 +54,7 @@ function RunRow({ run, big = false }: { run: PerformanceRun; big?: boolean }) {
 /** Medidor de 0 a 100 e retomada. Nada de número na tela com o carro andando. */
 export function PerformanceScreen() {
   const { colors, statusPalette } = useTheme();
-  const styles = useStyles();
+  const router = useRouter();
   const goBack = useGoBack();
   const confirmDestructive = useConfirmDestructive();
   const car = useVehicle();
@@ -59,9 +69,7 @@ export function PerformanceScreen() {
   if (!car)
     return (
       <Screen title={p.title} onBack={goBack} testID="performance-screen">
-        <Card>
-          <AppText>{p.needCar}</AppText>
-        </Card>
+        <EmptyState icon="stopwatch-outline" title={p.needCar} />
       </Screen>
     );
 
@@ -163,7 +171,11 @@ export function PerformanceScreen() {
           testID="performance-arm"
         />
       ) : (
-        <AppText color={colors.textSecondary}>{p.notConnected}</AppText>
+        <Button
+          label={copy.live.connect}
+          icon="bluetooth"
+          onPress={() => router.push('/conexao')}
+        />
       )}
 
       <Card>
@@ -181,38 +193,37 @@ export function PerformanceScreen() {
       </Card>
 
       {runs.length > 0 ? (
-        <Card>
-          <AppText variant="subtitle" accessibilityRole="header">
+        <>
+          <AppText variant="section" accessibilityRole="header">
             {p.historyTitle}
           </AppText>
-          {runs.map((r) => (
-            <View key={r.id} style={styles.item}>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {formatDateTime(r.at)}
-              </AppText>
-              <RunRow run={r} />
-              <Button
-                label={p.remove}
-                variant="ghost"
-                onPress={() =>
-                  confirmDestructive(p.removeTitle, p.removeBody, () => removeRun(r.id))
+          <RowList>
+            {runs.map((r) => (
+              <ListRow
+                key={r.id}
+                icon="stopwatch-outline"
+                title={`${p.kinds[r.kind]}${r.origin === 'SIMULATED' ? ` (${p.simulated})` : ''}`}
+                subtitle={formatDateTime(r.at)}
+                value={p.seconds(r.seconds)}
+                strongValue
+                action={
+                  <RemoveButton
+                    label={p.remove}
+                    onPress={() =>
+                      confirmDestructive(p.removeTitle, p.removeBody, () => removeRun(r.id))
+                    }
+                  />
                 }
               />
-            </View>
-          ))}
-        </Card>
+            ))}
+          </RowList>
+        </>
       ) : null}
     </Screen>
   );
 }
 
-const useStyles = makeStyles(({ colors }) => ({
+const useStyles = makeStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
-  item: {
-    gap: spacing.xs,
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
 }));

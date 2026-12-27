@@ -4,7 +4,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { radius, spacing } from '../tokens';
 import { makeStyles } from '../theme';
 
-/** `glow`: borda de destaque, para o cartão principal de cada tela. */
+/** Bloco liso, sem borda nem sombra. `glow`: fio coral, só para algo acontecendo agora. */
 export function Card({
   children,
   style,
@@ -24,17 +24,15 @@ export function Card({
   );
 }
 
-const useStyles = makeStyles(({ colors, shadows }) => ({
+const useStyles = makeStyles(({ colors }) => ({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.sm,
-    ...shadows.card,
   },
   glow: {
+    borderWidth: 1,
     borderColor: `${colors.glow}99`,
   },
 }));

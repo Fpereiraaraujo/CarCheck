@@ -20,6 +20,8 @@ import {
   Card,
   Screen,
   SectionTitle,
+  ExpandRow,
+  RowList,
 } from '@/design-system/components';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatDate, formatDateTime, nowMs } from '@/design-system/format';
@@ -197,10 +199,14 @@ export function BackupScreen() {
         </AppText>
       ) : null}
 
-      <Card>
-        <SectionTitle icon="lock-closed-outline">{t.contentsTitle}</SectionTitle>
-        <BulletList items={t.contents} />
-      </Card>
+      <RowList inset={16}>
+        <ExpandRow title={t.contentsTitle}>
+          <BulletList items={t.contents} />
+        </ExpandRow>
+      </RowList>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {t.noPassword}
+      </AppText>
     </Screen>
   );
 }

@@ -15,6 +15,7 @@ import {
   AppText,
   Button,
   Card,
+  EmptyState,
   MoreInfo,
   Screen,
   SectionTitle,
@@ -185,7 +186,7 @@ export function BatteryScreen() {
   };
 
   const footer = (() => {
-    if (!ready) return <Button label={b.connect} onPress={() => router.push('/conexao')} />;
+    if (!ready) return null;
     if (phase.step === 'INTRO')
       return (
         <Button
@@ -215,14 +216,15 @@ export function BatteryScreen() {
       testID="battery-screen"
       footer={footer}
     >
-      <MoreInfo text={b.intro} />
-      {!ready ? (
-        <Card>
-          <AppText>{b.needConnection}</AppText>
-        </Card>
-      ) : null}
+      {ready ? (
+        <MoreInfo text={b.intro} />
+      ) : (
+        <EmptyState icon="battery-half-outline" title={b.needConnection} body={b.intro}>
+          <Button label={b.connect} icon="bluetooth" onPress={() => router.push('/conexao')} />
+        </EmptyState>
+      )}
 
-      {phase.step === 'INTRO' || phase.step === 'RESTING' ? (
+      {(ready && phase.step === 'INTRO') || phase.step === 'RESTING' ? (
         <Card>
           <SectionTitle icon="battery-half-outline">{b.step1Title}</SectionTitle>
           <AppText>{b.step1Body}</AppText>
@@ -280,7 +282,9 @@ export function BatteryScreen() {
         </Card>
       ) : null}
 
-      <BatteryTrendCard records={history} carId={vehicle?.id ?? null} />
+      {history.length > 0 ? (
+        <BatteryTrendCard records={history} carId={vehicle?.id ?? null} />
+      ) : null}
 
       {history.length > 0 && phase.step !== 'DONE' ? (
         <Card>

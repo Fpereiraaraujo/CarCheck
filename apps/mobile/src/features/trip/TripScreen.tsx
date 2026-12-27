@@ -3,7 +3,17 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  ChoiceChips,
+  Screen,
+  EmptyState,
+  ListRow,
+  MoreInfo,
+  RowList,
+} from '@/design-system/components';
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
@@ -92,7 +102,6 @@ export function TripScreen() {
 
   const fixedFuel: TripFuel | null =
     car?.fuel === 'GASOLINE' ? 'GASOLINE' : car?.fuel === 'ETHANOL' ? 'ETHANOL' : null;
-  const [more, setMore] = useState(false);
   // Flex: começa no que foi posto no último abastecimento; a pessoa pode trocar.
   const lastFuel = useExpenses().find(
     (e) => e.carId === car?.id && (e.fuelType === 'GASOLINE' || e.fuelType === 'ETHANOL'),
@@ -155,9 +164,7 @@ export function TripScreen() {
           <Button label={t.again} variant="secondary" onPress={resetTrip} testID="trip-again" />
         </Card>
       ) : (
-        <Card>
-          <AppText>{t.intro}</AppText>
-
+        <EmptyState icon="leaf-outline" title={t.introTitle} body={t.intro}>
           <AppText variant="caption" color={colors.textSecondary}>
             {t.setup}
           </AppText>
@@ -189,39 +196,34 @@ export function TripScreen() {
             <Button label={t.start} onPress={start} disabled={diesel} testID="trip-start" />
           ) : (
             <>
-              <AppText>{t.notConnected}</AppText>
               <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
             </>
           )}
-          <Button
-            label={more ? copy.purchase.collapse : copy.purchase.guide}
-            variant="ghost"
-            onPress={() => setMore(!more)}
-          />
-          {more ? (
-            <AppText variant="caption" color={colors.textSecondary}>
-              {t.estimate}
-            </AppText>
-          ) : null}
-        </Card>
+          <MoreInfo label={copy.purchase.guide} text={t.estimate} />
+        </EmptyState>
       )}
 
       {history.length > 0 ? (
-        <Card testID="trip-history">
-          <AppText variant="subtitle" accessibilityRole="header">
+        <>
+          <AppText variant="section" accessibilityRole="header">
             {t.historyTitle}
           </AppText>
-          {history.map((r) => (
-            <AppText key={r.at} testID={`trip-history-${r.at}`}>
-              {t.historyItem(
-                formatDateTime(r.startedAt),
-                t.km(r.km),
-                `${kmPerL(r.kmPerL)} ${t.kmPerL}`,
-              )}
-              {r.origin !== 'REAL' ? ` (${t.simulated})` : ''}
-            </AppText>
-          ))}
-        </Card>
+          <RowList testID="trip-history">
+            {history.map((r) => (
+              <ListRow
+                key={r.at}
+                icon="leaf-outline"
+                title={formatDateTime(r.startedAt)}
+                subtitle={[t.km(r.km), r.origin !== 'REAL' ? t.simulated : '']
+                  .filter(Boolean)
+                  .join(' · ')}
+                value={`${kmPerL(r.kmPerL)} ${t.kmPerL}`}
+                strongValue
+                testID={`trip-history-${r.at}`}
+              />
+            ))}
+          </RowList>
+        </>
       ) : null}
     </Screen>
   );

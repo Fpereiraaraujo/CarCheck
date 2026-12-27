@@ -86,6 +86,17 @@ export function formatShortWhen(epochMs: number, now: number): string {
   return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${time}`;
 }
 
+/**
+ * Texto "a · b · c" que só quebra depois do ponto: "R$ 0,52/km" não se parte e nenhuma linha
+ * começa com "·". Trechos longos (nomes, observações) continuam quebrando normalmente.
+ */
+export function keepTogether(text: string): string {
+  return text
+    .split(' · ')
+    .map((part) => (part.length <= 18 ? part.replace(/ /g, '\u00A0') : part))
+    .join('\u00A0· ');
+}
+
 /** dd/mm/aaaa no fuso do aparelho. */
 export function formatDate(epochMs: number): string {
   const d = new Date(epochMs);

@@ -2,9 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { copy } from '@/copy/pt-BR';
-import { Screen } from '@/design-system/components';
+import { ListRow, RowList, Screen } from '@/design-system/components';
 import { FipeOffer, PurchaseFipeCard } from '@/features/purchase/PurchaseFipeCard';
-import { ListRow, RowList } from '@/features/purchase/PurchaseParts';
 import { parseBrlMinor } from '@/features/purchase/marketPrice';
 import { useGoBack } from '@/features/shared/navigation';
 

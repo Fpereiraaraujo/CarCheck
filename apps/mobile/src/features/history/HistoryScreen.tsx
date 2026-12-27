@@ -4,10 +4,19 @@ import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { isCleanCheck } from '@/obd/cleanCheck';
-import { AppText, Button, Card, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  MoreInfo,
+  RowList,
+  Screen,
+  StatusBadge,
+} from '@/design-system/components';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { formatDateTime } from '@/design-system/format';
-import { radius, spacing, touch } from '@/design-system/tokens';
+import { spacing, touch } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import type { HistoryEntry } from '@/history/HistoryStore';
 import { useCheckCars } from '@/history/checkCars';
@@ -97,19 +106,23 @@ export function HistoryScreen() {
       {!loaded ? (
         <AppText color={colors.textSecondary}>{copy.history.loading}</AppText>
       ) : entries.length === 0 && failed ? null : entries.length === 0 ? (
-        <Card>
-          <AppText color={colors.textSecondary}>{copy.history.empty}</AppText>
-        </Card>
+        <EmptyState icon="time-outline" title={copy.history.empty}>
+          <Button label={copy.home.checkCar} onPress={() => router.push('/conexao')} />
+        </EmptyState>
       ) : (
         <>
-          {entries.map((entry) => (
-            <HistoryItem
-              key={entry.id}
-              entry={entry}
-              carName={garage.cars.length > 1 ? carName(entry.id) : null}
-              onPress={() => router.push({ pathname: '/historico/[id]', params: { id: entry.id } })}
-            />
-          ))}
+          <RowList inset={16}>
+            {entries.map((entry) => (
+              <HistoryItem
+                key={entry.id}
+                entry={entry}
+                carName={garage.cars.length > 1 ? carName(entry.id) : null}
+                onPress={() =>
+                  router.push({ pathname: '/historico/[id]', params: { id: entry.id } })
+                }
+              />
+            ))}
+          </RowList>
           <Button
             label={copy.history.clear}
             variant="ghost"
@@ -125,18 +138,13 @@ export function HistoryScreen() {
   );
 }
 
-const useStyles = makeStyles(({ colors, shadows }) => ({
+const useStyles = makeStyles(({ colors }) => ({
   item: {
     minHeight: touch.minSize,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.card,
   },
   pressed: { backgroundColor: colors.surfaceMuted },
   itemBody: { flex: 1, gap: spacing.sm },

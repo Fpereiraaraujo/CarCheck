@@ -8,7 +8,15 @@ import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, Card, Screen, StatusBadge } from '@/design-system/components';
+import {
+  AppText,
+  Button,
+  Card,
+  Screen,
+  StatusBadge,
+  EmptyState,
+  MoreInfo,
+} from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { FreezeFrameValues } from '@/features/shared/FreezeFrameValues';
@@ -125,7 +133,6 @@ export function CentralTestsScreen() {
   const { state, service } = useObd();
   const { colors } = useTheme();
   const styles = useStyles();
-  const [more, setMore] = useState(false);
   const [freeze, setFreeze] = useState<Run<FreezeFrameOutcome>>({ step: 'IDLE' });
   const [tests, setTests] = useState<Run<MonitorTestsOutcome>>({ step: 'IDLE' });
   const connected = state.connection.step === 'READY';
@@ -160,50 +167,48 @@ export function CentralTestsScreen() {
 
   return (
     <Screen title={c.title} origin={state.origin} onBack={goBack} testID="central-tests-screen">
-      <AppText color={colors.textSecondary}>{c.intro}</AppText>
       {!connected ? (
-        <Card>
-          <AppText>{c.notConnected}</AppText>
+        <EmptyState icon="flask-outline" title={c.notConnected} body={c.intro}>
           <Button label={copy.live.connect} onPress={() => router.push('/conexao')} />
-        </Card>
+        </EmptyState>
+      ) : (
+        <AppText color={colors.textSecondary}>{c.intro}</AppText>
+      )}
+      {connected || freeze.step === 'DONE' || tests.step === 'DONE' ? (
+        <>
+          <Card testID="freeze-card">
+            <AppText variant="subtitle" accessibilityRole="header">
+              {c.freeze.title}
+            </AppText>
+            <MoreInfo text={c.freeze.body} />
+            {freeze.step === 'RUNNING' ? loading : null}
+            {freeze.step === 'DONE' ? <FreezeFrameView outcome={freeze.outcome} /> : null}
+            <Button
+              label={c.freeze.read}
+              variant={freeze.step === 'DONE' ? 'secondary' : 'primary'}
+              disabled={!connected || busy}
+              onPress={readFreeze}
+              testID="freeze-read"
+            />
+          </Card>
+
+          <Card testID="tests-card">
+            <AppText variant="subtitle" accessibilityRole="header">
+              {c.tests.title}
+            </AppText>
+            <MoreInfo text={c.tests.body} />
+            {tests.step === 'RUNNING' ? loading : null}
+            {tests.step === 'DONE' ? <MonitorTestsView outcome={tests.outcome} /> : null}
+            <Button
+              label={c.tests.read}
+              variant={tests.step === 'DONE' ? 'secondary' : 'primary'}
+              disabled={!connected || busy}
+              onPress={readTests}
+              testID="tests-read"
+            />
+          </Card>
+        </>
       ) : null}
-
-      <Button
-        label={more ? copy.purchase.collapse : copy.purchase.guide}
-        variant="ghost"
-        onPress={() => setMore(!more)}
-      />
-      <Card testID="freeze-card">
-        <AppText variant="subtitle" accessibilityRole="header">
-          {c.freeze.title}
-        </AppText>
-        {more ? <AppText color={colors.textSecondary}>{c.freeze.body}</AppText> : null}
-        {freeze.step === 'RUNNING' ? loading : null}
-        {freeze.step === 'DONE' ? <FreezeFrameView outcome={freeze.outcome} /> : null}
-        <Button
-          label={c.freeze.read}
-          variant={freeze.step === 'DONE' ? 'secondary' : 'primary'}
-          disabled={!connected || busy}
-          onPress={readFreeze}
-          testID="freeze-read"
-        />
-      </Card>
-
-      <Card testID="tests-card">
-        <AppText variant="subtitle" accessibilityRole="header">
-          {c.tests.title}
-        </AppText>
-        {more ? <AppText color={colors.textSecondary}>{c.tests.body}</AppText> : null}
-        {tests.step === 'RUNNING' ? loading : null}
-        {tests.step === 'DONE' ? <MonitorTestsView outcome={tests.outcome} /> : null}
-        <Button
-          label={c.tests.read}
-          variant={tests.step === 'DONE' ? 'secondary' : 'primary'}
-          disabled={!connected || busy}
-          onPress={readTests}
-          testID="tests-read"
-        />
-      </Card>
     </Screen>
   );
 }

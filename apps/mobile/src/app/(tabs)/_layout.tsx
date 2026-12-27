@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
-import { View, type ColorValue } from 'react-native';
+import { StyleSheet, Text, View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { copy } from '@/copy/pt-BR';
@@ -33,6 +33,26 @@ function tabIcon(active: IconName, idle: IconName) {
   return TabIcon;
 }
 
+/** Rótulo numa linha só: com letra grande no Android ele encolhe em vez de virar "Diagnós…". */
+function TabLabel({ color, children }: { color: ColorValue; children: string }) {
+  return (
+    <Text
+      style={[styles.label, { color }]}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
+      maxFontSizeMultiplier={1.15}
+    >
+      {children}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  // lineHeight: sem isso a perna do "g" era cortada.
+  label: { fontSize: 11, lineHeight: 18, fontFamily: brandFont, fontWeight: '600' },
+});
+
 /**
  * Abas do estilo de 21/12: Início, Diagnóstico, Ao vivo, IA e Meu carro (a Garagem).
  * Conexão e verificação abrem por cima.
@@ -54,14 +74,8 @@ export default function TabsLayout() {
           paddingTop: 8,
           paddingBottom: insets.bottom + 6,
         },
-        // lineHeight e respiro embaixo: sem isso a perna do "g" era cortada.
-        tabBarLabelStyle: {
-          fontSize: 11.5,
-          lineHeight: 18,
-          fontFamily: brandFont,
-          fontWeight: '600',
-          paddingBottom: 2,
-        },
+        tabBarLabel: TabLabel,
+        tabBarItemStyle: { paddingHorizontal: 0 },
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
