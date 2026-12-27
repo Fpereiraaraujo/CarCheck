@@ -68,7 +68,7 @@ export function MonitorScreen() {
 
   return (
     <Screen title={m.title} onBack={goBack} testID="monitor-screen">
-      <MoreInfo text={m.intro} />
+      <MoreInfo text={[m.intro, m.readsWhat]} />
       <Card>
         {running ? (
           <>
@@ -140,9 +140,6 @@ export function MonitorScreen() {
           <Button label={m.batterySettings} variant="secondary" onPress={openBatterySettings} />
         </Card>
       ) : null}
-      <Card>
-        <AppText color={colors.textSecondary}>{m.readsWhat}</AppText>
-      </Card>
     </Screen>
   );
 }

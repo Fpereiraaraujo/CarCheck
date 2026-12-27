@@ -270,6 +270,11 @@ describe('códigos de falha', () => {
 });
 
 describe('parseFrames', () => {
+  it('preserva CAN29 com cabeçalho espaçado e CAN11 compacto', () => {
+    expect(msgs(['18 DA F1 10 03 41 05 84'], true, null)[0]?.ecu).toBe('18DAF110');
+    expect(msgs(['7E803410584'], true, null)[0]?.data).toEqual([0x41, 5, 0x84]);
+  });
+
   it('CAN 11 bits com cabeçalhos, quadro único com preenchimento', () => {
     expect(msgs(['7E8 06 41 00 BE 3F A8 13 00'], true, 'CAN11')).toEqual([
       { ecu: '7E8', data: [0x41, 0x00, 0xbe, 0x3f, 0xa8, 0x13] },
@@ -329,6 +334,11 @@ describe('parseFrames', () => {
     [['48 6B 10 41 0C 1A F8 00'], true, 'LEGACY'],
     [['48 6B'], true, 'LEGACY'],
     [['ZZ'], false, null],
+    [['41 05 8 4'], false, null],
+    [['41 0C 1A\rF8'], false, null],
+    [['7E8 03 41 05 8 4'], true, 'CAN11'],
+    [['18 DA F1 10 03 41 05 8 4'], true, 'CAN29'],
+    [['003', '0: 41 05 8 4'], false, null],
     [['00A', '0: 43 03'], false, null],
     [['00A', '0: 4G'], false, null],
     [[], false, null],

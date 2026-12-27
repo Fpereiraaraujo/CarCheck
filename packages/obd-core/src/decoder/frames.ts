@@ -55,11 +55,13 @@ const CAN_FRAME_BYTES = 8;
  * CAN de vários quadros (ISO-TP). Sem cabeçalhos, aceita o formato "0: / 1:" do ELM327.
  */
 export function parseFrames(lines: string[], options: ParseOptions): FrameParse {
-  const compactLines = lines.map((l) => l.replace(/\s+/g, '').toUpperCase());
-  if (compactLines.length === 0) return { ok: false, reason: 'vazio' };
+  const normalized = lines.map((l) => l.trim().toUpperCase());
+  if (normalized.length === 0) return { ok: false, reason: 'vazio' };
+  if (normalized.some((line) => /[\r\n]/.test(line)))
+    return { ok: false, reason: 'linha quebrada' };
   return options.headers
-    ? parseWithHeaders(compactLines, options.family, options.padded)
-    : parseWithoutHeaders(compactLines, options.family);
+    ? parseWithHeaders(normalized, options.family, options.padded)
+    : parseWithoutHeaders(normalized, options.family);
 }
 
 function parseWithHeaders(
@@ -67,9 +69,10 @@ function parseWithHeaders(
   family: ProtocolFamily | null,
   padded?: ReadonlySet<string>,
 ): FrameParse {
-  const fam = family ?? guessFamily(lines[0] ?? '');
+  const fam = family ?? guessFamily((lines[0] ?? '').replace(/[ \t]+/g, ''));
   if (fam === 'LEGACY') return parseLegacyWithHeaders(lines);
-  const idLength = fam === 'CAN11' ? 3 : 8;
+  // O identificador de 11 bits tem três dígitos. Em CAN29 são quatro bytes.
+  const header = fam === 'CAN11' ? /^[0-9A-F]{3}/ : /^(?:[0-9A-F]{2}[ \t]*){4}/;
 
   interface Assembly {
     expected: number;
@@ -86,10 +89,11 @@ function parseWithHeaders(
     bytes.length === CAN_FRAME_BYTES || (bytes.length === needed && !padded?.has(ecu));
 
   for (const line of lines) {
-    if (line.length <= idLength) return { ok: false, reason: `linha curta: ${line}` };
-    const ecu = line.slice(0, idLength);
-    const bytes = parseHexBytes(line.slice(idLength));
-    if (!/^[0-9A-F]+$/.test(ecu) || bytes === null) return { ok: false, reason: `hex: ${line}` };
+    const prefix = header.exec(line)?.[0];
+    if (!prefix) return { ok: false, reason: `linha curta: ${line}` };
+    const ecu = prefix.replace(/[ \t]+/g, '');
+    const bytes = parseHexBytes(line.slice(prefix.length));
+    if (bytes === null) return { ok: false, reason: `hex: ${line}` };
     const pci = bytes[0] ?? 0;
     const type = pci >> 4;
     if (type === 0) {

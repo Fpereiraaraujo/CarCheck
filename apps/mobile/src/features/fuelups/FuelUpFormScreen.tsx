@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, View } from 'react-native';
 
@@ -33,6 +33,7 @@ export function defaultFuelKind(fuel: Fuel | null | undefined): FuelKind | null 
 export function FuelUpFormScreen() {
   const { statusPalette, colors } = useTheme();
   const goBack = useGoBack();
+  const router = useRouter();
   const car = useVehicle();
   const { id } = useLocalSearchParams<{ id?: string }>();
   // Com `id`, corrige um registro deste carro em vez de criar outro.
@@ -62,6 +63,7 @@ export function FuelUpFormScreen() {
       <Screen title={editing ? f.editTitle : f.formTitle} onBack={goBack} testID="fuelup-form">
         <Card>
           <AppText>{f.needCar}</AppText>
+          <Button label={copy.vehicle.add} onPress={() => router.push('/veiculo/novo')} />
         </Card>
       </Screen>
     );
