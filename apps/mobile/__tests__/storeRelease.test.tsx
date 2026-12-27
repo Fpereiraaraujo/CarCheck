@@ -12,22 +12,40 @@ const {
   applyStoreManifest,
 } = require('../plugins/withStoreRelease');
 
+const { withStorePackage } = require('../app.config');
+const release = require('../store/release.json');
+
 const { readFileSync } = require('fs') as { readFileSync: (p: string, e: string) => string };
 
 const COMPLETE = { legalName: 'Empresa', cnpj: '1', email: 'a@b.c', privacyUrl: 'https://x' };
 
 describe('build da loja', () => {
   it('para com variável de piloto ou dado da empresa em branco', () => {
-    expect(storeProblems({ EXPO_PUBLIC_CARCHECK_STORE: '1' }, COMPLETE)).toEqual([]);
+    const env = { EXPO_PUBLIC_CARCHECK_STORE: '1', ...release.env };
+    expect(storeProblems(env, COMPLETE)).toEqual([]);
     expect(
       storeProblems(
-        { EXPO_PUBLIC_CARCHECK_STORE: '1', EXPO_PUBLIC_CARCHECK_AI_URL: 'http://127.0.0.1:4317' },
+        {
+          ...env,
+          EXPO_PUBLIC_CARCHECK_AI_URL: 'http://127.0.0.1:4317',
+          EXPO_PUBLIC_CARCHECK_HISTORY_ENABLED: '1',
+        },
         { ...COMPLETE, email: null },
       ),
     ).toEqual([
-      'variável de piloto ligada: EXPO_PUBLIC_CARCHECK_AI_URL',
+      'variável de piloto ligada: EXPO_PUBLIC_CARCHECK_HISTORY_ENABLED',
+      'EXPO_PUBLIC_CARCHECK_AI_URL diferente de store/release.json',
       'falta email em apps/mobile/store/publisher.json',
     ]);
+  });
+
+  it('só a loja usa o identificador novo; o teste mantém o antigo e os dados', () => {
+    const config = { android: { package: 'br.carcheck.app', versionCode: 1 } };
+    expect(withStorePackage(config, {})).toBe(config);
+    expect(withStorePackage(config, { EXPO_PUBLIC_CARCHECK_STORE: '1' }).android).toEqual({
+      package: 'br.com.raioxmotor.app',
+      versionCode: 1,
+    });
   });
 
   it('assina a release com a chave de envio e mantém a de teste no debug', () => {

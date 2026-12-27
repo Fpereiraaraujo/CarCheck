@@ -1101,6 +1101,18 @@ export const copy = {
       sources: 'Dados utilizados',
       feedbackSaved: 'Obrigado pela avaliação.',
       feedbackFailed: 'Não deu para registrar a avaliação agora.',
+      report: {
+        action: 'Denunciar resposta',
+        title: 'O que há de errado nesta resposta?',
+        privacy: 'O texto da resposta vai para a equipe do RaioX Motor e é apagado em 90 dias.',
+        reasons: {
+          OFFENSIVE: 'É ofensiva',
+          DANGEROUS: 'Pode causar um acidente',
+          OTHER: 'Outro problema',
+        },
+        sent: 'Denúncia enviada. Obrigado por avisar.',
+        failed: 'Não deu para enviar a denúncia agora. Tente de novo mais tarde.',
+      },
     },
   },
 

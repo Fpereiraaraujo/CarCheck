@@ -1,10 +1,13 @@
 // Build da Google Play (EXPO_PUBLIC_CARCHECK_STORE=1, ver scripts/build-store.ps1). Sem a
 // variável, nada muda nos builds de teste. Com ela:
-// - recusa variável de piloto (servidor no PC, FIPE, histórico) e dados da empresa em branco;
+// - usa o identificador e as variáveis de store/release.json (IA e FIPE ligadas, ADR 0032);
+// - recusa variável de piloto (servidor no PC, histórico) e dados da empresa em branco;
 // - assina com a chave de envio, lida de variáveis de ambiente (o repositório é público);
 // - tira o GPS: localização só até o Android 11, onde o Bluetooth exige, e sem os serviços do
 //   expo-location. Para religar o traçado, ver src/native/location.ts.
 const { withAndroidManifest, withAppBuildGradle } = require('expo/config-plugins');
+
+const RELEASE = require('../store/release.json');
 
 const STORE_FLAG = 'EXPO_PUBLIC_CARCHECK_STORE';
 const LOCATION = [
@@ -20,11 +23,15 @@ const LOCATION_SERVICES = [
 function storeProblems(env, publisher) {
   const pilot = Object.keys(env)
     .filter((k) => k.startsWith('EXPO_PUBLIC_CARCHECK_') && k !== STORE_FLAG && env[k])
+    .filter((k) => !(k in RELEASE.env))
     .map((k) => `variável de piloto ligada: ${k}`);
+  const wrong = Object.keys(RELEASE.env)
+    .filter((k) => env[k] !== RELEASE.env[k])
+    .map((k) => `${k} diferente de store/release.json`);
   const missing = Object.keys(publisher)
     .filter((k) => !publisher[k])
     .map((k) => `falta ${k} em apps/mobile/store/publisher.json`);
-  return [...pilot, ...missing];
+  return [...pilot, ...wrong, ...missing];
 }
 
 const SIGNING = `

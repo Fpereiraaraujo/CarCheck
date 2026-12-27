@@ -114,6 +114,18 @@ export async function sendFeedback(
   await post(url, '/v1/feedback', { requestId, helpful });
 }
 
+export type ReportReason = 'OFFENSIVE' | 'DANGEROUS' | 'OTHER';
+
+/** Denúncia de uma resposta, sem sair do app (exigência da Google Play, ADR 0032). */
+export async function reportAnswer(
+  url: string,
+  requestId: string,
+  reason: ReportReason,
+  answer: string,
+): Promise<void> {
+  await post(url, '/v1/report', { requestId, reason, answer: answer.slice(0, 2000) });
+}
+
 export type MarketPriceRequest =
   | { action: 'references' }
   | { action: 'brands'; reference: string }

@@ -21,6 +21,7 @@ const INTENTS = new Set([
   'component',
 ]);
 const SOURCES = new Set(['ECU', 'SCANNER', 'USER', 'CATALOG', 'RULE', 'TRIP']);
+const REPORT_REASONS = new Set(['OFFENSIVE', 'DANGEROUS', 'OTHER']);
 const privateText =
   /\b[A-HJ-NPR-Z0-9]{17}\b|\b[A-Z]{3}[- ]?\d[A-Z0-9]\d{2}\b|[-+]?\d{1,3}\.\d{4,}\s*[,;]\s*[-+]?\d{1,3}\.\d{4,}|\b[\w.+-]+@[\w.-]+\.[A-Z]{2,}\b|\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b(?:sk|rk|pk)-[\w-]{12,}\b|\b(?:api[_ -]?key|senha|password|token|credencial)\s*[:=]\s*\S+/i;
 
@@ -197,6 +198,7 @@ export function createHandler({
   db.exec(`CREATE TABLE IF NOT EXISTS vehicles (id TEXT PRIMARY KEY, owner TEXT NOT NULL, local_id TEXT NOT NULL, UNIQUE(owner, local_id));
     CREATE TABLE IF NOT EXISTS usage (id TEXT PRIMARY KEY, owner TEXT NOT NULL, month TEXT NOT NULL, at INTEGER NOT NULL, cost INTEGER NOT NULL, input INTEGER NOT NULL, output INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS feedback (owner TEXT NOT NULL, request_id TEXT NOT NULL, helpful INTEGER NOT NULL, PRIMARY KEY (owner, request_id));
+    CREATE TABLE IF NOT EXISTS reports (owner TEXT NOT NULL, request_id TEXT NOT NULL, reason TEXT NOT NULL, answer TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (owner, request_id));
     CREATE TABLE IF NOT EXISTS fipe_calls (at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS market_attempts (owner TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS plate_lookups (owner TEXT NOT NULL, at INTEGER NOT NULL);
@@ -440,6 +442,28 @@ export function createHandler({
           owner,
           body.requestId,
           Number(body.helpful),
+        );
+        return send(200, { ok: true });
+      }
+      if (path === '/v1/report') {
+        // Denúncia de resposta da IA (ADR 0032). O texto vem do app, porque aqui ele não é guardado.
+        if (
+          !str(body?.requestId) ||
+          !REPORT_REASONS.has(body.reason) ||
+          !str(body.answer, 2000) ||
+          !body.answer.trim()
+        )
+          return send(400, { error: 'INVALID' });
+        if (!db.prepare('SELECT id FROM usage WHERE id=? AND owner=?').get(body.requestId, owner))
+          return send(404, { error: 'NOT_FOUND' });
+        const now = Date.now();
+        db.prepare('DELETE FROM reports WHERE at<=?').run(now - 90 * 86400000);
+        db.prepare('INSERT OR REPLACE INTO reports VALUES (?,?,?,?,?)').run(
+          owner,
+          body.requestId,
+          body.reason,
+          privateText.test(body.answer) ? '[texto com dado pessoal, descartado]' : body.answer,
+          now,
         );
         return send(200, { ok: true });
       }

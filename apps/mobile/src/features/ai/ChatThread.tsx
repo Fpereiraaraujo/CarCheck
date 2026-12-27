@@ -8,7 +8,7 @@ import { formatDateTime } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName } from '@/design-system/tokens';
 import { rateChatMessage, type ChatMessage } from '@/intelligence/chat';
-import { sendFeedback } from '@/intelligence/client';
+import { reportAnswer, sendFeedback, type ReportReason } from '@/intelligence/client';
 
 import type { Chat } from './useChat';
 
@@ -22,6 +22,8 @@ const SECTIONS = [
   'recommendedChecks',
   'limitations',
 ] as const;
+
+const REPORT_REASONS = ['OFFENSIVE', 'DANGEROUS', 'OTHER'] as const;
 
 /** Pergunta da pessoa, à direita. */
 function Question({ text }: { text: string }) {
@@ -123,6 +125,7 @@ function Answer({ message, chat }: { message: ChatMessage; chat: Chat }) {
   const { colors } = useTheme();
   const styles = useStyles();
   const [open, setOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState('');
   const hasDetails =
     message.sources.length > 0 || SECTIONS.some((section) => message[section].length > 0);
@@ -135,6 +138,14 @@ function Answer({ message, chat }: { message: ChatMessage; chat: Chat }) {
         setNotice(a.feedbackSaved);
       })
       .catch(() => setNotice(a.feedbackFailed));
+  };
+  const report = (reason: ReportReason) => {
+    if (!chat.url) return;
+    setReporting(false);
+    setNotice('');
+    reportAnswer(chat.url, message.id, reason, message.summary)
+      .then(() => setNotice(a.report.sent))
+      .catch(() => setNotice(a.report.failed));
   };
   return (
     <AiBubble testID={`ai-answer-${message.id}`}>
@@ -200,7 +211,36 @@ function Answer({ message, chat }: { message: ChatMessage; chat: Chat }) {
           selected={message.helpful === false}
           onPress={() => rate(false)}
         />
+        <IconAction
+          icon={reporting ? 'flag' : 'flag-outline'}
+          label={a.report.action}
+          selected={reporting}
+          onPress={() => setReporting(!reporting)}
+          testID={`ai-report-${message.id}`}
+        />
       </View>
+      {reporting ? (
+        <View style={styles.section}>
+          <AppText variant="bodyStrong">{a.report.title}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {a.report.privacy}
+          </AppText>
+          <View style={styles.suggestions}>
+            {REPORT_REASONS.map((reason) => (
+              <Pressable
+                key={reason}
+                accessibilityRole="button"
+                onPress={() => report(reason)}
+                style={({ pressed }) => [styles.suggestion, pressed && styles.dim]}
+              >
+                <AppText variant="caption" color={colors.accent} style={styles.suggestionText}>
+                  {a.report.reasons[reason]}
+                </AppText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {notice ? (
         <AppText variant="caption" color={colors.textSecondary} accessibilityLiveRegion="polite">
           {notice}
