@@ -133,6 +133,7 @@ class MonitorService : Service() {
       .setSmallIcon(icon)
       .setContentTitle(content.title)
       .setContentText(content.text)
+      .setColor(ACCENT)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setSilent(true)
@@ -147,6 +148,8 @@ class MonitorService : Service() {
   data class Content(val title: String, val text: String, val stopLabel: String, val channelName: String)
 
   companion object {
+    /** Coral da marca. */
+    const val ACCENT = 0xFFFF5A66.toInt()
     const val CHANNEL_ID = "monitoramento"
     const val NOTIFICATION_ID = 4107
     const val ACTION_START = "br.carcheck.monitor.START"

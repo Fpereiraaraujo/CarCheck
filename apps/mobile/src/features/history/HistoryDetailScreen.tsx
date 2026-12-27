@@ -47,6 +47,8 @@ export function HistoryDetailScreen() {
         document.html,
         document.text,
         copy.benchmark.diagnosticPdf,
+        copy.pdfNames.diagnostic,
+        result.finishedAt,
       );
       if (outcome === 'FAILED') setNotice(copy.benchmark.exportFailed);
       if (outcome === 'TEXT_FALLBACK') setNotice(copy.benchmark.exportFallback);

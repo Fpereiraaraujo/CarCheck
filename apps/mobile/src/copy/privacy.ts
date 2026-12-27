@@ -32,7 +32,7 @@ export const privacy = {
       items: [
         'Bluetooth: para encontrar o scanner e conversar com ele.',
         'Notificações: para alertas do carro, lembretes e o aviso de que o monitoramento está ligado.',
-        'Serviço em primeiro plano: mantém a leitura do scanner com o app minimizado, só depois que você liga o monitoramento. Você pode parar pela notificação.',
+        'Serviço em primeiro plano: mantém a leitura do scanner com o app minimizado, enquanto o scanner que você conectou estiver ligado. Você pode parar pela notificação ou desligar em Configurar alertas.',
         'Localização: só no Android 11 ou mais antigo, porque nele o sistema exige essa permissão para procurar aparelhos Bluetooth. O app não lê nem guarda onde você está.',
       ],
     },

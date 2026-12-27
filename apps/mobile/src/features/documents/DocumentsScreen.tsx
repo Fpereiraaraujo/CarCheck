@@ -125,8 +125,7 @@ function DocumentRow({ carId, s, now }: { carId: string; s: DocumentStatus; now:
             hint={m.recordDateHint}
             value={text}
             onChangeText={setText}
-            keyboardType="numbers-and-punctuation"
-            maxLength={10}
+            date
             testID={`document-date-${s.document}`}
           />
           {error ? (
