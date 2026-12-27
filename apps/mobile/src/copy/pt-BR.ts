@@ -374,23 +374,27 @@ export const copy = {
   /** Central de alertas (19/12/2026). */
   notifications: {
     channels: {
-      'alertas-falhas': 'Falhas e luz de injeção',
-      'alertas-combustivel': 'Combustível',
-      'alertas-temperatura': 'Temperatura do motor',
-      'alertas-eletrica': 'Sistema elétrico',
-      'alertas-limites': 'Seus limites de sensor',
-      'alertas-conexao': 'Conexão com o scanner',
+      'alertas-criticos': 'Críticos: pare o carro',
+      'alertas-falhas-v2': 'Falhas e luz de injeção',
+      'alertas-combustivel-v2': 'Combustível',
+      'alertas-temperatura-v2': 'Temperatura do motor',
+      'alertas-eletrica-v2': 'Sistema elétrico',
+      'alertas-limites-v2': 'Seus limites de sensor',
+      'alertas-conexao-v2': 'Conexão com o scanner',
+      viagens: 'Resumo das viagens',
       manutencao: 'Lembretes de manutenção',
       avisos: 'Avisos do RaioX Motor',
       monitoramento: 'Monitoramento em andamento',
     },
     channelDescriptions: {
-      'alertas-falhas': 'Novos códigos de falha e luz de injeção acesa.',
-      'alertas-combustivel': 'Nível de combustível baixo, lido da central do carro.',
-      'alertas-temperatura': 'Temperatura do líquido de arrefecimento alta.',
-      'alertas-eletrica': 'Tensão baixa com o motor ligado.',
-      'alertas-limites': 'Limites que você definiu nos sensores.',
-      'alertas-conexao': 'Scanner desconectado e monitoramento encerrado.',
+      'alertas-criticos': 'Superaquecimento do motor. Vibração mais forte.',
+      'alertas-falhas-v2': 'Novos códigos de falha e luz de injeção acesa.',
+      'alertas-combustivel-v2': 'Nível de combustível baixo, lido da central do carro.',
+      'alertas-temperatura-v2': 'Temperatura do líquido de arrefecimento alta.',
+      'alertas-eletrica-v2': 'Tensão baixa com o motor ligado.',
+      'alertas-limites-v2': 'Limites que você definiu nos sensores.',
+      'alertas-conexao-v2': 'Scanner desconectado e monitoramento encerrado.',
+      viagens: 'Distância, tempo e consumo quando a viagem termina.',
       manutencao: 'Lembretes programados de manutenção.',
       avisos: 'Avisos enviados pelo RaioX Motor pela internet.',
       monitoramento: 'Notificação fixa enquanto o RaioX Motor lê o carro em segundo plano.',
@@ -442,6 +446,8 @@ export const copy = {
       text: (car: string) => (car ? `${car} · alertas ligados` : 'Alertas ligados'),
       textAt: (car: string, time: string) =>
         car ? `${car} · última leitura às ${time}` : `Última leitura às ${time}`,
+      driving: (time: string) => `Gravando a viagem desde ${time} · alertas ligados`,
+      reconnecting: 'O scanner caiu. Tentando conectar de novo…',
       stop: 'Parar',
     },
     homeChip: 'Monitorando em segundo plano',
@@ -477,6 +483,7 @@ export const copy = {
       sensor: 'Seus limites',
       maintenance: 'Manutenção',
       connection: 'Conexão',
+      trip: 'Viagens',
       service: 'Avisos do RaioX Motor',
     },
     severity: {
@@ -636,6 +643,14 @@ export const copy = {
     },
     monitorStopped: {
       title: 'Monitoramento encerrado',
+      lost: 'O scanner desconectou no caminho',
+    },
+    drive: {
+      title: 'Viagem gravada',
+      body: (km: string, time: string, kmPerL: string | null) =>
+        kmPerL ? `${km} em ${time} · ${kmPerL} estimado` : `${km} em ${time}`,
+      minutes: (h: number, m: number) =>
+        h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`,
     },
     native: {
       channel: 'Alertas do carro',
@@ -647,6 +662,7 @@ export const copy = {
         'Escolha o que o RaioX Motor acompanha. Leituras do carro só acontecem com o scanner conectado: com o app aberto ou no monitoramento em segundo plano. Com o scanner desligado chegam só os lembretes de manutenção e os avisos do RaioX Motor.',
       sections: {
         car: 'Leituras do carro',
+        driving: 'Com o carro andando',
         maintenance: 'Manutenção',
         delivery: 'Como avisar',
       },
@@ -665,11 +681,17 @@ export const copy = {
       kmOption: (km: string) => `${km} km antes`,
       daysOption: (d: number) => (d === 0 ? 'Na data' : `${d} dias antes`),
       connection: 'Conexão do scanner',
+      drivingWatch: 'Continuar lendo ao dirigir',
+      drivingWatchHint:
+        'Quando o scanner conecta, o app segue lendo mesmo com o mapa aberto ou a tela apagada. Uma notificação fixa mostra que está ligado.',
+      tripSummary: 'Resumo quando a viagem termina',
       native: 'Notificações do celular',
       nativeHint:
         'Mostra os alertas importantes na barra do Android. O sistema pode pedir permissão.',
       nativeDenied:
         'O Android não deu permissão. Libere as notificações do RaioX Motor nas configurações do celular.',
+      nativeBlocked:
+        'Ligado aqui, mas o Android está bloqueando as notificações do app. Com o app fora da tela, nenhum alerta vai chegar.',
       nativeUnavailable: 'Este build do app não tem notificações. Instale a versão mais nova.',
       remote: 'Avisos do RaioX Motor (pela internet)',
       remoteHint:
@@ -1121,7 +1143,7 @@ export const copy = {
     fuels: { GASOLINE: 'Gasolina', ETHANOL: 'Etanol' },
     diesel: 'Carro a diesel: o app ainda não estima consumo de diesel.',
     noDisplacement:
-      'Este carro não informa o fluxo de ar. Para estimar, cadastre a motorização (ex.: 1.6) em Dados do carro.',
+      'Se o carro não informar o fluxo de ar, o app precisa da motorização (ex.: 1.6) para estimar. Cadastre em Dados do carro.',
     noCar: 'Cadastre o carro na Garagem para guardar as medições.',
     start: 'Começar a medir',
     notConnected: 'Conecte o scanner para medir.',
@@ -1145,7 +1167,10 @@ export const copy = {
       STOPPED: null,
       DISCONNECTED: 'A conexão com o scanner caiu: o resultado vai até esse ponto.',
       UNAVAILABLE: 'O scanner parou de responder: o resultado vai até esse ponto.',
+      ENGINE_OFF: 'O motor ficou parado por 5 minutos e a medição foi encerrada sozinha.',
     },
+    missed: (time: string) =>
+      `Ficaram ${time} sem leitura completa, fora da conta. A distância real pode ser maior.`,
     again: 'Medir outra viagem',
     historyTitle: 'Viagens medidas',
     historyItem: (date: string, km: string, kmPerL: string) => `${date} · ${km} · ${kmPerL}`,
@@ -1157,6 +1182,8 @@ export const copy = {
       'Registre cada abastecimento. Com dois tanques cheios, o app calcula o consumo real do seu carro (km/l) e quanto você gasta de combustível por km.',
     add: 'Registrar abastecimento',
     formTitle: 'Novo abastecimento',
+    editTitle: 'Corrigir abastecimento',
+    edit: 'Corrigir',
     needCar: 'Cadastre o carro na Garagem para registrar abastecimentos.',
     date: 'Data',
     km: 'Km do painel',
@@ -1514,6 +1541,13 @@ export const copy = {
         `Tensão baixa com o motor ligado: ${Number(v).toFixed(1).replace('.', ',')} V`,
       body: 'Abaixo de 12,8 V com o motor funcionando. Pode indicar que a bateria não está sendo carregada; uma leitura só não confirma defeito de bateria ou alternador.',
     },
+  },
+
+  /** Nome dos arquivos compartilhados: sem acento nem espaço, para abrir em qualquer celular. */
+  pdfNames: {
+    diagnostic: 'raiox-motor-verificacao',
+    purchase: 'raiox-motor-laudo',
+    carRecord: 'raiox-motor-caderneta',
   },
 
   battery: {
@@ -2177,6 +2211,9 @@ export const copy = {
     remindersOn: 'Avisos ligados',
     remindersOff: 'Ligar avisos',
     remindersTurnOff: 'Desligar avisos',
+    remindersBlocked:
+      'Os avisos estão ligados aqui, mas o Android está bloqueando as notificações do app. Nenhum aviso vai chegar.',
+    remindersAllow: 'Liberar notificações',
     remindersDenied:
       'O Android não deu permissão para avisos. Libere nas configurações do celular, em Apps > RaioX Motor > Notificações.',
     remindersUnavailable: 'Esta versão do app ainda não tem avisos. Atualize o app.',
@@ -2263,6 +2300,8 @@ export const copy = {
     empty: 'Nenhum gasto anotado ainda.',
     listTitle: 'Lançamentos',
     formTitle: 'Novo gasto',
+    editTitle: 'Corrigir gasto',
+    edit: 'Corrigir',
     category: 'Tipo',
     amount: 'Valor (R$)',
     amountHint: 'Ex.: 189,90',
@@ -2309,6 +2348,10 @@ export const copy = {
       'Seus registros ficam só neste celular. Se você trocar de aparelho ou desinstalar o app, eles se perdem. Guarde o arquivo no Google Drive, no e-mail ou onde preferir.',
     save: 'Guardar cópia',
     saveFailed: 'Não deu para criar o arquivo. Tente de novo.',
+    historyFailed:
+      'Não deu para ler as verificações agora, e a cópia sairia sem elas. Tente de novo em alguns segundos.',
+    restoreFailed:
+      'Não deu para gravar as verificações da cópia. Seus registros continuam como estavam. Libere espaço no celular e tente de novo.',
     restoreTitle: 'Restaurar',
     restoreBody:
       'Escolha o arquivo da cópia. Antes de trocar qualquer coisa, o app mostra o que tem nele.',

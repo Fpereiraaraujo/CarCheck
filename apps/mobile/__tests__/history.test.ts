@@ -84,6 +84,17 @@ describe('histórico local', () => {
     expect(repo.getSnapshot().entries).toEqual([]);
   });
 
+  it('não conseguiu apagar: a verificação continua na lista e a falha aparece', async () => {
+    const store = new MemoryHistoryStore();
+    const repo = new HistoryRepository(store);
+    await repo.save(result('a', 1));
+    store.remove = () => Promise.reject(new Error('banco ocupado'));
+    await repo.remove('a');
+    expect(repo.getSnapshot()).toMatchObject({ failed: true, entries: [{ id: 'a' }] });
+    await repo.removeMany(['a']);
+    expect(repo.getSnapshot()).toMatchObject({ failed: true, entries: [{ id: 'a' }] });
+  });
+
   it('falha ao ler o armazenamento avisa a falha, sem travar', async () => {
     const broken = new MemoryHistoryStore();
     broken.list = () => Promise.reject(new Error('disco'));

@@ -8,6 +8,7 @@ import { MemoryPreferences, setPreferencesForTests } from '@/preferences/prefere
 import { addCar, setActiveCar } from '@/vehicle/vehicle';
 
 let mockReads = 0;
+let mockVolts = 12.5;
 let mockDropAfter = Infinity;
 jest.mock('@/obd/ObdProvider', () => {
   const step = () => (mockReads > mockDropAfter ? 'FAILED' : 'READY');
@@ -18,7 +19,7 @@ jest.mock('@/obd/ObdProvider', () => {
       mockReads++;
       return Promise.resolve(
         step() === 'READY'
-          ? { status: 'OK', volts: 12.5, at: 1, origin: 'REAL' }
+          ? { status: 'OK', volts: mockVolts, at: 1, origin: 'REAL' }
           : { status: 'NOT_CONNECTED' },
       );
     },
@@ -42,6 +43,7 @@ const show = () =>
 beforeEach(() => {
   setPreferencesForTests(new MemoryPreferences());
   mockReads = 0;
+  mockVolts = 12.5;
   mockDropAfter = Infinity;
 });
 afterEach(() => jest.useRealTimers());
@@ -69,4 +71,17 @@ it('avisa quando o scanner cai no meio da partida', async () => {
   await fireEvent.press(screen.getByTestId('battery-crank'));
   await act(() => jest.advanceTimersByTimeAsync(1000));
   expect(screen.getByTestId('battery-lost')).toHaveTextContent(copy.battery.lostInCrank);
+});
+
+it('com o motor ligado não pede para dar a partida', async () => {
+  jest.useFakeTimers();
+  car('Cerato');
+  mockVolts = 14.1;
+  await show();
+  await fireEvent.press(screen.getByTestId('battery-resting'));
+  await act(() => jest.advanceTimersByTimeAsync(3000));
+  expect(screen.getByTestId('battery-engine-on')).toHaveTextContent(
+    copy.battery.verdicts.RESTING_ENGINE_ON,
+  );
+  expect(screen.queryByTestId('battery-crank')).toBeNull();
 });

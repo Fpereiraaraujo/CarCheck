@@ -211,7 +211,14 @@ export function LiveScreen() {
 
   const [history, setHistory] = useState(EMPTY_LIVE_HISTORY);
   const [rpmTimes, setRpmTimes] = useState<number[]>([]);
-  if (snapshot && snapshot.at !== history.at) {
+  // Outro carro em uso: os últimos valores e o gráfico eram do anterior.
+  const [shownCar, setShownCar] = useState(layoutKey);
+  if (shownCar !== layoutKey) {
+    setShownCar(layoutKey);
+    setFrozen(current);
+    setHistory(EMPTY_LIVE_HISTORY);
+    setRpmTimes([]);
+  } else if (snapshot && snapshot.at !== history.at) {
     setHistory(appendLiveSample(history, snapshot, ALL_LIVE_READINGS));
     const rpm = snapshot.readings.ENGINE_RPM;
     if (rpm?.status === 'OK' && rpm.at !== rpmTimes.at(-1)) {

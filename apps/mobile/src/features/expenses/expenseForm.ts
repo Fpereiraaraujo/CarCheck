@@ -1,6 +1,12 @@
 import { copy } from '@/copy/pt-BR';
-import { parseDate, parseKm } from '@/design-system/format';
-import { parseLiters, parseMoney, type Expense, type ExpenseCategory } from '@/expenses/expenses';
+import { formatDate, parseDate, parseKm } from '@/design-system/format';
+import {
+  amountText,
+  parseLiters,
+  parseMoney,
+  type Expense,
+  type ExpenseCategory,
+} from '@/expenses/expenses';
 
 export interface ExpenseDraft {
   category: ExpenseCategory | null;
@@ -39,6 +45,19 @@ export function validateExpense(
       fullTank: fuel && d.fullTank === true,
       note: d.note.trim().slice(0, 200),
     },
+  };
+}
+
+/** Formulário preenchido com um gasto já registrado, para corrigir. */
+export function draftFromExpense(x: Expense): ExpenseDraft {
+  return {
+    category: x.category,
+    amount: amountText(x.amountCents),
+    date: formatDate(x.at),
+    km: x.km !== null ? String(x.km) : '',
+    liters: x.liters !== null ? formatLiters(x.liters) : '',
+    fullTank: x.category === 'FUEL' ? x.fullTank : null,
+    note: x.note,
   };
 }
 

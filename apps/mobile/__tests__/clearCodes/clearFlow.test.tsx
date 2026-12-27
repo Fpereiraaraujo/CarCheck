@@ -3,7 +3,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 import { copy } from '@/copy/pt-BR';
 import { getClears } from '@/dtcClear/clearLog';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
-import { saveVehicle } from '@/vehicle/vehicle';
+import { addCar, saveVehicle } from '@/vehicle/vehicle';
 
 jest.setTimeout(60_000);
 jest.mock('@/history/sqliteHistoryStore', () => ({ createSqliteHistoryStore: () => null }));
@@ -76,6 +76,30 @@ describe('apagar a luz da injeção (ADR 0011)', () => {
     expect(getClears()[0]?.freeze?.dtc).toBe('P0301');
     expect(screen.getByTestId('result-kept-freeze')).toHaveTextContent(/P0301/);
     expect(screen.queryByTestId('result-clear-codes')).toBeNull();
+  });
+
+  it('trocou de carro depois da verificação: pede para verificar antes de apagar', async () => {
+    const router = await renderRouter(APP_DIR, { initialUrl: '/dev-cenarios' });
+    await fireEvent.press(
+      screen.getByLabelText(copy.devScenarios.choose('Ignição ligada, motor desligado (P0301)')),
+    );
+    const backs = screen.getAllByRole('button', { name: copy.common.back });
+    await fireEvent.press(backs[backs.length - 1]!);
+    await checkCar(router);
+    await fireEvent.press(screen.getByTestId('result-clear-codes'));
+    expect(screen.getByTestId('clear-action')).toBeTruthy();
+    await act(async () => {
+      addCar({
+        make: 'Fiat',
+        model: 'Argo',
+        year: 2020,
+        engine: '1.0',
+        transmission: null,
+        fuel: 'FLEX',
+      });
+    });
+    expect(screen.getByTestId('clear-need-check')).toBeTruthy();
+    expect(screen.queryByTestId('clear-action')).toBeNull();
   });
 
   it('híbrido no cadastro: a tela não oferece apagar (ADR 0026)', async () => {

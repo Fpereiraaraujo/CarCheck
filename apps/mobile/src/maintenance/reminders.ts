@@ -164,16 +164,6 @@ async function runSync(
         .map((r) => N.cancelScheduledNotificationAsync(r.identifier)),
     );
     if (!remindersEnabled()) return;
-    // Com o app aberto, o Android só mostra o aviso se o app pedir.
-    N.setNotificationHandler({
-      handleNotification: () =>
-        Promise.resolve({
-          shouldShowBanner: true,
-          shouldShowList: true,
-          shouldPlaySound: true,
-          shouldSetBadge: false,
-        }),
-    });
     const lead = getAlertSettings().maintenanceDaysBefore;
     const had = new Set(scheduled.map((r) => r.identifier));
     for (const r of [

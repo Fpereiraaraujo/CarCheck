@@ -32,6 +32,13 @@ describe('widget da tela inicial', () => {
         ?.item,
     ).toBe('AIR_FILTER');
     expect(pickService([item({ status: 'UNKNOWN' })])).toBeNull();
+    // Muitos km de folga não escondem um prazo que vence antes.
+    expect(
+      pickService([
+        item({ remainingKm: 3000 }),
+        item({ item: 'BRAKE_FLUID', remainingKm: null, remainingDays: 40 }),
+      ])?.item,
+    ).toBe('BRAKE_FLUID');
   });
 
   it('vencimento aparece com a conta do dia, sem precisar abrir o app', () => {
@@ -70,6 +77,10 @@ describe('widget da tela inicial', () => {
     expect(l.check).toMatch(/2 códigos/);
     expect(l.service).toBe('Óleo: em 800 km');
     expect(l.alerts).toBe('1 alerta');
+    const byDate = { item: 'Óleo', status: 'SOON', remainingKm: 8000, remainingDays: 3 } as const;
+    expect(
+      widgetLines({ carName: 'Kia', lastCheck: null, service: byDate, alerts: 0 }, now).service,
+    ).toBe('Óleo: em 3 dias');
   });
 
   it('só diz "sem códigos" quando a verificação leu tudo', () => {

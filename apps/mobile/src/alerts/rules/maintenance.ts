@@ -62,8 +62,8 @@ export function maintenanceObservations(
         );
       if (s.dueAt !== null && s.remainingDays !== null)
         parts.push(
-          s.dueAt > now
-            ? a.remainingDays(formatDate(s.dueAt), Math.max(0, s.remainingDays))
+          s.remainingDays >= 0
+            ? a.remainingDays(formatDate(s.dueAt), s.remainingDays)
             : a.passedDate(formatDate(s.dueAt)),
         );
       const notes = [s.remainingKm !== null ? staleKm : null, s.custom ? null : a.generic].filter(

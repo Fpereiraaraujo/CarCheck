@@ -89,6 +89,14 @@ export function recordClear(record: ClearRecord): void {
   for (const l of listeners) l();
 }
 
+/** Carro removido da garagem: o registro de apagar dele também sai. */
+export function forgetCarClears(carId: string): void {
+  const kept = current().filter((r) => r.carId !== carId);
+  if (kept.length === current().length) return;
+  preferences().set('dtc.clears', JSON.stringify(kept));
+  for (const l of listeners) l();
+}
+
 export function getClears(): ClearRecord[] {
   return current();
 }

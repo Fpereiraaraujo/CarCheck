@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { openNotificationSettings } from '@/alerts/nativeNotifications';
+import { isBlocked, useNotificationPermission } from '@/alerts/useNotificationPermission';
 import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card } from '@/design-system/components';
 import { nowMs } from '@/design-system/format';
@@ -27,6 +29,19 @@ export function RemindersCard({ body }: { body: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Ligado no app mas sem permissão (tirada no Android ou cópia restaurada em outro celular):
+  // nenhum aviso chegaria, e o cartão dizia "ligados".
+  const [permission, recheck] = useNotificationPermission();
+  const blocked = on && isBlocked(permission);
+
+  const allow = async () => {
+    setBusy(true);
+    const outcome = await enableReminders(getGarage(), getMaintenance(), nowMs());
+    setBusy(false);
+    if (outcome === 'ENABLED') recheck();
+    else openNotificationSettings();
+  };
+
   const toggle = async () => {
     setBusy(true);
     setNotice(null);
@@ -35,8 +50,10 @@ export function RemindersCard({ body }: { body: string }) {
       setOn(false);
     } else {
       const outcome = await enableReminders(getGarage(), getMaintenance(), nowMs());
-      if (outcome === 'ENABLED') setOn(true);
-      else setNotice(NOTICE[outcome]);
+      if (outcome === 'ENABLED') {
+        setOn(true);
+        recheck();
+      } else setNotice(NOTICE[outcome]);
     }
     setBusy(false);
   };
@@ -47,7 +64,21 @@ export function RemindersCard({ body }: { body: string }) {
         {m.remindersTitle}
       </AppText>
       <AppText color={colors.textSecondary}>{body}</AppText>
-      {on ? <AppText variant="bodyStrong">{m.remindersOn}</AppText> : null}
+      {on && !blocked ? <AppText variant="bodyStrong">{m.remindersOn}</AppText> : null}
+      {on && blocked ? (
+        <>
+          <AppText accessibilityRole="alert" testID="maintenance-reminders-blocked">
+            {m.remindersBlocked}
+          </AppText>
+          <Button
+            label={m.remindersAllow}
+            icon="notifications-outline"
+            disabled={busy}
+            onPress={() => void allow()}
+            testID="maintenance-reminders-allow"
+          />
+        </>
+      ) : null}
       {notice ? (
         <AppText accessibilityRole="alert" testID="maintenance-reminders-notice">
           {notice}

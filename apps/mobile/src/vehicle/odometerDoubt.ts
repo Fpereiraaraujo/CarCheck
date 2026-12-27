@@ -1,7 +1,7 @@
 import { getExpenses } from '@/expenses/expenses';
 import { getMaintenance } from '@/maintenance/maintenance';
 
-import { getGarage } from './vehicle';
+import { getGarage, setOdometer } from './vehicle';
 
 const DAY_MS = 86_400_000;
 /** Mais que isto desde o último km conhecido, só com muitos dias no meio. */
@@ -45,13 +45,51 @@ export function odometerDoubt(
   return null;
 }
 
-/** Todos os km já informados para o carro: painel, gastos e serviços. */
-export function odometerPoints(carId: string): OdometerPoint[] {
+/**
+ * Todos os km já informados para o carro: painel, gastos e serviços. `editing` é o gasto que está
+ * sendo corrigido: ele fica de fora, e o painel que veio dele também.
+ */
+export function odometerPoints(
+  carId: string,
+  editing: { id: string; km: number | null; at: number } | null = null,
+): OdometerPoint[] {
   const out: OdometerPoint[] = [];
   const car = getGarage().cars.find((c) => c.id === carId);
-  if (car && car.odometerKm !== null && car.odometerAt !== null)
+  const fromEditing = editing !== null && cameFrom(car, editing);
+  if (car && car.odometerKm !== null && car.odometerAt !== null && !fromEditing)
     out.push({ at: car.odometerAt, km: car.odometerKm });
   for (const e of [...getExpenses(), ...getMaintenance().logs])
-    if (e.carId === carId && e.km !== null) out.push({ at: e.at, km: e.km });
+    if (e.carId === carId && e.km !== null && e.id !== editing?.id)
+      out.push({ at: e.at, km: e.km });
   return out;
+}
+
+/** O km do painel é o que este gasto tinha registrado? */
+function cameFrom(
+  car: { odometerKm: number | null; odometerAt: number | null } | undefined,
+  record: { km: number | null; at: number },
+): boolean {
+  return (
+    car !== undefined &&
+    record.km !== null &&
+    car.odometerKm === record.km &&
+    car.odometerAt === record.at
+  );
+}
+
+/**
+ * Um gasto com km digitado errado tinha subido o painel. Corrigido o gasto (já salvo), o painel
+ * volta para o maior km que resta nos registros. Painel informado à mão não muda.
+ */
+export function repairOdometer(
+  carId: string,
+  before: { id: string; km: number | null; at: number },
+): void {
+  const car = getGarage().cars.find((c) => c.id === carId);
+  if (!cameFrom(car, before)) return;
+  const others = [...getExpenses(), ...getMaintenance().logs].flatMap((e) =>
+    e.carId === carId && e.km !== null ? [{ at: e.at, km: e.km }] : [],
+  );
+  const top = others.sort((a, b) => b.km - a.km || b.at - a.at)[0];
+  if (top) setOdometer(top.km, top.at, carId);
 }

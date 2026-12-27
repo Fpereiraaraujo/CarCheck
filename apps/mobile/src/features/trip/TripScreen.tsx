@@ -7,6 +7,7 @@ import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/comp
 import { formatDateTime, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
+import { useExpenses } from '@/expenses/expenses';
 import { DEFAULT_LAYOUT_KEY } from '@/features/live/liveLayout';
 import { useGoBack } from '@/features/shared/navigation';
 import { useKeepAwake } from '@/native/keepAwake';
@@ -16,6 +17,7 @@ import {
   resetTrip,
   startTrip,
   stopTrip,
+  unmeasuredMs,
   useTrips,
   useTripState,
   type TripRecord,
@@ -23,6 +25,8 @@ import {
 import { useVehicle } from '@/vehicle/vehicle';
 
 const t = copy.trip;
+/** Falha curta não muda o resultado: só avisa a partir de um minuto. */
+const MISSED_SHOWN_MS = 60_000;
 
 function kmPerL(v: number | null): string {
   return v === null ? '—' : v.toFixed(1).replace('.', ',');
@@ -57,6 +61,11 @@ function Result({ record }: { record: TripRecord }) {
               <AppText variant="bodyStrong">{value}</AppText>
             </View>
           ))}
+          {unmeasuredMs(record) >= MISSED_SHOWN_MS ? (
+            <AppText color={colors.textSecondary} testID="trip-missed">
+              {t.missed(t.minutes(unmeasuredMs(record) / 60_000))}
+            </AppText>
+          ) : null}
           <AppText variant="caption" color={colors.textSecondary}>
             {record.method === 'MAF' ? t.methodMaf : t.methodMap} {t.estimate}
           </AppText>
@@ -84,7 +93,12 @@ export function TripScreen() {
   const fixedFuel: TripFuel | null =
     car?.fuel === 'GASOLINE' ? 'GASOLINE' : car?.fuel === 'ETHANOL' ? 'ETHANOL' : null;
   const [more, setMore] = useState(false);
-  const [chosen, setChosen] = useState<TripFuel>(fixedFuel ?? 'GASOLINE');
+  // Flex: começa no que foi posto no último abastecimento; a pessoa pode trocar.
+  const lastFuel = useExpenses().find(
+    (e) => e.carId === car?.id && (e.fuelType === 'GASOLINE' || e.fuelType === 'ETHANOL'),
+  )?.fuelType;
+  const [picked, setPicked] = useState<TripFuel | null>(null);
+  const chosen = picked ?? (lastFuel === 'ETHANOL' ? 'ETHANOL' : 'GASOLINE');
   const fuel = fixedFuel ?? chosen;
   const diesel = car?.fuel === 'DIESEL';
   const displacementL = car ? parseDisplacement(car.engine) : null;
@@ -162,7 +176,7 @@ export function TripScreen() {
                 label: t.fuels[f],
               }))}
               value={chosen}
-              onChange={(v) => v && setChosen(v)}
+              onChange={(v) => v && setPicked(v)}
               testID="trip-fuel"
             />
           )}

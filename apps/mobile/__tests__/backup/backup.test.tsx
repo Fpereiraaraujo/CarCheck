@@ -21,6 +21,12 @@ import { MemoryPreferences, preferences, setPreferencesForTests } from '@/prefer
 
 let mockPick: PickOutcome = { status: 'CANCELLED' };
 let mockInUse = false;
+let mockFailed = false;
+const mockRetry = jest.fn(() => Promise.resolve());
+const mockShare = jest.fn(() => Promise.resolve('FILE'));
+jest.mock('@/features/scannerTest/shareConversation', () => ({
+  shareConversation: () => mockShare(),
+}));
 const mockImport = jest.fn(() => Promise.resolve());
 const mockReload = jest.fn(() => Promise.resolve());
 jest.mock('expo', () => ({ ...jest.requireActual('expo'), reloadAppAsync: () => mockReload() }));
@@ -28,7 +34,13 @@ jest.mock('@/backup/pickBackup', () => ({ pickBackupText: () => Promise.resolve(
 jest.mock('@/safety/SafetyWatcher', () => ({ scannerInUse: () => mockInUse }));
 jest.mock('@/obd/ObdProvider', () => ({ useObd: () => ({ service: {} }) }));
 jest.mock('@/history/HistoryProvider', () => ({
-  useHistory: () => ({ entries: [], loaded: true, importEntries: mockImport }),
+  useHistory: () => ({
+    entries: [],
+    loaded: true,
+    failed: mockFailed,
+    retry: mockRetry,
+    importEntries: mockImport,
+  }),
 }));
 jest.mock('@/features/shared/navigation', () => ({ useGoBack: () => jest.fn() }));
 
@@ -71,6 +83,7 @@ const make = () => {
 beforeEach(() => {
   setPreferencesForTests(new MemoryPreferences());
   mockInUse = false;
+  mockFailed = false;
   mockImport.mockClear();
   mockReload.mockClear();
 });
@@ -153,6 +166,27 @@ describe('tela', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.backup.restoreAction }));
     expect(screen.getByText(copy.backup.inUse)).toBeTruthy();
     expect(preferences().get('garage')).toBeNull();
+  });
+
+  it('banco cheio na restauração: avisa e não troca nada', async () => {
+    mockPick = { status: 'TEXT', text: make() };
+    mockImport.mockRejectedValueOnce(new Error('disk full'));
+    await show();
+    await fireEvent.press(screen.getByTestId('backup-choose'));
+    await fireEvent.press(await screen.findByTestId('backup-restore'));
+    await fireEvent.press(screen.getByRole('button', { name: copy.backup.restoreAction }));
+    expect(await screen.findByText(copy.backup.restoreFailed)).toBeTruthy();
+    expect(preferences().get('garage')).toBeNull();
+    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  it('histórico ilegível: não gera uma cópia sem as verificações', async () => {
+    mockFailed = true;
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: copy.backup.save }));
+    expect(await screen.findByText(copy.backup.historyFailed)).toBeTruthy();
+    expect(mockRetry).toHaveBeenCalled();
+    expect(mockShare).not.toHaveBeenCalled();
   });
 
   it('arquivo errado: explica', async () => {

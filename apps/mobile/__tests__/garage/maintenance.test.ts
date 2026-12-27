@@ -53,6 +53,13 @@ describe('manutenção: situação de cada item', () => {
     });
   });
 
+  it('no dia do vencimento ainda não está atrasado; no seguinte, sim', () => {
+    const data = withOil(NOW, null);
+    const due = itemStatus(data, 'OIL', null, NOW).dueAt ?? 0;
+    expect(itemStatus(data, 'OIL', null, due)).toMatchObject({ status: 'SOON', remainingDays: 0 });
+    expect(itemStatus(data, 'OIL', null, due + 86_400_000).status).toBe('OVERDUE');
+  });
+
   it('vence pelo tempo mesmo rodando pouco (o que vier primeiro)', () => {
     const data = withOil(at(2025, 12, 1), 40_000);
     const s = itemStatus(data, 'OIL', 41_000, NOW);

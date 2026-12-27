@@ -73,6 +73,17 @@ describe('gravação de sessão do Ao vivo', () => {
     expect(stored()[0]).toMatchObject({ end: 'LIMIT', endedAt: RECORDING_MAX_MS });
   });
 
+  it('scanner rápido: a gravação não perde o começo', () => {
+    start(0, 'car-a');
+    // 5 leituras por segundo durante 15 minutos.
+    for (let at = 200; at <= 15 * 60_000; at += 200)
+      feedRecording(snap(at, { ENGINE_RPM: ok(800, at) }));
+    stopRecording('USER', 15 * 60_000);
+    const rpm = stored()[0]?.samples.ENGINE_RPM;
+    expect(rpm).toHaveLength(4500);
+    expect(rpm?.[0]?.at).toBe(200);
+  });
+
   it('guarda no máximo as mais recentes, apaga uma e as do carro removido', () => {
     for (let i = 0; i < MAX_RECORDINGS + 2; i++) {
       start(i * 10_000, i % 2 ? 'car-b' : 'car-a');
@@ -87,6 +98,17 @@ describe('gravação de sessão do Ao vivo', () => {
     expect(stored().every((r) => r.carId === 'car-b')).toBe(true);
     expect(parseRecordings('{quebrado')).toEqual([]);
     expect(parseRecordings(JSON.stringify({ v: 99, items: [] }))).toEqual([]);
+  });
+
+  it('carro removido no meio da gravação: a sessão em curso não é guardada', () => {
+    start(0, 'car-a');
+    feedRecording(snap(1, { ENGINE_RPM: ok(800, 1) }));
+    forgetCarRecordings('car-b');
+    expect(getRecordingState().active).not.toBeNull();
+    forgetCarRecordings('car-a');
+    expect(getRecordingState().active).toBeNull();
+    expect(stopRecording('USER', 2)).toBeNull();
+    expect(stored()).toEqual([]);
   });
 
   it('CSV: uma linha por leitura, origem, lacuna vazia, vírgula decimal', () => {

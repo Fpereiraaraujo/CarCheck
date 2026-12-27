@@ -16,12 +16,14 @@ import {
 import { formatDate, formatThousands } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
+import { useDrives } from '@/drives/driveStore';
 import { formatMoney, removeExpense, useExpenses } from '@/expenses/expenses';
 import {
   consumptionDrop,
   fuelAdvice,
   fuelUps,
   parsePricePerLiter,
+  scannerEstimate,
   summarizeFuel,
 } from '@/fuelups/fuelups';
 import { useTrips } from '@/trip/tripRecorder';
@@ -46,6 +48,7 @@ export function FuelUpsScreen() {
   const car = useVehicle();
   const all = useExpenses();
   const trips = useTrips(car?.id ?? '');
+  const drives = useDrives(car?.id ?? null);
 
   if (!car)
     return (
@@ -61,10 +64,7 @@ export function FuelUpsScreen() {
   const drop = consumptionDrop(summary.intervals);
   const intervalByEnd = new Map(summary.intervals.map((i) => [i.endId, i]));
   // Estimativa das medições pelo scanner (Medir consumo / Diário), para comparar.
-  const measured = trips.filter((t) => t.kmPerL !== null && t.origin === 'REAL');
-  const estKm = measured.reduce((s, t) => s + t.km, 0);
-  const estL = measured.reduce((s, t) => s + t.liters, 0);
-  const estimate = estKm > 1 && estL > 0 ? estKm / estL : null;
+  const estimate = scannerEstimate([...trips, ...drives]);
 
   return (
     <Screen

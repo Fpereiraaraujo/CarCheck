@@ -150,7 +150,9 @@ export function ConnectionScreen() {
     footer = (
       <Button label={copy.connection.instructionsDone} onPress={() => setPhase('permission')} />
     );
-  } else if (phase === 'permission') {
+  } else if (phase === 'permission' || connection.step === 'IDLE') {
+    // IDLE no meio do fluxo: a conexão foi encerrada e nada está sendo procurado. Oferece procurar
+    // de novo em vez de girar para sempre.
     body = (
       <Card glow>
         <View style={styles.illustration}>
@@ -183,7 +185,7 @@ export function ConnectionScreen() {
         secondary={{ label: copy.common.backHome, onPress: goHome }}
       />
     );
-  } else if (connection.step === 'IDLE' || connection.step === 'SCANNING') {
+  } else if (connection.step === 'SCANNING') {
     body = (
       <Card>
         <View style={styles.scanning} accessible accessibilityLabel={copy.connection.scanning}>

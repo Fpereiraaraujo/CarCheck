@@ -15,7 +15,9 @@ const holders = new WeakMap<ObdService, number>();
 export function acquireLive(service: ObdService): () => void {
   const n = holders.get(service) ?? 0;
   holders.set(service, n + 1);
-  if (n === 0) service.startLive();
+  // Sempre pede: outra leitura pode ter parado o Ao vivo com a tela de baixo ainda contando.
+  // Se já está lendo, não muda nada.
+  service.startLive();
   let released = false;
   return () => {
     if (released) return;

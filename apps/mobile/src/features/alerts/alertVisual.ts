@@ -10,6 +10,7 @@ export const CATEGORY_ICON: Record<AlertCategory, IconName> = {
   sensor: 'options-outline',
   maintenance: 'build-outline',
   connection: 'bluetooth-outline',
+  trip: 'map-outline',
   service: 'megaphone-outline',
 };
 

@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { copy } from '@/copy/pt-BR';
+import { getLights } from '@/dashboard/dashboardLights';
 import { useConfirmDestructive } from '@/design-system/confirm';
 import { AppText, Button, Card, ChoiceChips, Screen } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
@@ -41,11 +42,13 @@ export function HistoryDetailScreen() {
     setBusy(true);
     setNotice(null);
     try {
-      const document = diagnosticDocument(result);
+      const document = diagnosticDocument(result, getLights(result.id));
       const outcome = await shareReportPdf(
         document.html,
         document.text,
         copy.benchmark.diagnosticPdf,
+        copy.pdfNames.diagnostic,
+        result.finishedAt,
       );
       if (outcome === 'FAILED') setNotice(copy.benchmark.exportFailed);
       if (outcome === 'TEXT_FALLBACK') setNotice(copy.benchmark.exportFallback);

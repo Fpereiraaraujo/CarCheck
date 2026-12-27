@@ -1,12 +1,21 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 
 import { getExpenses } from '@/expenses/expenses';
+import { getMonitorState } from '@/monitor/monitor';
+import { scheduleTimer } from '@/monitor/timers';
 import { watchLocation } from '@/native/location';
 import { useObd } from '@/obd/ObdProvider';
 import { parseDisplacement, type TripFuel } from '@/trip/fuel';
 import { getGarage, type Car } from '@/vehicle/vehicle';
 
-import { DriveRecorder, type DriveContext, type RecorderDeps } from './driveRecorder';
+import { announceDrive } from './announceDrive';
+import {
+  DriveRecorder,
+  getDriveState,
+  subscribeDrive,
+  type DriveContext,
+  type RecorderDeps,
+} from './driveRecorder';
 
 /** Combustível da estimativa: o do cadastro; flex usa o último abastecimento (ou gasolina). */
 export function driveContextFor(car: Car | null, lastFuel: TripFuel | null): DriveContext {
@@ -46,8 +55,11 @@ export function setDriveAutoStartForTests(on: boolean): void {
 
 const RECORDER_DEPS: RecorderDeps = {
   now: () => Date.now(),
-  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  // Com o monitoramento ligado, vale também com o app fora da tela (ADR 0028).
+  wait: (ms) => new Promise((r) => void scheduleTimer(ms, r)),
+  reconnecting: () => getMonitorState().status === 'RUNNING',
   context: currentContext,
+  hasCar: (id) => getGarage().cars.some((c) => c.id === id),
   watchGps: (onFix) => watchLocation((f) => onFix(f.lat, f.lng, f.accuracy)),
   newId: (now) => `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
 };
@@ -61,7 +73,17 @@ export function DriveProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!autoStart) return undefined;
     void recorder.start();
-    return () => recorder.stop();
+    let saved: string | null = null;
+    const off = subscribeDrive(() => {
+      const s = getDriveState();
+      if (s.status !== 'SAVED' || s.record.id === saved) return;
+      saved = s.record.id;
+      announceDrive(s.record);
+    });
+    return () => {
+      recorder.stop();
+      off();
+    };
   }, [recorder]);
   return <DriveContextReact.Provider value={recorder}>{children}</DriveContextReact.Provider>;
 }

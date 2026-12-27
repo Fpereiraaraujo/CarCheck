@@ -66,6 +66,14 @@ export function setCarShape(carId: string, patch: Partial<VehicleShape>): void {
   });
 }
 
+/** Carro removido da garagem: some o formato de desenho dele. */
+export function forgetCarShape(carId: string): void {
+  const now = get();
+  if (!now.shapes[carId]) return;
+  const { [carId]: _removed, ...shapes } = now.shapes;
+  write({ ...now, shapes });
+}
+
 function write(next: XraySettings): void {
   preferences().set(KEY, JSON.stringify(next));
   listeners.forEach((l) => l());

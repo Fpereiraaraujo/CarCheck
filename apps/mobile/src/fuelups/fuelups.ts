@@ -1,3 +1,5 @@
+import type { DataOrigin } from '@carcheck/obd-core';
+
 import {
   hasIncompleteFill,
   MIN_COST_SPAN_KM,
@@ -118,6 +120,24 @@ export function summarizeFuel(fills: readonly Expense[]): FuelSummary {
     byFuel,
     intervals,
   };
+}
+
+/**
+ * Consumo estimado pelo scanner, juntando as medições e o diário de viagens (os dois nunca leem ao
+ * mesmo tempo). Só viagem real com km/l calculado, com peso pela distância. O consumo sai do km/l de
+ * cada uma: numa viagem com falhas, a distância total e o combustível medido não casam.
+ */
+export function scannerEstimate(
+  trips: readonly { km: number; kmPerL: number | null; origin: DataOrigin }[],
+): number | null {
+  let km = 0;
+  let liters = 0;
+  for (const t of trips) {
+    if (t.origin !== 'REAL' || t.kmPerL === null || !(t.kmPerL > 0)) continue;
+    km += t.km;
+    liters += t.km / t.kmPerL;
+  }
+  return km > 1 && liters > 0 ? km / liters : null;
 }
 
 export const DROP_MIN_TANKS = 3;

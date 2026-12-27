@@ -99,6 +99,8 @@ export function ClearCodesScreen() {
   const [understood, setUnderstood] = useState(false);
   const [freezeRead, setFreezeRead] = useState<FreezeFrameOutcome | null>(null);
   const [freezeBusy, setFreezeBusy] = useState(false);
+  /** Por que a foto não veio (sem resposta não é o mesmo que "não há foto"). */
+  const [freezeProblem, setFreezeProblem] = useState<string | null>(null);
   const freeze = useRef<ClearedFreezeFrame | null>(null);
   const c = copy.clearCodes;
   const result = state.lastResult;
@@ -113,7 +115,7 @@ export function ClearCodesScreen() {
       at: cleared.at,
       origin: cleared.origin,
       codes: result ? clearableCodes(result).clearable.map((d) => d.code) : [],
-      carId: getGarage().activeId,
+      carId: result?.context ? result.context.vehicleId : getGarage().activeId,
       ...(freeze.current ? { freeze: freeze.current } : {}),
     });
   }, [cleared, result]);
@@ -125,6 +127,20 @@ export function ClearCodesScreen() {
     const out = await service.readFreezeFrame().catch(() => null);
     freeze.current = out?.status === 'DONE' ? { dtc: out.dtc, values: out.values } : null;
     setFreezeRead(out);
+    const t = copy.centralTests;
+    setFreezeProblem(
+      out === null
+        ? t.busy
+        : out.status === 'CONNECTION_LOST'
+          ? t.connectionLost
+          : out.status === 'CANCELLED'
+            ? t.cancelled
+            : out.status === 'NONE'
+              ? t.freeze.none
+              : out.status === 'UNSUPPORTED'
+                ? t.freeze.unsupported
+                : null,
+    );
     setFreezeBusy(false);
   };
 
@@ -216,7 +232,10 @@ export function ClearCodesScreen() {
     );
   }
 
-  if (!result || !ready) {
+  // Só com a verificação desta conexão e do carro em uso (ADR 0011): depois de reconectar ou trocar
+  // de carro, os códigos na tela podem não ser os que seriam apagados.
+  const checkedCar = result?.context ? result.context.vehicleId : (car?.id ?? null);
+  if (!result || !ready || !state.checkedNow || checkedCar !== (car?.id ?? null)) {
     return (
       <Screen title={c.title} origin={state.origin} onBack={goBack} testID="clear-screen">
         <Card testID="clear-need-check">
@@ -313,13 +332,7 @@ export function ClearCodesScreen() {
             <FreezeFrameValues dtc={freezeRead.dtc} values={freezeRead.values} />
           ) : (
             <>
-              {freezeRead ? (
-                <AppText accessibilityRole="alert">
-                  {freezeRead.status === 'NONE'
-                    ? copy.centralTests.freeze.none
-                    : copy.centralTests.freeze.unsupported}
-                </AppText>
-              ) : null}
+              {freezeProblem ? <AppText accessibilityRole="alert">{freezeProblem}</AppText> : null}
               <Button
                 label={freezeBusy ? c.freezeReading : c.freezeKeep}
                 variant="secondary"

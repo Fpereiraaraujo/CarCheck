@@ -35,6 +35,7 @@ export const BACKUP_KEYS = [
   'autoconnect.settings',
   'drives',
   'performance.runs',
+  'xray.settings',
 ] as const satisfies readonly PreferenceKey[];
 
 type BackupKey = (typeof BACKUP_KEYS)[number];

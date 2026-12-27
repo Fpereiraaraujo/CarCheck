@@ -8,6 +8,7 @@ import {
   initialWizard,
   manualSeed,
   previousStep,
+  toManual,
   vehicleFromSelection,
 } from '@/features/vehicleSetup/wizard';
 import type { Car } from '@/vehicle/vehicle';
@@ -62,6 +63,12 @@ describe('cadastro em passos', () => {
     expect(previousStep({ ...s, step: 'make' }, false)).toBeNull();
     expect(previousStep({ ...s, step: 'make' }, true)?.step).toBe('welcome');
     expect(previousStep({ ...s, step: 'manual' }, false)).toBeNull();
+    // Veio da lista de versões: volta para ela, com as escolhas.
+    expect(previousStep(toManual({ ...s, step: 'version' }), true)).toMatchObject({
+      step: 'version',
+      makeId: s.makeId,
+      modelId: s.modelId,
+    });
   });
 
   it('copia só o que a fonte trouxe: nada de motor, câmbio ou combustível inventado', () => {

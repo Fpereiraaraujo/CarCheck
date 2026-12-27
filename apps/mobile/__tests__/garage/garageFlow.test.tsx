@@ -32,6 +32,21 @@ describe('garagem, manutenção e gastos (fluxo)', () => {
     );
   });
 
+  it('Meu carro: km com um dígito a mais pergunta uma vez antes de salvar', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/meu-carro' });
+    const type = async (km: string) => {
+      await fireEvent.changeText(screen.getByTestId('garage-odometer-input'), km);
+      await fireEvent.press(screen.getByTestId('garage-odometer-save'));
+    };
+    await type('50.000');
+    await type('500.000');
+    expect(screen.getByTestId('odometer-question')).toBeTruthy();
+    expect(screen.getByTestId('garage-odometer-value')).toHaveTextContent(/^50\.000 km/);
+    await fireEvent.press(screen.getByTestId('garage-odometer-save'));
+    expect(screen.getByTestId('garage-odometer-value')).toHaveTextContent(/^500\.000 km/);
+    expect(screen.queryByTestId('odometer-question')).toBeNull();
+  });
+
   it('km do painel → registra troca de óleo com valor → aparece em manutenção e em gastos', async () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/meu-carro' });
     expect(screen.getByTestId('garage-odometer-value')).toHaveTextContent(g.odometerNone);

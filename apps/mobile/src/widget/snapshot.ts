@@ -1,6 +1,6 @@
 import { copy } from '@/copy/pt-BR';
 import { formatShortWhen, formatThousands } from '@/design-system/format';
-import type { ItemStatus } from '@/maintenance/maintenance';
+import { SOON_DAYS, SOON_KM, type ItemStatus } from '@/maintenance/maintenance';
 import { preferences } from '@/preferences/preferences';
 
 /**
@@ -29,18 +29,33 @@ export interface WidgetSnapshot {
 
 const KEY = 'widget.snapshot' as const;
 
+type Remaining = Pick<ItemStatus, 'remainingKm' | 'remainingDays'>;
+
+/**
+ * Quão perto está de vencer, por km ou por data, na mesma régua (1 = começa a avisar). Vale o que
+ * vence primeiro: com 8.000 km de folga e 3 dias de prazo, o que importa são os 3 dias.
+ */
+const nearness = (s: Remaining) => ({
+  km: s.remainingKm === null ? Infinity : s.remainingKm / SOON_KM,
+  days: s.remainingDays === null ? Infinity : s.remainingDays / SOON_DAYS,
+});
+
+function byNearest(a: Remaining, b: Remaining): number {
+  const x = nearness(a);
+  const y = nearness(b);
+  const left = Math.min(x.km, x.days);
+  const right = Math.min(y.km, y.days);
+  return left === right ? 0 : left - right;
+}
+
 /** Item mais urgente que vale mostrar (vencido ou chegando; senão o próximo com data ou km). */
 export function pickService(items: readonly ItemStatus[]): ItemStatus | null {
   return (
     items.find((i) => i.status === 'OVERDUE') ??
-    items.find((i) => i.status === 'SOON') ??
+    items.filter((i) => i.status === 'SOON').sort(byNearest)[0] ??
     items
       .filter((i) => i.status === 'OK' && (i.remainingKm !== null || i.remainingDays !== null))
-      .sort(
-        (a, b) =>
-          (a.remainingKm ?? Infinity) - (b.remainingKm ?? Infinity) ||
-          (a.remainingDays ?? Infinity) - (b.remainingDays ?? Infinity),
-      )[0] ??
+      .sort(byNearest)[0] ??
     null
   );
 }
@@ -70,6 +85,11 @@ export interface WidgetLines {
   simulated: boolean;
 }
 
+const kmFirst = (s: Remaining): boolean => {
+  const { km, days } = nearness(s);
+  return km <= days;
+};
+
 const w = copy.widget;
 
 export function widgetLines(s: WidgetSnapshot | null, now: number): WidgetLines {
@@ -88,7 +108,7 @@ export function widgetLines(s: WidgetSnapshot | null, now: number): WidgetLines 
     if (sv.kind === 'DOCUMENT' && sv.status === 'OVERDUE') service = w.documentOverdue(sv.item);
     else if (sv.kind === 'DOCUMENT' && sv.remainingDays === 0) service = w.documentToday(sv.item);
     else if (sv.status === 'OVERDUE') service = w.serviceOverdue(sv.item);
-    else if (sv.remainingKm !== null && sv.remainingKm >= 0)
+    else if (sv.remainingKm !== null && sv.remainingKm >= 0 && kmFirst(sv))
       service = w.serviceKm(sv.item, formatThousands(sv.remainingKm));
     else if (sv.remainingDays !== null && sv.remainingDays >= 0)
       service = w.serviceDays(sv.item, sv.remainingDays);

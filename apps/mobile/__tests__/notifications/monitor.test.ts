@@ -4,6 +4,7 @@ import {
   getMonitorState,
   monitorHeadlessTask,
   NO_DATA_STOP_MS,
+  RECONNECT_DELAYS_MS,
   resetMonitorForTests,
   startMonitoring,
   stopMonitoring,
@@ -20,6 +21,7 @@ type Step = ObdViewState['connection']['step'];
 
 function fakeService(rounds: (slot: number) => WatchOutcome | null) {
   let step: Step = 'READY';
+  let code = 'CONNECTION_LOST';
   let live: ObdViewState['live'] = { status: 'IDLE' };
   let inspecting = false;
   const reads: number[] = [];
@@ -28,7 +30,7 @@ function fakeService(rounds: (slot: number) => WatchOutcome | null) {
       ({
         mode: 'LIVE',
         origin: 'REAL',
-        connection: { step },
+        connection: { step, code },
         diagnostic: { status: 'IDLE' },
         clear: { status: 'IDLE' },
         live,
@@ -42,7 +44,10 @@ function fakeService(rounds: (slot: number) => WatchOutcome | null) {
   return {
     service,
     reads,
-    setStep: (s: Step) => (step = s),
+    setStep: (s: Step, c = 'CONNECTION_LOST') => {
+      step = s;
+      code = c;
+    },
     setLive: (l: ObdViewState['live']) => (live = l),
     setInspecting: (on: boolean) => (inspecting = on),
   };
@@ -217,5 +222,66 @@ describe('monitoramento em segundo plano (ADR 0019)', () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(f.reads).toHaveLength(reads);
     expect(ended).toEqual([]);
+  });
+
+  it('queda no caminho: reconecta e continua a mesma sessão', async () => {
+    const f = fakeService(() => round(80, 90));
+    const { deps, ended } = makeDeps(null, { t: 0 });
+    let tries = 0;
+    deps.reconnect = () => {
+      if (++tries < 2) return Promise.resolve(false);
+      f.setStep('READY');
+      return Promise.resolve(true);
+    };
+    await startMonitoring(f.service, deps, true);
+    await flush();
+    const before = f.reads.length;
+    f.setStep('ERROR');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(tries).toBe(2);
+    expect(f.reads.length).toBeGreaterThan(before);
+    const st = getMonitorState();
+    expect(st.status === 'RUNNING' && st.reconnecting).toBeFalsy();
+    expect(st.status).toBe('RUNNING');
+    expect(ended).toEqual([]);
+    await stopMonitoring();
+  });
+
+  it('sem conseguir voltar, encerra e avisa uma vez', async () => {
+    const f = fakeService(() => round(80, 90));
+    const { deps, ended } = makeDeps(null, { t: 0 });
+    let tries = 0;
+    deps.reconnect = () => Promise.resolve(++tries < 0);
+    await startMonitoring(f.service, deps, true);
+    await flush();
+    f.setStep('ERROR');
+    await monitorHeadlessTask();
+    expect(tries).toBe(RECONNECT_DELAYS_MS.length);
+    expect(ended).toEqual(['DISCONNECTED']);
+  });
+
+  it('carro desligado não é retomado nem gera aviso quando ligou sozinho', async () => {
+    const f = fakeService(() => round(0, 90));
+    const { deps, ended } = makeDeps(null, { t: 0 });
+    const reconnect = jest.fn(() => Promise.resolve(true));
+    deps.reconnect = reconnect;
+    await startMonitoring(f.service, deps, true);
+    await flush();
+    f.setStep('ERROR', 'VEHICLE_OFF');
+    await monitorHeadlessTask();
+    expect(reconnect).not.toHaveBeenCalled();
+    expect(getMonitorState()).toEqual({ status: 'OFF', lastEnd: 'NO_DATA' });
+    expect(ended).toEqual([]);
+  });
+
+  it('rodadas perdidas para outra leitura não contam como carro desligado', async () => {
+    const f = fakeService(() => null);
+    const ticks = { t: 0 };
+    const { deps } = makeDeps(null, ticks);
+    await startMonitoring(f.service, deps);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(ticks.t).toBeGreaterThan(NO_DATA_STOP_MS * 2);
+    expect(getMonitorState().status).toBe('RUNNING');
+    await stopMonitoring();
   });
 });

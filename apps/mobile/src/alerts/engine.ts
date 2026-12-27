@@ -21,6 +21,10 @@ export const MAX_PROCESSED = 400;
 /** Intervalo mínimo entre avisos do mesmo assunto que fechou e voltou (ex.: boia oscilando). */
 export const DEFAULT_COOLDOWN_MS = 30 * 60_000;
 
+/** Alerta crítico (superaquecimento) que fecha e volta: o silêncio é bem menor. */
+export const CRITICAL_COOLDOWN_MS = 5 * 60_000;
+const SEVERITY_RANK = { success: 0, info: 1, warning: 2, critical: 3 } as const;
+
 /** Amostras mais afastadas que isto são de outro momento (app fechado, conexão que caiu). */
 export const PENDING_MAX_GAP_MS = 120_000;
 
@@ -34,6 +38,22 @@ const NEW_EPISODE: EpisodeState = { level: 0, alertId: null, pending: null, last
 
 export function shouldNotify(obs: Observation, alert: Alert): boolean {
   return obs.notify ?? (alert.severity === 'warning' || alert.severity === 'critical');
+}
+
+/**
+ * Lembrete por data (IPVA, revisão) recalculado a cada abertura do app: com o mesmo texto não há
+ * nada novo, e a hora do aviso não pode andar sozinha.
+ */
+function sameReminder(alert: Alert, { ruleId, present }: Observation): boolean {
+  return (
+    (ruleId === 'document.due' || ruleId === 'maintenance.due') &&
+    present !== undefined &&
+    alert.severity === present.severity &&
+    alert.source === present.source &&
+    alert.title === present.title &&
+    alert.body === present.body &&
+    alert.note === present.note
+  );
 }
 
 export function applyObservations(
@@ -112,7 +132,7 @@ export function applyObservations(
         ep.pending = null;
         changed = true;
       }
-      if (obs.level > 0 && current && obs.present) {
+      if (obs.level > 0 && current && obs.present && !sameReminder(current, obs)) {
         present(current, obs);
         changed = true;
       }
@@ -167,7 +187,12 @@ export function applyObservations(
         current &&
         current.archivedAt === undefined &&
         ep.lastNotifiedAt !== null &&
-        now - ep.lastNotifiedAt < cooldownMs;
+        // Voltou mais grave do que estava: avisa sempre, mesmo logo depois do outro aviso.
+        SEVERITY_RANK[obs.present.severity] <= SEVERITY_RANK[current.severity] &&
+        now - ep.lastNotifiedAt <
+          (obs.present.severity === 'critical'
+            ? Math.min(cooldownMs, CRITICAL_COOLDOWN_MS)
+            : cooldownMs);
       if (current && recent) {
         // Voltou logo depois de fechar: reabre o mesmo alerta, sem avisar de novo.
         const { resolvedAt: _r, ...rest } = current;

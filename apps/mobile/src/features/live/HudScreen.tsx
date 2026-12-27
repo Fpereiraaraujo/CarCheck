@@ -57,6 +57,10 @@ export function HudScreen() {
   const coolant = ok('COOLANT_TEMP');
   const alerts = running ? liveAlerts(snapshot, rules) : [];
   const alert = alerts[0];
+  // A temperatura só muda de cor por um aviso dela, não por outro (ex.: alternador).
+  const hot = alerts.find(
+    (a) => a.kind === 'OVERHEAT' || ('sensor' in a && a.sensor === 'COOLANT_TEMP'),
+  );
 
   const status = !connected ? copy.hud.notConnected : !running ? copy.hud.offHint : null;
 
@@ -87,7 +91,7 @@ export function HudScreen() {
             </View>
             <View style={styles.cell}>
               <Text
-                style={[styles.small, alert && { color: statusPalette[alert.tone].foreground }]}
+                style={[styles.small, hot && { color: statusPalette[hot.tone].foreground }]}
                 testID="hud-coolant"
               >
                 {coolant !== null ? Math.round(coolant) : '—'}

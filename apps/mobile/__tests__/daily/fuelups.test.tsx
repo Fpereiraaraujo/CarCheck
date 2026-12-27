@@ -11,6 +11,7 @@ import {
   fuelAdvice,
   fuelIntervals,
   parsePricePerLiter,
+  scannerEstimate,
   summarizeFuel,
 } from '@/fuelups/fuelups';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
@@ -33,6 +34,13 @@ const fill = (
   fullTank: full,
   note: '',
   ...(fuelType ? { fuelType } : {}),
+});
+
+it('estimativa do scanner: junta medições e diário reais, com peso pela distância', () => {
+  const real = (km: number, kmPerL: number | null) => ({ km, kmPerL, origin: 'REAL' as const });
+  expect(scannerEstimate([real(10, 10), real(30, 15)])).toBeCloseTo(40 / 3);
+  expect(scannerEstimate([real(0.8, 10)])).toBeNull();
+  expect(scannerEstimate([real(50, null), { km: 50, kmPerL: 9, origin: 'SIMULATED' }])).toBeNull();
 });
 
 describe('abastecimentos', () => {
