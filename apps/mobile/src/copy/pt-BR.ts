@@ -346,15 +346,14 @@ export const copy = {
     statusLive: 'Ao vivo',
     statusStopped: 'Parado',
     statusOffline: 'Desconectado',
-    rpmCaption: 'Rotação do motor',
-    rpmUnitLong: 'rotações por minuto',
     speedUnit: 'km/h',
-    rpmShort: (value: string) => `${value} rpm`,
     /** Referência genérica (não é do fabricante), a mesma dos alertas. */
-    normalRange: {
-      COOLANT_TEMP: 'Alerta a partir de 112 °C',
-      CONTROL_MODULE_VOLTAGE: 'Referência: 12 a 15 V',
-    },
+    normalNote:
+      '"Normal" é uma referência geral, não do fabricante: temperatura abaixo de 112 °C e tensão de 12 a 15 V.',
+    /** Fim da escala dos mostradores; ilustrativo, não é o limite do motor nem do carro. */
+    rpmMax: '7 mil',
+    speedMax: '220',
+    rpmUnit: 'rpm',
     toolsTitle: 'Ao volante',
     scannerLabel: 'Scanner',
     scannerState: (name: string, demo: boolean) =>
@@ -370,7 +369,7 @@ export const copy = {
     source: 'Central do motor',
     categories: { ALL: 'Todos', ENGINE: 'Motor', ELECTRIC: 'Elétrico', EMISSIONS: 'Emissões' },
     droppedExtra: 'Parou de responder; volta a ser lido na próxima conexão',
-    chartHint: 'Últimos segundos · toque num sensor para ver o gráfico',
+    chartHint: 'Último minuto · toque num sensor para ver o gráfico',
     unsupported: 'Não informado por este carro',
     sportPick: 'Para escolher os indicadores daqui, fixe até 4 sensores com a estrela em Sensores.',
     tiles: {

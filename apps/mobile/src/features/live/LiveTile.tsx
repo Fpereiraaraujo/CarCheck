@@ -4,7 +4,6 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText, Sparkline } from '@/design-system/components';
-import { gaugeFraction } from '@/design-system/components/Gauge';
 import { formatNumber, formatReading, unitLabel } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, type IconName } from '@/design-system/tokens';
@@ -12,17 +11,24 @@ import { radius, spacing, type IconName } from '@/design-system/tokens';
 import { batteryCard, coolingCard } from '../result/DiagnosticOverview';
 
 /**
- * Escala da barra de cada sensor. `ok` é a referência genérica dos alertas (112 °C; 12 a 15 V);
- * sem `ok`, a barra só mostra o quanto, sem dizer o que é normal, porque não há fonte.
+ * Menor faixa do gráfico, na unidade do sensor: abaixo dela a oscilação normal da leitura
+ * pareceria uma grande variação.
  */
-const SCALES: Partial<
-  Record<LiveRequest, { min: number; max: number; ok?: readonly [number, number] }>
-> = {
-  COOLANT_TEMP: { min: 0, max: 130, ok: [0, 112] },
-  CONTROL_MODULE_VOLTAGE: { min: 10, max: 16, ok: [12, 15] },
-  ENGINE_LOAD: { min: 0, max: 100 },
-  THROTTLE_POS: { min: 0, max: 100 },
-  FUEL_LEVEL: { min: 0, max: 100 },
+const MIN_SPAN: Partial<Record<LiveRequest, number>> = {
+  VEHICLE_SPEED: 20,
+  ENGINE_RPM: 500,
+  COOLANT_TEMP: 10,
+  CONTROL_MODULE_VOLTAGE: 1,
+  ENGINE_LOAD: 20,
+  THROTTLE_POS: 20,
+  FUEL_LEVEL: 10,
+  INTAKE_AIR_TEMP: 10,
+  INTAKE_PRESSURE: 20,
+  MAF_FLOW: 5,
+  TIMING_ADVANCE: 10,
+  BARO_PRESSURE: 5,
+  SHORT_FUEL_TRIM_1: 10,
+  LONG_FUEL_TRIM_1: 10,
 };
 
 const ICONS: Partial<Record<LiveRequest, IconName>> = {
@@ -44,50 +50,14 @@ export function shownValue(r: Reading<number> | undefined) {
   return null;
 }
 
-/** Barra com a faixa de referência pintada e o ponto no valor. Sem valor: só o trilho. */
-function RangeBar({ request, value }: { request: LiveRequest; value: number | null }) {
-  const { colors, statusPalette } = useTheme();
-  const styles = useStyles();
-  const s = SCALES[request];
-  if (!s) return null;
-  const pct = (v: number) => `${Math.round(gaugeFraction(v, s.min, s.max) * 1000) / 10}%` as const;
-  const at = value === null ? null : pct(value);
-  return (
-    <View
-      style={styles.track}
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-    >
-      {s.ok ? (
-        <View
-          style={[
-            styles.zone,
-            {
-              left: pct(s.ok[0]),
-              right: `${100 - gaugeFraction(s.ok[1], s.min, s.max) * 100}%`,
-              backgroundColor: `${statusPalette.ok.foreground}73`,
-            },
-          ]}
-        />
-      ) : at ? (
-        <View style={[styles.fill, { width: at, backgroundColor: colors.telemetry }]} />
-      ) : null}
-      {at && s.ok ? (
-        <View style={[styles.knob, { left: at, borderColor: colors.surface }]} />
-      ) : null}
-    </View>
-  );
-}
-
 /**
- * Indicador do Ao vivo: número grande com barra (quando o sensor tem escala conhecida) ou com o
- * gráfico dos últimos segundos. Valor ausente é "—" e a barra fica vazia; valor antigo, apagado.
+ * Indicador do Ao vivo: número grande e o gráfico do último minuto. Temperatura e tensão, que têm
+ * referência genérica, dizem por escrito se estão nela. Valor ausente é "—"; valor antigo, apagado.
  */
 export function LiveTile({
   request,
   reading,
   trend,
-  graph,
   wide = false,
   dim = false,
   onOpen,
@@ -95,8 +65,6 @@ export function LiveTile({
   request: LiveRequest;
   reading: Reading<number> | undefined;
   trend: readonly (number | null)[];
-  /** `bar` cai no gráfico quando o sensor não tem escala. */
-  graph: 'bar' | 'line';
   wide?: boolean;
   /** Leitura parada: tudo apagado. */
   dim?: boolean;
@@ -109,7 +77,6 @@ export function LiveTile({
   const label = copy.live.tiles[request];
   const v = shownValue(reading);
   const text = reading ? formatReading(reading).text : copy.common.notRequested;
-  const bar = graph === 'bar' && SCALES[request] !== undefined;
   const judged =
     request === 'COOLANT_TEMP'
       ? coolingCard(reading)
@@ -117,10 +84,8 @@ export function LiveTile({
         ? batteryCard(reading)
         : null;
   const off = v && judged?.tone === 'attention' ? judged.chip : null;
-  const range =
-    request === 'COOLANT_TEMP' || request === 'CONTROL_MODULE_VOLTAGE'
-      ? copy.live.normalRange[request]
-      : null;
+  // Selo só com leitura atual: um valor antigo não diz como o carro está agora.
+  const chip = off ?? (v && !v.stale && !dim && judged?.tone === 'ok' ? judged.chip : null);
   return (
     <Pressable
       style={({ pressed }) => [
@@ -151,11 +116,6 @@ export function LiveTile({
         >
           {label}
         </AppText>
-        {off ? (
-          <AppText variant="label" color={statusPalette.attention.foreground}>
-            {off}
-          </AppText>
-        ) : null}
       </View>
       <View style={styles.valueRow}>
         <AppText variant="metric" color={v ? colors.text : colors.textSecondary}>
@@ -170,19 +130,23 @@ export function LiveTile({
                 ? text
                 : ''}
         </AppText>
+        {chip ? (
+          <AppText
+            variant="label"
+            color={off ? statusPalette.attention.foreground : statusPalette.ok.foreground}
+          >
+            {chip}
+          </AppText>
+        ) : null}
       </View>
-      {bar ? (
-        <>
-          <RangeBar request={request} value={v?.value ?? null} />
-          {range ? (
-            <AppText variant="caption" color={colors.textSecondary} style={styles.range}>
-              {range}
-            </AppText>
-          ) : null}
-        </>
-      ) : (
-        <Sparkline values={trend} color={colors.telemetry} testID={`live-tile-${request}-trend`} />
-      )}
+      <View style={styles.graph}>
+        <Sparkline
+          values={trend}
+          color={colors.telemetry}
+          minSpan={MIN_SPAN[request] ?? 0}
+          testID={`live-tile-${request}-trend`}
+        />
+      </View>
     </Pressable>
   );
 }
@@ -205,23 +169,6 @@ const useStyles = makeStyles(({ colors }) => ({
   head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flex: { flex: 1 },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
-  track: {
-    height: 8,
-    marginVertical: 4,
-    borderRadius: radius.pill,
-    backgroundColor: colors.border,
-  },
-  zone: { position: 'absolute', top: 0, bottom: 0, borderRadius: radius.pill },
-  fill: { height: '100%', borderRadius: radius.pill },
-  knob: {
-    position: 'absolute',
-    top: -4,
-    width: 16,
-    height: 16,
-    marginLeft: -8,
-    borderRadius: 8,
-    borderWidth: 3,
-    backgroundColor: colors.text,
-  },
-  range: { fontSize: 12, lineHeight: 16 },
+  /** Altura reservada: o bloco não pula quando o gráfico começa. */
+  graph: { height: 36 },
 }));

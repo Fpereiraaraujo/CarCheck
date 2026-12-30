@@ -25,14 +25,22 @@ const snap = (at: number, rpm: number | null): LiveSnapshot => ({
 describe('histórico dos dados ao vivo', () => {
   it('acumula, limita o tamanho e não repete a mesma leitura', () => {
     let h = EMPTY_LIVE_HISTORY;
-    for (let i = 1; i <= 5; i++) h = appendLiveSample(h, snap(i, 800 + i), ['ENGINE_RPM'], 3);
+    for (let i = 1; i <= 5; i++) h = appendLiveSample(h, snap(i * 500, 800 + i), ['ENGINE_RPM'], 3);
     expect(h.series.ENGINE_RPM).toEqual([803, 804, 805]);
-    expect(appendLiveSample(h, snap(5, 999), ['ENGINE_RPM'], 3)).toBe(h);
+    expect(appendLiveSample(h, snap(2500, 999), ['ENGINE_RPM'], 3)).toBe(h);
+  });
+
+  it('leituras do mesmo meio segundo viram um ponto só, com a mais nova', () => {
+    let h = appendLiveSample(EMPTY_LIVE_HISTORY, snap(1000, 850), ['ENGINE_RPM']);
+    h = appendLiveSample(h, snap(1300, 900), ['ENGINE_RPM']);
+    expect(h.series.ENGINE_RPM).toEqual([900]);
+    h = appendLiveSample(h, snap(1500, 950), ['ENGINE_RPM']);
+    expect(h.series.ENGINE_RPM).toEqual([900, 950]);
   });
 
   it('ciclo sem resposta vira lacuna, nunca zero; consulta ausente também', () => {
-    let h = appendLiveSample(EMPTY_LIVE_HISTORY, snap(1, 850), ['ENGINE_RPM', 'COOLANT_TEMP']);
-    h = appendLiveSample(h, snap(2, null), ['ENGINE_RPM', 'COOLANT_TEMP']);
+    let h = appendLiveSample(EMPTY_LIVE_HISTORY, snap(500, 850), ['ENGINE_RPM', 'COOLANT_TEMP']);
+    h = appendLiveSample(h, snap(1000, null), ['ENGINE_RPM', 'COOLANT_TEMP']);
     expect(h.series.ENGINE_RPM).toEqual([850, null]);
     expect(h.series.COOLANT_TEMP).toEqual([null, null]);
   });
