@@ -13,6 +13,7 @@ import { getGarage } from '@/vehicle/vehicle';
 import { rememberPurchaseResult } from '@/features/purchase/purchaseDraft';
 
 import { recordCheckCar } from './checkCars';
+import { forgetFreezes } from './freezeLog';
 
 import { MemoryHistoryStore, type HistoryEntry, type HistoryStore } from './HistoryStore';
 import { createSqliteHistoryStore } from './sqliteHistoryStore';
@@ -55,12 +56,15 @@ export class HistoryRepository {
     await this.refresh();
   }
 
-  remove = (id: string): Promise<void> => this.change(() => this.store.remove(id));
+  remove = (id: string): Promise<void> => this.removeMany([id]);
 
   /** Apaga várias de uma vez, relendo o histórico só no fim. */
   removeMany = (ids: readonly string[]): Promise<void> =>
     this.change(async () => {
-      for (const id of ids) await this.store.remove(id);
+      for (const id of ids) {
+        await this.store.remove(id);
+        forgetFreezes([id]);
+      }
     });
 
   clear = (): Promise<void> => this.change(() => this.store.clear());

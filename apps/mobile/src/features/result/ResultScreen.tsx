@@ -1,10 +1,11 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Share, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { FreezeFrameValues } from '@/features/shared/FreezeFrameValues';
+import { RepairEntry } from '@/features/repair/RepairEntry';
 import { getLights, useLights } from '@/dashboard/dashboardLights';
 import { clearBefore, returnedCodes, useClears } from '@/dtcClear/clearLog';
 import {
@@ -27,6 +28,7 @@ import { radius, spacing, type StatusTone } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { compareWithPrevious, type Comparison } from '@/history/compare';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
+import { frameOf, useFreezes } from '@/history/freezeLog';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useGarage, type Car } from '@/vehicle/vehicle';
@@ -213,6 +215,7 @@ export function ResultScreen() {
         trend={coolantTrend(entries, result)}
         comparison={compareWithPrevious(result, entries)}
         findings={findings}
+        repair={<RepairEntry result={result} />}
         onOpenFault={(codigo) => router.push({ pathname: '/falha/[codigo]', params: { codigo } })}
         onXray={(codigo) => router.push({ pathname: '/raio-x', params: { codigo } })}
         onClearCodes={
@@ -284,6 +287,7 @@ export function ResultBody({
   carName = null,
   trend = [],
   findings = [],
+  repair = null,
 }: {
   result: DiagnosticResult;
   onOpenFault: (code: string) => void;
@@ -298,6 +302,8 @@ export function ResultBody({
   comparison?: Comparison | null;
   /** O que o app achou além dos códigos (ADR 0030); o histórico não passa. */
   findings?: readonly Finding[];
+  /** Entrada da prova do conserto (ADR 0033). */
+  repair?: ReactNode;
   /** Só na aba Diagnóstico (verificação desta conexão); o histórico não oferece apagar. */
   onClearCodes?: (() => void) | undefined;
   /** Foto da falha e testes da central (ADR 0013), também só desta conexão. */
@@ -324,6 +330,11 @@ export function ResultBody({
     origin: result.origin,
     carId: result.context?.vehicleId ?? null,
   });
+  const freezes = useFreezes();
+  // Já lida, ou ainda dá para ler (a mesma conexão que oferece os testes da central).
+  const momentOf =
+    frameOf(result, freezes) !== null ||
+    (!!onCentralTests && result.dtcs.some((d) => d.states.includes('STORED')));
   const [tab, setTab] = useState<ResultTab>('SUMMARY');
   const severityTone = assessmentBadges(assessment)[0]?.tone ?? 'neutral';
   // Autotestes recém-zerados: o topo não fica verde (ADR 0006, adendo). A gravidade não muda.
@@ -440,7 +451,20 @@ export function ResultBody({
             </Card>
           ) : null}
 
+          {momentOf ? (
+            <NavRow
+              icon="play-circle-outline"
+              title={copy.moment.entry}
+              subtitle={copy.moment.entryHint}
+              onPress={() =>
+                router.push({ pathname: '/momento', params: { verificacao: result.id } })
+              }
+              testID="result-moment"
+            />
+          ) : null}
+
           <WorkshopCard result={result} />
+          {repair}
 
           <Appear index={2} style={styles.section}>
             <AppText variant="subtitle" accessibilityRole="header">

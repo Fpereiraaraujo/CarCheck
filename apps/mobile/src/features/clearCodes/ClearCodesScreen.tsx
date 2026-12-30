@@ -20,6 +20,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { recordClear, type ClearedFreezeFrame } from '@/dtcClear/clearLog';
 import { useObd } from '@/obd/ObdProvider';
 import { canMoveWithEngineOff } from '@/vehicle/powertrain';
+import { recordFreeze } from '@/history/freezeLog';
 import { getGarage, useVehicle } from '@/vehicle/vehicle';
 
 import { FreezeFrameValues } from '../shared/FreezeFrameValues';
@@ -126,6 +127,7 @@ export function ClearCodesScreen() {
     setFreezeBusy(true);
     const out = await service.readFreezeFrame().catch(() => null);
     freeze.current = out?.status === 'DONE' ? { dtc: out.dtc, values: out.values } : null;
+    if (out?.status === 'DONE' && result) recordFreeze(result, out);
     setFreezeRead(out);
     const t = copy.centralTests;
     setFreezeProblem(

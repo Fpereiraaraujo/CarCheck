@@ -3,7 +3,7 @@
  * já foram vistas, qual scanner foi usado por último (nome e id do aparelho Bluetooth) e o
  * modelo do carro (marca, modelo, ano, motor), sem placa, chassi ou VIN, e o rascunho do laudo
  * de compra (carro avaliado e respostas do comprador, também sem placa ou chassi) e as luzes do
- * painel que a pessoa marcou em cada verificação, e quando o app apagou os códigos do motor, o catálogo de veículos
+ * painel que a pessoa marcou em cada verificação, e quando o app apagou os códigos do motor, as fotos da falha já lidas, os consertos que a pessoa acompanha, o catálogo de veículos
  * instalado, as vezes em que o app parou de falar com o carro (horário e motivo) e qual carro estava em uso em cada verificação,
  * e a credencial aleatória desta instalação no servidor RaioX Motor.
  */
@@ -32,6 +32,8 @@ export type PreferenceKey =
   | 'trip.history'
   | 'live.recordings'
   | 'dtc.clears'
+  | 'freeze.frames'
+  | 'repairs'
   | 'battery.tests'
   | 'alerts'
   | 'alerts.settings'

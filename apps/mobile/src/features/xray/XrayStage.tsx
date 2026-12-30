@@ -57,11 +57,14 @@ export function XrayStage({
   state,
   onPart,
   onStats,
+  onReady,
   onFail,
 }: {
   state: XrayState;
   onPart: (part: XrayState['focus']) => void;
   onStats: (stats: XrayStats) => void;
+  /** O desenho apareceu. */
+  onReady?: () => void;
   /** Sem WebGL ou sem memória: a tela troca pelo desenho simples. */
   onFail: () => void;
 }) {
@@ -81,6 +84,7 @@ export function XrayStage({
     if (event?.type === 'ready') {
       ref.current?.injectJavaScript(`window.xray.labels(${JSON.stringify(partNames)});true;`);
       setStatus('ready');
+      onReady?.();
     } else if (event?.type === 'error') onFail();
     else if (event?.type === 'stats') onStats(event);
     else if (event?.type === 'part') onPart(event.part);
