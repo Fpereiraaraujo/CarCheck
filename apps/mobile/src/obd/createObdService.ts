@@ -1,7 +1,7 @@
 import { ConversationRecorder, ObdSession } from '@carcheck/obd-core';
 
 import { copy } from '@/copy/pt-BR';
-import { bySystem } from '@/native/platform';
+import { bySystem, isIphone } from '@/native/platform';
 
 import { activeCarAllowsExpanded } from '@/vehicle/expandedCar';
 
@@ -121,8 +121,8 @@ export function createLiveObdService(deps: ObdDependencies = defaultDependencies
   const session = new ObdSession(recorder, systemClock);
   // Versão da loja: airbag, ABS e câmbio fechados no núcleo, não só escondidos na tela (ADR 0026).
   if (process.env.EXPO_PUBLIC_CARCHECK_STORE === '1') session.blockModules();
-  // Leitura expandida: só fora da loja e só no carro de teste (ADR 0104).
-  else session.allowExpandedReal();
+  // Leitura expandida: só no Android, fora da loja e no carro de teste (ADR 0104 e 0027).
+  else if (!isIphone) session.allowExpandedReal();
   return new SessionObdService(session, 'LIVE', {
     recorder,
     expandedReal: activeCarAllowsExpanded,
