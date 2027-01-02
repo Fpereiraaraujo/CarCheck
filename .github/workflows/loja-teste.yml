@@ -76,9 +76,24 @@ jobs:
           unzip -Z1 "$aab" | grep -oE '^base/lib/[^/]+' | sort -u
           manifest="$(find intermediates/merged_manifest* -name AndroidManifest.xml -path '*elease*' | head -1)"
           echo "$manifest"
-          grep -nE 'package=|versionCode|versionName|SdkVersion|uses-permission|foregroundServiceType|<service|debuggable' "$manifest"
-          grep -q 'package="br.com.raioxmotor.app"' "$manifest"
-          # A localização só pode valer até o Android 11, e sem os serviços do expo-location.
-          test "$(grep -cE 'ACCESS_(FINE|COARSE)_LOCATION"' "$manifest")" = 2
-          test "$(grep -E 'ACCESS_(FINE|COARSE)_LOCATION"' "$manifest" | grep -c 'maxSdkVersion="30"')" = 2
-          ! grep -q 'expo.modules.location' "$manifest"
+          cat "$manifest"
+          python3 - "$manifest" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          A = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(sys.argv[1]).getroot()
+          assert root.get("package") == "br.com.raioxmotor.app", root.get("package")
+          # A localização só vale até o Android 11, e sem os serviços do expo-location.
+          location = {
+              p.get(A + "name").rsplit(".", 1)[1]: p.get(A + "maxSdkVersion")
+              for p in root.iter("uses-permission")
+              if "LOCATION" in p.get(A + "name")
+          }
+          assert location == {
+              "ACCESS_FINE_LOCATION": "30",
+              "ACCESS_COARSE_LOCATION": "30",
+          }, location
+          services = [s.get(A + "name") for s in root.iter("service")]
+          assert not [s for s in services if s.startswith("expo.modules.location")], services
+          print("Pacote, localização e serviços conferidos.")
+          PY
