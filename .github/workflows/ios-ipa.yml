@@ -1,0 +1,76 @@
+# Gera um .ipa de teste SEM assinatura, para instalar no próprio iPhone com o Apple ID de quem
+# instala (ADR 0027). Não é a versão da App Store. Máquina com macOS é grátis só em repositório
+# público: se ele virar privado, não roda.
+name: iPhone (arquivo de teste)
+
+on:
+  push:
+    paths:
+      - .github/workflows/ios-ipa.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Gerar o .ipa (${{ matrix.os }})
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # A Apple Silicon compila mais rápido, mas a fila às vezes passa do prazo; a Intel garante.
+        os: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      CARCHECK_IOS_BUNDLE_ID: br.carcheck.app.teste
+      # Endereço público do servidor e FIPE ligada, como em docs/ios/testar-no-iphone.md.
+      EXPO_PUBLIC_CARCHECK_AI_URL: https://raiox-servidor.raiox-motor.workers.dev
+      EXPO_PUBLIC_CARCHECK_FIPE_ENABLED: '1'
+      EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED: '1'
+      EXPO_PUBLIC_CARCHECK_FIPE_EXPORT_AUTHORIZED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Gerar o projeto nativo
+        working-directory: apps/mobile
+        run: npx expo prebuild -p ios --no-install
+      - name: Instalar as dependências nativas
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Compilar (Release, aparelho, sem assinatura)
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -workspace RaioXMotor.xcworkspace -scheme RaioXMotor \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -40 build.log; exit 1; }
+      - name: Conferir e montar o .ipa
+        working-directory: apps/mobile/ios/build/Build/Products/Release-iphoneos
+        run: |
+          test -s RaioXMotor.app/main.jsbundle
+          lipo -archs RaioXMotor.app/RaioXMotor | grep -qx arm64
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' RaioXMotor.app/Info.plist | grep -qx "$CARCHECK_IOS_BUNDLE_ID"
+          /usr/libexec/PlistBuddy -c 'Print :NSBluetoothAlwaysUsageDescription' RaioXMotor.app/Info.plist
+          mkdir Payload
+          cp -R RaioXMotor.app Payload/
+          zip -qry "$RUNNER_TEMP/RaioXMotor-teste.ipa" Payload
+          ls -lh "$RUNNER_TEMP/RaioXMotor-teste.ipa"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: RaioXMotor-iphone-${{ matrix.os }}
+          path: ${{ runner.temp }}/RaioXMotor-teste.ipa
+          if-no-files-found: error
+          retention-days: 7
