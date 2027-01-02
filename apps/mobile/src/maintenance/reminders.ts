@@ -15,6 +15,8 @@ export const REMIND_HOUR = 9;
 const DAY_MS = 86_400_000;
 const ID_PREFIX = 'carcheck-maint-';
 const CHANNEL = 'manutencao';
+/** A mesma cor dos alertas de atenção na barra. */
+const REMINDER_COLOR = '#E08A00';
 
 export interface PlannedReminder {
   id: string;
@@ -22,6 +24,8 @@ export interface PlannedReminder {
   url: string;
   at: number;
   title: string;
+  /** O carro, ao lado do nome do app na barra. */
+  car: string;
   body: string;
   /** O dia certo de avisar já passou; ficou para o próximo 9h. */
   late: boolean;
@@ -72,9 +76,8 @@ export function planReminders(
               )
             : copy.maintenance.reminderUsageTitle(copy.maintenance.items[s.item].name),
         body:
-          forecast === null
-            ? copy.maintenance.reminderBody(vehicleName(car))
-            : copy.maintenance.reminderUsageBody(vehicleName(car)),
+          forecast === null ? copy.maintenance.reminderBody : copy.maintenance.reminderUsageBody,
+        car: vehicleName(car),
         late,
       });
     }
@@ -107,7 +110,8 @@ export function planDocumentReminders(
           url: '/documentos',
           at: d.getTime(),
           title: copy.maintenance.reminderTitle(copy.documents.items[document], days),
-          body: copy.maintenance.reminderBody(vehicleName(car)),
+          body: copy.maintenance.reminderBody,
+          car: vehicleName(car),
           late: false,
         });
       }
@@ -173,7 +177,13 @@ async function runSync(
       if (onLaunch && r.late && !had.has(r.id)) continue;
       await N.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: r.title, body: r.body, data: { url: r.url } },
+        content: {
+          title: r.title,
+          subtitle: r.car,
+          body: r.body,
+          data: { url: r.url },
+          color: REMINDER_COLOR,
+        },
         trigger: { type: N.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
       });
     }

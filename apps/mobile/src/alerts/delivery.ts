@@ -2,6 +2,7 @@ import type { DataOrigin, WatchOutcome } from '@carcheck/obd-core';
 import { AppState, Vibration } from 'react-native';
 
 import { nowMs } from '@/design-system/format';
+import { partsForAlert } from '@/features/xray/model';
 import { getGarage, vehicleName } from '@/vehicle/vehicle';
 
 import { applyObservations, type EngineResult } from './engine';
@@ -30,7 +31,7 @@ export function deliver(fresh: readonly Alert[]): void {
     return;
   }
   if (!settings.native) return;
-  const cars = getGarage().cars;
+  const { cars, activeId } = getGarage();
   // Mais sérios primeiro: se o limite geral cortar algum, corta os menos sérios.
   const rank: Record<AlertSeverity, number> = { critical: 3, warning: 2, info: 1, success: 0 };
   for (const a of [...fresh].sort((x, y) => rank[y.severity] - rank[x.severity])) {
@@ -39,6 +40,8 @@ export function deliver(fresh: readonly Alert[]): void {
       a,
       a.carId === DEMO_CAR ? '' : car ? vehicleName(car) : '',
       settings.sound,
+      // O Raio-X mostra o carro em uso: alerta de outro carro não oferece o botão.
+      a.carId === activeId ? (partsForAlert(a)[0] ?? null) : null,
     );
   }
 }

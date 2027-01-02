@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
@@ -20,13 +21,14 @@ import { copy } from '@/copy/pt-BR';
 import { AppText, Button, Card, MoreInfo, Screen } from '@/design-system/components';
 import { formatThousands, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { spacing, touch } from '@/design-system/tokens';
+import { spacing, touch, type IconName } from '@/design-system/tokens';
 import { getMaintenance } from '@/maintenance/maintenance';
 import { disableReminders, enableReminders, refreshRemindersNow } from '@/maintenance/reminders';
 import { appPushDeps, pushConfig, syncPush, type PushOutcome } from '@/notifications/push';
 import { getGarage } from '@/vehicle/vehicle';
 
 import { useGoBack } from '../shared/navigation';
+import { CATEGORY_ICON } from './alertVisual';
 import { FilterChips } from './FilterChips';
 
 const t = copy.alerts.settingsScreen;
@@ -89,8 +91,15 @@ export function AlertSettingsScreen() {
           value={s.diagnostic}
           onChange={toggle('diagnostic')}
           id="diagnostic"
+          icon={CATEGORY_ICON.diagnostic}
         />
-        <SwitchRow label={t.fuel} value={s.fuel} onChange={toggle('fuel')} id="fuel" />
+        <SwitchRow
+          label={t.fuel}
+          value={s.fuel}
+          onChange={toggle('fuel')}
+          id="fuel"
+          icon={CATEGORY_ICON.fuel}
+        />
         {s.fuel ? (
           <View style={{ gap: spacing.xs }}>
             <AppText variant="caption" color={colors.textSecondary}>
@@ -109,6 +118,7 @@ export function AlertSettingsScreen() {
               value={s.fuelEarly}
               onChange={toggle('fuelEarly')}
               id="fuelEarly"
+              icon="information-circle-outline"
             />
           </View>
         ) : null}
@@ -117,24 +127,28 @@ export function AlertSettingsScreen() {
           value={s.temperature}
           onChange={toggle('temperature')}
           id="temperature"
+          icon={CATEGORY_ICON.temperature}
         />
         <SwitchRow
           label={t.electrical}
           value={s.electrical}
           onChange={toggle('electrical')}
           id="electrical"
+          icon={CATEGORY_ICON.electrical}
         />
         <SwitchRow
           label={t.sensorLimits}
           value={s.sensorLimits}
           onChange={toggle('sensorLimits')}
           id="sensorLimits"
+          icon={CATEGORY_ICON.sensor}
         />
         <SwitchRow
           label={t.connection}
           value={s.connection}
           onChange={toggle('connection')}
           id="connection"
+          icon={CATEGORY_ICON.connection}
         />
       </Section>
 
@@ -144,6 +158,7 @@ export function AlertSettingsScreen() {
           value={s.drivingWatch}
           onChange={toggle('drivingWatch')}
           id="drivingWatch"
+          icon="car-outline"
         />
         <AppText variant="caption" color={colors.textSecondary}>
           {t.drivingWatchHint}
@@ -153,6 +168,7 @@ export function AlertSettingsScreen() {
           value={s.tripSummary}
           onChange={toggle('tripSummary')}
           id="tripSummary"
+          icon={CATEGORY_ICON.trip}
         />
       </Section>
 
@@ -162,12 +178,14 @@ export function AlertSettingsScreen() {
           value={s.maintenanceSoon}
           onChange={toggle('maintenanceSoon')}
           id="maintenanceSoon"
+          icon={CATEGORY_ICON.maintenance}
         />
         <SwitchRow
           label={t.maintenanceOverdue}
           value={s.maintenanceOverdue}
           onChange={toggle('maintenanceOverdue')}
           id="maintenanceOverdue"
+          icon="alarm-outline"
         />
         <AppText variant="caption" color={colors.textSecondary}>
           {t.kmBefore}
@@ -203,6 +221,7 @@ export function AlertSettingsScreen() {
           value={s.native}
           onChange={(v) => void setNative(v)}
           id="native"
+          icon="phone-portrait-outline"
         />
         <AppText variant="caption" color={colors.textSecondary}>
           {blocked
@@ -221,12 +240,19 @@ export function AlertSettingsScreen() {
             testID="alert-settings-allow"
           />
         ) : null}
-        <SwitchRow label={t.sound} value={s.sound} onChange={toggle('sound')} id="sound" />
+        <SwitchRow
+          label={t.sound}
+          value={s.sound}
+          onChange={toggle('sound')}
+          id="sound"
+          icon="volume-medium-outline"
+        />
         <SwitchRow
           label={t.vibration}
           value={s.vibration}
           onChange={toggle('vibration')}
           id="vibration"
+          icon="pulse-outline"
         />
         <MoreInfo text={t.soundHint} />
         <Button
@@ -256,6 +282,7 @@ export function AlertSettingsScreen() {
           value={s.remote && hasServer}
           onChange={(v) => void setRemote(v)}
           id="remote"
+          icon={CATEGORY_ICON.service}
         />
         <AppText variant="caption" color={colors.textSecondary}>
           {!hasServer
@@ -277,12 +304,12 @@ export function AlertSettingsScreen() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card>
-      <AppText variant="subtitle" accessibilityRole="header">
+    <View style={{ gap: spacing.sm }}>
+      <AppText variant="section" accessibilityRole="header">
         {title}
       </AppText>
-      {children}
-    </Card>
+      <Card>{children}</Card>
+    </View>
   );
 }
 
@@ -291,16 +318,28 @@ function SwitchRow({
   value,
   onChange,
   id,
+  icon,
 }: {
   label: string;
   value: boolean;
   onChange: (v: boolean) => void;
   id: string;
+  icon?: IconName;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
   return (
     <View style={styles.row}>
+      {icon ? (
+        <View style={styles.icon}>
+          <Ionicons
+            name={icon}
+            size={20}
+            color={value ? colors.accent : colors.textSecondary}
+            importantForAccessibility="no"
+          />
+        </View>
+      ) : null}
       <AppText style={styles.label}>{label}</AppText>
       <Switch
         value={value}
@@ -314,7 +353,7 @@ function SwitchRow({
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(({ colors }) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -323,4 +362,12 @@ const useStyles = makeStyles(() => ({
     minHeight: touch.minSize,
   },
   label: { flex: 1 },
+  icon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceMuted,
+  },
 }));

@@ -15,15 +15,18 @@ import {
   ensureChannels,
   loadNotifications,
   routeFromNotification,
+  routeFromResponse,
+  SEE_IN_CAR_ACTION,
 } from './nativeNotifications';
 import { onConnectionChange, onDiagnosticResult, onLiveSnapshot, onMaintenance } from './runtime';
 import { getAlertSettings, useAlertSettings } from './settings';
-import { flushAlerts, getAlertsState, useAlertsState } from './store';
+import { flushAlerts, getAlertsState, markAlertsRead, useAlertsState } from './store';
 
 const MAINTENANCE_RECHECK_MS = 60 * 60_000;
 const DISMISS_DELAY_MS = 1_500;
 
 type PushLike = {
+  date?: number;
   request: {
     identifier: string;
     content: { title?: string | null; body?: string | null; data?: unknown };
@@ -135,12 +138,21 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const N = loadNotifications();
     if (!N) return;
-    const open = (response: { notification: PushLike }) => {
-      const id = response.notification.request.identifier;
+    const open = (response: { actionIdentifier?: string; notification: PushLike }) => {
+      const { request, date } = response.notification;
+      // O mesmo toque chega duas vezes na abertura. A data entra na chave porque o identificador
+      // se repete quando o mesmo problema volta, e esse outro toque precisa abrir.
+      const id = `${request.identifier}:${date ?? ''}:${response.actionIdentifier ?? ''}`;
       if (handled.current === id) return;
       handled.current = id;
       importRemote(response.notification);
-      const url = routeFromNotification(response.notification.request.content.data);
+      const data = request.content.data;
+      if (response.actionIdentifier === SEE_IN_CAR_ACTION) {
+        // O botão não passa pelo detalhe, que é quem marca como lida e tira da barra.
+        const alertId = (data as { alertId?: unknown } | null | undefined)?.alertId;
+        if (typeof alertId === 'string') markAlertsRead([alertId], nowMs());
+      }
+      const url = routeFromResponse(response.actionIdentifier, data);
       if (url) router.push(url as never);
     };
     const importShown = () => {

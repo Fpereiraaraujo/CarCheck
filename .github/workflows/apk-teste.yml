@@ -5,7 +5,7 @@ name: APK de teste
 
 on:
   push:
-    branches: [claude/project-thread-gfix8a]
+    branches: [claude/project-thread-gfix8a, claude/project-thread-3ddnvj]
     paths:
       - 'apps/mobile/**'
       - 'packages/**'
