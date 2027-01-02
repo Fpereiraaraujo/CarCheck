@@ -11,6 +11,7 @@ import {
   undoRestore,
 } from '@/backup/backup';
 import type { PickOutcome } from '@/backup/pickBackup';
+import { listTripProfiles, MemoryCarHistory, setCarHistoryForTests } from '@/carHistory/store';
 import { copy } from '@/copy/pt-BR';
 import { ConfirmProvider } from '@/design-system/confirm';
 import { ThemeProvider } from '@/design-system/theme';
@@ -18,6 +19,8 @@ import { parseDrives } from '@/drives/driveStore';
 import { BackupScreen } from '@/features/backup/BackupScreen';
 import type { HistoryEntry } from '@/history/HistoryStore';
 import { MemoryPreferences, preferences, setPreferencesForTests } from '@/preferences/preferences';
+
+import { profile } from '../carHistory/helpers';
 
 let mockPick: PickOutcome = { status: 'CANCELLED' };
 let mockInUse = false;
@@ -77,11 +80,13 @@ const make = () => {
     createdAt: 1_700_000_000_000,
     values: readValues(prefs),
     history: [{ id: 'r1', savedAt: 11, result: RESULT }],
+    tripProfiles: [profile({ id: 'd1' })],
   });
 };
 
 beforeEach(() => {
   setPreferencesForTests(new MemoryPreferences());
+  setCarHistoryForTests(new MemoryCarHistory());
   mockInUse = false;
   mockFailed = false;
   mockImport.mockClear();
@@ -98,6 +103,7 @@ describe('arquivo da cópia', () => {
     const drives = parseDrives(parsed.backup.values.drives ?? null);
     expect(drives[0]).toMatchObject({ km: 12, route: null });
     expect(parsed.backup.history[0]).toMatchObject({ id: 'r1', savedAt: 11 });
+    expect(parsed.backup.tripProfiles).toEqual([profile({ id: 'd1' })]);
   });
 
   it('recusa outro arquivo e versão mais nova; ignora chave e verificação estranhas', () => {
@@ -118,6 +124,13 @@ describe('arquivo da cópia', () => {
     if (!odd.ok) throw new Error('recusou');
     expect(Object.keys(odd.backup.values)).toEqual(['garage']);
     expect(odd.backup.history).toEqual([]);
+  });
+
+  it('cópia antiga, sem o histórico do carro, continua abrindo', () => {
+    const { tripProfiles: _t, ...old } = JSON.parse(make()) as Record<string, unknown>;
+    const parsed = parseBackup(JSON.stringify(old));
+    if (!parsed.ok) throw new Error(parsed.problem);
+    expect(parsed.backup.tripProfiles).toEqual([]);
   });
 
   it('restaurar troca tudo e dá para desfazer, com o traçado de volta', () => {
@@ -154,6 +167,7 @@ describe('tela', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.backup.restoreAction }));
     expect(preferences().get('garage')).toBe(GARAGE);
     expect(mockImport).toHaveBeenCalled();
+    expect(await listTripProfiles('c1')).toHaveLength(1);
     expect(mockReload).toHaveBeenCalled();
   });
 
@@ -186,6 +200,16 @@ describe('tela', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.backup.save }));
     expect(await screen.findByText(copy.backup.historyFailed)).toBeTruthy();
     expect(mockRetry).toHaveBeenCalled();
+    expect(mockShare).not.toHaveBeenCalled();
+  });
+
+  it('histórico do carro ilegível: também não gera uma cópia incompleta', async () => {
+    const broken = new MemoryCarHistory();
+    broken.list = () => Promise.reject(new Error('busy'));
+    setCarHistoryForTests(broken);
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: copy.backup.save }));
+    expect(await screen.findByText(copy.backup.historyFailed)).toBeTruthy();
     expect(mockShare).not.toHaveBeenCalled();
   });
 

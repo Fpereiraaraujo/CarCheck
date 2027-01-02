@@ -1,6 +1,7 @@
 import type { DataOrigin } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
+import { forgetCarHistory, removeTripProfile } from '@/carHistory/store';
 import { preferences } from '@/preferences/preferences';
 import type { TripFuel } from '@/trip/fuel';
 
@@ -173,6 +174,7 @@ export function recoverActiveDrive(minKm: number): DriveRecord | null {
 }
 
 export function removeDrive(id: string): void {
+  removeTripProfile(id);
   write(getDrives().filter((d) => d.id !== id));
 }
 
@@ -189,6 +191,7 @@ export function clearRoutes(): void {
 }
 
 export function forgetCarDrives(carId: string): void {
+  forgetCarHistory(carId);
   const all = getDrives();
   if (parseDrives(preferences().get(ACTIVE_KEY))[0]?.carId === carId) clearActiveDrive();
   if (all.some((d) => d.carId === carId)) write(all.filter((d) => d.carId !== carId));

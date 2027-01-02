@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 
+import { subscribeReadings } from '@/carHistory/readings';
+import { saveTripProfile } from '@/carHistory/store';
 import { getExpenses } from '@/expenses/expenses';
 import { getMonitorState } from '@/monitor/monitor';
 import { scheduleTimer } from '@/monitor/timers';
@@ -61,6 +63,7 @@ const RECORDER_DEPS: RecorderDeps = {
   context: currentContext,
   hasCar: (id) => getGarage().cars.some((c) => c.id === id),
   watchGps: (onFix) => watchLocation((f) => onFix(f.lat, f.lng, f.accuracy)),
+  saveProfile: saveTripProfile,
   newId: (now) => `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
 };
 
@@ -73,6 +76,7 @@ export function DriveProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!autoStart) return undefined;
     void recorder.start();
+    const offReadings = subscribeReadings((s) => recorder.onReadings(s));
     let saved: string | null = null;
     const off = subscribeDrive(() => {
       const s = getDriveState();
@@ -83,6 +87,7 @@ export function DriveProvider({ children }: { children: ReactNode }) {
     return () => {
       recorder.stop();
       off();
+      offReadings();
     };
   }, [recorder]);
   return <DriveContextReact.Provider value={recorder}>{children}</DriveContextReact.Provider>;

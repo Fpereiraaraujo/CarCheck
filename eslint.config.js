@@ -19,20 +19,24 @@ module.exports = defineConfig([
   },
   expoConfig,
   {
-    files: ['packages/obd-core/**/*.ts', 'packages/obd-sim/**/*.ts'],
+    files: [
+      'packages/obd-core/**/*.ts',
+      'packages/obd-sim/**/*.ts',
+      'packages/car-history/**/*.ts',
+    ],
     rules: {
-      // ADR 0003: núcleo e simulador não podem depender de React, React Native ou Expo.
+      // ADRs 0003 e 0034: núcleo, simulador e histórico não podem depender de React, React Native ou Expo.
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
               regex: '^(react|react-native|expo)($|[/-])',
-              message: 'obd-core é TypeScript puro: não importe React, React Native ou Expo.',
+              message: 'Pacote em TypeScript puro: não importe React, React Native ou Expo.',
             },
             {
               regex: '^@expo/',
-              message: 'obd-core é TypeScript puro: não importe pacotes do Expo.',
+              message: 'Pacote em TypeScript puro: não importe pacotes do Expo.',
             },
           ],
         },

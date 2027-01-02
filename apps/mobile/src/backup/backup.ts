@@ -1,3 +1,7 @@
+import type { TripProfile } from '@carcheck/car-history';
+
+import { parseTripProfile } from '@/carHistory/parse';
+import { MAX_PROFILES_PER_CAR } from '@/carHistory/store';
 import {
   HISTORY_LIMIT,
   HISTORY_SCHEMA,
@@ -6,7 +10,7 @@ import {
 } from '@/history/HistoryStore';
 import { parseExpenses } from '@/expenses/expenses';
 import type { PreferenceKey, Preferences } from '@/preferences/preferences';
-import { parseGarage } from '@/vehicle/vehicle';
+import { MAX_CARS, parseGarage } from '@/vehicle/vehicle';
 
 /**
  * Cópia de segurança: um arquivo que a pessoa guarda onde quiser. O app fica fora do backup do
@@ -51,6 +55,8 @@ export interface Backup {
   createdAt: number;
   values: Partial<Record<BackupKey, string>>;
   history: HistoryEntry[];
+  /** Resumos das viagens (ADR 0034). Cópia antiga não tem: fica vazio. */
+  tripProfiles: TripProfile[];
 }
 
 export interface BackupSummary {
@@ -96,6 +102,7 @@ export function serializeBackup(backup: Backup): string {
       schema: HISTORY_SCHEMA,
       result: e.result,
     })),
+    tripProfiles: backup.tripProfiles,
   });
 }
 
@@ -132,7 +139,10 @@ export function parseBackup(
     const result = parseStoredResult(JSON.stringify(v.result ?? null), v.schema);
     if (result) history.push({ id: result.id, savedAt: v.savedAt, result });
   }
-  return { ok: true, backup: { createdAt: raw.createdAt, values, history } };
+  const tripProfiles = (Array.isArray(raw.tripProfiles) ? (raw.tripProfiles as unknown[]) : [])
+    .slice(0, MAX_PROFILES_PER_CAR * MAX_CARS)
+    .flatMap((p) => parseTripProfile(p) ?? []);
+  return { ok: true, backup: { createdAt: raw.createdAt, values, history, tripProfiles } };
 }
 
 export function summarizeBackup(b: Backup): BackupSummary {

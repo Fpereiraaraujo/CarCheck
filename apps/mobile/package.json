@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "main": "./index.js",
   "dependencies": {
+    "@carcheck/car-history": "*",
     "@carcheck/car-xray": "*",
     "@carcheck/obd-core": "*",
     "@carcheck/obd-sim": "*",

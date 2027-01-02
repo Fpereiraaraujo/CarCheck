@@ -1,0 +1,35 @@
+import type { TripProfile } from '@carcheck/car-history';
+
+export const profile = (patch: Partial<TripProfile> = {}): TripProfile => ({
+  v: 1,
+  id: 'p1',
+  carId: 'c1',
+  startedAt: 1000,
+  endedAt: 2000,
+  km: 10,
+  movingMs: 900,
+  idleMs: 100,
+  missedMs: 0,
+  stops: 2,
+  fuel: 'GASOLINE',
+  fuelAssumed: false,
+  fuelMethod: 'MAF',
+  coolantStart: 25,
+  intakeAirStart: null,
+  warmUpMs: null,
+  fuelLevelStart: null,
+  fuelLevelEnd: null,
+  conditions: [
+    {
+      regime: 'CRUISE_60_79',
+      engine: 'WARM',
+      ms: 800,
+      km: 9,
+      liters: 0.7,
+      fuelKm: 9,
+      fuelMs: 800,
+      metrics: { ENGINE_RPM: { n: 3, mean: 2000, sd: 10, min: 1990, max: 2010 } },
+    },
+  ],
+  ...patch,
+});

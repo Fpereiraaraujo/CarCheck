@@ -4,6 +4,7 @@ import { applyAlerts, ingestWatch } from '@/alerts/delivery';
 import { applyObservations } from '@/alerts/engine';
 import { alertCarId } from '@/alerts/runtime';
 import { getAlertsState } from '@/alerts/store';
+import { publishReadings } from '@/carHistory/readings';
 import { copy } from '@/copy/pt-BR';
 import { formatClock, nowMs } from '@/design-system/format';
 import { getDriveState } from '@/drives/driveRecorder';
@@ -57,7 +58,10 @@ export const appMonitorDeps: MonitorDeps = {
   now: nowMs,
   wait: (ms) => new Promise((r) => void scheduleTimer(ms, r)),
   native: monitorNative,
-  ingest: ingestWatch,
+  ingest: (outcome, origin) => {
+    ingestWatch(outcome, origin);
+    publishReadings(outcome.snapshot);
+  },
   notifyEnded,
   reconnect: reconnectOnce,
   driveText: () => {
