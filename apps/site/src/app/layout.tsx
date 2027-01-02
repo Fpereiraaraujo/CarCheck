@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   openGraph: { title, description, locale: 'pt_BR', type: 'website', images: '/compartilhar.jpg' },
   // Fora do Google enquanto a compra é demonstração ou teste.
   robots: { index: currentMode() === 'live' },
+  // Search Console: a tag e o arquivo public/google616eeb7dcd301357.html ficam para sempre.
+  verification: { google: 'mHnPe1RrtceRM6VASDSIqFxCjvrqjA8kO7kzb0NgNzQ' },
 };
 export const viewport: Viewport = { themeColor: '#0a0d27' };
 
