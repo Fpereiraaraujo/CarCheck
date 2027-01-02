@@ -35,3 +35,12 @@ O código de falha diz pouco para quem não entende de mecânica. A tese do prod
 ## Consequências
 
 Exige build nativo novo (`react-native-webview`). Em build antigo ou aparelho sem WebGL, a tela mostra o texto e as peças sem o desenho. Cerca de 870 KB a mais no app. Pendente: revisão das faixas e das frases das peças por um mecânico e teste de desempenho no S24 FE.
+
+## Adendo (02/01/2027): dois lugares em vez de quatro abas
+
+Pedido do Fernando: as quatro abas pareciam a mesma tela. A separação dos dados continua igual; muda só como se chega a cada um.
+
+- _Meu carro_ junta o Diagnóstico (quando há verificação ou achado) e o Explorar (quando ainda não há nada: só as peças, sem estado, e o botão de verificar).
+- _Ao vivo_ é um botão por cima do desenho, desligado por padrão. Só ele pede leituras. Ligar ou desligar mantém a peça aberta. Com o carro andando, não muda.
+- _Simular defeito_ continua à parte, com a faixa fixa e sem o botão Ao vivo.
+- A lista de peças entra na faixa de botões do desenho, com nome embaixo de cada um; no alto fica só a engrenagem dos ajustes. Os painéis fecham por um botão no alto deles, nunca no fim da rolagem.

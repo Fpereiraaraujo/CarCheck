@@ -10,17 +10,16 @@ import { formatReading } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch, type IconName } from '@/design-system/tokens';
 
-import { STATE_TONE, visibleParts, XRAY_MODES, type PartState, type XrayMode } from './model';
+import { STATE_TONE, visibleParts, type PartState, type XrayMode } from './model';
 
 const x = copy.xray;
+/** A faixa dos botões acompanha o desenho, sempre escuro, também no tema claro. */
+const TOOL_TEXT = '#F3F4FF';
 
-const MODE_ICONS: Record<XrayMode, IconName> = {
-  diagnostic: 'medkit-outline',
-  live: 'pulse-outline',
-  explore: 'cube-outline',
-  simulate: 'flask-outline',
-};
-
+/**
+ * Dois lugares, não quatro telas: o carro da pessoa (última verificação ou só as peças, conforme
+ * o que existir) e a simulação de defeitos. "Ao vivo" é um botão por cima do carro.
+ */
 export function ModeTabs({
   mode,
   locked,
@@ -31,51 +30,86 @@ export function ModeTabs({
   style?: StyleProp<ViewStyle>;
   /** Carro andando: nada de trocar de modo. */
   locked: boolean;
-  onChange: (mode: XrayMode) => void;
+  onChange: (simulate: boolean) => void;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
+  const tab = (simulate: boolean, icon: IconName, label: string, testID: string) => {
+    const on = (mode === 'simulate') === simulate;
+    const color = on ? colors.text : colors.textSecondary;
+    return (
+      <Pressable
+        accessibilityRole="tab"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: on, disabled: locked }}
+        disabled={locked}
+        onPress={() => onChange(simulate)}
+        style={[styles.tab, on && styles.tabOn, locked && styles.locked]}
+        testID={testID}
+      >
+        <Ionicons name={icon} size={18} color={color} />
+        <AppText variant="label" color={color} numberOfLines={1} style={styles.tabText}>
+          {label}
+        </AppText>
+      </Pressable>
+    );
+  };
   return (
     <View
       style={[styles.tabs, style]}
       accessibilityRole="tablist"
       accessibilityLabel={x.modesLabel}
     >
-      {XRAY_MODES.map((m) => {
-        const on = m === mode;
-        const color = on ? colors.text : colors.textSecondary;
-        return (
-          <Pressable
-            key={m}
-            accessibilityRole="tab"
-            accessibilityLabel={x.modes[m]}
-            accessibilityState={{ selected: on, disabled: locked }}
-            disabled={locked}
-            onPress={() => onChange(m)}
-            style={[styles.tab, on && styles.tabOn, locked && styles.locked]}
-            testID={`xray-mode-${m}`}
-          >
-            <Ionicons name={MODE_ICONS[m]} size={18} color={color} />
-            <AppText variant="caption" color={color} numberOfLines={1} adjustsFontSizeToFit>
-              {x.modes[m]}
-            </AppText>
-          </Pressable>
-        );
-      })}
+      {tab(false, 'car-sport-outline', x.modes.car, 'xray-mode-car')}
+      {tab(true, 'flask-outline', x.modes.simulate, 'xray-mode-simulate')}
     </View>
   );
 }
 
-/** Botão redondo por cima do desenho. O nome sempre vai para o leitor de tela. */
+/** Liga as leituras reais por cima do mesmo desenho. */
+export function LiveToggle({
+  on,
+  locked,
+  onPress,
+}: {
+  on: boolean;
+  locked: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const color = on ? colors.textOnPrimary : colors.text;
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={x.liveToggle}
+      accessibilityState={{ checked: on, disabled: locked }}
+      disabled={locked}
+      onPress={onPress}
+      hitSlop={4}
+      style={[styles.live, on && styles.toolOn, locked && styles.locked]}
+      testID="xray-live-toggle"
+    >
+      <Ionicons name="pulse-outline" size={18} color={color} />
+      <AppText variant="label" color={color}>
+        {x.liveToggle}
+      </AppText>
+    </Pressable>
+  );
+}
+
+/** Botão do desenho: ícone e nome curto; o nome completo vai para o leitor de tela. */
 export function ToolButton({
   icon,
   label,
+  short,
   on = false,
   onPress,
   testID,
 }: {
   icon: IconName;
   label: string;
+  short: string;
   on?: boolean;
   onPress: () => void;
   testID: string;
@@ -88,10 +122,21 @@ export function ToolButton({
       accessibilityLabel={label}
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={[styles.tool, on && styles.toolOn]}
+      style={styles.tool}
       testID={testID}
     >
-      <Ionicons name={icon} size={22} color={on ? colors.textOnPrimary : colors.text} />
+      <View style={[styles.toolIcon, on && styles.toolOn]}>
+        <Ionicons name={icon} size={20} color={on ? colors.textOnPrimary : TOOL_TEXT} />
+      </View>
+      <AppText
+        variant="caption"
+        color={TOOL_TEXT}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        style={styles.toolText}
+      >
+        {short}
+      </AppText>
     </Pressable>
   );
 }
@@ -308,21 +353,45 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   tab: {
     flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  tabOn: { backgroundColor: colors.background, borderColor: colors.border },
+  locked: { opacity: 0.5 },
+  tabText: { flexShrink: 1 },
+  live: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+  },
+  tool: {
+    flex: 1,
+    maxWidth: 88,
     minHeight: touch.minSize,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
-    borderRadius: radius.sm,
+    gap: 2,
   },
-  tabOn: { backgroundColor: colors.primarySoft },
-  locked: { opacity: 0.5 },
-  tool: {
-    width: touch.minSize,
-    height: touch.minSize,
+  // Seis botões na largura do celular: "Desmontar" precisa caber inteiro.
+  toolText: { fontSize: 12 },
+  toolIcon: {
+    width: 44,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(125, 140, 255, 0.18)',
   },
   // Ligado em coral, como os filtros do resto do app (sem pílula branca).
   toolOn: { backgroundColor: colors.primary },

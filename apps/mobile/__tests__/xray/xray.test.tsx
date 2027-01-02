@@ -110,8 +110,8 @@ describe('Diagnóstico', () => {
     expect(mockLive).toHaveBeenLastCalledWith(false);
     expect(screen.getByTestId('xray-car')).toHaveTextContent(/Cerato/);
     expect(screen.getByTestId('xray-unmapped')).toHaveTextContent(/P1326/);
-    expect(screen.getByTestId('xray-state-engine')).toHaveTextContent(new RegExp(x.states.attention)); // prettier-ignore
-    expect(screen.getByTestId('xray-state-chassis')).toHaveTextContent(new RegExp(x.states.otherModule)); // prettier-ignore
+    expect(screen.getByTestId('xray-state-attention')).toHaveTextContent(new RegExp(x.systems.engine.short)); // prettier-ignore
+    expect(screen.getByTestId('xray-state-otherModule')).toHaveTextContent(new RegExp(x.systems.chassis.short)); // prettier-ignore
     await tap('xray-code-P0303');
     expect(screen.getByTestId('xray-part')).toHaveTextContent(x.parts.cyl3.name);
     await tap('xray-open-P0303');
@@ -196,7 +196,7 @@ describe('Diagnóstico', () => {
     await show();
     expect(screen.queryByText(x.noFaults)).toBeNull();
     expect(screen.getByText(x.pointsTitle(2))).toBeTruthy();
-    expect(screen.getByTestId('xray-state-electrical')).toHaveTextContent(new RegExp(x.states.problem)); // prettier-ignore
+    expect(screen.getByTestId('xray-state-problem')).toHaveTextContent(new RegExp(x.systems.electrical.short)); // prettier-ignore
   });
 
   it('demonstração: verificação simulada mostra o teste simulado, nunca o real', async () => {
@@ -223,9 +223,35 @@ describe('Diagnóstico', () => {
     mockState = state({ status: 'IDLE' }, null, 'IDLE');
     mockParams = { modo: 'diagnostic' };
     await show();
-    expect(screen.queryByTestId('xray-state-engine')).toBeNull();
+    expect(screen.queryByTestId(/^xray-state-/)).toBeNull();
     await tap('xray-check');
     expect(mockPush).toHaveBeenCalledWith('/conexao');
+  });
+});
+
+describe('Meu carro com o botão Ao vivo', () => {
+  it('só dois lugares; ligar e desligar o Ao vivo mantém a peça aberta', async () => {
+    mockState = state({ status: 'RUNNING', snapshot }, result(['P0303']));
+    await show();
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(mockLive).toHaveBeenLastCalledWith(false);
+    await tap('xray-code-P0303');
+    await tap('xray-live-toggle');
+    expect(mockLive).toHaveBeenLastCalledWith(true);
+    expect(screen.getByTestId('xray-part')).toHaveTextContent(x.parts.cyl3.name);
+    await tap('xray-live-toggle');
+    expect(mockLive).toHaveBeenLastCalledWith(false);
+    await tap('xray-sheet-close');
+    expect(screen.queryByTestId('xray-part')).toBeNull();
+    expect(screen.getByTestId('xray-code-P0303')).toBeTruthy();
+  });
+
+  it('na simulação não existe botão Ao vivo', async () => {
+    mockParams = { modo: 'simulate' };
+    mockState = state({ status: 'RUNNING', snapshot });
+    await show();
+    expect(screen.queryByTestId('xray-live-toggle')).toBeNull();
+    expect(mockLive).toHaveBeenLastCalledWith(false);
   });
 });
 
@@ -254,6 +280,8 @@ describe('Ao vivo', () => {
     expect(screen.queryByTestId('xray-list-toggle')).toBeNull();
     await tap('xray-mode-simulate');
     expect(screen.queryByTestId('xray-simulation-banner')).toBeNull();
+    await tap('xray-live-toggle');
+    expect(mockLive).toHaveBeenLastCalledWith(true);
   });
 
   it('sem velocidade não assume que está parado: números sim, peças não', async () => {
@@ -293,8 +321,8 @@ describe('Ao vivo', () => {
   });
 });
 
-describe('Explorar e Simulação', () => {
-  it('sem scanner nem verificação abre no Explorar, sem estado nem leitura', async () => {
+describe('sem nada do carro, e simulação', () => {
+  it('sem scanner nem verificação mostra só as peças, sem estado nem leitura', async () => {
     mockState = state({ status: 'IDLE' }, null, 'IDLE');
     await show();
     expect(screen.getByText(x.exploreTitle)).toBeTruthy();
@@ -329,7 +357,7 @@ describe('Explorar e Simulação', () => {
       await act(async () => jest.advanceTimersByTime(3000));
       expect(screen.getAllByTestId('xray-reading-ENGINE_RPM')[0]).toHaveTextContent(/4[.,]?[0-9]{3}/); // prettier-ignore
       expect(screen.getByTestId('xray-simulation-banner')).toBeTruthy();
-      await tap('xray-mode-diagnostic');
+      await tap('xray-mode-car');
       expect(screen.queryByTestId('xray-simulation-banner')).toBeNull();
       expect(screen.getByTestId('xray-code-P0420')).toBeTruthy();
       expect(screen.queryByTestId('xray-code-P0303')).toBeNull();
@@ -401,6 +429,14 @@ describe('tela deitada (multimídia)', () => {
     expect(screen.getByTestId('xray-wide-engine')).toHaveTextContent(
       new RegExp(x.states.attention),
     );
-    expect(screen.queryByTestId('xray-state-engine')).toBeNull();
+    expect(screen.queryByTestId(/^xray-state-/)).toBeNull();
+  });
+
+  it('ajustes têm título e o Pronto no alto, fora da rolagem', async () => {
+    mockState = state({ status: 'IDLE' }, null, 'IDLE');
+    await show();
+    await tap('xray-settings');
+    await tap('xray-settings-done');
+    expect(screen.queryByText(x.settings.title)).toBeNull();
   });
 });

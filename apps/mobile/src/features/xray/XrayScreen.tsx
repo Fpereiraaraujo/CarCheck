@@ -38,7 +38,15 @@ import { useTripState } from '@/trip/tripRecorder';
 import { useGarage, vehicleName } from '@/vehicle/vehicle';
 
 import { BATTERY_TEST_PARTS, batteryFact, LEVEL_TONE, litParts, type Finding } from './findings';
-import { Chip, ModeTabs, PartsList, ReadingGrid, SystemChips, ToolButton } from './controls';
+import {
+  Chip,
+  LiveToggle,
+  ModeTabs,
+  PartsList,
+  ReadingGrid,
+  SystemChips,
+  ToolButton,
+} from './controls';
 import {
   buildScene,
   diagnosticSource,
@@ -53,7 +61,6 @@ import {
   simulatedReadings,
   STATE_TONE,
   systemStates,
-  XRAY_MODES,
   type PartState,
   type StateInput,
   type XrayMode,
@@ -84,9 +91,9 @@ interface Params extends Record<string, string | undefined> {
 }
 
 /**
- * Raio-X: o carro transparente em 3D em quatro modos separados. Diagnóstico mostra a última
- * verificação, Ao vivo mexe o desenho com leituras reais, Explorar funciona sem scanner e
- * Simulação usa números inventados que não saem desta tela. O desenho é ilustrativo; o código
+ * Raio-X: o carro transparente em 3D em dois lugares. "Meu carro" mostra a última verificação (ou
+ * só as peças, sem scanner), e o botão Ao vivo mexe o mesmo desenho com leituras reais. "Simular
+ * defeito" usa números inventados que não saem desta tela. O desenho é ilustrativo; o código
  * indica onde olhar, não o que trocar.
  */
 export function XrayScreen() {
@@ -116,9 +123,12 @@ export function XrayScreen() {
           extra: candidates.flatMap((c) => c.resultSnapshot ?? []),
         });
 
-  const [picked, setPicked] = useState<XrayMode | null>(
-    () =>
-      XRAY_MODES.find((m) => m === modo) ?? (codigo || verificacao || peca ? 'diagnostic' : null),
+  const [picked, setPicked] = useState<'live' | 'simulate' | 'diagnostic' | null>(() =>
+    modo === 'live' || modo === 'simulate'
+      ? modo
+      : codigo || verificacao || peca
+        ? 'diagnostic'
+        : null,
   );
   // Uma verificação antiga ou de compra fala só dela: o que se sabe hoje é do carro em uso.
   // Demonstração sem nenhuma verificação real: a simulada é a de hoje, com dados simulados.
@@ -128,8 +138,9 @@ export function XrayScreen() {
   const requestedFindings = useFindings(requested, requested?.origin ?? carOrigin, today);
   const ownFindings = useFindings(own, carOrigin);
   const car = useCurrentCar(carOrigin);
-  const mode =
-    picked ?? (connected || requested || requestedFindings.length ? 'diagnostic' : 'explore');
+  // Sem nada para dizer do carro, a mesma tela mostra só as peças, sem estado.
+  const mode: XrayMode =
+    picked ?? (requested || requestedFindings.length ? 'diagnostic' : 'explore');
   const [part, setPart] = useState<PartId | null>(() =>
     isPartId(peca) ? peca : codigo ? (partsForDtc(codigo)[0] ?? null) : null,
   );
@@ -231,19 +242,17 @@ export function XrayScreen() {
   );
 
   const choose = (next: PartId | null) => {
-    setPicked(mode);
     setPart(next);
     setPanel('info');
   };
   const chooseSystem = (next: SystemId | null) => {
-    setPicked(mode);
     setSystem(next);
     setPart(null);
     setExploded(false);
     setEngineView(false);
   };
-  const changeMode = (next: XrayMode) => {
-    setPicked(next);
+  const changeMode = (simulate: boolean) => {
+    setPicked(simulate ? 'simulate' : null);
     setPart(null);
     setSystem(null);
     setSound(false);
@@ -306,6 +315,13 @@ export function XrayScreen() {
   // A falha aberta pelo código precisa existir na verificação: senão é só a peça.
   const checkTime = mode === 'simulate' ? null : (source?.finishedAt ?? null);
 
+  const checkButton = (
+    <Button
+      label={x.checkCar}
+      onPress={() => router.push(connected ? '/diagnostico' : '/conexao')}
+      testID="xray-check"
+    />
+  );
   let content;
   if (busy) {
     content = (
@@ -327,7 +343,6 @@ export function XrayScreen() {
         stats={stats}
         canUse3d={canDraw3d() && !failed}
         onShape={(patch) => setCarShape(carKey, patch)}
-        onDone={() => setPanel('info')}
       />
     );
   } else if (panel === 'list') {
@@ -426,6 +441,7 @@ export function XrayScreen() {
           {x.exploreTitle}
         </AppText>
         <AppText>{x.exploreBody}</AppText>
+        {checkButton}
         <AppText variant="caption" color={colors.textSecondary}>
           {x.genericNote}
         </AppText>
@@ -440,11 +456,7 @@ export function XrayScreen() {
         {urgentRows}
         {warningRows}
         <AppText>{x.noDiagnosticBody}</AppText>
-        <Button
-          label={x.checkCar}
-          onPress={() => router.push(connected ? '/diagnostico' : '/conexao')}
-          testID="xray-check"
-        />
+        {checkButton}
       </>
     );
   } else {
@@ -495,20 +507,13 @@ export function XrayScreen() {
         {faults.unmapped.length ? (
           <AppText testID="xray-unmapped">{x.unmapped(faults.unmapped.join(', '))}</AppText>
         ) : null}
-        {(wide ? [] : systems).map(({ id, state: s }) => (
-          <Pressable
-            key={id}
-            accessibilityRole="button"
-            accessibilityLabel={`${x.systems[id].name}: ${x.states[s]}`}
-            onPress={() => chooseSystem(id)}
-            style={styles.systemRow}
-            testID={`xray-state-${id}`}
-          >
-            <AppText style={styles.codeText}>{x.systems[id].name}</AppText>
-            <View style={styles.state}>
-              <StatusPill tone={STATE_TONE[s]} label={x.states[s]} />
-            </View>
-          </Pressable>
+        {(wide ? [] : groupByState(systems)).map(({ state: s, ids }) => (
+          <View key={s} style={styles.systemRow} accessible testID={`xray-state-${s}`}>
+            <StatusPill tone={STATE_TONE[s]} label={x.states[s]} />
+            <AppText color={colors.textSecondary}>
+              {ids.map((id) => x.systems[id].short).join(', ')}
+            </AppText>
+          </View>
         ))}
         <AppText variant="caption" color={colors.textSecondary}>
           {faults.codes.length
@@ -541,31 +546,60 @@ export function XrayScreen() {
       <SimulatedDataBanner origin={origin} />
     );
   const actions = busy ? null : (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={x.tools.list}
-        accessibilityState={{ selected: panel === 'list' }}
-        onPress={() => setPanel(panel === 'list' ? 'info' : 'list')}
-        style={styles.icon}
-        testID="xray-list-toggle"
-      >
-        <Ionicons name={panel === 'list' ? 'list' : 'list-outline'} size={24} color={colors.text} />
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={x.tools.settings}
-        accessibilityState={{ selected: panel === 'settings' }}
-        onPress={() => setPanel(panel === 'settings' ? 'info' : 'settings')}
-        style={styles.icon}
-        testID="xray-settings"
-      >
-        <Ionicons name="options-outline" size={24} color={colors.text} />
-      </Pressable>
-    </>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={x.tools.settings}
+      accessibilityState={{ selected: panel === 'settings' }}
+      onPress={() => setPanel(panel === 'settings' ? 'info' : 'settings')}
+      style={styles.icon}
+      testID="xray-settings"
+    >
+      <Ionicons name="settings-outline" size={22} color={colors.text} />
+    </Pressable>
   );
+  // Fecha sempre no alto do painel: no fim da rolagem, o botão caía atrás da barra do celular.
+  const opened = !busy && panel !== 'info';
+  const panelHead = opened ? (
+    <View style={styles.panelHead}>
+      <AppText variant="subtitle" accessibilityRole="header" style={styles.codeText}>
+        {panel === 'settings' ? x.settings.title : x.tools.list}
+      </AppText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={panel === 'settings' ? x.settings.done : x.closePanel}
+        onPress={() => setPanel('info')}
+        hitSlop={4}
+        style={({ pressed }) => [styles.done, pressed && styles.revOn]}
+        testID={panel === 'settings' ? 'xray-settings-done' : 'xray-list-done'}
+      >
+        {panel === 'settings' ? (
+          <AppText variant="bodyStrong" color={colors.textOnPrimary}>
+            {x.settings.done}
+          </AppText>
+        ) : (
+          <Ionicons name="close" size={22} color={colors.textOnPrimary} />
+        )}
+      </Pressable>
+    </View>
+  ) : null;
+  const liveToggle =
+    mode === 'simulate' || opened ? null : (
+      <LiveToggle
+        on={mode === 'live'}
+        locked={moving}
+        onPress={() => {
+          // A mesma vista, com ou sem as leituras: a peça aberta continua aberta.
+          setPicked(mode === 'live' ? null : 'live');
+          setSound(false);
+          setPanel('info');
+        }}
+      />
+    );
   const stage = (
-    <View style={styles.stage} pointerEvents={busy ? 'none' : 'auto'}>
+    <View
+      style={[styles.stage, opened || tall ? styles.stageSmall : null]}
+      pointerEvents={busy ? 'none' : 'auto'}
+    >
       {flat ? (
         <XrayFlat system={system} states={stateMap} onSystem={chooseSystem} />
       ) : (
@@ -586,65 +620,86 @@ export function XrayScreen() {
     </View>
   );
   const tools =
-    busy || flat ? null : (
+    busy || (opened && !wide) ? null : (
       <View style={styles.tools}>
+        {flat ? (
+          wide ? null : (
+            liveToggle
+          )
+        ) : (
+          <>
+            <ToolButton
+              icon="scan-outline"
+              label={x.tools.recenter}
+              short={x.tools.short.recenter}
+              onPress={() => {
+                // Volta ao carro inteiro: solta a peça, o sistema e a vista do motor.
+                choose(null);
+                setSystem(null);
+                setExploded(false);
+                setEngineView(false);
+                setRecenter((n) => n + 1);
+              }}
+              testID="xray-recenter"
+            />
+            <ToolButton
+              icon="cog-outline"
+              label={x.tools.engine}
+              short={x.tools.short.engine}
+              on={engineView && !exploded}
+              onPress={() => {
+                setPart(null);
+                setSystem(null);
+                setExploded(false);
+                setEngineView(!engineView || exploded);
+              }}
+              testID="xray-view-engine"
+            />
+            <ToolButton
+              icon="git-branch-outline"
+              label={x.tools.explode}
+              short={x.tools.short.explode}
+              on={exploded}
+              onPress={() => {
+                setPart(null);
+                setSystem(null);
+                setEngineView(!exploded);
+                setExploded(!exploded);
+              }}
+              testID="xray-explode"
+            />
+            <ToolButton
+              icon="car-outline"
+              label={`${x.tools.shell}: ${x.tools.shellLevels[shell]}`}
+              short={x.tools.short.shell}
+              on={shell !== 'full'}
+              onPress={() =>
+                setShell(
+                  SHELL_LEVELS[(SHELL_LEVELS.indexOf(shell) + 1) % SHELL_LEVELS.length] ?? 'full',
+                )
+              }
+              testID="xray-shell"
+            />
+            {hasRpm ? (
+              <ToolButton
+                icon={sound ? 'volume-high-outline' : 'volume-mute-outline'}
+                label={x.tools.sound}
+                short={x.tools.short.sound}
+                on={sound}
+                onPress={() => setSound((s) => !s)}
+                testID="xray-sound"
+              />
+            ) : null}
+          </>
+        )}
         <ToolButton
-          icon="scan-outline"
-          label={x.tools.recenter}
-          onPress={() => {
-            // Volta ao carro inteiro: solta a peça, o sistema e a vista do motor.
-            choose(null);
-            setSystem(null);
-            setExploded(false);
-            setEngineView(false);
-            setRecenter((n) => n + 1);
-          }}
-          testID="xray-recenter"
+          icon="list-outline"
+          label={x.tools.list}
+          short={x.tools.short.list}
+          on={panel === 'list'}
+          onPress={() => setPanel(panel === 'list' ? 'info' : 'list')}
+          testID="xray-list-toggle"
         />
-        <ToolButton
-          icon="cog-outline"
-          label={x.tools.engine}
-          on={engineView && !exploded}
-          onPress={() => {
-            setPart(null);
-            setSystem(null);
-            setExploded(false);
-            setEngineView(!engineView || exploded);
-          }}
-          testID="xray-view-engine"
-        />
-        <ToolButton
-          icon="git-branch-outline"
-          label={x.tools.explode}
-          on={exploded}
-          onPress={() => {
-            setPart(null);
-            setSystem(null);
-            setEngineView(!exploded);
-            setExploded(!exploded);
-          }}
-          testID="xray-explode"
-        />
-        <ToolButton
-          icon="car-outline"
-          label={`${x.tools.shell}: ${x.tools.shellLevels[shell]}`}
-          on={shell !== 'full'}
-          onPress={() =>
-            setShell(
-              SHELL_LEVELS[(SHELL_LEVELS.indexOf(shell) + 1) % SHELL_LEVELS.length] ?? 'full',
-            )
-          }
-          testID="xray-shell"
-        />
-        {hasRpm ? (
-          <ToolButton
-            icon={sound ? 'volume-high-outline' : 'volume-mute-outline'}
-            label={x.tools.sound}
-            on={sound}
-            onPress={() => setSound((s) => !s)}
-            testID="xray-sound"
-          />
-        ) : null}
       </View>
     );
   const rev =
@@ -747,9 +802,11 @@ export function XrayScreen() {
             ) : (
               stage
             )}
+            {liveToggle ? <View style={styles.liveOver}>{liveToggle}</View> : null}
             {tools}
           </View>
           <View style={styles.widePanel}>
+            {panelHead}
             <ScrollView
               key={`${mode}-${panel}-${part ?? system ?? 'none'}`}
               contentContainerStyle={styles.wideContent}
@@ -775,9 +832,12 @@ export function XrayScreen() {
                 )
               ) : null}
               {overview && mode === 'explore' ? (
-                <AppText variant="subtitle" accessibilityRole="header">
-                  {x.exploreTitle}
-                </AppText>
+                <>
+                  <AppText variant="subtitle" accessibilityRole="header">
+                    {x.exploreTitle}
+                  </AppText>
+                  {checkButton}
+                </>
               ) : (
                 content
               )}
@@ -830,33 +890,56 @@ export function XrayScreen() {
         <View style={[styles.side, styles.sideRight]}>{actions}</View>
       </View>
       <ModeTabs mode={mode} locked={moving} onChange={changeMode} />
-      {stage}
+      {liveToggle && flat && busy ? <View style={styles.liveBar}>{liveToggle}</View> : null}
+      <View style={styles.stageBox}>
+        {stage}
+        {liveToggle && !flat ? <View style={styles.liveOver}>{liveToggle}</View> : null}
+      </View>
       {tools}
-      {busy ? null : mode === 'simulate' ? (
+      {busy || opened ? null : mode === 'simulate' ? (
         simulations
-      ) : flat || part ? null : (
+      ) : flat || part || tall ? null : (
         <SystemChips
           system={system}
           states={mode === 'diagnostic' && source ? stateMap : null}
           onChange={chooseSystem}
         />
       )}
-      {rev}
-      <View style={[styles.sheet, { maxHeight: tall ? '62%' : '31%' }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tall ? x.collapse : x.expand}
-          accessibilityState={{ expanded: tall }}
-          onPress={() => setTall(!tall)}
-          style={styles.handle}
-          testID="xray-expand"
-        >
-          <Ionicons
-            name={tall ? 'chevron-down' : 'chevron-up'}
-            size={22}
-            color={colors.textSecondary}
-          />
-        </Pressable>
+      {opened ? null : rev}
+      <View style={[styles.sheet, { maxHeight: opened ? '66%' : tall ? '56%' : '31%' }]}>
+        {panelHead ?? (
+          <View style={styles.handleRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tall ? x.collapse : x.expand}
+              accessibilityState={{ expanded: tall }}
+              onPress={() => setTall(!tall)}
+              style={styles.handle}
+              testID="xray-expand"
+            >
+              <Ionicons
+                name={tall ? 'chevron-down' : 'chevron-up'}
+                size={22}
+                color={colors.textSecondary}
+              />
+            </Pressable>
+            {!busy && (part || system) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={x.closePanel}
+                onPress={() => {
+                  if (!part) setSystem(null);
+                  setPart(null);
+                }}
+                hitSlop={8}
+                style={styles.close}
+                testID="xray-sheet-close"
+              >
+                <Ionicons name="close" size={22} color={colors.text} />
+              </Pressable>
+            ) : null}
+          </View>
+        )}
         <ScrollView
           // Conteúdo novo começa do topo, sem herdar a rolagem do anterior.
           key={`${mode}-${panel}-${part ?? system ?? 'none'}`}
@@ -880,12 +963,22 @@ const SIMULATED_ASSESSMENT: NonNullable<StateInput['result']>['assessment'] = {
   milOnCodesUnread: false,
 };
 
+/** Uma linha por estado, do mais grave para o menos, em vez de oito linhas quase iguais. */
+function groupByState(systems: readonly { id: SystemId; state: PartState }[]) {
+  return (Object.keys(x.states) as PartState[])
+    .map((state) => ({
+      state,
+      ids: systems.filter((s) => s.state === state).map((s) => s.id),
+    }))
+    .filter((g) => g.ids.length > 0);
+}
+
 const useStyles = makeStyles(({ colors }) => ({
   root: { flex: 1, backgroundColor: colors.background },
   banner: { padding: spacing.sm, alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm },
   // Lados da mesma largura: o título fica no meio, como no cabeçalho das outras telas.
-  side: { width: 2 * touch.minSize, flexDirection: 'row' },
+  side: { width: touch.minSize, flexDirection: 'row' },
   sideRight: { justifyContent: 'flex-end' },
   heading: { flex: 1, paddingVertical: spacing.xs, alignItems: 'center' },
   title: { fontSize: 18, letterSpacing: 0.7, textAlign: 'center' },
@@ -897,7 +990,18 @@ const useStyles = makeStyles(({ colors }) => ({
     justifyContent: 'center',
   },
   // O desenho é sempre escuro, também no tema claro.
-  stage: { flex: 1, minHeight: 200, backgroundColor: '#0E1235', overflow: 'hidden' },
+  stage: { flex: 1, minHeight: 160, backgroundColor: '#0E1235', overflow: 'hidden' },
+  // Com o painel aberto quem manda é ele: o desenho encolhe em vez de empurrar o painel para
+  // fora da tela, atrás dos botões do celular.
+  stageSmall: { minHeight: 0 },
+  stageBox: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  liveOver: { position: 'absolute', top: spacing.sm, right: spacing.md },
+  liveBar: {
+    alignItems: 'flex-end',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    backgroundColor: '#0E1235',
+  },
   motion: {
     position: 'absolute',
     top: spacing.sm,
@@ -910,6 +1014,7 @@ const useStyles = makeStyles(({ colors }) => ({
   // Faixa própria: por cima do desenho, os botões tapavam o carro e o último sumia.
   tools: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-evenly',
     paddingVertical: spacing.xs,
     backgroundColor: '#0E1235',
@@ -928,14 +1033,39 @@ const useStyles = makeStyles(({ colors }) => ({
   },
   revOn: { opacity: 0.8 },
   sheet: {
-    flexShrink: 0,
+    flexShrink: 1,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     borderTopWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.background,
   },
-  handle: { minHeight: 32, alignItems: 'center', justifyContent: 'center' },
+  panelHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  done: {
+    minWidth: touch.minSize,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primary,
+  },
+  handleRow: { minHeight: 36, justifyContent: 'center' },
+  close: {
+    position: 'absolute',
+    right: spacing.sm,
+    width: 44,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  handle: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
   wideHeading: { flexShrink: 1, minWidth: 150, maxWidth: 260, paddingRight: spacing.sm },
@@ -961,14 +1091,10 @@ const useStyles = makeStyles(({ colors }) => ({
     backgroundColor: colors.surface,
   },
   codeText: { flex: 1 },
-  // A etiqueta se alinha ao topo; dentro da caixa, fica no meio da linha.
-  state: { flexShrink: 1 },
   systemRow: {
-    minHeight: touch.minSize,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    gap: spacing.xs,
+    padding: spacing.sm + 4,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
   },
 }));
