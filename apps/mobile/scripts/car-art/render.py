@@ -307,6 +307,8 @@ def main():
         save[f"{k}_n"] = np.concatenate([m for _, _, m in items])
         save[f"{k}_f"] = np.concatenate([fc + o for (_, fc, _), o in zip(items, off)])
     np.savez(os.path.join(a.out, f"{a.car}.npz"), **save)
+    if a.colors == "nenhuma":  # só a malha, para o raio-X
+        return
 
     from mathutils import Vector
 
