@@ -133,12 +133,14 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           mkdir Payload && mv RaioXMotor.app Payload/
-          zip -qry RaioXMotor-teste.ipa Payload
-          ls -l RaioXMotor-teste.ipa && shasum -a 256 RaioXMotor-teste.ipa
+          # O commit no nome diz qual versão é, já que mais de um arquivo fica disponível.
+          ipa="RaioXMotor-teste-${GITHUB_SHA::7}.ipa"
+          zip -qry "$ipa" Payload
+          ls -l "$ipa" && shasum -a 256 "$ipa"
       # Sem compactar de novo: o download já é o .ipa.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: matrix.target == 'device'
         with:
-          path: ${{ runner.temp }}/RaioXMotor-teste.ipa
+          path: ${{ runner.temp }}/RaioXMotor-teste-*.ipa
           archive: false
           retention-days: 30

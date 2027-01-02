@@ -2,7 +2,7 @@
 
 ## Sem Mac, pelo Windows
 
-O workflow `iPhone` do GitHub gera o arquivo `RaioXMotor-teste.ipa`, sem assinatura. Um programa de terceiros, como o Sideloadly, assina com um Apple ID comum e instala pelo cabo. Use um Apple ID criado só para teste, porque o programa pede a senha dele. O app **vence em 7 dias**; instalar de novo por cima mantém os dados.
+O workflow `iPhone` do GitHub gera o arquivo `RaioXMotor-teste-<commit>.ipa`, sem assinatura. Um programa de terceiros, como o Sideloadly, assina com um Apple ID comum e instala pelo cabo. Use um Apple ID criado só para teste, porque o programa pede a senha dele. O app **vence em 7 dias**; instalar de novo por cima mantém os dados.
 
 O iPhone precisa do Modo Desenvolvedor ligado e da confiança no Apple ID (passo 5 abaixo).
 
