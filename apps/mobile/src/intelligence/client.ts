@@ -145,6 +145,26 @@ export function queryMarketPrices(
   return post(url, '/v1/market-prices', request, signal);
 }
 
+let plateReady = false;
+
+/**
+ * O servidor tem fornecedor de placa? Pergunta sem placa e sem autorização: ele recusa antes de
+ * gastar uma consulta, e só diz "desligado" quando falta a chave. Assim o botão aparece sozinho
+ * no dia em que a chave entrar, sem app novo.
+ */
+export async function plateLookupReady(signal: AbortSignal): Promise<boolean> {
+  const url = gatewayUrl();
+  if (plateReady) return true;
+  if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') return false;
+  try {
+    const response = await postAsDevice(url, '/v1/plate-fipe', { consent: false }, signal);
+    plateReady = response.status === 400;
+  } catch {
+    return false;
+  }
+  return plateReady;
+}
+
 /**
  * Versões FIPE de uma placa (ADR 0031). A chave do fornecedor fica no servidor; a placa vai só no
  * corpo do pedido e não é guardada nem no app nem no servidor.

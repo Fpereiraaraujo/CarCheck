@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
@@ -18,9 +18,11 @@ import { OptionList } from '@/features/vehicleSetup/OptionList';
 import {
   gatewayUrl,
   lookupPlateFipe,
+  plateLookupReady,
   queryMarketPrices,
   type MarketPriceRequest,
 } from '@/intelligence/client';
+import { differsFrom, findBrand, modelQuery, type KnownCar } from './fipeCar';
 import {
   formatBrlMinor,
   parseBrlMinor,
@@ -29,7 +31,6 @@ import {
   parsePlateMatch,
   referenceFreshness,
   yearLabel,
-  type FipeBinding,
   type FipeOption,
   type FipeReference,
   type PlateMatch,
@@ -40,43 +41,84 @@ import { PriceDifference } from './PurchaseParts';
 const p = copy.purchase;
 type Ask = (request: MarketPriceRequest) => Promise<unknown>;
 type Stage = 'brands' | 'models' | 'years';
+/** A busca por placa soma até quatro pedidos em seguida; cortar cedo gasta a consulta à toa. */
+const TIMEOUT_MS = 40_000;
 
 /** A cotação online só aparece em builds explicitamente habilitadas. */
-export function PurchaseFipeCard({
-  price,
-  year,
-  binding,
+export const fipeLookupEnabled = () =>
+  process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' && !!gatewayUrl();
+
+export interface FoundQuote {
+  reference: FipeReference;
+  brandId: string | null;
+  modelId: string | null;
+}
+
+/**
+ * Procura o valor na tabela: pelo carro que o app já conhece, pela placa ou por marca e modelo.
+ * Quem escolhe a versão é a pessoa; o valor achado vai direto para a comparação de preço.
+ */
+export function FipeFinder({
+  car,
+  mustMatch = false,
   plate: knownPlate = '',
-  onBind,
+  onPlate,
+  onFound,
+  children,
 }: {
-  price: number | null;
-  year: number | null;
-  binding: FipeBinding | null;
+  /** Carro da garagem ou candidato do laudo, para já abrir na lista certa. */
+  car: KnownCar | null;
+  /** No laudo, valor de outro carro só entra se a pessoa confirmar. */
+  mustMatch?: boolean;
   /** Placa já digitada no roteiro de compra. */
   plate?: string;
-  onBind?: (binding: FipeBinding) => void;
+  onPlate?: (plate: string) => void;
+  /** `replace`: a pessoa confirmou que os dados do carro devem seguir a tabela. */
+  onFound: (quote: FoundQuote, replace: boolean) => void;
+  children?: ReactNode;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const enabled = process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' && !!gatewayUrl();
-  const storeAllowed = process.env.EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED === '1';
+  const enabled = fipeLookupEnabled();
   const [stage, setStage] = useState<Stage | null>(null);
   const [options, setOptions] = useState<FipeOption[]>([]);
   const [reference, setReference] = useState('');
   const [referenceLabel, setReferenceLabel] = useState('');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
+  const [search, setSearch] = useState('');
+  /** Ano do carro conhecido, quando a busca começou por ele. */
+  const [year, setYear] = useState<number | null>(null);
   const [plate, setPlate] = useState(knownPlate);
   /** Carro achado pela placa, com a versão escolhida quando há mais de um combustível. */
   const [match, setMatch] = useState<{ car: PlateMatch; fipeCode?: string } | null>(null);
-  const [quote, setQuote] = useState<FipeReference | null>(null);
+  /** Valor de um carro que não bate com o informado: espera a pessoa decidir. */
+  const [other, setOther] = useState<FoundQuote | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const [plateReady, setPlateReady] = useState(false);
   useEffect(() => () => active.current?.abort(), []);
-  const displayed = quote ?? binding?.reference ?? null;
-  const freshness = displayed ? referenceFreshness(displayed.referenceMonth, nowMs()) : null;
-  const mismatch = quote !== null && year !== null && quote.modelYear !== year;
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    void plateLookupReady(controller.signal).then((ready) => {
+      if (!controller.signal.aborted) setPlateReady(ready);
+    });
+    return () => controller.abort();
+  }, [enabled]);
+  const known = car && car.make && car.model ? car : null;
+
+  const reset = () => {
+    setStage(null);
+    setMatch(null);
+    setOther(null);
+  };
+  const found = (quote: FoundQuote) => {
+    reset();
+    if (mustMatch && car && differsFrom(quote.reference, car)) setOther(quote);
+    else onFound(quote, false);
+  };
 
   /** Uma consulta por vez; o servidor guarda o que já buscou, então voltar um passo não gasta. */
   async function run(task: (ask: Ask, signal: AbortSignal) => Promise<void>) {
@@ -85,7 +127,7 @@ export function PurchaseFipeCard({
     active.current = controller;
     setBusy(true);
     setMessage('');
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
       await task(async (request) => {
         const result = await queryMarketPrices(request, controller.signal);
@@ -135,17 +177,12 @@ export function PurchaseFipeCard({
       await ask({ action: 'code', reference: latest.code, fipeCode, yearId: chosen }),
     );
     if (!data || data.fipeCode !== fipeCode || data.yearId !== chosen) throw new Error('INVALID');
-    setBrand('');
-    setModel('');
-    setQuote(data);
-    setMatch(null);
+    found({ reference: data, brandId: null, modelId: null });
   }
 
   const searchPlate = () =>
     run(async (ask, signal) => {
-      setQuote(null);
-      setStage(null);
-      setMatch(null);
+      reset();
       const car = parsePlateMatch(await lookupPlateFipe(normalizePlate(plate), signal));
       if (signal.aborted) return;
       if (!car) throw new Error('PLATE_UNAVAILABLE');
@@ -156,28 +193,48 @@ export function PurchaseFipeCard({
       if (car.versions.length === 1) await priceByCode(ask, car, only.fipeCode);
     });
 
+  async function openModels(ask: Ask, table: string, brandId: string, name = '') {
+    const models = await list(ask, { action: 'models', reference: table, brandId });
+    setBrand(brandId);
+    setOptions(models);
+    setSearch(modelQuery(models, name));
+    setStage('models');
+  }
+
+  async function priceBySelection(ask: Ask, modelId: string, yearId: string) {
+    const data = parseFipeReference(
+      await ask({ action: 'selection', reference, brandId: brand, modelId, yearId }),
+    );
+    if (
+      !data ||
+      data.yearId !== yearId ||
+      data.referenceId !== reference ||
+      data.referenceMonth.trim().toLowerCase() !== referenceLabel.trim().toLowerCase()
+    )
+      throw new Error('INVALID');
+    found({ reference: data, brandId: brand, modelId });
+  }
+
   /** Sempre a tabela mais recente: a primeira da lista do fornecedor. */
-  const start = () =>
+  const start = (from: KnownCar | null) =>
     run(async (ask) => {
-      setQuote(null);
-      setStage(null);
-      setMatch(null);
+      reset();
       const latest = (await list(ask, { action: 'references' }))[0]!;
       const brands = await list(ask, { action: 'brands', reference: latest.code });
       setReference(latest.code);
       setReferenceLabel(latest.name);
+      setYear(from?.year ?? null);
+      const same = from ? findBrand(brands, from.make) : null;
+      if (from && same) return openModels(ask, latest.code, same.code, from.model);
+      setSearch('');
       setOptions(brands);
       setStage('brands');
     });
 
   const select = (code: string) =>
     run(async (ask) => {
-      if (stage === 'brands') {
-        const models = await list(ask, { action: 'models', reference, brandId: code });
-        setBrand(code);
-        setOptions(models);
-        setStage('models');
-      } else if (stage === 'models') {
+      if (stage === 'brands') await openModels(ask, reference, code);
+      else if (stage === 'models') {
         const years = await list(ask, {
           action: 'years',
           reference,
@@ -185,33 +242,19 @@ export function PurchaseFipeCard({
           modelId: code,
         });
         setModel(code);
+        // Um ano-modelo só que bate com o do carro: não precisa perguntar de novo.
+        const same = years.filter((y) => year !== null && y.code.startsWith(`${year}-`));
+        if (same.length === 1) return priceBySelection(ask, code, same[0]!.code);
+        setSearch('');
         setOptions(years);
         setStage('years');
-      } else if (stage === 'years') {
-        const data = parseFipeReference(
-          await ask({
-            action: 'selection',
-            reference,
-            brandId: brand,
-            modelId: model,
-            yearId: code,
-          }),
-        );
-        if (
-          !data ||
-          data.yearId !== code ||
-          data.referenceId !== reference ||
-          data.referenceMonth.trim().toLowerCase() !== referenceLabel.trim().toLowerCase()
-        )
-          throw new Error('INVALID');
-        setQuote(data);
-        setStage(null);
-      }
+      } else if (stage === 'years') await priceBySelection(ask, model, code);
     });
 
   const back = () =>
     run(async (ask) => {
       const previous: Stage = stage === 'years' ? 'models' : 'brands';
+      setSearch('');
       setOptions(
         await list(
           ask,
@@ -225,50 +268,80 @@ export function PurchaseFipeCard({
 
   return (
     <View testID="purchase-fipe" style={styles.wrap}>
-      {enabled || displayed ? (
+      {enabled ? (
         <Card>
-          <AppText variant="subtitle">{p.fipeTitle}</AppText>
-          {displayed ? (
-            <View style={styles.quote}>
-              <AppText variant="display">{formatBrlMinor(displayed.valueMinor)}</AppText>
-              <AppText>
-                {displayed.description} · {yearLabel(displayed.modelYear)} · {displayed.fuel}
-              </AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {p.fipeCode(displayed.fipeCode)} · {displayed.referenceMonth}
-              </AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {p.fipeSource} · {p.fipeLast} {formatDateTime(displayed.retrievedAt)}
-              </AppText>
-              {freshness === 'OLDER' ? (
-                <AppText>{p.fipeStale}</AppText>
-              ) : freshness === 'UNKNOWN' ? (
-                <AppText>{p.fipeCompetenceUnknown}</AppText>
-              ) : null}
-              {price !== null ? (
-                <PriceDifference asking={price} reference={displayed.valueMinor} />
-              ) : null}
+          {other ? (
+            <View style={styles.quote} testID="fipe-other">
+              <QuoteLines reference={other.reference} />
+              <AppText>{p.fipeOtherCar}</AppText>
+              <Button
+                label={p.fipeUseOther}
+                onPress={() => {
+                  setOther(null);
+                  onFound(other, true);
+                }}
+                testID="fipe-use-other"
+              />
             </View>
           ) : null}
-          {enabled ? (
+          {stage ? (
             <>
-              <TextField
-                label={p.fipePlate}
-                value={plate}
-                maxLength={8}
-                autoCapitalize="characters"
-                onChangeText={(text) => setPlate(normalizePlate(text))}
-                testID="fipe-plate"
-              />
-              <Button
-                label={busy ? p.fipeLoading : p.fipePlateSearch}
-                disabled={busy || !plate || !validPlate(plate)}
-                onPress={() => void searchPlate()}
-                testID="fipe-plate-search"
-              />
               <AppText variant="caption" color={colors.textSecondary}>
-                {p.fipePlateNote}
+                {p.fipeMonth(referenceLabel)}
               </AppText>
+              <Button
+                label={p.fipeBack}
+                variant="ghost"
+                disabled={busy}
+                onPress={() => (stage === 'brands' ? setStage(null) : void back())}
+                testID="fipe-back"
+              />
+              <OptionList
+                key={`${stage}:${brand}:${model}`}
+                options={options.map((item) => ({ id: item.code, label: yearLabel(item.name) }))}
+                searchLabel={p.fipeStage[stage]}
+                initialQuery={search}
+                onSelect={(code) => void select(code)}
+                testID={`fipe-${stage}`}
+              />
+            </>
+          ) : (
+            <>
+              {known ? (
+                <Button
+                  label={p.fipeKnownCar([known.model, known.year].filter(Boolean).join(' '))}
+                  icon="car-outline"
+                  disabled={busy}
+                  onPress={() => void start(known)}
+                  testID="fipe-known-car"
+                />
+              ) : null}
+              {plateReady ? (
+                <>
+                  <TextField
+                    label={p.fipePlate}
+                    value={plate}
+                    maxLength={8}
+                    autoCapitalize="characters"
+                    onChangeText={(text) => {
+                      const next = normalizePlate(text);
+                      setPlate(next);
+                      onPlate?.(next);
+                    }}
+                    testID="fipe-plate"
+                  />
+                  <Button
+                    label={p.fipePlateSearch}
+                    variant={known ? 'secondary' : 'primary'}
+                    disabled={busy || !plate || !validPlate(plate)}
+                    onPress={() => void searchPlate()}
+                    testID="fipe-plate-search"
+                  />
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {p.fipePlateNote}
+                  </AppText>
+                </>
+              ) : null}
               {match ? (
                 <View style={styles.quote} testID="fipe-plate-match">
                   <AppText variant="bodyStrong">
@@ -282,6 +355,7 @@ export function PurchaseFipeCard({
                             icon="water-outline"
                             key={y.code}
                             title={yearLabel(y.name)}
+                            disabled={busy}
                             onPress={() =>
                               void run((ask) =>
                                 priceByCode(ask, match.car, match.fipeCode ?? '', y.code),
@@ -296,6 +370,7 @@ export function PurchaseFipeCard({
                             key={v.fipeCode}
                             title={v.name}
                             subtitle={p.fipeCode(v.fipeCode)}
+                            disabled={busy}
                             onPress={() =>
                               void run((ask) => priceByCode(ask, match.car, v.fipeCode))
                             }
@@ -307,58 +382,21 @@ export function PurchaseFipeCard({
               ) : null}
               <Button
                 label={p.fipeSearch}
-                variant="ghost"
+                variant={known || plateReady ? 'ghost' : 'primary'}
                 disabled={busy}
-                onPress={() => void start()}
+                onPress={() => void start(null)}
                 testID="fipe-search"
               />
-              {stage ? (
-                <>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {p.fipeMonth(referenceLabel)}
-                  </AppText>
-                  {stage !== 'brands' ? (
-                    <Button
-                      label={p.fipeBack}
-                      variant="ghost"
-                      disabled={busy}
-                      onPress={() => void back()}
-                      testID="fipe-back"
-                    />
-                  ) : null}
-                  <OptionList
-                    key={`${stage}:${brand}:${model}`}
-                    options={options.map((item) => ({
-                      id: item.code,
-                      label: yearLabel(item.name),
-                    }))}
-                    searchLabel={p.fipeStage[stage]}
-                    onSelect={(code) => void select(code)}
-                    testID={`fipe-${stage}`}
-                  />
-                </>
-              ) : null}
-              {quote && mismatch ? <AppText>{p.fipeYearMismatch}</AppText> : null}
-              {quote && !storeAllowed ? <AppText>{p.fipeNoStorage}</AppText> : null}
-              {quote && storeAllowed && onBind ? (
-                <Button
-                  label={p.fipeConfirm}
-                  disabled={mismatch}
-                  onPress={() =>
-                    onBind({
-                      reference: quote,
-                      brandId: brand || null,
-                      modelId: model || null,
-                      verifiedAt: nowMs(),
-                    })
-                  }
-                />
-              ) : null}
-              {message ? <AppText accessibilityLiveRegion="polite">{message}</AppText> : null}
             </>
+          )}
+          {busy || message ? (
+            <AppText accessibilityLiveRegion="polite" testID="fipe-message">
+              {busy ? p.fipeLoading : message}
+            </AppText>
           ) : null}
         </Card>
       ) : null}
+      {stage ? null : children}
       <RowList>
         <ListRow
           icon="search-outline"
@@ -368,10 +406,55 @@ export function PurchaseFipeCard({
           onPress={() => void Linking.openURL('https://fipe.org.br/pt-br/indices/veiculos')}
         />
       </RowList>
-      <AppText variant="caption" color={colors.textSecondary}>
-        {p.fipeLimit}
-      </AppText>
     </View>
+  );
+}
+
+function QuoteLines({ reference }: { reference: FipeReference }) {
+  const { colors } = useTheme();
+  const freshness = referenceFreshness(reference.referenceMonth, nowMs());
+  return (
+    <>
+      <AppText variant="display">{formatBrlMinor(reference.valueMinor)}</AppText>
+      <AppText>
+        {reference.description} · {yearLabel(reference.modelYear)} · {reference.fuel}
+      </AppText>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {p.fipeMonth(reference.referenceMonth)} · {p.fipeCode(reference.fipeCode)}
+      </AppText>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {p.fipeSource} · {formatDateTime(reference.retrievedAt)}
+      </AppText>
+      {freshness === 'OLDER' ? (
+        <AppText>{p.fipeStale}</AppText>
+      ) : freshness === 'UNKNOWN' ? (
+        <AppText>{p.fipeCompetenceUnknown}</AppText>
+      ) : null}
+    </>
+  );
+}
+
+/** Valor já achado, com o caminho para trocar. */
+export function FipeQuote({
+  reference,
+  note,
+  onChange,
+}: {
+  reference: FipeReference;
+  note?: string;
+  onChange: () => void;
+}) {
+  const { colors } = useTheme();
+  const styles = useStyles();
+  return (
+    <Card testID="fipe-quote">
+      <AppText variant="subtitle">{p.fipeTitle}</AppText>
+      <View style={styles.quote}>
+        <QuoteLines reference={reference} />
+      </View>
+      {note ? <AppText color={colors.textSecondary}>{note}</AppText> : null}
+      <Button label={p.fipeChange} variant="ghost" onPress={onChange} testID="fipe-change" />
+    </Card>
   );
 }
 
@@ -382,24 +465,30 @@ function tidy(value: string, onChange: (value: string) => void) {
     onChange(formatBrlMinor(minor).replace('R$ ', '').replace(/,00$/, ''));
 }
 
-/** Preço pedido e valor FIPE digitados, com a diferença desenhada na régua. */
+/** Preço pedido contra a FIPE, achada pelo app ou digitada, com a diferença desenhada na régua. */
 export function FipeOffer({
   asking,
   onAsking,
   askingTestID,
+  quoted,
   reference,
   onReference,
+  note = p.priceHint,
 }: {
   asking: string;
   onAsking: (value: string) => void;
   askingTestID: string;
+  /** Valor achado na tabela, em centavos. Com ele, o campo digitado some. */
+  quoted: number | null;
   reference: string;
   onReference: (value: string) => void;
+  /** Aviso com o valor digitado. */
+  note?: string;
 }) {
   const { colors, statusPalette } = useTheme();
   const styles = useStyles();
   const price = parseBrlMinor(asking);
-  const base = parseBrlMinor(reference);
+  const base = quoted ?? parseBrlMinor(reference);
   const error =
     price === 'INVALID' || base === 'INVALID'
       ? p.badPrice
@@ -411,6 +500,7 @@ export function FipeOffer({
       <PriceDifference
         asking={typeof price === 'number' ? price : null}
         reference={typeof base === 'number' ? base : null}
+        empty={quoted === null ? p.priceEmpty : p.askingEmpty}
         testID="fipe-difference"
       />
       <View style={styles.fields}>
@@ -421,14 +511,18 @@ export function FipeOffer({
           onBlur={() => tidy(asking, onAsking)}
           testID={askingTestID}
         />
-        <View style={styles.divider} />
-        <MoneyField
-          label={p.referenceShort}
-          value={reference}
-          onChange={onReference}
-          onBlur={() => tidy(reference, onReference)}
-          testID="fipe-manual"
-        />
+        {quoted === null ? (
+          <>
+            <View style={styles.divider} />
+            <MoneyField
+              label={p.referenceShort}
+              value={reference}
+              onChange={onReference}
+              onBlur={() => tidy(reference, onReference)}
+              testID="fipe-manual"
+            />
+          </>
+        ) : null}
       </View>
       {error ? (
         <AppText color={statusPalette.serious.foreground} accessibilityLiveRegion="polite">
@@ -436,7 +530,7 @@ export function FipeOffer({
         </AppText>
       ) : (
         <AppText variant="caption" color={colors.textSecondary}>
-          {p.priceHint}
+          {quoted === null ? (base === null ? p.priceHint : note) : p.fipeLimit}
         </AppText>
       )}
     </View>

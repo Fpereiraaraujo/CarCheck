@@ -58,6 +58,8 @@ export interface InspectedCar {
   transmission?: string;
   askingPriceMinor?: number | null;
   fipeReference?: FipeReference;
+  /** Valor FIPE digitado pelo comprador, quando não há cotação. */
+  declaredReferenceMinor?: number;
   /** Histórico documental consultado por placa (a placa em si não entra no laudo). */
   history?: VehicleHistory;
 }

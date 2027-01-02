@@ -70,10 +70,10 @@ describe('modo "Vou comprar este carro"', () => {
     const router = await renderRouter(APP_DIR, { initialUrl: '/boas-vindas' });
     await fireEvent.press(screen.getByTestId('setup-purchase'));
     expect(router.getPathname()).toBe('/comprar');
-    await fireEvent.press(screen.getByTestId('purchase-mode-HISTORY'));
-    expect(screen.getByTestId('purchase-documentary')).toBeTruthy();
+    expect(screen.getByText(p.officialTheft)).toBeTruthy();
+    // Sem fornecedor de histórico, a tela não mostra uma consulta que não funciona.
+    expect(screen.queryByTestId('purchase-documentary')).toBeNull();
     expect(screen.queryByTestId('purchase-generate')).toBeNull();
-    expect(screen.queryByTestId('purchase-check-status')).toBeNull();
     expect(screen.queryByText(p.checks.BULB_CHECK.question)).toBeNull();
     await fireEvent.press(screen.getByTestId('purchase-edit'));
     await fireEvent.changeText(screen.getByTestId('purchase-nickname'), 'Candidato A');
@@ -81,6 +81,12 @@ describe('modo "Vou comprar este carro"', () => {
     await fireEvent.changeText(screen.getByTestId('purchase-price'), '38.000,00');
     await fireEvent.press(screen.getByTestId('purchase-car-done'));
     await fireEvent.press(screen.getByTestId('purchase-review'));
+    // O laudo lembra do que falta e leva direto para lá.
+    await fireEvent.press(screen.getByTestId('purchase-review-price-open'));
+    await fireEvent.changeText(screen.getByTestId('fipe-manual'), '40.000');
+    await pressBack();
+    await fireEvent.press(screen.getByTestId('purchase-review'));
+    expect(screen.getByTestId('purchase-review-price')).toHaveTextContent(/5,0% abaixo/);
     expect(screen.getByTestId('purchase-generate')).toBeEnabled();
     await fireEvent.press(screen.getByTestId('purchase-generate'));
     await act(async () => undefined);
@@ -88,6 +94,7 @@ describe('modo "Vou comprar este carro"', () => {
     expect(text).toContain(p.electronicNotDone);
     expect(text).not.toContain('ABC1D23');
     expect(html).not.toContain('ABC1D23');
+    for (const doc of [html, text]) expect(doc).toContain(p.fipeDeclared('R$ 40.000,00'));
     await pressBack();
     await fireEvent.press(screen.getByTestId('purchase-manage'));
     await fireEvent.press(screen.getByTestId('purchase-new-candidate'));

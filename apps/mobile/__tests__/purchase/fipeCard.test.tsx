@@ -1,14 +1,21 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
-import { PurchaseFipeCard } from '@/features/purchase/PurchaseFipeCard';
-import { lookupPlateFipe, queryMarketPrices, type MarketPriceRequest } from '@/intelligence/client';
+import { FipeFinder } from '@/features/purchase/PurchaseFipeCard';
+import type { KnownCar } from '@/features/purchase/fipeCar';
+import {
+  lookupPlateFipe,
+  plateLookupReady,
+  queryMarketPrices,
+  type MarketPriceRequest,
+} from '@/intelligence/client';
 
 jest.mock('@/intelligence/client', () => ({
   gatewayUrl: () => 'http://127.0.0.1:4317',
   queryMarketPrices: jest.fn(),
   lookupPlateFipe: jest.fn(),
+  plateLookupReady: jest.fn(),
 }));
 
 const query = jest.mocked(queryMarketPrices);
@@ -54,17 +61,27 @@ const answers = (request: MarketPriceRequest): unknown => {
   }
 };
 
-const show = () =>
+const found = jest.fn();
+const show = (car: KnownCar | null = null, mustMatch = false) =>
   render(
     <ThemeProvider>
-      <PurchaseFipeCard price={null} year={null} binding={null} />
+      <FipeFinder car={car} mustMatch={mustMatch} onFound={found} />
     </ThemeProvider>,
+  );
+const value = (replace = false) =>
+  waitFor(() =>
+    expect(found).toHaveBeenCalledWith(
+      expect.objectContaining({ reference: expect.objectContaining({ valueMinor: 3512300 }) }),
+      replace,
+    ),
   );
 
 beforeEach(() => {
   process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED = '1';
+  found.mockReset();
   query.mockReset();
   lookup.mockReset();
+  jest.mocked(plateLookupReady).mockResolvedValue(true);
   query.mockImplementation((request) => Promise.resolve(answers(request)));
 });
 afterAll(() => {
@@ -81,14 +98,14 @@ describe('FIPE pela placa', () => {
   });
   const type = async (plate: string) => {
     await show();
-    await fireEvent.changeText(screen.getByTestId('fipe-plate'), plate);
+    await fireEvent.changeText(await screen.findByTestId('fipe-plate'), plate);
   };
 
   it('uma versão só: a placa leva direto ao valor da tabela', async () => {
     lookup.mockResolvedValue(car(['018067-1']));
     await type('abc-1d23');
     await fireEvent.press(screen.getByTestId('fipe-plate-search'));
-    expect(await screen.findByText('R$ 35.123,00')).toBeTruthy();
+    await value();
     expect(lookup).toHaveBeenCalledWith('ABC1D23', expect.anything());
     // A placa vai só na busca: a tabela recebe o código da versão.
     expect(JSON.stringify(query.mock.calls)).not.toContain('ABC1D23');
@@ -101,7 +118,7 @@ describe('FIPE pela placa', () => {
     expect(await screen.findByText(copy.purchase.fipePlatePick)).toBeTruthy();
     expect(query).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('fipe-plate-version-018067-1'));
-    expect(await screen.findByText('R$ 35.123,00')).toBeTruthy();
+    await value();
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
@@ -120,6 +137,13 @@ describe('FIPE pela placa', () => {
     expect(screen.getByTestId('fipe-search')).toBeEnabled();
   });
 
+  it('servidor sem fornecedor de placa: o botão não aparece e sobra a busca por marca', async () => {
+    jest.mocked(plateLookupReady).mockResolvedValue(false);
+    await show();
+    expect(screen.queryByTestId('fipe-plate')).toBeNull();
+    expect(screen.getByTestId('fipe-search')).toBeEnabled();
+  });
+
   it('placa incompleta não sai do celular', async () => {
     await type('ABC12');
     expect(screen.getByTestId('fipe-plate-search')).toBeDisabled();
@@ -135,11 +159,31 @@ describe('consulta FIPE', () => {
     await fireEvent.press(await screen.findByTestId('fipe-models-5000'));
     expect(await screen.findByText('Zero km Gasolina')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('fipe-years-2011-1'));
-    expect(await screen.findByText('R$ 35.123,00')).toBeTruthy();
+    await value();
     expect(query).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'selection', reference: '340', yearId: '2011-1' }),
       expect.anything(),
     );
+  });
+
+  it('abre na lista do carro conhecido e não pergunta o ano de novo', async () => {
+    await show({ make: 'Kia', model: 'Cerato', year: 2011 });
+    await fireEvent.press(screen.getByTestId('fipe-known-car'));
+    await fireEvent.press(await screen.findByTestId('fipe-models-5000'));
+    await value();
+    expect(screen.queryByTestId('fipe-brands')).toBeNull();
+  });
+
+  it('no laudo, valor de outro carro só entra com a confirmação', async () => {
+    await show({ make: 'Fiat', model: 'Argo', year: 2011 }, true);
+    await fireEvent.press(screen.getByTestId('fipe-search'));
+    await fireEvent.press(await screen.findByTestId('fipe-brands-29'));
+    await fireEvent.press(await screen.findByTestId('fipe-models-5000'));
+    await fireEvent.press(await screen.findByTestId('fipe-years-2011-1'));
+    expect(await screen.findByText(copy.purchase.fipeOtherCar)).toBeTruthy();
+    expect(found).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('fipe-use-other'));
+    await value(true);
   });
 
   it('volta um passo sem perder a marca', async () => {

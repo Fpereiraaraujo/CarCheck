@@ -1925,7 +1925,7 @@ export const copy = {
     expand: 'Ver detalhes',
     evidence: 'Evidências do laudo',
     aiPanel: 'Análise e conversa',
-    review: 'Revisar avaliação',
+    review: 'Ver o laudo',
     draftLabel: 'Rascunho sem verificações. Complete uma etapa antes de emitir o laudo.',
     manualHint: 'Confira com o veículo parado. O que você pular fica pendente.',
     groups: ['Antes de ligar', 'Com o motor ligado', 'Estado do carro', 'Documentos e histórico'],
@@ -1940,6 +1940,7 @@ export const copy = {
     priceHint: 'Compare a mesma versão e o mesmo ano-modelo.',
     positivePrice: 'Informe um valor maior que zero.',
     usePrice: 'Avaliar um usado',
+    useQuote: 'Avaliar este carro e gerar o laudo',
     usePriceHint: 'Vistoria guiada, scanner e laudo em PDF',
     askingShort: 'Preço pedido',
     referenceShort: 'Valor na tabela FIPE',
@@ -1947,6 +1948,7 @@ export const copy = {
     priceBelow: 'Abaixo',
     priceAbove: 'Acima',
     priceEmpty: 'Preencha os dois valores para ver a diferença.',
+    askingEmpty: 'Digite o preço pedido para comparar com a tabela.',
     priceGap: {
       above: (percent: string) => `${percent} acima`,
       below: (percent: string) => `${percent} abaixo`,
@@ -1955,7 +1957,8 @@ export const copy = {
       above: (value: string) => `${value} a mais que a referência`,
       below: (value: string) => `${value} a menos que a referência`,
     },
-    priceNotSaved: 'O valor FIPE digitado aqui serve só para comparar e não entra no laudo.',
+    priceManualNote: 'O valor digitado entra no laudo como informado por você.',
+    priceInReport: 'Este valor já está no laudo.',
     priceStep: 'Preço e FIPE',
     priceStepEmpty: 'Compare o pedido com a tabela',
     carStepEmpty: 'Marca, modelo, ano e placa',
@@ -1987,8 +1990,6 @@ export const copy = {
     deleteCandidate: 'Excluir este candidato',
     candidateLimit:
       'Limite de avaliações salvas atingido. Exclua uma avaliação para adicionar outra.',
-    modality: 'Tipo de avaliação',
-    modes: { HISTORY: 'Documental', ELECTRONIC: 'Scanner', INTEGRATED: 'Integrada' },
     nickname: 'Apelido do candidato',
     plate: 'Placa (opcional)',
     badPlate: 'Confira o formato da placa brasileira.',
@@ -2060,6 +2061,7 @@ export const copy = {
     historyKmCount: (n: number) => (n === 1 ? '1 registro de km' : `${n} registros de km`),
     historyAuctionCount: (n: number) =>
       n === 1 ? '1 registro de leilão' : `${n} registros de leilão`,
+    officialTitle: 'Consultas oficiais grátis',
     officialTheft: 'Roubo ou furto',
     officialTheftHint: 'Consulta oficial do Sinesp',
     officialRecall: 'Recall',
@@ -2088,25 +2090,26 @@ export const copy = {
     fipeBack: 'Voltar um passo',
     fipeStage: { brands: 'Marca', models: 'Modelo e versão', years: 'Ano e combustível' },
     fipeSource: 'Fonte de terceiros: FipeAPI (Parallelum)',
-    fipeLast: 'Última cotação obtida',
+    fipeLast: 'Consultado em',
     fipeCode: (code: string) => `Código FIPE ${code}`,
-    fipeConfirm: 'Confirmo que corresponde à versão avaliada',
-    fipeYearMismatch:
-      'O ano-modelo difere do informado no candidato. Revise os dados antes de vincular.',
+    fipeKnownCar: (name: string) => `Ver o valor do ${name}`,
+    fipeChange: 'Procurar outra versão',
+    fipeOtherCar: 'Este valor é de um carro diferente do que está nos dados da avaliação.',
+    fipeUseOther: 'Usar e corrigir os dados do carro',
+    fipeDeclared: (value: string) => `Valor na tabela FIPE informado pelo comprador: ${value}`,
     fipeNoStorage:
       'Referência apresentada apenas nesta consulta. Armazenamento ainda não autorizado.',
     fipeDifference: (value: string, percent: string) =>
       `Diferença para a referência: ${value} (${percent})`,
     fipeError: 'Não foi possível obter a referência FIPE agora.',
-    fipeStale: 'Competência anterior ao mês atual.',
-    fipeCompetenceUnknown: 'Não foi possível confirmar a atualidade da competência.',
+    fipeStale: 'Valor de um mês anterior. Consulte de novo para atualizar.',
+    fipeCompetenceUnknown: 'Não foi possível confirmar se o mês da tabela é o atual.',
     fipeRelative: {
       above: 'Acima da referência',
       below: 'Abaixo da referência',
       equal: 'Igual à referência',
     },
-    fipeUnavailable:
-      'Consulta automática ainda desabilitada. Consulte a referência na página oficial da FIPE.',
+    fipeMissing: 'Valor da tabela FIPE não consultado nesta avaliação.',
     officialFipe: 'Ver o valor no site da FIPE',
     officialFipeHint: 'Abre a consulta oficial no navegador',
     fipeLimit: 'O preço de referência não garante o valor de negociação ou a condição do carro.',
@@ -2272,6 +2275,8 @@ export const copy = {
     simulated:
       'DADOS SIMULADOS: nenhum carro de verdade foi lido. Este laudo serve só para demonstração.',
     summaryTitle: 'Resumo',
+    reviewTitle: 'Laudo de compra',
+    priceMissing: 'Preço e FIPE ainda não comparados',
     summary: (serious: number, attention: number) =>
       serious + attention === 0
         ? 'Nenhum ponto de atenção nas leituras e conferências feitas. Isso não garante o estado do carro.'
@@ -2328,6 +2333,8 @@ export const copy = {
       'Leitura genérica OBD2 do motor e das emissões. ABS, airbag, câmbio, quilometragem gravada nos módulos e histórico de leilão ou sinistro não foram consultados.',
     disclaimer:
       'Este laudo é um indicativo feito com um scanner OBD2 genérico e com o que o comprador conferiu. Não diz que o carro está bom ou seguro e não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
+    disclaimerNoScanner:
+      'Este laudo é um indicativo feito só com o que o comprador conferiu, sem scanner. Não diz que o carro está bom ou seguro e não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
     footer: (id: string) => `RaioX Motor · verificação ${id}`,
     km: (km: string, saturated: boolean) => (saturated ? `${km} km ou mais` : `${km} km`),
     engineTime: (hours: number, minutes: number, saturated: boolean) =>
