@@ -54,10 +54,46 @@ export const copy = {
       'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
     review:
       'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros neste carro: por enquanto a leitura só está liberada nos carros de teste.',
+    /** Uma linha no alto; o texto inteiro fica no "ⓘ" da tela. */
+    short: {
+      offline: 'Conecte o scanner para ver o que o seu carro oferece',
+      simulated: 'Laboratório: valores fictícios, não são do seu carro',
+      ready: 'Leitura liberada neste carro, com ele parado',
+      review: 'A leitura dos valores ainda não está liberada neste carro',
+    },
+    gauge: { none: 'sem mapa', of: (total: number) => `de ${total}`, caption: 'oferecidos' },
+    safetySteps: {
+      place: 'Local aberto e ventilado',
+      gear: 'Câmbio em P, ou ponto morto no manual',
+      brake: 'Freio de mão puxado',
+      stop: 'Algo estranho no painel? Desconecte o scanner',
+    },
+    safetyCheck:
+      'O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema.',
+    sensors: 'Os 17 sensores',
+    sensorsHint: 'Toque em um sensor para ver os detalhes',
+    groups: {
+      engine: 'Motor',
+      fuel: 'Combustível',
+      oxygen: 'Sondas',
+      catalyst: 'Catalisador',
+      hybrid: 'Híbrido',
+    },
+    groupCount: (n: number, total: number) => `${n} de ${total}`,
+    groupLabel: (name: string, n: number, total: number) =>
+      `${name}: ${n} de ${total} oferecidos pela central`,
+    shortStatus: {
+      ADVERTISED: 'Oferecido',
+      NOT_ADVERTISED: 'Não oferecido',
+      UNKNOWN: 'Sem mapa',
+    },
+    notRead: 'Não lido',
+    readingStep: (n: number, total: number) => `Lendo ${n} de ${total}`,
+    details: 'Detalhes técnicos',
+    compatibility: 'Compatibilidade deste carro',
+    compatibilityHint: 'Protocolo e último mapa salvo',
     realReady:
       'Teste no carro liberado: o app lê só o que a central diz oferecer, com o carro parado.',
-    realSafety:
-      'Estacione em local aberto e ventilado, câmbio em P (ou ponto morto, no manual) e freio de mão puxado. O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema. Se algo estranho aparecer no painel, desconecte o scanner.',
     confirmCarTitle: (car: string) => `O scanner está no ${car}?`,
     confirmCarBody:
       'O app não sabe em que carro o scanner está. Se for outro carro, não continue: esta leitura só está liberada para o carro acima.',
@@ -123,6 +159,26 @@ export const copy = {
       HYBRID_REMAINING_LIFE: 'Indicação de vida restante do conjunto híbrido',
       ENGINE_FUEL_RATE: 'Vazão de combustível do motor',
     },
+    /** Nome curto do bloco; o nome completo aparece ao tocar. */
+    shortLabels: {
+      ENGINE_OIL_TEMP: 'Óleo do motor',
+      FUEL_PRESSURE_GAUGE: 'Pressão da linha',
+      FUEL_RAIL_RELATIVE: 'Flauta, relativa',
+      FUEL_RAIL_GAUGE: 'Flauta, manométrica',
+      OXYGEN_VOLTAGE_1: 'Convencional 1',
+      OXYGEN_VOLTAGE_2: 'Convencional 2',
+      OXYGEN_WIDE_VOLTAGE_RATIO_1: 'Larga 1',
+      OXYGEN_WIDE_VOLTAGE_RATIO_2: 'Larga 2',
+      OXYGEN_WIDE_CURRENT_RATIO_1: 'Larga 1, corrente',
+      OXYGEN_WIDE_CURRENT_RATIO_2: 'Larga 2, corrente',
+      CATALYST_B1S1_TEMP: 'Banco 1, sensor 1',
+      CATALYST_B2S1_TEMP: 'Banco 2, sensor 1',
+      CATALYST_B1S2_TEMP: 'Banco 1, sensor 2',
+      CATALYST_B2S2_TEMP: 'Banco 2, sensor 2',
+      ETHANOL_PERCENT: 'Etanol',
+      HYBRID_REMAINING_LIFE: 'Vida restante',
+      ENGINE_FUEL_RATE: 'Vazão',
+    },
     hybridNote:
       'A indicação do conjunto híbrido é informada pela central: não equivale a SOC, SOH ou diagnóstico de bateria.',
     test: 'Ensaiar leitura simulada',
@@ -138,7 +194,6 @@ export const copy = {
       CANCELLED: 'Consulta cancelada.',
       CONNECTION_LOST: 'Conexão encerrada.',
     },
-    otherTitle: 'Cobertura além dos PIDs padronizados',
     other:
       'Temperatura do câmbio, pressão individual dos pneus, contadores de combustão detalhados, parâmetros diesel avançados e baterias EV exigem perfis autorizados por fabricante. Não há perfis OEM verificados nesta versão.',
     tests: 'Autotestes já disponíveis',
@@ -152,6 +207,11 @@ export const copy = {
     noCar: 'Cadastre o veículo com marca, modelo, ano e motor para registrar observações.',
     unsupported:
       'Não temos uma sondagem específica documentada para a marca cadastrada. As leituras OBD2 genéricas continuam disponíveis conforme a central.',
+    short: {
+      none: 'Nenhum módulo registrado ainda',
+      some: 'Freio ABS, airbag e câmbio',
+      off: 'Sem busca específica para este carro',
+    },
     noRecords: 'Nenhuma observação de módulos registrada para esta versão do veículo.',
     storeBlocked:
       'A busca de módulos está bloqueada nesta versão por segurança. Os registros anteriores são apenas históricos.',
@@ -3090,12 +3150,8 @@ export const copy = {
     connected: 'Conectado',
     disconnected: 'Sem scanner',
     modesLabel: 'Modos do Raio-X',
-    modes: {
-      diagnostic: 'Diagnóstico',
-      live: 'Ao vivo',
-      explore: 'Explorar',
-      simulate: 'Simulação',
-    },
+    modes: { car: 'Meu carro', simulate: 'Simular defeito' },
+    liveToggle: 'Ao vivo',
     simulationBanner: 'SIMULAÇÃO — DADOS FICTÍCIOS',
     stageLabel:
       'Carro em 3D. Arraste para girar e toque em uma peça. A lista mostra as mesmas peças.',
@@ -3116,6 +3172,15 @@ export const copy = {
       sound: 'Som',
       list: 'Lista de peças',
       settings: 'Ajustes do desenho',
+      /** Nome curto embaixo do ícone. */
+      short: {
+        recenter: 'Centrar',
+        shell: 'Lataria',
+        explode: 'Desmontar',
+        engine: 'Motor',
+        sound: 'Som',
+        list: 'Peças',
+      },
     },
     allSystems: 'Tudo',
     wideBack: 'Todos os sistemas',
@@ -3261,7 +3326,7 @@ export const copy = {
     check: 'O que conferir',
     causes: 'O que costuma causar',
     seeSystem: (name: string) => `Isolar ${name.toLowerCase()}`,
-    closePart: 'Fechar peça',
+    closePanel: 'Fechar painel',
     expand: 'Mostrar mais',
     collapse: 'Mostrar menos',
     live: {

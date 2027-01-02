@@ -28,8 +28,12 @@ import { LIVE_UNITS } from '@/obd/sensorLog';
 
 /** Regras do Raio-X sem React: o que cada região mostra e de onde veio cada dado. */
 
-export const XRAY_MODES = ['diagnostic', 'live', 'explore', 'simulate'] as const;
-export type XrayMode = (typeof XRAY_MODES)[number];
+/**
+ * O que a tela mostra agora. Para a pessoa são dois lugares: "Meu carro" (`diagnostic` quando há
+ * verificação ou achado, `explore` quando ainda não há nada, `live` com o botão Ao vivo ligado)
+ * e "Simular defeito" (`simulate`).
+ */
+export type XrayMode = 'diagnostic' | 'live' | 'explore' | 'simulate';
 
 export type XrayReadings = Partial<Record<LiveRequest, Reading<number>>>;
 
