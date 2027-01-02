@@ -12,6 +12,7 @@ import {
   type Backup,
 } from '@/backup/backup';
 import { pickBackupText } from '@/backup/pickBackup';
+import { importTripProfiles, listTripProfiles } from '@/carHistory/store';
 import { copy } from '@/copy/pt-BR';
 import {
   AppText,
@@ -75,11 +76,17 @@ export function BackupScreen() {
       return;
     }
     setBusy(true);
+    const tripProfiles = await listTripProfiles().catch(() => null);
+    if (!tripProfiles) {
+      setBusy(false);
+      return setNotice(t.historyFailed);
+    }
     const now = nowMs();
     const text = serializeBackup({
       createdAt: now,
       values: readValues(preferences()),
       history: history.entries,
+      tripProfiles,
     });
     const outcome = await shareConversation(text, fileName(now), t.save, 'application/json');
     setBusy(false);
@@ -113,6 +120,7 @@ export function BackupScreen() {
     setNotice(null);
     try {
       await history.importEntries(backup.history);
+      await importTripProfiles(backup.tripProfiles);
     } catch {
       // Sem espaço ou banco com problema: nada foi trocado ainda, dá para tentar de novo.
       setNotice(t.restoreFailed);

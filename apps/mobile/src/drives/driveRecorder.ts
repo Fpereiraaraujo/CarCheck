@@ -1,6 +1,8 @@
+import type { TripProfile } from '@carcheck/car-history';
 import { TRIP_READINGS, type LiveSnapshot, type TripSample } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
+import { ProfileBuilder } from '@/carHistory/profile';
 import type { ObdService } from '@/obd/ObdService';
 import { scannerClaimed } from '@/obd/scannerLoops';
 import type { TripFuel } from '@/trip/fuel';
@@ -77,6 +79,8 @@ export interface RecorderDeps {
   reconnecting?: () => boolean;
   /** O carro ainda está na garagem? Removido no meio da viagem, ela não é guardada. */
   hasCar?: (carId: string) => boolean;
+  /** Resumo para aprender o normal do carro (ADR 0034); só chega viagem de scanner real. */
+  saveProfile?: (profile: TripProfile) => void;
 }
 
 let state: DriveState = { status: 'OFF' };
@@ -119,6 +123,9 @@ export function sampleFromLive(snapshot: LiveSnapshot): TripSample | null {
 }
 
 interface Active {
+  /** O mesmo desde o começo: o resumo guardado no meio da viagem é trocado pelo final. */
+  id: string;
+  profile: ProfileBuilder;
   acc: DriveAccumulator;
   startedAt: number;
   manual: boolean;
@@ -218,7 +225,8 @@ export class DriveRecorder {
         if (snapshot && snapshot.at !== this.lastLiveAt) {
           this.lastLiveAt = snapshot.at;
           const sample = sampleFromLive(snapshot);
-          if (sample) this.onSample(sample);
+          if (sample) this.onSample(sample, false);
+          this.onReadings(snapshot);
         }
         await this.deps.wait(this.active ? RECORD_GAP_MS : BUSY_GAP_MS);
         continue;
@@ -250,7 +258,12 @@ export class DriveRecorder {
     }
   }
 
-  private onSample(s: TripSample): void {
+  /** Temperatura, tensão e tanque lidos pelo monitoramento ou pelo Ao vivo durante a viagem. */
+  onReadings(snapshot: LiveSnapshot): void {
+    this.active?.profile.readings(snapshot);
+  }
+
+  private onSample(s: TripSample, count = true): void {
     const v = s.values.VEHICLE_SPEED;
     const rpm = s.values.ENGINE_RPM;
     if ((rpm ?? 0) > 0 || (v ?? 0) > 0) this.restingSince = null;
@@ -261,6 +274,7 @@ export class DriveRecorder {
     }
     const a = this.active;
     a.acc.push(s);
+    a.profile.push(s, count);
     a.lastAt = s.at;
     a.stoppedSince = v === 0 ? (a.stoppedSince ?? s.at) : v === undefined ? a.stoppedSince : null;
     a.engineOffSince =
@@ -276,7 +290,11 @@ export class DriveRecorder {
       this.finish('LONG_STOP');
     else if (s.at - a.savedAt >= CHECKPOINT_MS) {
       a.savedAt = s.at;
-      if (this.keeps(a)) saveActiveDrive(this.recordOf(a, 'APP_CLOSED'));
+      if (this.keeps(a)) {
+        const record = this.recordOf(a, 'APP_CLOSED');
+        saveActiveDrive(record);
+        this.saveProfile(a, record);
+      }
     }
   }
 
@@ -287,7 +305,12 @@ export class DriveRecorder {
     const ctx = this.deps.context();
     const acc = new DriveAccumulator(ctx.displacementL, ctx.fuel);
     acc.push(s);
+    const profile = new ProfileBuilder(s.at, ctx.displacementL, ctx.fuel);
+    profile.push(s, false);
+    const now = this.deps.now();
     const active: Active = {
+      id: this.deps.newId?.(now) ?? `drive-${now}`,
+      profile,
       acc,
       startedAt: s.at,
       manual,
@@ -317,6 +340,11 @@ export class DriveRecorder {
     return ctx.carId !== null && (this.deps.hasCar?.(ctx.carId) ?? true);
   }
 
+  private saveProfile(a: Active, record: DriveRecord): void {
+    if (record.origin !== 'REAL' || record.km < MIN_SAVE_KM) return;
+    this.deps.saveProfile?.(a.profile.profile(record));
+  }
+
   private finish(end: DriveEnd): void {
     const a = this.active;
     if (!a) return;
@@ -326,15 +354,15 @@ export class DriveRecorder {
     const record = this.recordOf(a, end);
     if (record.km >= MIN_SAVE_KM && this.keeps(a)) {
       saveDrive(record);
+      this.saveProfile(a, record);
       set({ status: 'SAVED', record });
     } else set({ status: this.running ? 'WATCHING' : 'OFF' });
   }
 
   private recordOf(a: Active, end: DriveEnd): DriveRecord {
     const t = a.acc.totals();
-    const now = this.deps.now();
     return {
-      id: this.deps.newId?.(now) ?? `drive-${now}`,
+      id: a.id,
       carId: a.ctx.carId ?? 'default',
       startedAt: a.startedAt,
       // Nunca a hora de agora: com o app congelado em segundo plano, a queda da conexão só é
