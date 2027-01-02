@@ -1,0 +1,7 @@
+{
+  "name": "carcheck-ble-serial",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Porta serial Bluetooth LE para scanners ELM327 no iPhone. Módulo local do RaioX Motor.",
+  "license": "UNLICENSED"
+}

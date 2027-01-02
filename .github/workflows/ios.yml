@@ -1,0 +1,146 @@
+# Compila o app para iPhone sem assinatura e sem conta da Apple:
+# - simulator: abre no simulador e confere que o app continua aberto;
+# - device: gera o .ipa de teste para aparelho de verdade (docs/ios/testar-no-iphone.md).
+# Máquina com macOS é grátis só em repositório público: se ele virar privado, não roda.
+name: iPhone
+
+on:
+  push:
+    paths:
+      - .github/workflows/ios.yml
+      - apps/mobile/app.json
+      - apps/mobile/app.config.js
+      - apps/mobile/package.json
+      - apps/mobile/react-native.config.js
+      - apps/mobile/modules/ble-serial/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+  EXPO_NO_DOTENV: '1'
+  # Identificador só de teste: o definitivo fica livre para a conta de desenvolvedor.
+  CARCHECK_IOS_BUNDLE_ID: br.carcheck.app.teste
+
+jobs:
+  app:
+    name: Compilar (${{ matrix.target }})
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: simulator
+            sdk: iphonesimulator
+            destination: generic/platform=iOS Simulator
+          - target: device
+            sdk: iphoneos
+            destination: generic/platform=iOS
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # IA e FIPE com os mesmos endereços públicos da versão da loja. Chave nenhuma passa por aqui.
+      - name: Ligar IA e FIPE
+        working-directory: apps/mobile
+        run: node -p 'Object.entries(require("./store/release.json").env).map((e) => e.join("=")).join("\n")' >> "$GITHUB_ENV"
+      - name: Gerar o projeto nativo
+        working-directory: apps/mobile
+        run: npx expo prebuild -p ios --no-install
+      - name: Instalar as dependências nativas
+        working-directory: apps/mobile/ios
+        run: pod install
+      - name: Compilar (Release, sem assinatura)
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -workspace RaioXMotor.xcworkspace -scheme RaioXMotor \
+            -configuration Release -sdk ${{ matrix.sdk }} -destination '${{ matrix.destination }}' \
+            -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -nE "error:|BUILD FAILED" build.log | head -40; tail -40 build.log; exit 1; }
+          grep -nE "ble-serial.*warning:" build.log || true
+          mv "build/Build/Products/Release-${{ matrix.sdk }}/RaioXMotor.app" "$RUNNER_TEMP/"
+
+      - name: Abrir no simulador
+        if: matrix.target == 'simulator'
+        working-directory: ${{ runner.temp }}
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -E "iPhone" | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b | tail -3
+          xcrun simctl install "$device" RaioXMotor.app
+          xcrun simctl launch "$device" "$CARCHECK_IOS_BUNDLE_ID"
+          sleep 45
+          xcrun simctl io "$device" screenshot tela.png
+          # O app precisa continuar aberto depois da abertura.
+          xcrun simctl spawn "$device" launchctl list | grep "$CARCHECK_IOS_BUNDLE_ID"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: matrix.target == 'simulator'
+        with:
+          name: tela-do-iphone
+          path: ${{ runner.temp }}/tela.png
+          retention-days: 7
+
+      - name: Conferir o app do aparelho
+        if: matrix.target == 'device'
+        working-directory: ${{ runner.temp }}
+        run: |
+          info() { /usr/libexec/PlistBuddy -c "Print :$1" RaioXMotor.app/Info.plist; }
+          test "$(info CFBundleIdentifier)" = "$CARCHECK_IOS_BUNDLE_ID"
+          test "$(lipo -archs RaioXMotor.app/RaioXMotor)" = arm64
+          test -s RaioXMotor.app/main.jsbundle
+          echo "iOS mínimo: $(info MinimumOSVersion)"
+          # Direitos que um Apple ID grátis não assina, como push, e extensões gastariam o limite dele.
+          cat "$GITHUB_WORKSPACE"/apps/mobile/ios/RaioXMotor/RaioXMotor.entitlements
+          if grep -q "<key>" "$GITHUB_WORKSPACE"/apps/mobile/ios/RaioXMotor/RaioXMotor.entitlements; then exit 1; fi
+          test ! -d RaioXMotor.app/PlugIns
+          find RaioXMotor.app -name "*.env*" -o -name "*.p8" -o -name "*.pem" -o -name "GoogleService*" | tee suspeitos.txt
+          test ! -s suspeitos.txt
+      # O repositório é público, e o arquivo também: procura segredos em todo texto do pacote.
+      - name: Procurar segredos dentro do app
+        if: matrix.target == 'device'
+        working-directory: ${{ runner.temp }}
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          file="gitleaks_${GITLEAKS_VERSION}_darwin_arm64.tar.gz"
+          curl -fsSLO "${base}/${file}"
+          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " ${file}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | shasum -a 256 -c -
+          tar xzf "${file}" gitleaks
+          mkdir textos
+          find RaioXMotor.app -type f -print0 | while IFS= read -r -d '' f; do
+            strings -a "$f" > "textos/$(echo "$f" | tr '/ ' '__').txt"
+          done
+          ./gitleaks dir --redact --verbose textos
+          echo "Endereços citados no código do app:"
+          grep -ohE "https?://[A-Za-z0-9.-]+" textos/*main.jsbundle.txt | sort | uniq -c
+      - name: Montar o .ipa
+        if: matrix.target == 'device'
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir Payload && mv RaioXMotor.app Payload/
+          # O commit no nome diz qual versão é, já que mais de um arquivo fica disponível.
+          ipa="RaioXMotor-teste-${GITHUB_SHA::7}.ipa"
+          zip -qry "$ipa" Payload
+          ls -l "$ipa" && shasum -a 256 "$ipa"
+      # Sem compactar de novo: o download já é o .ipa.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: matrix.target == 'device'
+        with:
+          path: ${{ runner.temp }}/RaioXMotor-teste-*.ipa
+          archive: false
+          retention-days: 30

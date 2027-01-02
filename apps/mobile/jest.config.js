@@ -1,6 +1,7 @@
 /** @type {import('jest').Config} */
 module.exports = {
-  preset: 'jest-expo',
+  // Os testes rodam como no Android, a versão publicada; os do iPhone trocam o Platform.
+  preset: 'jest-expo/android',
   // PC do Fernando ocupado com build estourava os 5 s padrão em testes de tela.
   testTimeout: 30000,
   setupFiles: ['<rootDir>/jest.setup.js'],
