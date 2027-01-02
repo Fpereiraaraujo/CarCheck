@@ -19,6 +19,8 @@ export const validRoutes: Href[] = [
   '/hud',
   '/raio-x',
   '/testes-central',
+  '/momento',
+  '/conserto',
   '/diagnostico-expandido',
   '/consumo',
   '/manutencao',

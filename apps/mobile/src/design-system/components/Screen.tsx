@@ -35,6 +35,8 @@ export interface ScreenProps {
   info?: string | readonly string[];
   /** Conversa: a cada valor novo, a lista rola até o fim (a mensagem mais nova). */
   scrollToEnd?: string | undefined;
+  /** Tela deitada (multimídia, tablet): o conteúdo usa a largura toda. */
+  fullWidth?: boolean;
 }
 
 /** Largura de uma maiúscula da Michroma, em relação ao tamanho da letra, com o espaçamento. */
@@ -65,6 +67,7 @@ export function Screen({
   headerLeft,
   info,
   scrollToEnd,
+  fullWidth = false,
 }: ScreenProps) {
   const { colors } = useTheme();
   const styles = useStyles();
@@ -146,7 +149,7 @@ export function Screen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.inner}>
+        <View style={[styles.inner, fullWidth && styles.fullWidth]}>
           {onBack || title || headerRight || headerLeft || infoButton ? (
             <View style={styles.header}>
               <View style={[styles.side, { width: headerLeft ? 84 : 48 }]}>
@@ -234,6 +237,7 @@ const useStyles = makeStyles(({ colors }) => ({
     maxWidth: 640,
     gap: spacing.md,
   },
+  fullWidth: { maxWidth: '100%' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -34,6 +34,7 @@
 | [0030](0030-raio-x-aponta-todo-problema-encontrado.md)   | O Raio-X aponta todo problema que o app encontra          | Aceita (pedido do Fernando, 25/12)                          |
 | [0031](0031-fipe-pela-placa.md)                          | FIPE pela placa                                           | Aceita (escolha do Fernando, 25/12), só as consultas grátis |
 | [0032](0032-versao-da-google-play.md)                    | Versão da Google Play: identificador, IA, FIPE e denúncia | Implementada, aguarda revisão                               |
+| [0033](0033-momento-da-falha-e-prova-do-conserto.md)     | Momento da falha em 3D e prova do conserto                | Implementada, aguarda revisão                               |
 | [0101](0101-diagnostico-expandido-e-compatibilidade.md)  | Diagnóstico expandido e compatibilidade observada         | Laboratório, aguarda revisão                                |
 | [0102](0102-cobertura-observada-de-modulos.md)           | Histórico local de cobertura de módulos                   | Implementada, sem novas consultas                           |
 | [0103](0103-pre-validacao-leituras-expandidas.md)        | Pré-validação de leituras expandidas                      | Laboratório, aguarda revisão                                |

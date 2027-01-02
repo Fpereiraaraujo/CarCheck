@@ -29,6 +29,8 @@ export const BACKUP_KEYS = [
   'live.recordings',
   'trip.history',
   'dtc.clears',
+  'freeze.frames',
+  'repairs',
   'battery.tests',
   'alerts.settings',
   'checks.car',
