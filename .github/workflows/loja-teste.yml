@@ -78,3 +78,7 @@ jobs:
           echo "$manifest"
           grep -nE 'package=|versionCode|versionName|SdkVersion|uses-permission|foregroundServiceType|<service|debuggable' "$manifest"
           grep -q 'package="br.com.raioxmotor.app"' "$manifest"
+          # A localização só pode valer até o Android 11, e sem os serviços do expo-location.
+          test "$(grep -cE 'ACCESS_(FINE|COARSE)_LOCATION"' "$manifest")" = 2
+          test "$(grep -E 'ACCESS_(FINE|COARSE)_LOCATION"' "$manifest" | grep -c 'maxSdkVersion="30"')" = 2
+          ! grep -q 'expo.modules.location' "$manifest"

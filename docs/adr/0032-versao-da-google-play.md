@@ -10,7 +10,7 @@ O nome mudou para RaioX Motor porque CarCheck é marca de terceiros na classe 9.
 
 - **Identificador na loja:** `br.com.raioxmotor.app`, só com `EXPO_PUBLIC_CARCHECK_STORE=1`. Os APKs de teste seguem com `br.carcheck.app`, porque trocar apagaria os dados de quem já usa. Os dois apps podem conviver no mesmo celular; os registros passam de um para o outro pela cópia de segurança.
 - **IA e FIPE ligadas**, com o endereço e as opções fixos em `apps/mobile/store/release.json`. O build para se algum valor for diferente ou se houver outra variável de piloto.
-- **Continuam fora da loja:** histórico por placa, módulos (airbag, ABS e câmbio), os 17 parâmetros da ADR 0104 e o traçado por GPS.
+- **Continuam fora da loja:** histórico por placa, módulos (airbag, ABS e câmbio), os 17 parâmetros da ADR 0104 e o traçado por GPS. O `expo-location` nem entra no pacote: com ele, o Gradle do Expo apagava o limite "só até o Android 11" da permissão de localização (visto na compilação de 02/01/2027).
 - **Denunciar resposta:** a Google Play exige que app com conteúdo gerado por IA permita denunciar sem sair dele. Cada resposta tem o botão, com três motivos. Vão o motivo e o texto da resposta; a pergunta e os dados do carro não. O servidor guarda por 90 dias.
 
 ## Alternativas

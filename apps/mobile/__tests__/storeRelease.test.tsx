@@ -10,6 +10,7 @@ const {
   storeProblems,
   applyStoreSigning,
   applyStoreManifest,
+  applyStoreModules,
 } = require('../plugins/withStoreRelease');
 
 const { withStorePackage } = require('../app.config');
@@ -82,6 +83,15 @@ describe('build da loja', () => {
       (p: { $: Record<string, string> }) => p.$['android:name'] === fine,
     );
     expect(found).toEqual([{ $: { 'android:name': fine, 'android:maxSdkVersion': '30' } }]);
+  });
+
+  it('deixa o expo-location fora do pacote, para o limite de versão valer', () => {
+    const out = applyStoreModules('x\nexpoAutolinking.useExpoModules()\n');
+    expect(out).toBe(
+      "x\nexpoAutolinking.exclude = ['expo-location']\nexpoAutolinking.useExpoModules()\n",
+    );
+    expect(applyStoreModules(out)).toBe(out);
+    expect(() => applyStoreModules('')).toThrow();
   });
 
   it('o traçado por GPS só some na versão da loja', () => {
