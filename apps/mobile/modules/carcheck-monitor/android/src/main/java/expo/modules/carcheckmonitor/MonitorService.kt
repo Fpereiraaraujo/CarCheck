@@ -45,6 +45,7 @@ class MonitorService : Service() {
           text = intent?.getStringExtra(EXTRA_TEXT) ?: "",
           stopLabel = intent?.getStringExtra(EXTRA_STOP) ?: "Parar",
           channelName = intent?.getStringExtra(EXTRA_CHANNEL) ?: "Monitoramento",
+          startedAt = System.currentTimeMillis(),
         )
         ensureChannel(current.channelName)
         try {
@@ -133,6 +134,11 @@ class MonitorService : Service() {
       .setSmallIcon(icon)
       .setContentTitle(content.title)
       .setContentText(content.text)
+      .setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
+      // Cronômetro do próprio Android: mostra há quanto tempo está ligado sem acordar o app.
+      .setShowWhen(true)
+      .setWhen(content.startedAt)
+      .setUsesChronometer(true)
       .setColor(ACCENT)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -145,7 +151,7 @@ class MonitorService : Service() {
       .build()
   }
 
-  data class Content(val title: String, val text: String, val stopLabel: String, val channelName: String)
+  data class Content(val title: String, val text: String, val stopLabel: String, val channelName: String, val startedAt: Long)
 
   companion object {
     /** Coral da marca. */
@@ -165,7 +171,7 @@ class MonitorService : Service() {
 
     @Volatile var running = false
     @Volatile var lastError: String? = null
-    @Volatile var current = Content("RaioX Motor", "", "Parar", "Monitoramento")
+    @Volatile var current = Content("RaioX Motor", "", "Parar", "Monitoramento", 0L)
 
     /** Avisa o módulo (e o JavaScript) que o serviço parou por fora: botão, app fechado, erro. */
     @Volatile var listener: ((String) -> Unit)? = null

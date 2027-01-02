@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { enqueueBanners, clearBanners } from '@/alerts/bannerQueue';
 import { applyObservations } from '@/alerts/engine';
@@ -87,6 +87,21 @@ describe('telas da central', () => {
     expect(getAlertsState().alerts.every((a) => a.readAt !== undefined)).toBe(true);
     // Lida continua ativa.
     expect(getAlertsState().alerts.every((a) => a.status === 'active')).toBe(true);
+  });
+
+  it('o mais sério aberto vem em destaque; encerrado e informativo ficam na lista por dia', async () => {
+    seed();
+    await wrap(<NotificationCenterScreen />);
+    const attention = screen.getByTestId('alerts-attention');
+    expect(within(attention).getAllByTestId(/^alert-row-/)).toHaveLength(2);
+    expect(within(attention).getAllByTestId(/^alert-row-/)[0]).toHaveTextContent(
+      /Temperatura muito alta/,
+    );
+    expect(screen.getByText(copy.alerts.openCount(2))).toBeTruthy();
+    // Só aparecem filtros com conteúdo.
+    expect(screen.queryByTestId('alerts-view-archived')).toBeNull();
+    expect(screen.queryByTestId('alerts-view-maintenance')).toBeNull();
+    expect(screen.getByTestId('alerts-view-fuel')).toBeTruthy();
   });
 
   it('o alerta abre a região dele no Raio-X, só para o carro em uso', async () => {

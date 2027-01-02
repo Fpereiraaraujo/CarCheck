@@ -589,8 +589,8 @@ export const copy = {
       START_FAILED: 'O Android não deixou começar o monitoramento em segundo plano.',
     },
     notification: {
-      title: 'RaioX Motor monitorando seu carro',
-      titleDemo: 'RaioX Motor: demonstração em andamento',
+      title: 'Monitorando seu carro',
+      titleDemo: 'Demonstração em andamento',
       text: (car: string) => (car ? `${car} · alertas ligados` : 'Alertas ligados'),
       textAt: (car: string, time: string) =>
         car ? `${car} · última leitura às ${time}` : `Última leitura às ${time}`,
@@ -607,14 +607,18 @@ export const copy = {
     filters: {
       all: 'Todas',
       unread: 'Não lidas',
-      warning: 'Atenção',
       critical: 'Críticas',
       archived: 'Arquivadas',
     },
-    categoryFilter: 'Tipo',
+    attention: 'Pedem atenção',
+    openCount: (n: number) =>
+      n === 0 ? 'Nenhum alerta aberto' : `${n} ${n === 1 ? 'alerta aberto' : 'alertas abertos'}`,
+    unreadSummary: (n: number) =>
+      n === 0 ? 'Tudo lido' : `${n} ${n === 1 ? 'não lida' : 'não lidas'}`,
     carFilter: 'Carro',
     allCars: 'Todos',
     markAllRead: 'Marcar todas como lidas',
+    markAllShort: 'Marcar lidas',
     settings: 'Configurar alertas',
     empty: 'Nenhuma notificação por aqui.',
     emptyHint:
@@ -658,19 +662,29 @@ export const copy = {
     noCar: 'Sem carro cadastrado',
     detail: {
       title: 'Detalhes do alerta',
-      observedAt: (when: string) => `Leitura de ${when}`,
-      createdAt: (when: string) => `Alerta criado em ${when}`,
-      resolvedAt: (when: string) => `Encerrado em ${when}`,
       occurrences: (n: number) => `Aconteceu ${n} vezes`,
       car: 'Veículo',
       status: 'Situação',
       source: 'Origem do dado',
+      observedLabel: 'Lido em',
+      createdLabel: 'Avisado em',
+      resolvedLabel: 'Encerrado em',
+      occurrencesLabel: 'Repetições',
+      facts: 'Sobre este alerta',
       causes: 'Possíveis causas',
       limitations: 'Limitações',
       open: 'Ver detalhes',
+      openTarget: {
+        sensor: 'Ver o sensor',
+        bateria: 'Testar a bateria',
+        documentos: 'Abrir vencimentos',
+        resultado: 'Ver o resultado',
+        falha: 'Entender a falha',
+        manutencao: 'Abrir manutenção',
+        conexao: 'Conectar o scanner',
+        diagnostico: 'Fazer uma verificação',
+      } as Record<string, string>,
       ai: 'Analisar com Mecânico IA',
-      aiSoon:
-        'O Mecânico IA ainda não está disponível. O alerta já guarda o que ele vai precisar: leitura, horário, carro e limitações.',
       archive: 'Arquivar',
       unarchive: 'Tirar do arquivo',
       markUnread: 'Marcar como não lida',
@@ -679,7 +693,7 @@ export const copy = {
         'Ler a notificação não resolve o problema: a situação acima vem das leituras.',
     },
     banner: {
-      see: 'Ver',
+      see: 'Ver detalhes',
       dismiss: 'Dispensar',
       dismissLabel: 'Dispensar aviso',
       more: (n: number) => `+${n} ${n === 1 ? 'aviso' : 'avisos'}`,
@@ -802,7 +816,7 @@ export const copy = {
     },
     native: {
       channel: 'Alertas do carro',
-      body: (car: string, body: string) => (car ? `${car}: ${body}` : body),
+      seeInCar: 'Ver no carro',
     },
     settingsScreen: {
       title: 'Configurar alertas',
@@ -2447,10 +2461,9 @@ export const copy = {
     channelName: 'Manutenção',
     reminderTitle: (item: string, days: number) =>
       `${item}: ${days <= 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`}`,
-    reminderBody: (car: string) => `${car}. Abra o RaioX Motor para ver os detalhes.`,
+    reminderBody: 'Toque para ver o que fazer.',
     reminderUsageTitle: (item: string) => `${item}: deve vencer em breve`,
-    reminderUsageBody: (car: string) =>
-      `${car}. Previsão pelo seu ritmo de uso. Confira a quilometragem no painel.`,
+    reminderUsageBody: 'Previsão pelo seu ritmo de uso. Confira a quilometragem no painel.',
     forecast: (when: string) => `Pelo seu ritmo de uso, deve vencer por volta de ${when}`,
     forecastNow: 'Pelo seu ritmo de uso, já pode ter vencido. Confira a quilometragem no painel.',
   },

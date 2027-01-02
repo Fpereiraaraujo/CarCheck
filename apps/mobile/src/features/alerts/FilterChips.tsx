@@ -1,8 +1,9 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, ScrollView } from 'react-native';
 
 import { AppText } from '@/design-system/components';
 import { makeStyles, useTheme } from '@/design-system/theme';
-import { radius, spacing, touch } from '@/design-system/tokens';
+import { radius, spacing, touch, type IconName } from '@/design-system/tokens';
 
 /** Filtros em linha rolável (cabem em tela pequena com fonte ampliada). */
 export function FilterChips<T extends string>({
@@ -13,7 +14,7 @@ export function FilterChips<T extends string>({
   testID,
 }: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; count?: number; icon?: IconName }[];
   value: T;
   onChange: (v: T) => void;
   testID?: string;
@@ -36,13 +37,26 @@ export function FilterChips<T extends string>({
             testID={testID ? `${testID}-${o.value}` : undefined}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
-            accessibilityLabel={o.label}
+            accessibilityLabel={o.count === undefined ? o.label : `${o.label}, ${o.count}`}
             onPress={() => onChange(o.value)}
             style={[styles.chip, selected && styles.selected]}
           >
-            <AppText variant="caption" color={selected ? colors.textOnPrimary : colors.text}>
+            {o.icon ? (
+              <Ionicons
+                name={o.icon}
+                size={16}
+                color={selected ? colors.background : colors.textSecondary}
+                importantForAccessibility="no"
+              />
+            ) : null}
+            <AppText variant="label" color={selected ? colors.background : colors.text}>
               {o.label}
             </AppText>
+            {o.count !== undefined ? (
+              <AppText variant="label" color={selected ? colors.background : colors.textSecondary}>
+                {String(o.count)}
+              </AppText>
+            ) : null}
           </Pressable>
         );
       })}
@@ -54,12 +68,13 @@ const useStyles = makeStyles(({ colors }) => ({
   row: { gap: spacing.sm, paddingVertical: 2 },
   chip: {
     minHeight: touch.minSize - 8,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceMuted,
   },
-  selected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  /** Claro sobre escuro (e o contrário): o coral fica para o que precisa de atenção. */
+  selected: { backgroundColor: colors.text },
 }));

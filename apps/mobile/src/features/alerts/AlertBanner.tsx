@@ -12,7 +12,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
 import { useMoving } from '@/obd/useMoving';
 
-import { CATEGORY_ICON, SEVERITY_TONE } from './alertVisual';
+import { alertIcon, SEVERITY_TONE } from './alertVisual';
 
 const b = copy.alerts.banner;
 /** Informativo e atenção somem sozinhos (seguem no sino); o crítico fica até dispensar ou abrir. */
@@ -75,62 +75,62 @@ export function AlertBanner() {
   if (!current || repeated) return null;
   const palette = statusPalette[SEVERITY_TONE[current.severity]];
   const rest = queue.length - 1;
+  const content = (
+    <>
+      <View style={[styles.icon, { backgroundColor: palette.background }]}>
+        <Ionicons name={alertIcon(current)} size={22} color={palette.foreground} />
+      </View>
+      <View style={styles.text}>
+        <AppText variant="bodyStrong" numberOfLines={3}>
+          {current.title}
+        </AppText>
+        {moving ? null : (
+          <>
+            <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
+              {current.body}
+            </AppText>
+            <AppText variant="label" color={palette.foreground}>
+              {rest > 0 ? `${b.see} · ${b.more(rest)}` : b.see}
+            </AppText>
+          </>
+        )}
+      </View>
+    </>
+  );
   return (
     <View
       pointerEvents="box-none"
       style={[styles.wrap, { top: insets.top + spacing.sm }]}
       accessibilityLiveRegion={current.severity === 'critical' ? 'assertive' : 'polite'}
     >
-      <View
-        style={[styles.banner, { borderColor: palette.foreground }]}
-        testID="alert-banner"
-        accessibilityRole="alert"
-      >
-        <View style={[styles.icon, { backgroundColor: palette.background }]}>
-          <Ionicons name={CATEGORY_ICON[current.category]} size={22} color={palette.foreground} />
-        </View>
-        <View style={styles.text}>
-          <AppText variant="bodyStrong" numberOfLines={3}>
-            {current.title}
-          </AppText>
-          {moving ? null : (
-            <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
-              {current.body}
-            </AppText>
-          )}
-          {!moving && rest > 0 ? (
-            <AppText variant="label" color={colors.textSecondary}>
-              {b.more(rest)}
-            </AppText>
-          ) : null}
-        </View>
-        {moving ? null : (
-          <View style={styles.actions}>
+      <View style={styles.banner} testID="alert-banner" accessibilityRole="alert">
+        <View style={[styles.stripe, { backgroundColor: palette.foreground }]} />
+        {moving ? (
+          <View style={styles.body}>{content}</View>
+        ) : (
+          <>
             <Pressable
               onPress={() => {
                 dismissBanner(current.id);
                 router.push({ pathname: '/alertas/[id]', params: { id: current.id } });
               }}
               accessibilityRole="button"
-              accessibilityLabel={`${b.see}: ${current.title}`}
-              style={styles.action}
+              accessibilityLabel={`${current.title}. ${current.body} ${b.see}`}
+              style={({ pressed }) => [styles.body, pressed && styles.pressed]}
               testID="alert-banner-see"
             >
-              <AppText variant="bodyStrong" color={colors.accent}>
-                {b.see}
-              </AppText>
+              {content}
             </Pressable>
             <Pressable
               onPress={() => dismissBanner(current.id)}
               accessibilityRole="button"
               accessibilityLabel={b.dismissLabel}
-              style={styles.action}
+              style={styles.close}
               testID="alert-banner-dismiss"
-              hitSlop={8}
             >
               <Ionicons name="close" size={22} color={colors.textSecondary} />
             </Pressable>
-          </View>
+          </>
         )}
       </View>
     </View>
@@ -141,18 +141,29 @@ const useStyles = makeStyles(({ colors, shadows }) => ({
   wrap: { position: 'absolute', left: spacing.md, right: spacing.md, zIndex: 100 },
   banner: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
+    borderColor: colors.border,
     backgroundColor: colors.surfaceMuted,
+    overflow: 'hidden',
     ...shadows.card,
+    // Por cima dos cartões da tela: precisa se soltar do fundo.
+    elevation: 8,
   },
-  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  /** Faixa na cor da gravidade (o ícone e o texto também dizem). */
+  stripe: { width: 5 },
+  body: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.md,
+  },
+  pressed: { opacity: 0.8 },
+  icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
-  actions: { flexDirection: 'row', alignItems: 'center' },
-  action: {
+  close: {
     minWidth: touch.minSize,
     minHeight: touch.minSize,
     alignItems: 'center',
