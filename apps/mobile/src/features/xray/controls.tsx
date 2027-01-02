@@ -2,7 +2,7 @@ import type { PartId, SystemId, VehicleShape } from '@carcheck/car-xray';
 import { SYSTEM_IDS, systemOf } from '@carcheck/car-xray';
 import type { LiveRequest, Reading } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
 import { AppText } from '@/design-system/components';
@@ -25,8 +25,10 @@ export function ModeTabs({
   mode,
   locked,
   onChange,
+  style,
 }: {
   mode: XrayMode;
+  style?: StyleProp<ViewStyle>;
   /** Carro andando: nada de trocar de modo. */
   locked: boolean;
   onChange: (mode: XrayMode) => void;
@@ -34,7 +36,11 @@ export function ModeTabs({
   const { colors } = useTheme();
   const styles = useStyles();
   return (
-    <View style={styles.tabs} accessibilityRole="tablist" accessibilityLabel={x.modesLabel}>
+    <View
+      style={[styles.tabs, style]}
+      accessibilityRole="tablist"
+      accessibilityLabel={x.modesLabel}
+    >
       {XRAY_MODES.map((m) => {
         const on = m === mode;
         const color = on ? colors.text : colors.textSecondary;
@@ -85,7 +91,7 @@ export function ToolButton({
       style={[styles.tool, on && styles.toolOn]}
       testID={testID}
     >
-      <Ionicons name={icon} size={22} color={on ? colors.background : colors.text} />
+      <Ionicons name={icon} size={22} color={on ? colors.textOnPrimary : colors.text} />
     </Pressable>
   );
 }
@@ -121,10 +127,10 @@ export function Chip({
         <Ionicons
           name={statusPalette[STATE_TONE[dot]].icon}
           size={16}
-          color={on ? colors.background : statusPalette[STATE_TONE[dot]].foreground}
+          color={on ? colors.textOnPrimary : statusPalette[STATE_TONE[dot]].foreground}
         />
       ) : null}
-      <AppText variant="label" color={on ? colors.background : colors.text} numberOfLines={1}>
+      <AppText variant="label" color={on ? colors.textOnPrimary : colors.text} numberOfLines={1}>
         {label}
       </AppText>
     </Pressable>
@@ -299,8 +305,6 @@ const useStyles = makeStyles(({ colors }) => ({
     padding: spacing.xs,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   tab: {
     flex: 1,
@@ -318,11 +322,10 @@ const useStyles = makeStyles(({ colors }) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  toolOn: { backgroundColor: colors.text, borderColor: colors.text },
+  // Ligado em coral, como os filtros do resto do app (sem pílula branca).
+  toolOn: { backgroundColor: colors.primary },
   chipsRow: { flexGrow: 0 },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   chip: {
@@ -332,11 +335,9 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.xs,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  chipOn: { backgroundColor: colors.text, borderColor: colors.text },
+  chipOn: { backgroundColor: colors.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md },
   cell: { width: '33.33%', alignItems: 'center', paddingHorizontal: 2 },
   group: { paddingTop: spacing.sm, paddingBottom: spacing.md },

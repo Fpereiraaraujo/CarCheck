@@ -279,6 +279,13 @@ export function BatteryScreen() {
           <AppText variant="caption" color={colors.textSecondary}>
             {b.note}
           </AppText>
+          <Button
+            label={copy.xray.seeInXray}
+            icon="cube-outline"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/raio-x', params: { peca: 'battery' } })}
+            testID="battery-xray"
+          />
         </Card>
       ) : null}
 

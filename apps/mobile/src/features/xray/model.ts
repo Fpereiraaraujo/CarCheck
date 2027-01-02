@@ -134,7 +134,9 @@ const ownedBy = (r: DiagnosticResult, vehicleId: string | null) =>
 
 export type PartState =
   | 'serious'
+  | 'problem'
   | 'attention'
+  | 'warning'
   | 'pending'
   | 'clear'
   | 'partial'
@@ -145,7 +147,9 @@ export type PartState =
 
 export const STATE_TONE = {
   serious: 'serious',
+  problem: 'serious',
   attention: 'attention',
+  warning: 'attention',
   pending: 'attention',
   clear: 'ok',
   partial: 'neutral',
@@ -160,16 +164,21 @@ export const OLD_AFTER_MS = 30 * 86_400_000;
 export interface StateInput {
   faults: XrayFaults;
   serious: readonly PartId[];
+  /** Peças apontadas por outro achado do app, além dos códigos (ADR 0030). */
+  found?: { problem: readonly PartId[]; warning: readonly PartId[] };
   /** Verificação que sustenta os estados; null = nada consultado. */
   result: Pick<DiagnosticResult, 'finishedAt' | 'assessment'> | null;
   now: number;
 }
 
 /** O verde só existe com verificação completa, recente e que cobre a peça. */
-export function partState(part: PartId, { faults, serious, result, now }: StateInput): PartState {
+export function partState(part: PartId, input: StateInput): PartState {
+  const { faults, serious, found, result, now } = input;
   if (serious.includes(part)) return 'serious';
+  if (found?.problem.includes(part)) return 'problem';
   const codes = faults.codes.filter((c) => c.parts.includes(part));
   if (codes.some((c) => c.states.some((s) => s !== 'PENDING'))) return 'attention';
+  if (found?.warning.includes(part)) return 'warning';
   if (codes.length) return 'pending';
   const coverage = coverageOf(part);
   if (coverage !== 'codes') return coverage === 'none' ? 'noCode' : 'otherModule';
@@ -181,7 +190,9 @@ export function partState(part: PartId, { faults, serious, result, now }: StateI
 
 const RANK: readonly PartState[] = [
   'serious',
+  'problem',
   'attention',
+  'warning',
   'pending',
   'partial',
   'old',
@@ -224,7 +235,7 @@ export function partsForAlert(alert: Pick<Alert, 'code' | 'ruleId' | 'sensor'>):
   }
 }
 
-/** Vermelho só para aviso crítico, ativo e do mesmo carro e origem do que está na tela. */
+/** Regiões de aviso crítico, ativo e do mesmo carro e origem do que está na tela. */
 export function seriousParts(alerts: readonly Alert[], carId: string): PartId[] {
   return [
     ...new Set(
@@ -245,12 +256,14 @@ export function buildScene(
   faults: XrayFaults,
   readings: XrayReadings,
   ui: Partial<XrayState> & Pick<XrayState, 'shape' | 'quality'>,
+  /** Peças de atenção que não vieram de código. */
+  warning: readonly PartId[] = [],
 ): XrayState {
   return {
     ...EMPTY_XRAY_STATE,
     ...sceneReadings(readings),
     ...ui,
-    faults: faults.parts,
+    faults: [...new Set([...faults.parts, ...warning])],
     misfire: misfireCylinders(faults.codes.map((c) => c.code)).filter(
       (n) => n <= ui.shape.cylinders,
     ),

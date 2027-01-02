@@ -1,15 +1,23 @@
-# Testar no iPhone com o Mac
+# Testar no iPhone
+
+## Sem Mac, pelo Windows
+
+O workflow `iPhone` do GitHub gera o arquivo `RaioXMotor-teste.ipa`, sem assinatura. Um programa de terceiros, como o Sideloadly, assina com um Apple ID comum e instala pelo cabo. Use um Apple ID criado só para teste, porque o programa pede a senha dele. O app **vence em 7 dias**; instalar de novo por cima mantém os dados.
+
+O iPhone precisa do Modo Desenvolvedor ligado e da confiança no Apple ID (passo 5 abaixo).
+
+## Com o Mac
 
 Não precisa da conta paga da Apple. Com um Apple ID comum, o app instalado **vence em 7 dias**; depois é só repetir o passo 4.
 
-## O que precisa
+### O que precisa
 
 - Mac com macOS 15.6 ou mais novo e o **Xcode 26 ou mais novo**, da App Store. Abra o Xcode uma vez para ele terminar a instalação.
 - iPhone com iOS 16.4 ou mais novo e o cabo.
 - Scanner ELM327 **BLE** ("Bluetooth 4.0", compatível com iOS). O modelo que pede senha não aparece no iPhone.
 - Node 24 e CocoaPods no Mac.
 
-## Passos
+### Passos
 
 1. No Xcode, em **Settings > Accounts**, entre com o Apple ID.
 2. No Terminal, dentro da pasta do projeto:

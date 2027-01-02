@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, EmptyState, MoreInfo, Screen } from '@/design-system/components';
+import { AppText, EmptyState, Screen } from '@/design-system/components';
 import { nowMs } from '@/design-system/format';
 import { useTheme } from '@/design-system/theme';
 import { sumStyles } from '@/drives/analysis';
@@ -28,8 +28,7 @@ export function DrivingStyleScreen() {
     ? drives.reduce((acc, x) => acc + (x.idleLiters ?? 0), 0)
     : null;
   return (
-    <Screen title={s.title} onBack={goBack} testID="driving-style">
-      <MoreInfo text={s.intro} />
+    <Screen title={s.title} onBack={goBack} info={s.intro} testID="driving-style">
       {recording ? (
         <AppText>{copy.drives.hiddenWhileDriving}</AppText>
       ) : drives.length === 0 ? (

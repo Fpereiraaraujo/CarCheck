@@ -1,10 +1,12 @@
 import {
   DEFAULT_SHAPE,
+  hasPart,
   isPartId,
   isSimulationId,
   partsForDtc,
   SHELL_LEVELS,
   SIMULATIONS,
+  systemOf,
   type PartId,
   type ShellLevel,
   type SystemId,
@@ -14,7 +16,7 @@ import { ALL_LIVE_READINGS, LIVE_READINGS } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useContext, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { alertCarId } from '@/alerts/runtime';
@@ -35,6 +37,7 @@ import { useLiveExtrasWhileFocused, useLiveWhileFocused } from '@/obd/useLiveWhi
 import { useTripState } from '@/trip/tripRecorder';
 import { useGarage, vehicleName } from '@/vehicle/vehicle';
 
+import { BATTERY_TEST_PARTS, batteryFact, LEVEL_TONE, litParts, type Finding } from './findings';
 import { Chip, ModeTabs, PartsList, ReadingGrid, SystemChips, ToolButton } from './controls';
 import {
   buildScene,
@@ -59,10 +62,12 @@ import {
 import { PartPanel } from './PartPanel';
 import { setCarShape, useXraySettings } from './settings';
 import { SettingsPanel } from './SettingsPanel';
+import { useCurrentCar, useFindings } from './useFindings';
 import { useScreenActive } from './useScreenActive';
 import { useSimulation } from './useSimulation';
 import { XrayFlat } from './XrayFlat';
 import { canDraw3d, XrayStage } from './XrayStage';
+import { isWide, oldWebView, SystemGrid, WideCar } from './XrayWide';
 
 const x = copy.xray;
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -115,7 +120,16 @@ export function XrayScreen() {
     () =>
       XRAY_MODES.find((m) => m === modo) ?? (codigo || verificacao || peca ? 'diagnostic' : null),
   );
-  const mode = picked ?? (connected || requested ? 'diagnostic' : 'explore');
+  // Uma verificação antiga ou de compra fala só dela: o que se sabe hoje é do carro em uso.
+  // Demonstração sem nenhuma verificação real: a simulada é a de hoje, com dados simulados.
+  const demo = own === null && requested?.origin !== 'REAL';
+  const today = requested === null || requested.id === own?.id || (demo && !isPurchase(requested));
+  const carOrigin = own?.origin ?? state.origin;
+  const requestedFindings = useFindings(requested, requested?.origin ?? carOrigin, today);
+  const ownFindings = useFindings(own, carOrigin);
+  const car = useCurrentCar(carOrigin);
+  const mode =
+    picked ?? (connected || requested || requestedFindings.length ? 'diagnostic' : 'explore');
   const [part, setPart] = useState<PartId | null>(() =>
     isPartId(peca) ? peca : codigo ? (partsForDtc(codigo)[0] ?? null) : null,
   );
@@ -170,9 +184,14 @@ export function XrayScreen() {
       ? []
       : seriousParts(alerts.alerts, alertCarId(state.origin, garage));
   const now = nowMs();
+  const findings: readonly Finding[] = (
+    mode === 'diagnostic' ? requestedFindings : mode === 'live' && !visiting ? ownFindings : []
+  ).map((f) => ({ ...f, parts: f.parts.filter((p) => hasPart(shape, p)) }));
+  const found = litParts(findings);
   const input: StateInput = {
     faults,
     serious,
+    found,
     now,
     result: mode === 'simulate' ? { finishedAt: now, assessment: SIMULATED_ASSESSMENT } : source,
   };
@@ -187,22 +206,29 @@ export function XrayScreen() {
   const systems = systemStates(input);
   const stateMap = withStates ? Object.fromEntries(systems.map((s) => [s.id, s.state])) : null;
 
-  const flat = settings.flat || failed || !canDraw3d();
+  // Tela deitada (multimídia, tablet): desenho de um lado, lista do outro.
+  const wide = isWide(useWindowDimensions());
+  const flat = settings.flat || failed || !canDraw3d() || (wide && oldWebView());
   const hasRpm = readings.ENGINE_RPM?.status === 'OK';
-  const scene = buildScene(faults, readings, {
-    shape,
-    quality: settings.quality,
-    effects: settings.effects,
-    serious,
-    focus: part,
-    system,
-    view: engineView ? 'engine' : 'car',
-    exploded,
-    shell,
-    recenter,
-    sound: sound && hasRpm && !busy,
-    paused: !active,
-  });
+  const scene = buildScene(
+    faults,
+    readings,
+    {
+      shape,
+      quality: settings.quality,
+      effects: settings.effects,
+      serious: [...new Set([...serious, ...found.problem])],
+      focus: part,
+      system,
+      view: engineView ? 'engine' : 'car',
+      exploded,
+      shell,
+      recenter,
+      sound: sound && hasRpm && !busy,
+      paused: !active,
+    },
+    found.warning,
+  );
 
   const choose = (next: PartId | null) => {
     setPicked(mode);
@@ -247,6 +273,35 @@ export function XrayScreen() {
       params: { foco: `part:${id}` },
     });
 
+  // Os testes de bateria são do carro em uso: não valem para a compra nem para o histórico.
+  const testable =
+    part !== null &&
+    BATTERY_TEST_PARTS.has(part) &&
+    ((mode === 'diagnostic' && today && !purchase) || (mode === 'live' && !visiting));
+  const lastTest = testable ? batteryFact(car, now) : null;
+  const findingRow = (f: Finding) => {
+    const tone = statusPalette[LEVEL_TONE[f.level]];
+    return (
+      <Pressable
+        key={f.topic}
+        accessibilityRole="button"
+        onPress={() => (f.parts[0] ? choose(f.parts[0]) : router.push(f.route))}
+        style={styles.code}
+        testID={`xray-finding-${f.topic}`}
+      >
+        <Ionicons name={tone.icon} size={22} color={tone.foreground} />
+        <View style={styles.codeText}>
+          <AppText variant="bodyStrong">{f.title}</AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {x.findings.line(f.evidence, formatDateTime(f.at))}
+          </AppText>
+        </View>
+      </Pressable>
+    );
+  };
+  const urgentRows = findings.filter((f) => f.level !== 'warning').map(findingRow);
+  const warningRows = findings.filter((f) => f.level === 'warning').map(findingRow);
+
   const partCodes = part ? faults.codes.filter((c) => c.parts.includes(part)) : [];
   // A falha aberta pelo código precisa existir na verificação: senão é só a peça.
   const checkTime = mode === 'simulate' ? null : (source?.finishedAt ?? null);
@@ -284,6 +339,10 @@ export function XrayScreen() {
         part={part}
         state={stateOf?.(part) ?? null}
         codes={partCodes}
+        findings={findings.filter((f) => f.parts.includes(part))}
+        fact={lastTest && x.batteryFact(formatDateTime(lastTest.at), lastTest.values)}
+        onTestBattery={testable && !lastTest ? () => router.push('/bateria') : null}
+        onOpenFinding={(f) => router.push(f.route)}
         checkedAt={checkTime}
         readings={mode === 'diagnostic' ? (source?.readings ?? {}) : readings}
         source={
@@ -376,8 +435,10 @@ export function XrayScreen() {
     content = (
       <>
         <AppText variant="subtitle" accessibilityRole="header">
-          {x.noDiagnosticTitle}
+          {findings.length ? x.pointsTitle(findings.length) : x.noDiagnosticTitle}
         </AppText>
+        {urgentRows}
+        {warningRows}
         <AppText>{x.noDiagnosticBody}</AppText>
         <Button
           label={x.checkCar}
@@ -390,11 +451,16 @@ export function XrayScreen() {
     content = (
       <>
         <AppText variant="subtitle" accessibilityRole="header">
-          {faults.codes.length ? x.faultsTitle(faults.codes.length) : x.noFaults}
+          {findings.length
+            ? x.pointsTitle(faults.codes.length + findings.length)
+            : faults.codes.length
+              ? x.faultsTitle(faults.codes.length)
+              : x.noFaults}
         </AppText>
         <AppText variant="caption" color={colors.textSecondary}>
           {x.diagnosticAt(formatDateTime(source.finishedAt))}
         </AppText>
+        {urgentRows}
         {faults.codes
           .filter((c) => c.parts.length > 0)
           .map(({ code, parts }) => (
@@ -425,10 +491,11 @@ export function XrayScreen() {
               </View>
             </Pressable>
           ))}
+        {warningRows}
         {faults.unmapped.length ? (
           <AppText testID="xray-unmapped">{x.unmapped(faults.unmapped.join(', '))}</AppText>
         ) : null}
-        {systems.map(({ id, state: s }) => (
+        {(wide ? [] : systems).map(({ id, state: s }) => (
           <Pressable
             key={id}
             accessibilityRole="button"
@@ -444,7 +511,11 @@ export function XrayScreen() {
           </Pressable>
         ))}
         <AppText variant="caption" color={colors.textSecondary}>
-          {faults.codes.length ? x.stateNotes.attention : x.stateNotes.clear}
+          {faults.codes.length
+            ? x.stateNotes.attention
+            : findings.length
+              ? x.stateNotes.problem
+              : x.stateNotes.clear}
         </AppText>
       </>
     );
@@ -452,180 +523,317 @@ export function XrayScreen() {
 
   const name = purchase ? x.purchaseCar : vehicle ? vehicleName(vehicle) : x.genericCar;
   const origin = mode === 'diagnostic' ? (source?.origin ?? state.origin) : state.origin;
+  const banner =
+    mode === 'simulate' ? (
+      <View
+        style={[styles.banner, { backgroundColor: statusPalette.simulated.background }]}
+        testID="xray-simulation-banner"
+      >
+        <AppText
+          variant="label"
+          color={statusPalette.simulated.foreground}
+          accessibilityRole="alert"
+        >
+          {x.simulationBanner}
+        </AppText>
+      </View>
+    ) : mode === 'explore' ? null : (
+      <SimulatedDataBanner origin={origin} />
+    );
+  const actions = busy ? null : (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={x.tools.list}
+        accessibilityState={{ selected: panel === 'list' }}
+        onPress={() => setPanel(panel === 'list' ? 'info' : 'list')}
+        style={styles.icon}
+        testID="xray-list-toggle"
+      >
+        <Ionicons name={panel === 'list' ? 'list' : 'list-outline'} size={24} color={colors.text} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={x.tools.settings}
+        accessibilityState={{ selected: panel === 'settings' }}
+        onPress={() => setPanel(panel === 'settings' ? 'info' : 'settings')}
+        style={styles.icon}
+        testID="xray-settings"
+      >
+        <Ionicons name="options-outline" size={24} color={colors.text} />
+      </Pressable>
+    </>
+  );
+  const stage = (
+    <View style={styles.stage} pointerEvents={busy ? 'none' : 'auto'}>
+      {flat ? (
+        <XrayFlat system={system} states={stateMap} onSystem={chooseSystem} />
+      ) : (
+        <>
+          <XrayStage
+            state={scene}
+            onPart={choose}
+            onStats={setStats}
+            onFail={() => setFailed(true)}
+          />
+          <View style={styles.motion} pointerEvents="none">
+            <AppText variant="caption" color={colors.textSecondary} testID="xray-motion">
+              {hasRpm && mode === 'live' ? x.motionLive : x.motionIllustrative}
+            </AppText>
+          </View>
+        </>
+      )}
+    </View>
+  );
+  const tools =
+    busy || flat ? null : (
+      <View style={styles.tools}>
+        <ToolButton
+          icon="scan-outline"
+          label={x.tools.recenter}
+          onPress={() => {
+            // Volta ao carro inteiro: solta a peça, o sistema e a vista do motor.
+            choose(null);
+            setSystem(null);
+            setExploded(false);
+            setEngineView(false);
+            setRecenter((n) => n + 1);
+          }}
+          testID="xray-recenter"
+        />
+        <ToolButton
+          icon="cog-outline"
+          label={x.tools.engine}
+          on={engineView && !exploded}
+          onPress={() => {
+            setPart(null);
+            setSystem(null);
+            setExploded(false);
+            setEngineView(!engineView || exploded);
+          }}
+          testID="xray-view-engine"
+        />
+        <ToolButton
+          icon="git-branch-outline"
+          label={x.tools.explode}
+          on={exploded}
+          onPress={() => {
+            setPart(null);
+            setSystem(null);
+            setEngineView(!exploded);
+            setExploded(!exploded);
+          }}
+          testID="xray-explode"
+        />
+        <ToolButton
+          icon="car-outline"
+          label={`${x.tools.shell}: ${x.tools.shellLevels[shell]}`}
+          on={shell !== 'full'}
+          onPress={() =>
+            setShell(
+              SHELL_LEVELS[(SHELL_LEVELS.indexOf(shell) + 1) % SHELL_LEVELS.length] ?? 'full',
+            )
+          }
+          testID="xray-shell"
+        />
+        {hasRpm ? (
+          <ToolButton
+            icon={sound ? 'volume-high-outline' : 'volume-mute-outline'}
+            label={x.tools.sound}
+            on={sound}
+            onPress={() => setSound((s) => !s)}
+            testID="xray-sound"
+          />
+        ) : null}
+      </View>
+    );
+  const rev =
+    mode === 'simulate' && !busy ? (
+      <View style={styles.simulated}>
+        <ReadingGrid
+          requests={['ENGINE_RPM', 'COOLANT_TEMP', 'CONTROL_MODULE_VOLTAGE']}
+          readings={readings}
+        />
+        <Pressable
+          accessibilityRole="button"
+          onPressIn={() => simulation.setRevving(true)}
+          onPressOut={() => simulation.setRevving(false)}
+          style={({ pressed }) => [styles.rev, pressed && styles.revOn]}
+          testID="xray-rev"
+        >
+          <AppText variant="subtitle" color={colors.textOnPrimary}>
+            {x.rev}
+          </AppText>
+        </Pressable>
+      </View>
+    ) : null;
+  const simulations = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.fixed}
+      contentContainerStyle={styles.chips}
+      accessibilityLabel={x.simulationsLabel}
+    >
+      {SIMULATIONS.map(({ id }) => (
+        <Chip
+          key={id}
+          label={x.simulations[id].name}
+          on={simulation.sim.id === id}
+          onPress={() => simulate(id)}
+          testID={`xray-sim-${id}`}
+        />
+      ))}
+    </ScrollView>
+  );
+
+  if (wide) {
+    const overview = !busy && panel === 'info' && !part && !system;
+    const grid = <SystemGrid states={stateMap} onSystem={chooseSystem} />;
+    return (
+      <View
+        style={[
+          styles.root,
+          {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
+        ]}
+        testID="xray-screen"
+      >
+        {banner}
+        <View style={styles.header} testID="xray-wide">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={copy.common.back}
+            onPress={goBack}
+            style={styles.icon}
+          >
+            <Ionicons name="chevron-back" size={26} color={colors.text} />
+          </Pressable>
+          <View style={styles.wideHeading}>
+            <AppText
+              variant="title"
+              accessibilityRole="header"
+              numberOfLines={1}
+              style={styles.wideTitle}
+            >
+              {x.title}
+            </AppText>
+            <AppText
+              variant="caption"
+              color={colors.textSecondary}
+              numberOfLines={1}
+              testID="xray-car"
+            >
+              {`${name} · ${connected ? x.connected : x.disconnected}`}
+            </AppText>
+          </View>
+          <ModeTabs mode={mode} locked={moving} onChange={changeMode} style={styles.wideTabs} />
+          {actions}
+        </View>
+        <View style={styles.wideBody}>
+          <View style={styles.wideCar}>
+            {flat ? (
+              <View style={styles.stage} pointerEvents={busy ? 'none' : 'auto'}>
+                <WideCar
+                  system={part ? systemOf(part) : system}
+                  states={stateMap}
+                  onSystem={chooseSystem}
+                />
+              </View>
+            ) : (
+              stage
+            )}
+            {tools}
+          </View>
+          <View style={styles.widePanel}>
+            <ScrollView
+              key={`${mode}-${panel}-${part ?? system ?? 'none'}`}
+              contentContainerStyle={styles.wideContent}
+            >
+              {mode === 'simulate' && !busy ? simulations : null}
+              {rev}
+              {part || system ? (
+                busy || panel !== 'info' ? null : (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      if (!part) setSystem(null);
+                      setPart(null);
+                    }}
+                    style={styles.wideBack}
+                    testID="xray-wide-back"
+                  >
+                    <Ionicons name="arrow-back" size={20} color={colors.accent} />
+                    <AppText variant="bodyStrong" color={colors.accent}>
+                      {part && system ? x.systems[system].name : x.wideBack}
+                    </AppText>
+                  </Pressable>
+                )
+              ) : null}
+              {overview && mode === 'explore' ? (
+                <AppText variant="subtitle" accessibilityRole="header">
+                  {x.exploreTitle}
+                </AppText>
+              ) : (
+                content
+              )}
+              {overview ? grid : null}
+            </ScrollView>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View
       style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
       testID="xray-screen"
     >
-      {mode === 'simulate' ? (
-        <View
-          style={[styles.banner, { backgroundColor: statusPalette.simulated.background }]}
-          testID="xray-simulation-banner"
-        >
-          <AppText
-            variant="label"
-            color={statusPalette.simulated.foreground}
-            accessibilityRole="alert"
-          >
-            {x.simulationBanner}
-          </AppText>
-        </View>
-      ) : mode === 'explore' ? null : (
-        <SimulatedDataBanner origin={origin} />
-      )}
+      {banner}
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={copy.common.back}
-          onPress={goBack}
-          hitSlop={8}
-          style={styles.icon}
-        >
-          <Ionicons name="chevron-back" size={26} color={colors.text} />
-        </Pressable>
+        <View style={styles.side}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={copy.common.back}
+            onPress={goBack}
+            hitSlop={8}
+            style={styles.icon}
+          >
+            <Ionicons name="chevron-back" size={26} color={colors.text} />
+          </Pressable>
+        </View>
         <View style={styles.heading}>
-          <AppText variant="subtitle" accessibilityRole="header" numberOfLines={1}>
+          <AppText
+            variant="title"
+            accessibilityRole="header"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={styles.title}
+          >
             {x.title}
           </AppText>
           <AppText
             variant="caption"
             color={colors.textSecondary}
-            numberOfLines={1}
+            numberOfLines={2}
+            style={styles.centered}
             testID="xray-car"
           >
             {`${name} · ${connected ? x.connected : x.disconnected}`}
           </AppText>
         </View>
-        {busy ? (
-          <View style={styles.icon} />
-        ) : (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={x.tools.list}
-              accessibilityState={{ selected: panel === 'list' }}
-              onPress={() => setPanel(panel === 'list' ? 'info' : 'list')}
-              style={styles.icon}
-              testID="xray-list-toggle"
-            >
-              <Ionicons
-                name={panel === 'list' ? 'list' : 'list-outline'}
-                size={24}
-                color={colors.text}
-              />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={x.tools.settings}
-              accessibilityState={{ selected: panel === 'settings' }}
-              onPress={() => setPanel(panel === 'settings' ? 'info' : 'settings')}
-              style={styles.icon}
-              testID="xray-settings"
-            >
-              <Ionicons name="options-outline" size={24} color={colors.text} />
-            </Pressable>
-          </>
-        )}
+        <View style={[styles.side, styles.sideRight]}>{actions}</View>
       </View>
       <ModeTabs mode={mode} locked={moving} onChange={changeMode} />
-      <View style={styles.stage} pointerEvents={busy ? 'none' : 'auto'}>
-        {flat ? (
-          <XrayFlat system={system} states={stateMap} onSystem={chooseSystem} />
-        ) : (
-          <>
-            <XrayStage
-              state={scene}
-              onPart={choose}
-              onStats={setStats}
-              onFail={() => setFailed(true)}
-            />
-            <View style={styles.motion} pointerEvents="none">
-              <AppText variant="caption" color={colors.textSecondary} testID="xray-motion">
-                {hasRpm && mode === 'live' ? x.motionLive : x.motionIllustrative}
-              </AppText>
-            </View>
-          </>
-        )}
-      </View>
-      {busy || flat ? null : (
-        <View style={styles.tools}>
-          <ToolButton
-            icon="scan-outline"
-            label={x.tools.recenter}
-            onPress={() => {
-              // Volta ao carro inteiro: solta a peça, o sistema e a vista do motor.
-              choose(null);
-              setSystem(null);
-              setExploded(false);
-              setEngineView(false);
-              setRecenter((n) => n + 1);
-            }}
-            testID="xray-recenter"
-          />
-          <ToolButton
-            icon="cog-outline"
-            label={x.tools.engine}
-            on={engineView && !exploded}
-            onPress={() => {
-              setPart(null);
-              setSystem(null);
-              setExploded(false);
-              setEngineView(!engineView || exploded);
-            }}
-            testID="xray-view-engine"
-          />
-          <ToolButton
-            icon="git-branch-outline"
-            label={x.tools.explode}
-            on={exploded}
-            onPress={() => {
-              setPart(null);
-              setSystem(null);
-              setEngineView(!exploded);
-              setExploded(!exploded);
-            }}
-            testID="xray-explode"
-          />
-          <ToolButton
-            icon="car-outline"
-            label={`${x.tools.shell}: ${x.tools.shellLevels[shell]}`}
-            on={shell !== 'full'}
-            onPress={() =>
-              setShell(
-                SHELL_LEVELS[(SHELL_LEVELS.indexOf(shell) + 1) % SHELL_LEVELS.length] ?? 'full',
-              )
-            }
-            testID="xray-shell"
-          />
-          {hasRpm ? (
-            <ToolButton
-              icon={sound ? 'volume-high-outline' : 'volume-mute-outline'}
-              label={x.tools.sound}
-              on={sound}
-              onPress={() => setSound((s) => !s)}
-              testID="xray-sound"
-            />
-          ) : null}
-        </View>
-      )}
+      {stage}
+      {tools}
       {busy ? null : mode === 'simulate' ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.fixed}
-          contentContainerStyle={styles.chips}
-          accessibilityLabel={x.simulationsLabel}
-        >
-          {SIMULATIONS.map(({ id }) => (
-            <Chip
-              key={id}
-              label={x.simulations[id].name}
-              on={simulation.sim.id === id}
-              onPress={() => simulate(id)}
-              testID={`xray-sim-${id}`}
-            />
-          ))}
-        </ScrollView>
+        simulations
       ) : flat || part ? null : (
         <SystemChips
           system={system}
@@ -633,25 +841,7 @@ export function XrayScreen() {
           onChange={chooseSystem}
         />
       )}
-      {mode === 'simulate' && !busy ? (
-        <View style={styles.simulated}>
-          <ReadingGrid
-            requests={['ENGINE_RPM', 'COOLANT_TEMP', 'CONTROL_MODULE_VOLTAGE']}
-            readings={readings}
-          />
-          <Pressable
-            accessibilityRole="button"
-            onPressIn={() => simulation.setRevving(true)}
-            onPressOut={() => simulation.setRevving(false)}
-            style={({ pressed }) => [styles.rev, pressed && styles.revOn]}
-            testID="xray-rev"
-          >
-            <AppText variant="subtitle" color={colors.textOnPrimary}>
-              {x.rev}
-            </AppText>
-          </Pressable>
-        </View>
-      ) : null}
+      {rev}
       <View style={[styles.sheet, { maxHeight: tall ? '62%' : '31%' }]}>
         <Pressable
           accessibilityRole="button"
@@ -694,7 +884,12 @@ const useStyles = makeStyles(({ colors }) => ({
   root: { flex: 1, backgroundColor: colors.background },
   banner: { padding: spacing.sm, alignItems: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm },
-  heading: { flex: 1, paddingVertical: spacing.xs },
+  // Lados da mesma largura: o título fica no meio, como no cabeçalho das outras telas.
+  side: { width: 2 * touch.minSize, flexDirection: 'row' },
+  sideRight: { justifyContent: 'flex-end' },
+  heading: { flex: 1, paddingVertical: spacing.xs, alignItems: 'center' },
+  title: { fontSize: 18, letterSpacing: 0.7, textAlign: 'center' },
+  centered: { textAlign: 'center' },
   icon: {
     width: touch.minSize,
     minHeight: touch.minSize,
@@ -743,6 +938,19 @@ const useStyles = makeStyles(({ colors }) => ({
   handle: { minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   scroll: { flexGrow: 0, flexShrink: 1 },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
+  wideHeading: { flexShrink: 1, minWidth: 150, maxWidth: 260, paddingRight: spacing.sm },
+  wideTitle: { fontSize: 18, letterSpacing: 0.7 },
+  wideTabs: { flex: 1, marginHorizontal: spacing.xs, marginBottom: 0 },
+  wideBody: { flex: 1, flexDirection: 'row', marginTop: spacing.xs },
+  wideCar: { flex: 11 },
+  widePanel: { flex: 9 },
+  wideContent: { padding: spacing.md, gap: spacing.sm },
+  wideBack: {
+    minHeight: touch.minSize,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   code: {
     minHeight: touch.minSize,
     flexDirection: 'row',

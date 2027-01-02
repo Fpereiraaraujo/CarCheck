@@ -17,9 +17,12 @@ it.each([
   ['iPhone', SWIFT, /Set<String> = \[(.*?)\n {2}\]/s],
 ])('a allowlist nativa do %s é exatamente a mesma do núcleo', (_system, file, block) => {
   const core = fs.readFileSync(`${app}../../packages/obd-core/src/policy/commands.ts`, 'utf8');
-  const blocks = [...core.matchAll(/export const [A-Z_]+ = \{(.*?)\n\} as const/gs)];
-  expect(blocks).toHaveLength(7);
-  const expected = blocks.flatMap((b) => quoted(b[1]!, "'"));
+  const blocks = [...core.matchAll(/export const ([A-Z_]+) = \{(.*?)\n\} as const/gs)];
+  // 7 da allowlist operacional + o diagnóstico expandido (ADR 0104).
+  expect(blocks).toHaveLength(8);
+  const expanded = blocks.filter((b) => b[1] === 'EXPANDED_REQUESTS');
+  expect(quoted(expanded[0]![2]!, "'")).toHaveLength(17);
+  const expected = blocks.flatMap((b) => quoted(b[2]!, "'"));
 
   const source = fs.readFileSync(`${app}${file}`, 'utf8');
   const native = quoted(block.exec(source)?.[1] ?? '', '"');

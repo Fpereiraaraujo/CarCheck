@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, EmptyState, MoreInfo, Screen, StatusBadge } from '@/design-system/components';
+import { AppText, EmptyState, Screen, StatusBadge } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, touch } from '@/design-system/tokens';
@@ -24,8 +24,12 @@ export function RecordingsScreen() {
   const router = useRouter();
   const recordings = useRecordings();
   return (
-    <Screen title={copy.recording.title} onBack={goBack} testID="recordings-screen">
-      <MoreInfo text={copy.recording.hint} />
+    <Screen
+      title={copy.recording.title}
+      onBack={goBack}
+      info={copy.recording.hint}
+      testID="recordings-screen"
+    >
       {recordings.length === 0 ? (
         <EmptyState icon="recording-outline" title={copy.recording.empty} />
       ) : (

@@ -1,4 +1,4 @@
-import { CommandPolicy, ObdSession, type Reading } from '@carcheck/obd-core';
+import { CancelToken, CommandPolicy, ObdSession, type Reading } from '@carcheck/obd-core';
 import { MockTransport, VirtualClock, findScenario, type SimScenario } from '@carcheck/obd-sim';
 
 import { liveMotion } from '@/obd/motion';
@@ -126,12 +126,48 @@ describe('SessionObdService sobre o simulador', () => {
     await connect(h);
     const slow = h.service.readFreezeFrame();
     await h.clock.advance(10);
-    const second = h.service.readTripSample(); // scanner ocupado: volta sem resposta
+    const second = h.service.readTripSample(); // na fila: o apagar passa na frente
     h.service.clearTroubleCodes();
     const s = await h.until((st) => st.clear.status !== 'RUNNING');
     expect(s.clear).toMatchObject({ status: 'DONE', outcome: { status: 'CLEARED' } });
     await Promise.all([slow, second]);
     h.service.dispose();
+  });
+
+  it('ADR 0028: pedido da pessoa espera a rodada do monitoramento, e o "cancelar" vale para ele', async () => {
+    const h = build('modulos-kia');
+    await connect(h);
+    const round = h.service.readWatchRound(0);
+    const probe = h.service.probeModules();
+    const trip = h.service.readTripSample(); // não toma o lugar da busca no "cancelar"
+    await h.clock.advance(1_000);
+    h.service.cancel();
+    await h.clock.advance(20_000);
+    expect(await round).toMatchObject({ stop: null });
+    expect(await probe).toMatchObject({ status: 'CANCELLED' });
+    expect(await trip).toMatchObject({ status: 'OK' });
+    h.service.dispose();
+  });
+
+  it('ADR 0104: trocar de carro durante a espera recusa a leitura expandida real', async () => {
+    let allowed = true;
+    const clock = new VirtualClock();
+    const transport = new MockTransport(findScenario('diagnostico-expandido'), clock);
+    Object.defineProperty(transport, 'origin', { value: 'REAL' });
+    const session = new ObdSession(transport, clock);
+    session.allowExpandedReal();
+    const service = new SessionObdService(session, 'LIVE', { clock, expandedReal: () => allowed });
+    await clock.drive(session.scan());
+    await clock.drive(session.connect('sim-obdii', new CancelToken()));
+    expect(await clock.drive(service.readExpanded('ENGINE_OIL_TEMP'))).toMatchObject({
+      status: 'DONE',
+    });
+    const sent = transport.writtenLines.length;
+    const late = service.readExpanded('ENGINE_OIL_TEMP');
+    allowed = false;
+    expect(await clock.drive(late)).toEqual({ status: 'REVIEW_REQUIRED' });
+    expect(transport.writtenLines).toHaveLength(sent);
+    service.dispose();
   });
 
   it('ADR 0012: descoberta de módulos acha airbag e ABS e devolve o scanner ao padrão', async () => {

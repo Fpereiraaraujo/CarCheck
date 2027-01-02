@@ -66,7 +66,7 @@ A pasta `apps/mobile/android/` é gerada pelo build e **não** é versionada.
 
 ## Versão da Google Play
 
-`scripts/build-store.ps1` gera o `.aab` assinado no PC. O build para se faltar algum dado em `apps/mobile/store/publisher.json` ou se houver variável de piloto ligada. A versão da loja sai sem o traçado por GPS (`apps/mobile/plugins/withStoreRelease.js`). A cada envio, aumente `versionCode` em `apps/mobile/app.json`.
+`scripts/build-store.ps1` gera o `.aab` assinado no PC. O build para se faltar algum dado em `apps/mobile/store/publisher.json` ou se houver variável de piloto ligada. O identificador na loja é `br.com.raioxmotor.app`, em `apps/mobile/store/release.json`; os APKs de teste seguem com `br.carcheck.app` (ADR 0032). A versão da loja sai com IA e FIPE e sem o traçado por GPS (`apps/mobile/plugins/withStoreRelease.js`). A cada envio, aumente `versionCode` em `apps/mobile/app.json`.
 
 A política de privacidade tem uma fonte só, `apps/mobile/src/copy/privacy.ts`. Mudou o texto ou os dados da empresa, gere a página do site com `node apps/mobile/scripts/store/privacy.mjs`.
 

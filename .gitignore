@@ -57,3 +57,7 @@ service-account*.json
 .next/
 next-env.d.ts
 .vercel/
+
+# Servidor na Cloudflare (ADR 0029): estado local e segredos do wrangler
+.wrangler/
+.dev.vars*

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -23,9 +22,7 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
-import { copy } from '@/copy/pt-BR';
-import { AppText } from '@/design-system/components';
-import { arcEnd, arcStart, ctaGradient, radius } from '@/design-system/tokens';
+import { arcEnd, arcStart } from '@/design-system/tokens';
 
 const START = 135;
 const SWEEP = 270;
@@ -198,14 +195,19 @@ export function HomeDial({ size, active }: { size: number; active: boolean }) {
     opacity: beam.get() * Math.min(1, scan.get() * 10, (1 - scan.get()) * 10),
     transform: [{ translateX: scan.get() * w }],
   }));
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
+  const spin = useAnimatedStyle(() => ({
+    // A luz só corre pelo arco: some na abertura de baixo, onde passaria pelo nome do carro.
+    opacity: Math.min(1, Math.max(0, (Math.abs(turn.get() - 180) - 45) / 20)),
+    transform: [{ rotate: `${turn.get()}deg` }],
+  }));
   const float = useAnimatedStyle(() => ({ transform: [{ translateY: -4 * breath.get() }] }));
 
   const image = { width: w, height: h };
   const still = reduced || !active;
   return (
     <View
-      style={{ width: size, height: size * 0.95, alignSelf: 'center' }}
+      // O anel é aberto embaixo: a moldura termina em ~0,85 do lado e o resto fica para a tela.
+      style={{ width: size, height: size * 0.86, alignSelf: 'center' }}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       testID="home-dial"
@@ -232,12 +234,6 @@ export function HomeDial({ size, active }: { size: number; active: boolean }) {
           <View style={styles.beamLine} />
         </Animated.View>
       </Animated.View>
-      <View style={[styles.cta, { top: size * 0.83 }]}>
-        <Ionicons name="cube-outline" size={18} color="#FFFFFF" />
-        <AppText variant="bodyStrong" color="#FFFFFF" style={styles.ctaText}>
-          {copy.home.openXray}
-        </AppText>
-      </View>
     </View>
   );
 }
@@ -257,18 +253,4 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: '#FF5A66',
   },
-  cta: {
-    position: 'absolute',
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: '#F2475C',
-    backgroundImage: ctaGradient,
-  },
-  // 19 pt em negrito: branco sobre coral só passa no contraste como texto grande.
-  ctaText: { fontSize: 19, lineHeight: 24, fontWeight: '700' },
 });

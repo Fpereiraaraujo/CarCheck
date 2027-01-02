@@ -38,6 +38,7 @@ export const R: Record<ResourceKey, Resource> = {
   style: { key: 'style', icon: 'analytics-outline', href: '/viagens/estilo' },
   recordings: { key: 'recordings', icon: 'recording-outline', href: '/sessoes' },
   centralTests: { key: 'centralTests', icon: 'flask-outline', href: '/testes-central' },
+  expanded: { key: 'expanded', icon: 'analytics-outline', href: '/diagnostico-expandido' },
   monitor: { key: 'monitor', icon: 'eye-outline', href: '/monitoramento' },
   xray: { key: 'xray', icon: 'cube-outline', href: '/raio-x' },
   help: { key: 'help', icon: 'help-circle-outline', href: '/ajuda' },
@@ -50,8 +51,8 @@ export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly R
     // Na versão da loja a procura de módulos fica escondida, então o atalho também sai.
     items:
       process.env.EXPO_PUBLIC_CARCHECK_STORE === '1'
-        ? [R.centralTests, R.clear]
-        : [R.modules, R.centralTests, R.clear],
+        ? [R.expanded, R.centralTests, R.clear]
+        : [R.expanded, R.modules, R.centralTests, R.clear],
   },
   { group: 'live', items: [R.live, R.hud, R.performance] },
   { group: 'travel', items: [R.drives, R.style, R.recordings] },
@@ -79,6 +80,7 @@ export function matchesResource(r: Resource, query: string): boolean {
       [
         resourceLabel(r),
         r.key === 'diagnostic' ? copy.tabs.diagnostic : '',
+        r.key === 'expanded' ? copy.features.expandedSearch : '',
         r.key === 'modules' ? copy.features.groups.scanner : '',
       ].join(' '),
     ).includes(q)

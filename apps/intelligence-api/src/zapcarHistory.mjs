@@ -232,7 +232,8 @@ export function createZapcarHistoryProvider({
           'Content-Type': 'application/json',
           ...init.headers,
         },
-        redirect: 'error',
+        // `manual`: redirecionamento chega como 3xx e é recusado abaixo (o Worker não aceita `error`).
+        redirect: 'manual',
         signal: AbortSignal.timeout(10000),
       });
     } catch {

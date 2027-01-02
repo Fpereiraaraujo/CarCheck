@@ -9,15 +9,7 @@ import {
 import { updateAlertSettings } from '@/alerts/settings';
 import { useNotificationPermission } from '@/alerts/useNotificationPermission';
 import { copy } from '@/copy/pt-BR';
-import {
-  AppText,
-  Button,
-  Card,
-  EmptyState,
-  MoreInfo,
-  Screen,
-  StatusPill,
-} from '@/design-system/components';
+import { AppText, Button, Card, EmptyState, Screen, StatusPill } from '@/design-system/components';
 import { useTheme } from '@/design-system/theme';
 import { appMonitorDeps } from '@/monitor/appDeps';
 import { startMonitoring, stopMonitoring, useMonitorState } from '@/monitor/monitor';
@@ -73,8 +65,12 @@ export function MonitorScreen() {
   const canStart = !running && ready && !state.purchaseInspection;
 
   return (
-    <Screen title={m.screenTitle} onBack={goBack} testID="monitor-screen">
-      <MoreInfo text={[m.intro, m.readsWhat]} />
+    <Screen
+      title={m.screenTitle}
+      onBack={goBack}
+      info={[m.intro, m.readsWhat]}
+      testID="monitor-screen"
+    >
       {idle ? (
         <EmptyState icon="eye-outline" title={m.needScanner}>
           <Button label={m.connect} icon="bluetooth" onPress={() => router.push('/conexao')} />

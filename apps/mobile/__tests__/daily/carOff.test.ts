@@ -1,11 +1,18 @@
 import { AutoConnectController, setAutoSettings } from '@/autoConnect/autoConnect';
 import { DriveRecorder, resetDriveStateForTests } from '@/drives/driveRecorder';
 import { getDrives } from '@/drives/driveStore';
-import { startMonitoring, resetMonitorForTests, type MonitorEnd } from '@/monitor/monitor';
+import {
+  getMonitorState,
+  startMonitoring,
+  resetMonitorForTests,
+  type MonitorEnd,
+} from '@/monitor/monitor';
 import { createSimulatedObdService } from '@/obd/createObdService';
 import type { ObdService } from '@/obd/ObdService';
 import { resetScannerClaimsForTests } from '@/obd/scannerLoops';
 import { MemoryPreferences, preferences, setPreferencesForTests } from '@/preferences/preferences';
+import { ENGINE_OFF_CLOSE_MS, watchEngineOff } from '@/safety/SafetyWatcher';
+import { getSafetyLog } from '@/safety/safetyLog';
 
 /**
  * ADR 0024: o carro é desligado 60 s depois de conectar e o app fica aberto. O app precisa
@@ -28,8 +35,8 @@ describe('carro desligado com o app aberto', () => {
     jest.useRealTimers();
   });
 
-  async function connect() {
-    service = createSimulatedObdService({ isDev: true }, 'carro-desliga');
+  async function connect(scenario = 'carro-desliga') {
+    service = createSimulatedObdService({ isDev: true }, scenario);
     service.startScan();
     for (let i = 0; i < 400 && service.getState().connection.step !== 'DEVICE_FOUND'; i++)
       await jest.advanceTimersByTimeAsync(25);
@@ -63,10 +70,10 @@ describe('carro desligado com o app aberto', () => {
     expect(read.mock.calls.length).toBe(calls);
   });
 
-  it('o monitoramento em segundo plano termina dizendo que o carro parou de responder', async () => {
-    await connect();
-    const ended: MonitorEnd[] = [];
-    const out = await startMonitoring(service, {
+  const ended: MonitorEnd[] = [];
+  const monitor = () => {
+    ended.length = 0;
+    return startMonitoring(service, {
       now: () => Date.now(),
       wait,
       native: () => null,
@@ -83,6 +90,11 @@ describe('carro desligado com o app aberto', () => {
         channel: '',
       },
     });
+  };
+
+  it('o monitoramento em segundo plano termina dizendo que o carro parou de responder', async () => {
+    await connect();
+    const out = await monitor();
     expect(out).toBe('STARTED');
     await jest.advanceTimersByTimeAsync(100_000);
     expect(ended).toEqual(['NO_DATA']);
@@ -108,6 +120,97 @@ describe('carro desligado com o app aberto', () => {
       rec?.stop();
       service.dispose();
     }
+  });
+
+  it('central que só acorda para responder ao app: as reconexões acabam', async () => {
+    preferences().set('scanner.last', JSON.stringify({ id: 'x', name: 'OBDII' }));
+    setAutoSettings({ enabled: true, quickCheck: false });
+    let connection: unknown = { step: 'IDLE' };
+    let notify: () => void = () => undefined;
+    let scans = 0;
+    const set = (next: unknown) => {
+      connection = next;
+      notify();
+    };
+    const fake = {
+      getState: () => ({ connection, diagnostic: { status: 'IDLE' }, live: { status: 'IDLE' } }),
+      activity: () => ({ at: 0, engineSeen: false }),
+      subscribe: (l: () => void) => {
+        notify = l;
+        return () => undefined;
+      },
+      startScan: () => {
+        scans++;
+        const device = { id: 'x', name: 'OBDII' };
+        setTimeout(() => set({ step: 'DEVICE_FOUND', devices: [device] }), 10);
+        setTimeout(() => set({ step: 'READY', device }), 20);
+        setTimeout(() => set({ step: 'ERROR', code: 'VEHICLE_OFF' }), 15_000);
+      },
+      connect: () => undefined,
+      cancel: () => undefined,
+    } as unknown as ObdService;
+    const auto = new AutoConnectController(fake);
+    auto.wake();
+    await jest.advanceTimersByTimeAsync(60 * 60_000);
+    expect(scans).toBeLessThanOrEqual(3);
+    expect(auto.getStatus().status).toBe('GAVE_UP');
+    auto.dispose();
+  });
+
+  describe('chave ligada com o motor parado e o app na tela', () => {
+    /** Tudo o que lê sozinho, ligado ao mesmo tempo, sem ninguém tocar em nada. */
+    it.each(['diário', 'monitoramento', 'Ao vivo', 'nada'])(
+      'com %s: em 10 minutos solta o Bluetooth e não pergunta mais',
+      async (what) => {
+        await connect('apagar-codigos');
+        const stop = watchEngineOff(service);
+        if (what === 'diário') startDiary();
+        if (what === 'monitoramento') await monitor();
+        if (what === 'Ao vivo') service.startLive();
+        await jest.advanceTimersByTimeAsync(ENGINE_OFF_CLOSE_MS - 5_000);
+        expect(service.getState().connection.step).toBe('READY');
+        await jest.advanceTimersByTimeAsync(15_000);
+        expect(service.getState()).toMatchObject({
+          connection: { step: 'IDLE' },
+          live: { status: 'IDLE' },
+        });
+        expect(getMonitorState().status).toBe('OFF');
+        if (what === 'monitoramento') expect(ended).toEqual(['ENGINE_OFF']);
+        expect(getSafetyLog()[0]?.kind).toBe('ENGINE_OFF_CLOSED');
+        const reads = [
+          jest.spyOn(service, 'readTripSample'),
+          jest.spyOn(service, 'readWatchRound'),
+          jest.spyOn(service, 'startScan'),
+        ];
+        await jest.advanceTimersByTimeAsync(60 * 60_000);
+        for (const r of reads) expect(r).not.toHaveBeenCalled();
+        expect(service.getState().connection.step).toBe('IDLE');
+        stop();
+      },
+    );
+
+    it('um pedido da pessoa recomeça a contagem', async () => {
+      await connect('apagar-codigos');
+      const stop = watchEngineOff(service);
+      await jest.advanceTimersByTimeAsync(ENGINE_OFF_CLOSE_MS - 60_000);
+      const volts = service.readVoltage();
+      await jest.advanceTimersByTimeAsync(2 * 60_000);
+      await volts;
+      expect(service.getState().connection.step).toBe('READY');
+      await jest.advanceTimersByTimeAsync(ENGINE_OFF_CLOSE_MS);
+      expect(service.getState().connection.step).toBe('IDLE');
+      stop();
+    });
+
+    it('com o motor ligado, a conexão continua', async () => {
+      await connect('sem-falhas');
+      const stop = watchEngineOff(service);
+      startDiary();
+      await jest.advanceTimersByTimeAsync(2 * ENGINE_OFF_CLOSE_MS);
+      expect(service.getState().connection.step).toBe('READY');
+      expect(service.activity().engineSeen).toBe(true);
+      stop();
+    });
   });
 });
 

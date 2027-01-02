@@ -1,4 +1,4 @@
-import type { TripSample } from '@carcheck/obd-core';
+import { TRIP_READINGS, type LiveSnapshot, type TripSample } from '@carcheck/obd-core';
 import { useSyncExternalStore } from 'react';
 
 import type { ObdService } from '@/obd/ObdService';
@@ -22,8 +22,8 @@ import { addPoint, type RoutePoint } from './route';
  * mesmas leituras do consumo) e percebe sozinho quando a viagem começa e termina. Enquanto
  * grava, nenhuma tela mostra números da viagem: o resumo aparece quando ela termina.
  *
- * Cede o scanner a qualquer outra leitura (Ao vivo, verificação, apagar, consumo, desempenho):
- * nesse tempo a viagem fica sem leitura e o trecho fica de fora da conta.
+ * Com o Ao vivo ou o HUD abertos, aproveita as leituras deles (ADR 0028). Cede o scanner às
+ * outras (verificação, apagar, consumo, desempenho): nesse tempo o trecho fica de fora da conta.
  */
 
 /** A partir desta velocidade a viagem começa. */
@@ -73,6 +73,8 @@ export interface RecorderDeps {
     onFix: (lat: number, lng: number, accuracy: number | null) => void,
   ) => Promise<(() => void) | null>;
   newId?: (now: number) => string;
+  /** O monitoramento está cuidando da conexão: uma queda curta não encerra a viagem. */
+  reconnecting?: () => boolean;
   /** O carro ainda está na garagem? Removido no meio da viagem, ela não é guardada. */
   hasCar?: (carId: string) => boolean;
 }
@@ -89,7 +91,7 @@ export function getDriveState(): DriveState {
   return state;
 }
 
-function subscribe(l: () => void) {
+export function subscribeDrive(l: () => void) {
   listeners.add(l);
   return () => {
     listeners.delete(l);
@@ -97,7 +99,23 @@ function subscribe(l: () => void) {
 }
 
 export function useDriveState(): DriveState {
-  return useSyncExternalStore(subscribe, getDriveState, getDriveState);
+  return useSyncExternalStore(subscribeDrive, getDriveState, getDriveState);
+}
+
+/** Leituras do Ao vivo mais velhas que isto não valem para a amostra da viagem. */
+const LIVE_FRESH_MS = 1_500;
+
+/** Amostra da viagem a partir de uma rodada do Ao vivo: só o que foi lido agora, nunca zero. */
+export function sampleFromLive(snapshot: LiveSnapshot): TripSample | null {
+  const values: TripSample['values'] = {};
+  let origin: TripSample['origin'] | null = null;
+  for (const key of TRIP_READINGS) {
+    const r = snapshot.readings[key];
+    if (r?.status !== 'OK' || snapshot.at - r.at > LIVE_FRESH_MS) continue;
+    values[key] = r.value;
+    origin = r.origin;
+  }
+  return origin ? { at: snapshot.at, origin, values } : null;
 }
 
 interface Active {
@@ -122,6 +140,7 @@ export class DriveRecorder {
   private wantStop = false;
   /** Desde quando nenhuma leitura mostra o motor girando nem o carro andando. */
   private restingSince: number | null = null;
+  private lastLiveAt: number | null = null;
 
   constructor(
     private readonly service: ObdService,
@@ -158,10 +177,7 @@ export class DriveRecorder {
   private busy(): boolean {
     const s = this.service.getState();
     return (
-      (s.live.status !== 'IDLE' && s.live.status !== 'FAILED') ||
-      s.diagnostic.status === 'RUNNING' ||
-      s.clear.status === 'RUNNING' ||
-      scannerClaimed('drive')
+      s.diagnostic.status === 'RUNNING' || s.clear.status === 'RUNNING' || scannerClaimed('drive')
     );
   }
 
@@ -176,7 +192,7 @@ export class DriveRecorder {
         this.restingSince = null;
         // "Começar agora" vale para a conexão de agora, não para a próxima.
         this.wantStart = false;
-        if (this.active) this.finish(this.lostReason());
+        if (this.active && !this.deps.reconnecting?.()) this.finish(this.lostReason());
         await this.deps.wait(BUSY_GAP_MS);
         continue;
       }
@@ -193,16 +209,24 @@ export class DriveRecorder {
         continue;
       }
       if (this.busy()) {
-        await this.deps.wait(BUSY_GAP_MS);
+        await this.deps.wait(this.active ? RECORD_GAP_MS : BUSY_GAP_MS);
+        continue;
+      }
+      const { live } = this.service.getState();
+      if (live.status === 'RUNNING') {
+        const snapshot = live.snapshot;
+        if (snapshot && snapshot.at !== this.lastLiveAt) {
+          this.lastLiveAt = snapshot.at;
+          const sample = sampleFromLive(snapshot);
+          if (sample) this.onSample(sample);
+        }
+        await this.deps.wait(this.active ? RECORD_GAP_MS : BUSY_GAP_MS);
         continue;
       }
       const out = await this.service.readTripSample().catch(() => null);
       if (!this.running) break;
-      if (out?.status === 'CONNECTION_LOST') {
-        if (this.active) this.finish(this.lostReason());
-      } else if (out?.status === 'OK') {
-        this.onSample(out.sample);
-      }
+      // Queda da conexão: a próxima volta vê o estado e decide se encerra.
+      if (out?.status === 'OK') this.onSample(out.sample);
       await this.gap();
     }
   }

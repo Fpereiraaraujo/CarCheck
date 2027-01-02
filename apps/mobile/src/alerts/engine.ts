@@ -40,6 +40,22 @@ export function shouldNotify(obs: Observation, alert: Alert): boolean {
   return obs.notify ?? (alert.severity === 'warning' || alert.severity === 'critical');
 }
 
+/**
+ * Lembrete por data (IPVA, revisão) recalculado a cada abertura do app: com o mesmo texto não há
+ * nada novo, e a hora do aviso não pode andar sozinha.
+ */
+function sameReminder(alert: Alert, { ruleId, present }: Observation): boolean {
+  return (
+    (ruleId === 'document.due' || ruleId === 'maintenance.due') &&
+    present !== undefined &&
+    alert.severity === present.severity &&
+    alert.source === present.source &&
+    alert.title === present.title &&
+    alert.body === present.body &&
+    alert.note === present.note
+  );
+}
+
 export function applyObservations(
   input: AlertsState,
   observations: readonly Observation[],
@@ -116,7 +132,7 @@ export function applyObservations(
         ep.pending = null;
         changed = true;
       }
-      if (obs.level > 0 && current && obs.present) {
+      if (obs.level > 0 && current && obs.present && !sameReminder(current, obs)) {
         present(current, obs);
         changed = true;
       }

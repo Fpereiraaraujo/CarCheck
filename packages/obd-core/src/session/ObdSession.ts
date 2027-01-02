@@ -1,5 +1,17 @@
 import { decodeSupportedPids } from '../decoder/obd';
+import { readExpanded, type ExpandedOutcome } from '../diagnostic/expandedRead';
+import {
+  EXPANDED_PID_SPECS,
+  expandedSupport,
+  validatedPidSupportMap,
+  type ExpandedPidId,
+} from '../diagnostic/expandedCatalog';
 import { familyFromDescription, parseFrames } from '../decoder/frames';
+import {
+  buildExpandedPilotEvidence,
+  type ExpandedPilotEvidence,
+  type PilotMap,
+} from '../diagnostic/expandedPilot';
 import { DEFAULT_TIMEOUTS, Elm327Protocol, type ProtocolTimeouts } from '../elm327/protocol';
 import { SessionGuard } from '../elm327/guard';
 import { CommandQueue } from '../elm327/queue';
@@ -59,6 +71,7 @@ interface ReadyContext {
   /** Centrais que responderam ao conectar. */
   ecus: ReadonlySet<string>;
   responders: number;
+  expandedPilot: ExpandedPilotEvidence;
 }
 
 /** Prazo para o Bluetooth abrir. Os scanners lentos levam até uns 25 s, com nova tentativa. */
@@ -78,6 +91,7 @@ export class ObdSession {
   private busy = false;
   private purchaseReadOnly = false;
   private modulesBlocked = false;
+  private expandedReal = false;
   /** Tentativa de conexão em curso: a próxima espera ela terminar de verdade. */
   private attempt: Promise<void> = Promise.resolve();
   /** Fechamento do Bluetooth depois de um erro: a próxima conexão espera ele terminar. */
@@ -119,6 +133,15 @@ export class ObdSession {
   blockModules(): void {
     this.modulesBlocked = true;
     this.queue?.blockModules();
+  }
+
+  /**
+   * Libera nesta sessão a leitura expandida no scanner real (ADR 0104). Desligada por padrão; a
+   * versão da loja (`blockModules`) e a inspeção de compra continuam recusando.
+   */
+  allowExpandedReal(): void {
+    this.expandedReal = true;
+    this.queue?.allowExpandedReal();
   }
 
   state(): ConnectionState {
@@ -170,6 +193,7 @@ export class ObdSession {
       this.queue = new CommandQueue(this.transport, this.clock, this.timeouts.commandMs);
       if (this.purchaseReadOnly) this.queue.restrictToReadOnly();
       if (this.modulesBlocked) this.queue.blockModules();
+      if (this.expandedReal) this.queue.allowExpandedReal();
       this.protocol = new Elm327Protocol(this.queue, this.timeouts);
 
       const init = await this.protocol.initialize(token);
@@ -200,6 +224,10 @@ export class ObdSession {
       const frames = parseFrames(first.reply.lines, { headers: profile.headersEnabled, family });
       const supported = frames.ok ? decodeSupportedPids(frames.messages, 0x00) : null;
       if (!supported) return this.fail('VEHICLE_NOT_RESPONDING');
+      const checked = frames.ok ? validatedPidSupportMap(frames.messages, 0x00) : null;
+      const pilotMaps: PilotMap[] = [{ base: 0, messages: frames.ok ? frames.messages : [] }];
+      const advertised = new Set(checked ?? []);
+      const queriedBases = checked ? [0x00] : [];
       this.set({ step: 'ECU_RESPONDING', device, protocol: protocolDescription });
 
       // Tabelas seguintes, só se a anterior disser que existem.
@@ -213,11 +241,18 @@ export class ObdSession {
         if (r.kind === 'DISCONNECTED') return this.fail('CONNECTION_LOST');
         if (r.kind !== 'REPLY' || r.reply.kind !== 'DATA') break;
         const parsed = parseFrames(r.reply.lines, { headers: profile.headersEnabled, family });
+        pilotMaps.push({ base, messages: parsed.ok ? parsed.messages : [] });
         const more = parsed.ok ? decodeSupportedPids(parsed.messages, base) : null;
         if (!more) break;
+        const checkedMore = parsed.ok ? validatedPidSupportMap(parsed.messages, base) : null;
+        if (checkedMore) {
+          queriedBases.push(base);
+          for (const pid of checkedMore) advertised.add(pid);
+        }
         for (const pid of more) supported.add(pid);
       }
 
+      const expandedPilot = buildExpandedPilotEvidence(profile.headersEnabled, family, pilotMaps);
       const guard = new SessionGuard(this.clock, { headers: profile.headersEnabled, family });
       const ecus = new Set<string>();
       const answers = guard.learn(first.reply.lines);
@@ -230,6 +265,7 @@ export class ObdSession {
         supportedPids: supported,
         ecus,
         responders: answers.length,
+        expandedPilot,
       };
       return this.set({
         step: 'READY',
@@ -237,6 +273,8 @@ export class ObdSession {
         capabilities: {
           protocol: protocolDescription,
           supportedRequests: supportedRequests(supported),
+          pidSupport: { advertised: [...advertised], queriedBases },
+          expandedPilot: expandedPilot.readiness,
         },
       });
     } finally {
@@ -394,6 +432,31 @@ export class ObdSession {
   /** Autotestes da central (modo 06, ADR 0013), só com o carro parado. */
   async readMonitorTests(token: CancelToken): Promise<MonitorTestsOutcome | null> {
     return this.exclusive((ctx) => readMonitorTests(ctx, token));
+  }
+
+  /** Um parâmetro expandido por vez, com o carro parado (ADRs 0101 e 0104). */
+  async readExpanded(token: CancelToken, id: ExpandedPidId): Promise<ExpandedOutcome | null> {
+    if (this.purchaseReadOnly) return null;
+    const origin = this.transport.origin;
+    const realAllowed = origin === 'REAL' && this.expandedReal && !this.modulesBlocked;
+    if (origin !== 'SIMULATED' && !realAllowed) return { status: 'REVIEW_REQUIRED' };
+    if (this.current.step !== 'READY' || this.busy) return null;
+    if (token.cancelled) return { status: 'CANCELLED' };
+    if (!Object.prototype.hasOwnProperty.call(EXPANDED_PID_SPECS, id)) return null;
+    const support = expandedSupport(id, this.current.capabilities.pidSupport);
+    if (support !== 'ADVERTISED')
+      return {
+        status: 'DONE',
+        id,
+        reading: {
+          status: support === 'UNKNOWN' ? 'NOT_REQUESTED' : 'UNSUPPORTED',
+          at: this.clock.now(),
+          origin,
+        },
+      };
+    if (!this.ready?.expandedPilot.readiness.candidateIds.includes(id))
+      return { status: 'PILOT_INELIGIBLE' };
+    return this.exclusive((ctx) => readExpanded(ctx, token, id));
   }
 
   /** Procura airbag e ABS na linha K (ADR 0012). Sem voltar ao padrão, pede reconexão. */

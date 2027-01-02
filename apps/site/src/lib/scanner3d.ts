@@ -64,26 +64,39 @@ function tube(top: number, base: number, h: number, r: number) {
   return shape;
 }
 
+/** Logo na frente do aparelho: o símbolo em cima, o nome embaixo. */
 function brand() {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
-  canvas.height = 256;
+  canvas.height = 512;
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   const g = canvas.getContext('2d');
-  const family = getComputedStyle(document.body).getPropertyValue('--font-title') || 'sans-serif';
+  const font = `62px ${getComputedStyle(document.body).getPropertyValue('--font-title') || 'sans-serif'}`;
   const draw = () => {
     if (!g) return;
-    g.clearRect(0, 0, 1024, 256);
-    g.fillStyle = '#f3f4ff';
-    g.font = `70px ${family}`;
+    g.clearRect(0, 0, 1024, 512);
+    g.fillStyle = g.strokeStyle = '#f3f4ff';
+    g.font = font;
     g.textAlign = 'center';
-    g.fillText('RAIOX MOTOR', 512, 157);
+    g.fillText('RAIOX MOTOR', 512, 404);
+    g.save();
+    // Mesmo desenho de Brand.tsx, com o centro em 256, 256.
+    g.translate(512, 176);
+    g.scale(0.68, 0.68);
+    g.translate(-256, -256);
+    g.lineWidth = 16;
+    g.lineCap = g.lineJoin = 'round';
+    g.fill(new Path2D('M100 96h84l72 106 72-106h84L314 240H198z'));
+    g.stroke(new Path2D('M198 272 100 416h84l72-106 72 106h84L314 272'));
+    g.strokeStyle = '#ff5a66';
+    g.stroke(new Path2D('M76 256h360'));
+    g.restore();
     texture.needsUpdate = true;
   };
   draw();
-  void document.fonts.load(`70px ${family}`, 'RAIOX MOTOR').then(draw, () => undefined);
+  void document.fonts.load(font, 'RAIOX MOTOR').then(draw, () => undefined);
   return texture;
 }
 
@@ -153,8 +166,8 @@ function build() {
   const cap = new THREE.Group();
   add(cap, extrude(solid(2.5, 2.2, 1.25, 0.22), 0.26, 0.12), navy, []);
   const label = new THREE.MeshBasicMaterial({ map: brand(), transparent: true, toneMapped: false });
-  add(cap, new THREE.PlaneGeometry(2.1, 0.525), label, [0, 0.02, 0.392]);
-  const led = add(cap, new THREE.CircleGeometry(0.04, 24), mint, [0, -0.38, 0.393]);
+  add(cap, new THREE.PlaneGeometry(2, 1), label, [0, 0.06, 0.392]);
+  const led = add(cap, new THREE.CircleGeometry(0.04, 24), mint, [0, -0.46, 0.393]);
   root.add(core, cap);
 
   const anchors: Record<Anchor, THREE.Object3D> = { plug: new THREE.Object3D(), chip, radio, led };

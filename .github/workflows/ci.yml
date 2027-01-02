@@ -28,6 +28,11 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Campanha de segurança do carro virtual (ADR 0024)
+        working-directory: packages/obd-sim
+        run: |
+          npm run campaign -- 1 1000 /tmp/carcheck-campaign.json
+          node -e "const runs=require('/tmp/carcheck-campaign.json'); const bad=runs.filter(r=>r.violations.length); if(bad.length){console.error(bad.length+' seeds com violações'); process.exit(1)}"
 
   secrets:
     name: Varredura de segredos (gitleaks)

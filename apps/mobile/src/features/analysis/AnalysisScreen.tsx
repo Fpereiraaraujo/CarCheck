@@ -33,6 +33,9 @@ import { useVehicle } from '@/vehicle/vehicle';
 
 import { batteryCard, coolingCard, systemCards, SystemRows } from '../result/DiagnosticOverview';
 import { useGoBack } from '../shared/navigation';
+import { FindingRows } from '../xray/FindingRows';
+import { cardsWithFindings, findingsForCard } from '../xray/findings';
+import { useFindings } from '../xray/useFindings';
 import {
   ANALYSIS_TABS,
   checkReading,
@@ -87,7 +90,10 @@ function PartAnalysis({
   const snapshot = state.live.status === 'RUNNING' ? state.live.snapshot : null;
   const now = liveReading(snapshot, part.metric);
   const reading = now ?? checkReading(last, part.metric);
-  const card = kind === 'engine' ? coolingCard(reading) : batteryCard(reading);
+  const findings = useFindings(last, last?.origin ?? state.origin);
+  const plain = kind === 'engine' ? coolingCard(reading) : batteryCard(reading);
+  // O medidor é da tensão ou temperatura lida; os outros achados do sistema vêm logo abaixo.
+  const card = cardsWithFindings([plain], findings)[0] ?? plain;
   const shown = readingParts(reading, unitLabel(part.unit));
   const value =
     reading?.status === 'OK'
@@ -138,6 +144,8 @@ function PartAnalysis({
           </AppText>
         ) : null}
       </Card>
+
+      <FindingRows findings={findingsForCard(card.key, findings)} />
 
       {last ? (
         <Card testID="analysis-trend">
@@ -305,6 +313,7 @@ export function AnalysisScreen() {
 
   const results = entriesForCar(entries, vehicle?.id ?? null, checkCars).map((e) => e.result);
   const last = results[0] ?? null;
+  const findings = useFindings(last, last?.origin ?? state.origin);
   const measuring = canRead && (tab === 'engine' || tab === 'battery');
   const origin = measuring ? state.origin : (last?.origin ?? state.origin);
 
@@ -326,7 +335,7 @@ export function AnalysisScreen() {
           <AppText variant="section" accessibilityRole="header">
             {a.systems}
           </AppText>
-          <SystemRows cards={systemCards(last)} />
+          <SystemRows cards={cardsWithFindings(systemCards(last), findings)} />
           <AppText variant="caption">
             {a.checkedAt(formatShortWhen(last.finishedAt, nowMs()))}
           </AppText>

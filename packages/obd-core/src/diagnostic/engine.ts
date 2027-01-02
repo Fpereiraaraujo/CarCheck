@@ -91,6 +91,7 @@ export interface EngineContext {
   /** Quantas mensagens vieram ao conectar: sem cabeçalhos, é o que há para contar centrais. */
   responders: number;
   profileReadAt: number;
+  expandedPilot?: import('./expandedPilot').ExpandedPilotEvidence;
 }
 
 export interface EngineOutcome {

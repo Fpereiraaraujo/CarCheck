@@ -10,7 +10,6 @@ import {
   RowList,
   StatusPill,
   SwitchRow,
-  TextField,
 } from '@/design-system/components';
 import { formatDateTime } from '@/design-system/format';
 import { useTheme } from '@/design-system/theme';
@@ -63,7 +62,6 @@ export function PurchaseHistoryCard({
   const { colors } = useTheme();
   const enabled = historyLookupEnabled();
   const testMode = process.env.EXPO_PUBLIC_CARCHECK_HISTORY_LIVE !== '1';
-  const [token, setToken] = useState('');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -72,7 +70,7 @@ export function PurchaseHistoryCard({
   const plateOk = validPlate(plate);
 
   async function lookup() {
-    if (!enabled || !plateOk || !consent || !token.trim() || active.current) return;
+    if (!enabled || !plateOk || !consent || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -81,7 +79,7 @@ export function PurchaseHistoryCard({
     const timeout = setTimeout(() => controller.abort(), 60000);
     try {
       const result = parseVehicleHistory(
-        await lookupVehicleHistory(token.trim(), normalizePlate(plate), controller.signal),
+        await lookupVehicleHistory(normalizePlate(plate), controller.signal),
       );
       if (controller.signal.aborted) return;
       if (!result) throw new Error('INVALID');
@@ -133,14 +131,6 @@ export function PurchaseHistoryCard({
             </AppText>
           ) : null}
           {plateOk ? null : <AppText>{p.historyPlateNeeded}</AppText>}
-          <TextField
-            label={copy.ai.intelligence.accessCode}
-            hint={copy.ai.intelligence.accessHint}
-            secureTextEntry
-            value={token}
-            onChangeText={setToken}
-            autoCapitalize="none"
-          />
           <SwitchRow
             label={p.historyConsent(PROVIDER)}
             value={consent}
@@ -155,7 +145,7 @@ export function PurchaseHistoryCard({
                   ? p.historyLookupTest
                   : p.historyLookup
             }
-            disabled={busy || !plateOk || !consent || !token.trim()}
+            disabled={busy || !plateOk || !consent}
             onPress={() => void lookup()}
             testID="purchase-history-lookup"
           />

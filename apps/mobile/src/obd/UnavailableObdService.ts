@@ -47,6 +47,10 @@ export class UnavailableObdService implements ObdService {
     return true;
   }
 
+  activity() {
+    return { at: 0, engineSeen: false };
+  }
+
   startLive(): void {
     this.startScan();
   }

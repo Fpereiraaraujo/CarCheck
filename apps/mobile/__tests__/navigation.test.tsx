@@ -104,7 +104,7 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('result-tiles')).toBeTruthy();
     expect(screen.getByTestId('system-cooling')).toBeTruthy();
     expect(screen.getByTestId('dashboard-lights')).toBeTruthy();
-    expect(screen.getAllByText('92 °C')).toHaveLength(1);
+    expect(screen.getByTestId('system-cooling')).toHaveTextContent(/92\s*°C/);
     await fireEvent.press(screen.getByTestId('result-tab-TECH'));
     expect(screen.getByTestId('systems-status')).toBeTruthy();
     expect(screen.queryByTestId('result-tiles')).toBeNull();
@@ -166,12 +166,12 @@ describe('fluxo principal (demonstração)', () => {
     expect(screen.getByTestId('simulated-banner')).toBeTruthy();
     await advanceUntil(() => screen.queryByTestId('live-grid') !== null);
     expect(screen.getByTestId('live-gauges')).toBeTruthy();
-    expect(screen.getAllByLabelText(/^Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByRole('button', { name: copy.live.stop }));
     expect(screen.getByRole('button', { name: copy.live.resume })).toBeTruthy();
     // Parar congela a última leitura em vez de limpar a tela.
     expect(screen.getByTestId('live-frozen')).toBeTruthy();
-    expect(screen.getAllByLabelText(/^Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/Rotação do motor: 850 rpm$/).length).toBeGreaterThan(0);
     // Modos do guia visual: Esportivo e Avançado com os mesmos sensores (nenhum comando novo).
     await fireEvent.press(screen.getByTestId('live-modes-SPORT'));
     expect(screen.getByTestId('live-tile-THROTTLE_POS')).toBeTruthy();

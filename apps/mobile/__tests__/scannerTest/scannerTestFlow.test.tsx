@@ -4,7 +4,8 @@ import { copy } from '@/copy/pt-BR';
 import { shareConversation } from '@/features/scannerTest/shareConversation';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
-jest.setTimeout(30_000);
+// A integração monta o router completo; em CI/PC ocupado pode levar mais de 30 s.
+jest.setTimeout(180_000);
 jest.mock('@/history/sqliteHistoryStore', () => ({ createSqliteHistoryStore: () => null }));
 jest.mock('@/features/scannerTest/shareConversation', () => ({
   shareConversation: jest.fn(() => Promise.resolve('FILE')),

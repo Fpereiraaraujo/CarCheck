@@ -14,7 +14,7 @@ O app nasceu só para Android. O iPhone não abre Bluetooth clássico (SPP) para
 4. **Prazo em toda operação.** O iOS não desiste sozinho de conectar. Sem retorno no prazo, a conexão é encerrada.
 5. **Sem leitura em segundo plano.** O iOS congela o app fora da tela, e congelado ele não consegue mais encerrar a conexão. Por isso o módulo solta o scanner 20 s depois de o app sair da tela (regra "Bluetooth esquecido" da ADR 0026). O monitoramento e o diário só leem com o app aberto, e os textos do iPhone dizem isso.
 6. **Sem avisos pela internet e sem widget** nesta etapa. Alertas e lembretes locais funcionam. Sem o recurso de push, o app também pode ser assinado com um Apple ID comum para teste.
-7. **Conferência na nuvem.** O workflow `iPhone` compila para o simulador e confere que o app abre. Só roda com o repositório público, quando a máquina com macOS é grátis.
+7. **Conferência na nuvem.** O workflow `iPhone` compila para o simulador e confere que o app abre. Também gera um `.ipa` de teste sem assinatura, sem direitos especiais e sem segredos, para instalar com um Apple ID comum. Só roda com o repositório público, quando a máquina com macOS é grátis.
 
 ## Alternativas
 

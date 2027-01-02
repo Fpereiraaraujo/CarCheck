@@ -47,6 +47,7 @@ export type Unit =
   | 'minutes'
   | 'kpa'
   | 'g/s'
+  | 'l/h'
   | 'degree'
   | 'none';
 
@@ -143,6 +144,10 @@ export interface VehicleCapabilities {
   /** Descrição do protocolo (ATDP), ex.: "ISO 15765-4 (CAN 11/500)". */
   protocol: string | null;
   supportedRequests: EcuRequestId[];
+  /** Mapas SAE já recebidos, sem consultas adicionais (ADR 0101). */
+  pidSupport?: import('../diagnostic/expandedCatalog').PidSupportEvidence;
+  /** Pré-requisitos conservadores; não liberam a leitura real. */
+  expandedPilot?: import('../diagnostic/expandedPilot').ExpandedPilotReadiness;
 }
 
 export type ConnectionErrorCode =

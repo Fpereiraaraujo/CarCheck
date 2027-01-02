@@ -1,0 +1,30 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+
+import { Nav } from './Brand';
+
+/** Barra que aparece depois da abertura. */
+export function TopBar() {
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const follow = () => {
+      const el = bar.current;
+      if (!el) return;
+      const hero = document.querySelector('.hero');
+      el.toggleAttribute('data-away', !!hero && hero.getBoundingClientRect().bottom > 32);
+    };
+    follow();
+    addEventListener('scroll', follow, { passive: true });
+    addEventListener('resize', follow);
+    return () => {
+      removeEventListener('scroll', follow);
+      removeEventListener('resize', follow);
+    };
+  }, []);
+  return (
+    <header ref={bar} className="topbar" data-away="">
+      <Nav />
+    </header>
+  );
+}

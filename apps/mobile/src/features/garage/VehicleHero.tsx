@@ -1,9 +1,9 @@
 import type { DiagnosticResult } from '@carcheck/obd-core';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, CarSide, StatusPill } from '@/design-system/components';
+import { AppText, StatusPill } from '@/design-system/components';
 import { formatShortWhen, nowMs } from '@/design-system/format';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { radius, spacing, type StatusTone } from '@/design-system/tokens';
@@ -11,6 +11,8 @@ import type { Car } from '@/vehicle/vehicle';
 
 import { vehicleDetails } from '../vehicle/vehicleText';
 import { BrandMark } from '../vehicleSetup/BrandMark';
+
+const CAR = require('../../../assets/images/car-solid.webp');
 
 /**
  * Estado da última verificação em uma etiqueta curta. Leitura incompleta vem antes de "sem
@@ -82,7 +84,14 @@ export function VehicleHero({
         />
       </View>
       <View style={styles.car}>
-        <CarSide width={230} />
+        {/* O mesmo carro do Início e do Raio-X: genérico, não é o modelo cadastrado. */}
+        <Image
+          source={CAR}
+          style={styles.image}
+          resizeMode="contain"
+          fadeDuration={0}
+          importantForAccessibility="no"
+        />
       </View>
       <View style={styles.foot}>
         <StatusPill tone={pill.tone} label={pill.label} testID="vehicle-hero-status" />
@@ -101,15 +110,14 @@ const useStyles = makeStyles(({ colors }) => ({
     gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   pressed: { backgroundColor: colors.surfaceMuted },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   flex: { flex: 1, gap: 2 },
   upper: { textTransform: 'uppercase', letterSpacing: 0.6 },
-  car: { alignItems: 'center', paddingVertical: spacing.xs },
+  car: { alignItems: 'center' },
+  image: { width: 260, height: 166 },
   foot: {
     flexDirection: 'row',
     alignItems: 'center',

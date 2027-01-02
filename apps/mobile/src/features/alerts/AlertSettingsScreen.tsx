@@ -82,9 +82,7 @@ export function AlertSettingsScreen() {
   };
 
   return (
-    <Screen title={t.title} onBack={goBack} testID="alert-settings">
-      <MoreInfo text={t.intro} />
-
+    <Screen title={t.title} onBack={goBack} info={t.intro} testID="alert-settings">
       <Section title={t.sections.car}>
         <SwitchRow
           label={t.diagnostic}
@@ -137,6 +135,24 @@ export function AlertSettingsScreen() {
           value={s.connection}
           onChange={toggle('connection')}
           id="connection"
+        />
+      </Section>
+
+      <Section title={t.sections.driving}>
+        <SwitchRow
+          label={t.drivingWatch}
+          value={s.drivingWatch}
+          onChange={toggle('drivingWatch')}
+          id="drivingWatch"
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          {t.drivingWatchHint}
+        </AppText>
+        <SwitchRow
+          label={t.tripSummary}
+          value={s.tripSummary}
+          onChange={toggle('tripSummary')}
+          id="tripSummary"
         />
       </Section>
 

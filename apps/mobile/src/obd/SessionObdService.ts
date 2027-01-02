@@ -4,6 +4,8 @@ import {
   LIVE_EXTRA_READINGS,
   LIVE_SLOW_READINGS,
   type Clock,
+  type ExpandedOutcome,
+  type ExpandedPidId,
   type LiveExtraRequest,
   type ConversationRecorder,
   type DeviceCandidate,
@@ -24,7 +26,13 @@ import {
 
 import type { ConversationStore } from './conversationStore';
 import { liveMotion } from './motion';
-import type { LiveState, ObdService, ObdServiceMode, ObdViewState } from './ObdService';
+import type {
+  ConnectionActivity,
+  LiveState,
+  ObdService,
+  ObdServiceMode,
+  ObdViewState,
+} from './ObdService';
 import { systemClock } from './systemClock';
 import { getGarage } from '@/vehicle/vehicle';
 
@@ -74,6 +82,8 @@ export interface SessionObdServiceOptions {
   onFinished?: (state: ObdViewState) => void;
   /** Gravador que envolve o transporte desta sessão (tela "Testar o scanner"). */
   recorder?: ConversationRecorder;
+  /** O carro em uso está liberado para a leitura expandida real? (ADR 0104) */
+  expandedReal?: () => boolean;
   /** Guarda a última gravação fora da memória (ao parar, a cada CHECKPOINT_STEPS). */
   store?: ConversationStore;
 }
@@ -103,6 +113,7 @@ export class SessionObdService implements ObdService {
   private lastDevice: DeviceCandidate | null = null;
   private savedSteps = 0;
   private disconnecting = false;
+  private use: ConnectionActivity = { at: 0, engineSeen: false };
 
   constructor(
     private readonly session: ObdSession,
@@ -121,6 +132,7 @@ export class SessionObdService implements ObdService {
       adapter: null,
     };
     this.offSession = session.subscribe((connection) => {
+      if (connection.step === 'READY') this.use = { at: this.clock.now(), engineSeen: false };
       if ('device' in connection) this.lastDevice = connection.device;
       if (connection.step === 'LINK_CONNECTED') this.update({ connection, adapter: null });
       else if (connection.step === 'ADAPTER_RESPONDING')
@@ -139,6 +151,32 @@ export class SessionObdService implements ObdService {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+
+  activity = (): ConnectionActivity => this.use;
+
+  /** A pessoa pediu algo ao carro. As leituras dos laços automáticos não contam. */
+  private requested(): void {
+    this.use = { ...this.use, at: this.clock.now() };
+  }
+
+  /** Só sinal positivo conta: rotação 0 ou sem resposta não prova motor ligado. */
+  private noteEngine(rpm: number | undefined, speed: number | undefined): void {
+    if ((rpm ?? 0) > 0 || (speed ?? 0) > 0) this.use = { at: this.clock.now(), engineSeen: true };
+  }
+
+  private noteTrip(out: TripSampleOutcome | null): TripSampleOutcome | null {
+    if (out?.status === 'OK')
+      this.noteEngine(out.sample.values.ENGINE_RPM, out.sample.values.VEHICLE_SPEED);
+    return out;
+  }
+
+  private noteSnapshot({ readings }: LiveSnapshot): void {
+    const { ENGINE_RPM: rpm, VEHICLE_SPEED: speed } = readings;
+    this.noteEngine(
+      rpm?.status === 'OK' ? rpm.value : undefined,
+      speed?.status === 'OK' ? speed.value : undefined,
+    );
+  }
 
   startScan(): void {
     if (this.disconnecting) return;
@@ -193,6 +231,7 @@ export class SessionObdService implements ObdService {
       purchaseRequestAt: purchaseRequestAt ?? null,
       ...(inspection ? { purchaseCandidateId: inspection.candidateId } : {}),
     };
+    this.requested();
     const token = new CancelToken();
     this.token = token;
     this.update({
@@ -227,6 +266,7 @@ export class SessionObdService implements ObdService {
           lastResult: result,
           checkedNow: !error,
         });
+        this.requested();
         this.options.onFinished?.(this.state);
       })
       .catch(() => {
@@ -249,6 +289,7 @@ export class SessionObdService implements ObdService {
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
+    this.requested();
     this.update({ clear: { status: 'RUNNING' } });
     void this.liveRun
       .then(() => this.readRun)
@@ -280,13 +321,15 @@ export class SessionObdService implements ObdService {
       this.state.clear.status === 'RUNNING'
     )
       return Promise.resolve(null);
+    this.requested();
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
     return this.track(
-      this.liveRun
+      Promise.all([this.liveRun, this.readRun])
         .then(() => this.session.probeModules(token))
         .then((out) => {
+          this.requested();
           this.checkpoint();
           return out;
         }),
@@ -305,29 +348,43 @@ export class SessionObdService implements ObdService {
     return this.exclusiveRead((token) => this.session.readMonitorTests(token));
   }
 
+  readExpanded(id: ExpandedPidId): Promise<ExpandedOutcome | null> {
+    const refused: ExpandedOutcome = { status: 'REVIEW_REQUIRED' };
+    const allowed = () =>
+      this.state.origin === 'SIMULATED' || this.options.expandedReal?.() === true;
+    if (!allowed()) return Promise.resolve(refused);
+    // Confere de novo na vez dela: o carro em uso pode ter mudado durante a espera.
+    return this.exclusiveRead((token) =>
+      allowed() ? this.session.readExpanded(token, id) : Promise.resolve(refused),
+    );
+  }
+
   readTripSample(): Promise<TripSampleOutcome | null> {
-    return this.exclusiveRead((token) => this.session.readTripSample(token));
+    return this.exclusiveRead((token) => this.session.readTripSample(token), true).then((out) =>
+      this.noteTrip(out),
+    );
   }
 
   readSpeedSample(): Promise<TripSampleOutcome | null> {
-    return this.exclusiveRead((token) => this.session.readSpeedSample(token));
+    return this.exclusiveRead((token) => this.session.readSpeedSample(token), true).then((out) =>
+      this.noteTrip(out),
+    );
   }
 
   readWatchRound(slot: number): Promise<WatchOutcome | null> {
-    const s = this.state;
-    if (
-      s.purchaseInspection ||
-      s.connection.step !== 'READY' ||
-      s.diagnostic.status === 'RUNNING' ||
-      s.clear.status === 'RUNNING' ||
-      s.live.status === 'RUNNING'
-    )
-      return Promise.resolve(null);
+    if (!this.canRead() || this.state.live.status === 'RUNNING') return Promise.resolve(null);
     const token = new CancelToken();
-    const out = this.session.readWatch(token, slot).then((value) => {
-      this.checkpoint();
-      return value;
-    });
+    const out = this.readRun
+      .then(() =>
+        this.canRead() && this.state.live.status !== 'RUNNING'
+          ? this.session.readWatch(token, slot)
+          : null,
+      )
+      .then((value) => {
+        if (value) this.noteSnapshot(value.snapshot);
+        this.checkpoint();
+        return value;
+      });
     return this.track(out);
   }
 
@@ -340,21 +397,38 @@ export class SessionObdService implements ObdService {
     return out;
   }
 
-  /** Leitura avulsa: para o Ao vivo, espera a rodada terminar e confere a conexão no fim. */
-  private exclusiveRead<T>(run: (token: CancelToken) => Promise<T | null>): Promise<T | null> {
-    if (
-      this.state.purchaseInspection ||
-      this.state.connection.step !== 'READY' ||
-      this.state.diagnostic.status === 'RUNNING' ||
-      this.state.clear.status === 'RUNNING'
-    )
-      return Promise.resolve(null);
+  private canRead(): boolean {
+    const s = this.state;
+    return (
+      !s.purchaseInspection &&
+      s.connection.step === 'READY' &&
+      s.diagnostic.status !== 'RUNNING' &&
+      s.clear.status !== 'RUNNING'
+    );
+  }
+
+  /**
+   * Leitura avulsa: para o Ao vivo, espera a rodada dele e a leitura avulsa em curso. O
+   * monitoramento e o diário leem sozinhos o tempo todo: sem a espera, o pedido da pessoa
+   * encontrava o scanner ocupado. `background`: leitura curta de laço, que o "cancelar" da tela
+   * não deve atingir (senão ela tomaria o lugar da leitura longa que a pessoa quer parar).
+   */
+  private exclusiveRead<T>(
+    run: (token: CancelToken) => Promise<T | null>,
+    background = false,
+  ): Promise<T | null> {
+    if (!this.canRead()) return Promise.resolve(null);
     this.stopLive();
     const token = new CancelToken();
-    this.token = token;
-    const out = this.liveRun
-      .then(() => run(token))
+    if (!background) {
+      this.token = token;
+      this.requested();
+    }
+    const out = Promise.all([this.liveRun, this.readRun])
+      // Enquanto esperava, pode ter começado uma verificação ou a inspeção de outro carro.
+      .then(() => (this.canRead() && !token.cancelled ? run(token) : null))
       .then((value) => {
+        if (!background) this.requested();
         this.checkpoint();
         return value;
       });
@@ -369,10 +443,13 @@ export class SessionObdService implements ObdService {
       this.state.clear.status === 'RUNNING'
     )
       return Promise.resolve(null);
+    this.requested();
     this.stopLive();
     const token = new CancelToken();
     this.token = token;
-    return this.track(this.liveRun.then(() => this.session.readBatteryVoltage(token)));
+    return this.track(
+      Promise.all([this.liveRun, this.readRun]).then(() => this.session.readBatteryVoltage(token)),
+    );
   }
 
   resetClear(): void {
@@ -388,12 +465,14 @@ export class SessionObdService implements ObdService {
       this.state.live.status === 'RUNNING'
     )
       return;
+    this.requested();
     const token = new CancelToken();
     this.liveToken = token;
     this.update({ live: { status: 'RUNNING', snapshot: null } });
     // Parar e voltar logo (trocar de tela): a rodada anterior ainda pode estar no scanner.
     // A nova leitura espera ela terminar em vez de encontrar a sessão ocupada e desistir.
-    const previous = this.liveRun;
+    // O mesmo vale para uma rodada do monitoramento ou do diário em curso.
+    const previous = Promise.all([this.liveRun, this.readRun]);
     // Erro inesperado: encerra esta leitura. Sem isto a corrente ficaria quebrada e o Ao vivo não
     // voltaria mais até reabrir o app.
     this.liveRun = previous
@@ -506,6 +585,7 @@ export class SessionObdService implements ObdService {
         this.update({ live: { status: 'FAILED', code } });
         return;
       }
+      this.noteSnapshot(out.snapshot);
       this.countExtraFailures(out.snapshot);
       current = mergeLiveSnapshot(current, out.snapshot);
       if (out.stop === null) round++;

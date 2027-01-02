@@ -60,6 +60,19 @@ class ClassicSerialModule : Module() {
       }
     }
 
+    // Só leitura, para a tela de "Bluetooth desligado". Nomes, nunca endereços.
+    AsyncFunction("adapterInfo") {
+      val a = adapter
+      val allowed = hasConnectPermission()
+      mapOf(
+        "present" to (a != null),
+        "state" to if (a != null && allowed) a.state else -1,
+        "paired" to if (allowed) pairedNames() else emptyList<String>(),
+      )
+    }
+
+    AsyncFunction("turnOn") { turnOn() }
+
     AsyncFunction("bondedDevices") {
       if (!hasConnectPermission()) throw PermissionException()
       bonded()
@@ -98,6 +111,37 @@ class ClassicSerialModule : Module() {
     return a.bondedDevices
       .filter { it.type != BluetoothDevice.DEVICE_TYPE_LE }
       .map { mapOf("address" to it.address, "name" to (it.name ?: "")) }
+  }
+
+  @SuppressLint("MissingPermission") // verificado em quem chama
+  private fun pairedNames(): List<String> =
+    try {
+      adapter?.bondedDevices.orEmpty().map { it.name ?: "" }
+    } catch (_: SecurityException) {
+      emptyList()
+    }
+
+  /**
+   * Liga o Bluetooth a pedido da pessoa (botão na tela) e espera até 8 s. Só até o Android 11:
+   * centrais multimídia antigas não têm a tela do sistema que faz isso. Do 12 em diante, quem
+   * liga é a pessoa, nas configurações.
+   */
+  @SuppressLint("MissingPermission") // BLUETOOTH_ADMIN é concedida na instalação até o Android 11
+  private fun turnOn(): Boolean {
+    val a = adapter ?: return false
+    if (a.isEnabled) return true
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) return false
+    try {
+      @Suppress("DEPRECATION")
+      if (!a.enable()) return false
+    } catch (_: SecurityException) {
+      return false
+    }
+    repeat(32) {
+      if (a.isEnabled) return true
+      Thread.sleep(250)
+    }
+    return a.isEnabled
   }
 
   @SuppressLint("MissingPermission") // verificado em hasConnectPermission()
