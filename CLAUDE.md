@@ -18,7 +18,7 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 - Diagnóstico expandido (ADR 0104): os 17 parâmetros só são lidos por `ObdSession.readExpanded`, um por vez, com velocidade zero antes e depois, só no Kia Cerato e na Volkswagen Amarok 2012 de teste, depois de a pessoa confirmar o carro na tela, e nunca na versão da loja nem na inspeção de compra.
 - Proibido: modo 04 fora do caminho da ADR 0011, modo 08, modo 09/VIN sem avaliação, serviços UDS/KWP e `ATSH` fora da descoberta da ADR 0012, `ATMA`, `ATPP`, comandos vindos da IA ou do usuário, terminal genérico.
 - Toda resposta passa pelo `SessionGuard` (ADR 0024). Mudança no núcleo OBD precisa passar na campanha do carro virtual (`npm run campaign` em `packages/obd-sim`).
-- Apagar códigos e procurar módulos exigem rotação 0, velocidade 0 e bateria sem carga (ADR 0026). A allowlist existe também em `CommandGuard.kt`: mude as duas juntas.
+- Apagar códigos e procurar módulos exigem rotação 0, velocidade 0 e bateria sem carga (ADR 0026). A allowlist existe também em `CommandGuard.kt` (Android) e `CommandGuard.swift` (iPhone, ADR 0027): mude as três juntas. As 17 leituras expandidas ficam fechadas no iPhone.
 - Mudar a allowlist exige ADR, aprovação do Fernando e revisão.
 - Nenhum texto pode dizer que o carro está "100% saudável" ou "seguro para dirigir". Nada de nota de saúde 0–100 sem metodologia validada.
 
@@ -34,6 +34,7 @@ Estas regras valem para qualquer agente ou pessoa que altere este repositório.
 - `packages/obd-core` é TypeScript puro: sem React, React Native ou Expo (verificado por lint e teste).
 - TypeScript strict, `noUncheckedIndexedAccess` e `exactOptionalPropertyTypes` ligados.
 - Textos visíveis ao usuário ficam em `apps/mobile/src/copy/pt-BR.ts`.
+- Android e iPhone usam as mesmas telas e componentes. O que muda por sistema passa por `bySystem` (`src/native/platform.ts`), sem duplicar tela.
 - Código e identificadores em inglês; textos e documentação em português do Brasil.
 - Instale pacotes do app com versões compatíveis com o SDK do Expo (`npx expo install` quando houver acesso; caso contrário, use as versões de `bundledNativeModules.json` do pacote `expo`).
 - O Expo muda a cada SDK: consulte a documentação da versão em uso (https://docs.expo.dev/versions/v58.0.0/) antes de usar uma API.

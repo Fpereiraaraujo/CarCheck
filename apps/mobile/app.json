@@ -7,7 +7,15 @@
     "icon": "./assets/images/icon.png",
     "scheme": "carcheck",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android"],
+    "platforms": ["android", "ios"],
+    "ios": {
+      "bundleIdentifier": "br.carcheck.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
     "android": {
       "package": "br.carcheck.app",
       "versionCode": 1,
@@ -47,6 +55,14 @@
       [
         "expo-font",
         {
+          "ios": {
+            "fonts": [
+              "../../node_modules/@expo-google-fonts/exo-2/400Regular/Exo2_400Regular.ttf",
+              "../../node_modules/@expo-google-fonts/exo-2/600SemiBold/Exo2_600SemiBold.ttf",
+              "../../node_modules/@expo-google-fonts/exo-2/700Bold/Exo2_700Bold.ttf",
+              "../../node_modules/@expo-google-fonts/michroma/400Regular/Michroma_400Regular.ttf"
+            ]
+          },
           "android": {
             "fonts": [
               {
@@ -94,20 +110,26 @@
         "react-native-ble-manager",
         {
           "neverForLocation": true,
-          "isBleRequired": false
+          "isBleRequired": false,
+          "bluetoothAlwaysPermission": "O RaioX Motor usa o Bluetooth só para encontrar e conversar com o scanner do seu carro."
         }
       ],
       [
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#FF5A66"
+          "color": "#FF5A66",
+          "enableRemoteNotifications": false
         }
       ],
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "O RaioX Motor usa a localização só para desenhar o traçado das suas viagens, quando você liga essa opção. Fica só no celular.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": false,
+          "motionUsagePermission": false,
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
         }
