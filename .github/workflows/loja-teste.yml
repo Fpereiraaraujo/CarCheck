@@ -1,0 +1,80 @@
+# Testa a compilação do pacote da Google Play sem o PC. Não usa segredo e não guarda o arquivo:
+# a chave é criada e descartada na própria execução, e o e-mail é fictício. O pacote que vai para
+# a loja sai só de scripts/build-store.ps1, com a chave do Fernando.
+name: Pacote da loja (teste)
+
+on:
+  push:
+    branches: [claude/project-thread-smuch4]
+    paths:
+      - 'apps/mobile/app.config.js'
+      - 'apps/mobile/app.json'
+      - 'apps/mobile/package.json'
+      - 'apps/mobile/plugins/**'
+      - 'apps/mobile/modules/**'
+      - 'apps/mobile/store/**'
+      - 'package-lock.json'
+      - '.github/workflows/loja-teste.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loja-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aab:
+    name: Compilar o pacote da loja
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Preparar valores da loja e chave descartável
+        working-directory: apps/mobile
+        run: |
+          node -e '
+            const fs = require("fs");
+            const file = "store/publisher.json";
+            const data = JSON.parse(fs.readFileSync(file, "utf8"));
+            data.email ??= "teste@example.com";
+            fs.writeFileSync(file, JSON.stringify(data, null, 2));
+            const { env } = JSON.parse(fs.readFileSync("store/release.json", "utf8"));
+            const lines = Object.entries(env).map(([k, v]) => `${k}=${v}`);
+            lines.push("EXPO_PUBLIC_CARCHECK_STORE=1", "EXPO_NO_DOTENV=1");
+            fs.appendFileSync(process.env.GITHUB_ENV, lines.join("\n") + "\n");
+          '
+          senha="$(openssl rand -hex 16)"
+          echo "::add-mask::$senha"
+          keytool -genkeypair -storetype PKCS12 -keystore "$RUNNER_TEMP/descartavel.jks" \
+            -alias raiox -keyalg RSA -keysize 2048 -validity 2 -dname CN=teste -storepass "$senha"
+          {
+            echo "CARCHECK_KEYSTORE=$RUNNER_TEMP/descartavel.jks"
+            echo "CARCHECK_KEYSTORE_PASSWORD=$senha"
+            echo "CARCHECK_KEY_ALIAS=raiox"
+          } >> "$GITHUB_ENV"
+      - name: Preparar o projeto Android
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Compilar
+        working-directory: apps/mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew bundleRelease --no-daemon
+      - name: Conferir pacote, assinatura e permissões
+        working-directory: apps/mobile/android/app/build
+        run: |
+          aab=outputs/bundle/release/app-release.aab
+          ls -l "$aab"
+          jarsigner -verify "$aab" | grep -q "jar verified"
+          unzip -Z1 "$aab" | grep -oE '^base/lib/[^/]+' | sort -u
+          manifest="$(find intermediates/merged_manifest* -name AndroidManifest.xml -path '*elease*' | head -1)"
+          echo "$manifest"
+          grep -nE 'package=|versionCode|versionName|SdkVersion|uses-permission|foregroundServiceType|<service|debuggable' "$manifest"
+          grep -q 'package="br.com.raioxmotor.app"' "$manifest"
