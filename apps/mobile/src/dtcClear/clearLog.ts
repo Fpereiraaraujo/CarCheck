@@ -28,7 +28,7 @@ export const MAX_CLEAR_RECORDS = 50;
 const ORIGINS: readonly DataOrigin[] = ['SIMULATED', 'REPLAY', 'REAL'];
 const CODE = /^[PCBU][0-9A-F]{4}$/;
 
-function parseFreeze(raw: unknown): ClearedFreezeFrame | null {
+export function parseFreeze(raw: unknown): ClearedFreezeFrame | null {
   if (!raw || typeof raw !== 'object') return null;
   const { dtc, values } = raw as { dtc?: unknown; values?: Record<string, unknown> };
   if (typeof dtc !== 'string' || !CODE.test(dtc)) return null;

@@ -21,6 +21,7 @@ import { makeStyles, useTheme } from '@/design-system/theme';
 import { spacing } from '@/design-system/tokens';
 import { FreezeFrameValues } from '@/features/shared/FreezeFrameValues';
 import { useGoBack } from '@/features/shared/navigation';
+import { recordFreeze } from '@/history/freezeLog';
 import { useObd } from '@/obd/ObdProvider';
 
 const c = copy.centralTests;
@@ -135,6 +136,7 @@ export function CentralTestsScreen() {
   const styles = useStyles();
   const [freeze, setFreeze] = useState<Run<FreezeFrameOutcome>>({ step: 'IDLE' });
   const [tests, setTests] = useState<Run<MonitorTestsOutcome>>({ step: 'IDLE' });
+  const [in3d, setIn3d] = useState(false);
   const connected = state.connection.step === 'READY';
   const busy = freeze.step === 'RUNNING' || tests.step === 'RUNNING';
 
@@ -151,7 +153,11 @@ export function CentralTestsScreen() {
 
   const readFreeze = async () => {
     setFreeze({ step: 'RUNNING' });
-    setFreeze({ step: 'DONE', outcome: await service.readFreezeFrame().catch(() => null) });
+    const outcome = await service.readFreezeFrame().catch(() => null);
+    const check = state.lastResult;
+    // Guardada junto da verificação desta conexão, a foto abre depois na cena em 3D.
+    setIn3d(outcome?.status === 'DONE' && !!check && recordFreeze(check, outcome));
+    setFreeze({ step: 'DONE', outcome });
   };
   const readTests = async () => {
     setTests({ step: 'RUNNING' });
@@ -183,6 +189,14 @@ export function CentralTestsScreen() {
             <MoreInfo text={c.freeze.body} />
             {freeze.step === 'RUNNING' ? loading : null}
             {freeze.step === 'DONE' ? <FreezeFrameView outcome={freeze.outcome} /> : null}
+            {freeze.step === 'DONE' && in3d ? (
+              <Button
+                label={copy.moment.open}
+                icon="cube-outline"
+                onPress={() => router.push('/momento')}
+                testID="freeze-3d"
+              />
+            ) : null}
             <Button
               label={c.freeze.read}
               variant={freeze.step === 'DONE' ? 'secondary' : 'primary'}

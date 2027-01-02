@@ -8,7 +8,6 @@ import { PURCHASE_CHECKS, type CheckAnswer, type PurchaseCheckId } from './purch
 import { parseFipeBinding, type FipeBinding } from './marketPrice';
 import { parseVehicleHistory, type VehicleHistory } from './vehicleHistory';
 
-export type PurchaseMode = 'HISTORY' | 'ELECTRONIC' | 'INTEGRATED';
 export const MAX_PURCHASE_CANDIDATES = 20;
 
 /** Rascunho do laudo: sobrevive a ir verificar o carro e voltar, ou a fechar o app. */
@@ -16,7 +15,6 @@ export interface PurchaseDraft {
   id: string;
   /** Quando o laudo começou (registro; a verificação é ligada por `resultId`). */
   startedAt: number;
-  mode: PurchaseMode;
   nickname: string;
   plate: string;
   version: string;
@@ -25,6 +23,8 @@ export interface PurchaseDraft {
   askingPrice: string;
   notes: string;
   fipe: FipeBinding | null;
+  /** Valor FIPE digitado, para quando a busca não está disponível. Só vale sem `fipe`. */
+  fipeManual: string;
   /** Histórico por placa (ADR 0022). Guarda só categorias e situação, nunca a placa nem nomes. */
   history: VehicleHistory | null;
   make: string;
@@ -52,7 +52,6 @@ export function emptyDraft(now: number): PurchaseDraft {
   return {
     id: `purchase-${now}`,
     startedAt: now,
-    mode: 'ELECTRONIC',
     nickname: '',
     plate: '',
     version: '',
@@ -61,6 +60,7 @@ export function emptyDraft(now: number): PurchaseDraft {
     askingPrice: '',
     notes: '',
     fipe: null,
+    fipeManual: '',
     history: null,
     make: '',
     model: '',
@@ -110,7 +110,6 @@ export function parseDraft(json: string | null): PurchaseDraft | null {
     return {
       id,
       startedAt: raw.startedAt,
-      mode: raw.mode === 'HISTORY' || raw.mode === 'INTEGRATED' ? raw.mode : 'ELECTRONIC',
       nickname: clean(raw.nickname),
       plate: clean(raw.plate).slice(0, 8),
       version: clean(raw.version),
@@ -119,6 +118,7 @@ export function parseDraft(json: string | null): PurchaseDraft | null {
       askingPrice: clean(raw.askingPrice).slice(0, 20),
       notes: typeof raw.notes === 'string' ? raw.notes.slice(0, 500) : '',
       fipe: parseFipeBinding(raw.fipe),
+      fipeManual: clean(raw.fipeManual).slice(0, 20),
       history: parseVehicleHistory(raw.history),
       make: clean(raw.make),
       model: clean(raw.model),

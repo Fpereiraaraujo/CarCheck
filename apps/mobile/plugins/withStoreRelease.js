@@ -1,30 +1,37 @@
 // Build da Google Play (EXPO_PUBLIC_CARCHECK_STORE=1, ver scripts/build-store.ps1). Sem a
 // variável, nada muda nos builds de teste. Com ela:
-// - recusa variável de piloto (servidor no PC, FIPE, histórico) e dados da empresa em branco;
+// - usa o identificador e as variáveis de store/release.json (IA e FIPE ligadas, ADR 0032);
+// - recusa variável de piloto (servidor no PC, histórico) e dados da empresa em branco;
 // - assina com a chave de envio, lida de variáveis de ambiente (o repositório é público);
-// - tira o GPS: localização só até o Android 11, onde o Bluetooth exige, e sem os serviços do
-//   expo-location. Para religar o traçado, ver src/native/location.ts.
-const { withAndroidManifest, withAppBuildGradle } = require('expo/config-plugins');
+// - tira o GPS: localização só até o Android 11, onde o Bluetooth exige, e o expo-location fica
+//   fora do pacote. Com ele dentro, o Gradle do Expo apaga o limite de versão e pede a
+//   localização em todo Android. Para religar o traçado, ver src/native/location.ts.
+const {
+  withAndroidManifest,
+  withAppBuildGradle,
+  withSettingsGradle,
+} = require('expo/config-plugins');
+
+const RELEASE = require('../store/release.json');
 
 const STORE_FLAG = 'EXPO_PUBLIC_CARCHECK_STORE';
 const LOCATION = [
   'android.permission.ACCESS_FINE_LOCATION',
   'android.permission.ACCESS_COARSE_LOCATION',
 ];
-const LOCATION_SERVICES = [
-  'expo.modules.location.services.LocationTaskService',
-  'expo.modules.location.next.locationForegroundService.LocationForegroundService',
-];
-
 /** O que impede publicar: lista vazia quando está tudo certo. */
 function storeProblems(env, publisher) {
   const pilot = Object.keys(env)
     .filter((k) => k.startsWith('EXPO_PUBLIC_CARCHECK_') && k !== STORE_FLAG && env[k])
+    .filter((k) => !(k in RELEASE.env))
     .map((k) => `variável de piloto ligada: ${k}`);
+  const wrong = Object.keys(RELEASE.env)
+    .filter((k) => env[k] !== RELEASE.env[k])
+    .map((k) => `${k} diferente de store/release.json`);
   const missing = Object.keys(publisher)
     .filter((k) => !publisher[k])
     .map((k) => `falta ${k} em apps/mobile/store/publisher.json`);
-  return [...pilot, ...missing];
+  return [...pilot, ...wrong, ...missing];
 }
 
 const SIGNING = `
@@ -53,19 +60,22 @@ function applyStoreSigning(gradle) {
   return out;
 }
 
+function applyStoreModules(settings) {
+  if (settings.includes("expoAutolinking.exclude = ['expo-location']")) return settings;
+  const call = /^expoAutolinking\.useExpoModules\(\)/m;
+  // O modelo do Expo mudou: melhor parar do que publicar pedindo a localização.
+  if (!call.test(settings))
+    throw new Error('Não foi possível tirar o expo-location do settings.gradle.');
+  return settings.replace(call, (m) => `expoAutolinking.exclude = ['expo-location']\n${m}`);
+}
+
 function applyStoreManifest(manifest) {
-  manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
   const others = (manifest['uses-permission'] ?? []).filter(
     (p) => !LOCATION.includes(p.$['android:name']),
   );
   manifest['uses-permission'] = [
     ...others,
     ...LOCATION.map((name) => ({ $: { 'android:name': name, 'android:maxSdkVersion': '30' } })),
-  ];
-  const app = manifest.application[0];
-  app.service = [
-    ...(app.service ?? []).filter((s) => !LOCATION_SERVICES.includes(s.$['android:name'])),
-    ...LOCATION_SERVICES.map((name) => ({ $: { 'android:name': name, 'tools:node': 'remove' } })),
   ];
   return manifest;
 }
@@ -79,6 +89,10 @@ module.exports = function withStoreRelease(config) {
     c.modResults.contents = applyStoreSigning(c.modResults.contents);
     return c;
   });
+  config = withSettingsGradle(config, (c) => {
+    c.modResults.contents = applyStoreModules(c.modResults.contents);
+    return c;
+  });
   return withAndroidManifest(config, (c) => {
     applyStoreManifest(c.modResults.manifest);
     return c;
@@ -87,3 +101,4 @@ module.exports = function withStoreRelease(config) {
 module.exports.storeProblems = storeProblems;
 module.exports.applyStoreSigning = applyStoreSigning;
 module.exports.applyStoreManifest = applyStoreManifest;
+module.exports.applyStoreModules = applyStoreModules;

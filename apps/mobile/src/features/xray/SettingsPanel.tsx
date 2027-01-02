@@ -1,7 +1,7 @@
 import { BODY_TYPES, QUALITIES, type VehicleShape, type XrayStats } from '@carcheck/car-xray';
 
 import { copy } from '@/copy/pt-BR';
-import { AppText, Button, ChoiceChips, SwitchRow } from '@/design-system/components';
+import { AppText, ChoiceChips, SwitchRow } from '@/design-system/components';
 import { useTheme } from '@/design-system/theme';
 
 import { updateXraySettings, type XraySettings } from './settings';
@@ -14,21 +14,16 @@ export function SettingsPanel({
   stats,
   canUse3d,
   onShape,
-  onDone,
 }: {
   settings: XraySettings;
   shape: VehicleShape;
   stats: XrayStats | null;
   canUse3d: boolean;
   onShape: (patch: Partial<VehicleShape>) => void;
-  onDone: () => void;
 }) {
   const { colors } = useTheme();
   return (
     <>
-      <AppText variant="subtitle" accessibilityRole="header">
-        {s.title}
-      </AppText>
       <ChoiceChips
         label={s.body}
         options={BODY_TYPES.map((value) => ({ value, label: s.bodies[value] }))}
@@ -81,7 +76,6 @@ export function SettingsPanel({
           {s.stats(stats.fps, (stats.loadMs / 1000).toFixed(1).replace('.', ','))}
         </AppText>
       ) : null}
-      <Button label={s.done} onPress={onDone} testID="xray-settings-done" />
     </>
   );
 }

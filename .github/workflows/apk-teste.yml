@@ -1,0 +1,68 @@
+# Gera o instalador de teste sem o PC. Não usa segredo: assina com a chave de teste pública do
+# modelo do Expo (a mesma das compilações locais) e nunca serve para a loja (scripts/build-store.ps1).
+# Sem google-services.json, a notificação enviada pelo servidor fica desligada (ADR 0019).
+name: APK de teste
+
+on:
+  push:
+    branches: [claude/project-thread-gfix8a, claude/project-thread-3ddnvj]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'package-lock.json'
+      - '.github/workflows/apk-teste.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: ${{ matrix.nome }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: celular, abi: arm64-v8a }
+          - { nome: multimidia, abi: armeabi-v7a }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Preparar o projeto Android
+        working-directory: apps/mobile
+        run: |
+          cp .env.example .env
+          npx expo prebuild --platform android --no-install
+      - name: Compilar
+        working-directory: apps/mobile/android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=${{ matrix.abi }}
+      - name: Conferir pacote, arquitetura e assinatura
+        run: |
+          apk="raiox-motor-${{ matrix.nome }}-${GITHUB_SHA::7}.apk"
+          mv apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$apk"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          info="$("$tools/aapt2" dump badging "$apk")"
+          echo "$info" | grep -E "^(package|native-code|minSdk|sdkVersion|targetSdk)"
+          echo "$info" | grep -q "name='br.carcheck.app'"
+          echo "$info" | grep -q "native-code: '${{ matrix.abi }}'$"
+          "$tools/apksigner" verify --print-certs "$apk"
+          sha256sum "$apk"
+          echo "APK=$apk" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          path: ${{ env.APK }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14

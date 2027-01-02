@@ -155,10 +155,13 @@ const oneDecimal = (percent: number) => {
 export function PriceDifference({
   asking,
   reference,
+  empty = p.priceEmpty,
   testID,
 }: {
   asking: number | null;
   reference: number | null;
+  /** O que falta preencher, quando não dá para comparar. */
+  empty?: string;
   testID?: string;
 }) {
   const { colors, statusPalette } = useTheme();
@@ -194,7 +197,7 @@ export function PriceDifference({
           )}
         </View>
       ) : (
-        <AppText color={colors.textSecondary}>{p.priceEmpty}</AppText>
+        <AppText color={colors.textSecondary}>{empty}</AppText>
       )}
       <View
         style={styles.scale}

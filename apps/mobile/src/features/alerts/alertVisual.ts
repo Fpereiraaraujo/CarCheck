@@ -1,10 +1,11 @@
-import type { AlertCategory, AlertSeverity } from '@/alerts/types';
+import type { Alert, AlertCategory, AlertSeverity } from '@/alerts/types';
+import { formatNumber, unitLabel } from '@/design-system/format';
 import type { IconName, StatusTone } from '@/design-system/tokens';
 
 /** Ícone por tipo de alerta (Ionicons, sem emoji). A cor vem da gravidade. */
 export const CATEGORY_ICON: Record<AlertCategory, IconName> = {
-  diagnostic: 'construct-outline',
-  fuel: 'speedometer-outline',
+  diagnostic: 'warning-outline',
+  fuel: 'water-outline',
   temperature: 'thermometer-outline',
   electrical: 'flash-outline',
   sensor: 'options-outline',
@@ -21,6 +22,24 @@ export const SEVERITY_TONE: Record<AlertSeverity, StatusTone> = {
   info: 'info',
   success: 'ok',
 };
+
+/** Ícone do alerta: a verificação concluída não é uma falha, então não leva o triângulo. */
+export function alertIcon(alert: Pick<Alert, 'category' | 'ruleId'>): IconName {
+  return alert.ruleId === 'diagnostic.done' ? 'scan-outline' : CATEGORY_ICON[alert.category];
+}
+
+/** Encerrado perde a cor: na lista, só o que continua aberto chama atenção. */
+export function alertTone(alert: Pick<Alert, 'severity' | 'status'>): StatusTone {
+  return alert.status === 'active' ? SEVERITY_TONE[alert.severity] : 'neutral';
+}
+
+/** Número lido, para destacar. O km de manutenção fica no texto, que diz se falta ou passou. */
+export function alertValue(
+  alert: Pick<Alert, 'value' | 'unit'>,
+): { value: string; unit: string } | null {
+  if (alert.value === undefined || !alert.unit || alert.unit === 'km') return null;
+  return { value: formatNumber(alert.value, alert.unit), unit: unitLabel(alert.unit) };
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

@@ -24,17 +24,20 @@ export function OptionList({
   searchLabel,
   selectedId,
   onSelect,
+  initialQuery = '',
   testID,
 }: {
   options: readonly Option[];
   searchLabel?: string;
   selectedId?: string | null;
   onSelect: (id: string) => void;
+  /** Busca já preenchida, quando se sabe o que a pessoa procura. Ela pode apagar. */
+  initialQuery?: string;
   testID: string;
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const hits = useMemo(() => searchByName(options, query, (o) => o.label), [options, query]);
   const shown = hits.slice(0, MAX_VISIBLE);
   return (

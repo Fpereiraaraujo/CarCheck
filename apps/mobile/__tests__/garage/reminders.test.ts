@@ -66,7 +66,8 @@ describe('avisos de manutenção', () => {
         url: '/manutencao/BATTERY',
         at: at(2027, 3, 3, 9),
         title: copy.maintenance.reminderTitle(copy.maintenance.items.BATTERY.name, 7),
-        body: copy.maintenance.reminderBody('Kia Cerato 2011'),
+        car: 'Kia Cerato 2011',
+        body: copy.maintenance.reminderBody,
         late: false,
       },
     ]);
@@ -114,7 +115,7 @@ describe('avisos de manutenção', () => {
     expect(Notifications.cancelScheduledNotificationAsync).not.toHaveBeenCalledWith('outro-app');
     expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
       identifier: 'carcheck-maint-a-BATTERY',
-      content: expect.objectContaining({ body: copy.maintenance.reminderBody('Kia Cerato 2011') }),
+      content: expect.objectContaining({ subtitle: 'Kia Cerato 2011' }),
       trigger: { type: 'date', date: at(2027, 3, 3, 9), channelId: 'manutencao' },
     });
 
@@ -134,7 +135,7 @@ describe('avisos de manutenção', () => {
     expect(plan[0]).toMatchObject({
       id: 'carcheck-maint-a-SPARK_PLUGS',
       at: at(2026, 12, 28, 9),
-      body: copy.maintenance.reminderUsageBody('Kia Cerato 2011'),
+      body: copy.maintenance.reminderUsageBody,
       late: false,
     });
     expect(planReminders(garage, d, NOW)).toEqual([]);

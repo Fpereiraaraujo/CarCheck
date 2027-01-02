@@ -14,7 +14,6 @@ import {
   MoreInfo,
   RowList,
   Screen,
-  SegmentedTabs,
   StatusBadge,
   StatusPill,
   TextField,
@@ -60,15 +59,17 @@ import {
 } from './purchaseReport';
 import { shareReportPdf } from './sharePdf';
 import { formatBrlMinor, parseBrlMinor } from './marketPrice';
+import { quotePatch } from './fipeCar';
 import { PurchaseCatalogPicker } from './PurchaseCatalogPicker';
 import { PurchaseComparisonCard } from './PurchaseComparisonCard';
-import { FipeOffer, PurchaseFipeCard } from './PurchaseFipeCard';
+import { FipeFinder, FipeOffer, FipeQuote, type FoundQuote } from './PurchaseFipeCard';
 import { OfficialSources, PurchaseHistoryCard } from './PurchaseHistoryCard';
-import { AnswerOption, AnswerTrack, ConfirmRow } from './PurchaseParts';
+import { AnswerOption, AnswerTrack, ConfirmRow, PriceDifference } from './PurchaseParts';
 import { ReportSteps, type ReportStep } from './ReportSteps';
 import { historyReportLines } from './vehicleHistory';
 import { Conversation } from '@/features/ai/Conversation';
 import { buildPurchaseContext } from '@/intelligence/purchaseContext';
+import { historyLookupEnabled } from '@/intelligence/client';
 import { forgetCarChat } from '@/intelligence/chat';
 import { forgetCarAnalysis, useAnalysisHistory } from '@/intelligence/history';
 
@@ -107,6 +108,7 @@ const CHECK_ICONS: Record<CheckId, IconName> = {
 export function toInspectedCar(d: PurchaseDraft, nowYear = new Date().getFullYear()): InspectedCar {
   const odometer = parseOdometer(d.odometer);
   const askingPrice = parseBrlMinor(d.askingPrice);
+  const declared = d.fipe ? null : parseBrlMinor(d.fipeManual);
   return {
     make: d.make.trim(),
     model: d.model.trim(),
@@ -119,6 +121,7 @@ export function toInspectedCar(d: PurchaseDraft, nowYear = new Date().getFullYea
     ...(d.fipe && process.env.EXPO_PUBLIC_CARCHECK_FIPE_EXPORT_AUTHORIZED === '1'
       ? { fipeReference: d.fipe.reference }
       : {}),
+    ...(typeof declared === 'number' && declared > 0 ? { declaredReferenceMinor: declared } : {}),
     ...(d.history ? { history: d.history } : {}),
   };
 }
@@ -152,8 +155,10 @@ export function PurchaseScreen() {
   const [details, setDetails] = useState(false);
   const [chat, setChat] = useState(false);
   const [pendingOnly, setPendingOnly] = useState(false);
-  // Só para comparar: o laudo usa apenas a cotação vinculada.
-  const [reference, setReference] = useState({ id: '', value: '' });
+  /** Troca da versão da FIPE: a anterior só sai do laudo quando a nova é escolhida. */
+  const [searching, setSearching] = useState(false);
+  /** Build sem autorização para guardar a cotação: ela vale só nesta tela. */
+  const [session, setSession] = useState<{ id: string; quote: FoundQuote } | null>(null);
   const back = () => {
     if (question) {
       setQuestion(null);
@@ -165,6 +170,7 @@ export function PurchaseScreen() {
       setDetails(false);
       setChat(false);
       setPendingOnly(false);
+      setSearching(false);
       return true;
     }
     return false;
@@ -196,7 +202,16 @@ export function PurchaseScreen() {
     const changedIdentity = (
       ['make', 'model', 'year', 'version', 'fuel', 'transmission'] as const
     ).some((key) => patch[key] !== undefined && patch[key] !== draft[key]);
-    updatePurchaseDraft(draft.id, { ...(changedIdentity ? { fipe: null } : {}), ...patch });
+    updatePurchaseDraft(draft.id, {
+      ...(changedIdentity ? { fipe: null, fipeManual: '' } : {}),
+      ...patch,
+    });
+  };
+  const onQuote = (quote: FoundQuote, replace: boolean) => {
+    setSearching(false);
+    if (process.env.EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED === '1')
+      update(quotePatch(quote, replace ? null : draft, Date.now()));
+    else setSession({ id: draft.id, quote });
   };
   const setAnswer = (id: (typeof PURCHASE_CHECKS)[number], value: CheckAnswer | null) => {
     const answers = { ...draft.answers };
@@ -232,6 +247,9 @@ export function PurchaseScreen() {
   const locked = state.purchaseInspection != null;
   const confirmed = consentCandidate === draft.id;
 
+  const quote =
+    draft.fipe?.reference ?? (session?.id === draft.id ? session.quote.reference : null);
+  const referenceMinor = quote?.valueMinor ?? car.declaredReferenceMinor ?? null;
   const answered = PURCHASE_CHECKS.filter((id) => draft.answers[id] != null).length;
   const hasData =
     usable ||
@@ -239,12 +257,13 @@ export function PurchaseScreen() {
     answered > 0 ||
     draft.notes.trim() ||
     draft.fipe ||
+    car.declaredReferenceMinor !== undefined ||
     car.askingPriceMinor !== null;
   const concerns = PURCHASE_CHECKS.filter((id) => draft.answers[id] === 'BAD').length;
   const doneSteps: ReportStep[] = [
     ...(answered === PURCHASE_CHECKS.length ? (['inspection'] as const) : []),
     ...(usable ? (['scanner'] as const) : []),
-    ...(draft.fipe && car.askingPriceMinor !== null ? (['fipe'] as const) : []),
+    ...(referenceMinor !== null && car.askingPriceMinor ? (['fipe'] as const) : []),
   ];
   const nextOpen = ORDER.find((id) => draft.answers[id] == null) ?? null;
   const answersOf = (ids: readonly CheckId[]) => ids.map((id) => draft.answers[id] ?? null);
@@ -310,7 +329,7 @@ export function PurchaseScreen() {
     candidates: p.candidates,
     car: p.editCar,
     manual: p.manual,
-    review: p.summaryTitle,
+    review: p.reviewTitle,
     price: copy.features.items.fipe,
   };
   const groupIndex = groups.findIndex((ids) => question && ids.includes(question));
@@ -325,6 +344,22 @@ export function PurchaseScreen() {
     setPanel('manual');
     setQuestion(id);
   };
+  const setPlate = (plate: string) => {
+    const next = normalizePlate(plate);
+    // Histórico é da placa consultada: trocou a placa, o resultado antigo sai.
+    update(next === draft.plate ? { plate: next } : { plate: next, history: null });
+  };
+  const offer = (
+    <FipeOffer
+      asking={draft.askingPrice}
+      onAsking={(askingPrice) => update({ askingPrice })}
+      askingTestID="purchase-price"
+      quoted={quote && !searching ? quote.valueMinor : null}
+      reference={draft.fipeManual}
+      onReference={(fipeManual) => update({ fipeManual, fipe: null })}
+      note={p.priceManualNote}
+    />
+  );
   const plateField = (
     <>
       <TextField
@@ -332,11 +367,7 @@ export function PurchaseScreen() {
         value={draft.plate}
         maxLength={8}
         autoCapitalize="characters"
-        onChangeText={(plate) => {
-          const next = normalizePlate(plate);
-          // Histórico é da placa consultada: trocou a placa, o resultado antigo sai.
-          update(next === draft.plate ? { plate: next } : { plate: next, history: null });
-        }}
+        onChangeText={setPlate}
         testID="purchase-plate"
       />
       {plateError ? <AppText color={statusPalette.serious.foreground}>{p.badPlate}</AppText> : null}
@@ -464,22 +495,6 @@ export function PurchaseScreen() {
             <ReportSteps done={doneSteps} />
           </Card>
 
-          <SegmentedTabs
-            label={p.modality}
-            options={[
-              { value: 'HISTORY', label: p.modes.HISTORY },
-              { value: 'ELECTRONIC', label: p.modes.ELECTRONIC },
-              { value: 'INTEGRATED', label: p.modes.INTEGRATED },
-            ]}
-            value={draft.mode}
-            onChange={(mode) => {
-              if (!locked) {
-                setConsentCandidate(null);
-                update({ mode });
-              }
-            }}
-            testID="purchase-mode"
-          />
           {locked ? (
             <Card>
               <AppText color={colors.textSecondary}>{p.inspectionAlert}</AppText>
@@ -518,75 +533,81 @@ export function PurchaseScreen() {
               icon="pricetag-outline"
               title={p.priceStep}
               subtitle={
-                car.askingPriceMinor != null
-                  ? `${p.askingShort}: ${formatBrlMinor(car.askingPriceMinor)}`
-                  : p.priceStepEmpty
+                [
+                  car.askingPriceMinor != null
+                    ? `${p.askingShort}: ${formatBrlMinor(car.askingPriceMinor)}`
+                    : '',
+                  referenceMinor !== null
+                    ? `${p.fipeShort}: ${formatBrlMinor(referenceMinor)}`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || p.priceStepEmpty
               }
               testID="purchase-price-open"
               onPress={() => setPanel('price')}
             />
           </RowList>
 
-          {draft.mode !== 'HISTORY' || usable || pending ? (
-            <Card>
-              <View style={styles.cardTitle}>
-                <Ionicons
-                  name={usable ? 'checkmark-circle' : 'hardware-chip-outline'}
-                  size={24}
-                  color={usable ? statusPalette.ok.foreground : colors.textSecondary}
-                  importantForAccessibility="no"
-                />
-                <AppText variant="subtitle" accessibilityRole="header" style={styles.flex}>
-                  {p.checkTitle}
-                </AppText>
-              </View>
-              <AppText color={colors.textSecondary} testID="purchase-check-status">
-                {usable ? p.checkUsing(formatDateTime(usable.result.finishedAt)) : p.checkNone}
+          <Card>
+            <View style={styles.cardTitle}>
+              <Ionicons
+                name={usable ? 'checkmark-circle' : 'hardware-chip-outline'}
+                size={24}
+                color={usable ? statusPalette.ok.foreground : colors.textSecondary}
+                importantForAccessibility="no"
+              />
+              <AppText variant="subtitle" accessibilityRole="header" style={styles.flex}>
+                {p.checkTitle}
               </AppText>
-              {pending ? (
-                <Button
-                  label={p.useCheck(formatDateTime(pending.result.finishedAt))}
-                  icon="checkmark-circle-outline"
-                  onPress={() => attachResult(draft, pending.id, pending.result)}
-                  testID="purchase-use-check"
-                />
-              ) : null}
-              <ConfirmRow
-                label={p.inspectionConsent}
-                checked={confirmed}
-                onPress={() => setConsentCandidate(confirmed ? null : draft.id)}
-                testID="purchase-consent"
-              />
+            </View>
+            <AppText color={colors.textSecondary} testID="purchase-check-status">
+              {usable ? p.checkUsing(formatDateTime(usable.result.finishedAt)) : p.checkNone}
+            </AppText>
+            {pending ? (
               <Button
-                label={usable ? p.runAgain : p.runCheck}
-                variant={confirmed && !report ? 'primary' : 'secondary'}
-                onPress={runCheck}
-                disabled={
-                  !confirmed ||
-                  pending !== null ||
-                  trip.status === 'RUNNING' ||
-                  (locked && state.purchaseInspection?.candidateId !== draft.id)
-                }
-                testID="purchase-run-check"
+                label={p.useCheck(formatDateTime(pending.result.finishedAt))}
+                icon="checkmark-circle-outline"
+                onPress={() => attachResult(draft, pending.id, pending.result)}
+                testID="purchase-use-check"
               />
-            </Card>
+            ) : null}
+            <ConfirmRow
+              label={p.inspectionConsent}
+              checked={confirmed}
+              onPress={() => setConsentCandidate(confirmed ? null : draft.id)}
+              testID="purchase-consent"
+            />
+            <Button
+              label={usable ? p.runAgain : p.runCheck}
+              variant={confirmed && !report ? 'primary' : 'secondary'}
+              onPress={runCheck}
+              disabled={
+                !confirmed ||
+                pending !== null ||
+                trip.status === 'RUNNING' ||
+                (locked && state.purchaseInspection?.candidateId !== draft.id)
+              }
+              testID="purchase-run-check"
+            />
+          </Card>
+          {historyLookupEnabled() || draft.history ? (
+            <PurchaseHistoryCard
+              key={draft.id}
+              plate={draft.plate}
+              history={draft.history}
+              onResult={(history) => update({ history })}
+            >
+              {plateField}
+              <AppText variant="caption" color={colors.textSecondary}>
+                {p.documentNote}
+              </AppText>
+            </PurchaseHistoryCard>
           ) : null}
-          {draft.mode !== 'ELECTRONIC' ? (
-            <>
-              <PurchaseHistoryCard
-                key={draft.id}
-                plate={draft.plate}
-                history={draft.history}
-                onResult={(history) => update({ history })}
-              >
-                {plateField}
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {p.documentNote}
-                </AppText>
-              </PurchaseHistoryCard>
-              <OfficialSources />
-            </>
-          ) : null}
+          <AppText variant="subtitle" accessibilityRole="header">
+            {p.officialTitle}
+          </AppText>
+          <OfficialSources />
           <AppText variant="caption" color={colors.textSecondary}>
             {p.notCautelar}
           </AppText>
@@ -779,32 +800,27 @@ export function PurchaseScreen() {
       ) : null}
       {panel === 'price' ? (
         <>
-          <FipeOffer
-            asking={draft.askingPrice}
-            onAsking={(askingPrice) => update({ askingPrice })}
-            askingTestID="purchase-price"
-            reference={reference.id === draft.id ? reference.value : ''}
-            onReference={(value) => setReference({ id: draft.id, value })}
-          />
-          <AppText variant="caption" color={colors.textSecondary}>
-            {p.priceNotSaved}
-          </AppText>
-          <PurchaseFipeCard
-            key={JSON.stringify([
-              draft.id,
-              draft.make,
-              draft.model,
-              draft.year,
-              draft.version,
-              draft.fuel,
-              draft.plate,
-            ])}
-            plate={draft.plate}
-            price={car.askingPriceMinor ?? null}
-            year={car.year}
-            binding={draft.fipe}
-            onBind={(fipe) => update({ fipe })}
-          />
+          {quote && !searching ? (
+            <>
+              <FipeQuote
+                reference={quote}
+                note={draft.fipe ? p.priceInReport : p.fipeNoStorage}
+                onChange={() => setSearching(true)}
+              />
+              {offer}
+            </>
+          ) : (
+            <FipeFinder
+              key={draft.id}
+              car={{ make: draft.make, model: draft.model, year: car.year }}
+              mustMatch
+              plate={draft.plate}
+              onPlate={setPlate}
+              onFound={onQuote}
+            >
+              {offer}
+            </FipeFinder>
+          )}
         </>
       ) : null}
       {panel === 'manual' && question ? (
@@ -923,6 +939,22 @@ export function PurchaseScreen() {
               <AppText>{p.draftLabel}</AppText>
             )}
           </View>
+          {referenceMinor !== null && car.askingPriceMinor ? (
+            <PriceDifference
+              asking={car.askingPriceMinor}
+              reference={referenceMinor}
+              testID="purchase-review-price"
+            />
+          ) : (
+            <RowList>
+              <ListRow
+                icon="pricetag-outline"
+                title={p.priceMissing}
+                onPress={() => setPanel('price')}
+                testID="purchase-review-price-open"
+              />
+            </RowList>
+          )}
           {report ? (
             <Card testID="purchase-report">
               <AppText variant="subtitle" accessibilityRole="header">

@@ -114,6 +114,18 @@ export async function sendFeedback(
   await post(url, '/v1/feedback', { requestId, helpful });
 }
 
+export type ReportReason = 'OFFENSIVE' | 'DANGEROUS' | 'OTHER';
+
+/** Denúncia de uma resposta, sem sair do app (exigência da Google Play, ADR 0032). */
+export async function reportAnswer(
+  url: string,
+  requestId: string,
+  reason: ReportReason,
+  answer: string,
+): Promise<void> {
+  await post(url, '/v1/report', { requestId, reason, answer: answer.slice(0, 2000) });
+}
+
 export type MarketPriceRequest =
   | { action: 'references' }
   | { action: 'brands'; reference: string }
@@ -133,13 +145,38 @@ export function queryMarketPrices(
   return post(url, '/v1/market-prices', request, signal);
 }
 
+let plateReady = false;
+
+/** A primeira versão pública sai sem placa: cada consulta tem custo (ADR 0031, 02/01/2027). */
+const plateInThisBuild = () =>
+  process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' &&
+  process.env.EXPO_PUBLIC_CARCHECK_STORE !== '1';
+
+/**
+ * O servidor tem fornecedor de placa? Pergunta sem placa e sem autorização: ele recusa antes de
+ * gastar uma consulta, e só diz "desligado" quando falta a chave. Assim o botão aparece sozinho
+ * no dia em que a chave entrar, sem app novo.
+ */
+export async function plateLookupReady(signal: AbortSignal): Promise<boolean> {
+  const url = gatewayUrl();
+  if (!url || !plateInThisBuild()) return false;
+  if (plateReady) return true;
+  try {
+    const response = await postAsDevice(url, '/v1/plate-fipe', { consent: false }, signal);
+    plateReady = response.status === 400;
+  } catch {
+    return false;
+  }
+  return plateReady;
+}
+
 /**
  * Versões FIPE de uma placa (ADR 0031). A chave do fornecedor fica no servidor; a placa vai só no
  * corpo do pedido e não é guardada nem no app nem no servidor.
  */
 export async function lookupPlateFipe(plate: string, signal: AbortSignal): Promise<unknown> {
   const url = gatewayUrl();
-  if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
+  if (!url || !plateInThisBuild()) throw new Error('UNAVAILABLE');
   const response = await postAsDevice(url, '/v1/plate-fipe', { plate, consent: true }, signal);
   if (response.ok) return response.json();
   const reasons: Record<number, string> = {

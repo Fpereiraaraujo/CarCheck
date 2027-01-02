@@ -18,11 +18,14 @@ function segments(
   values: readonly (number | null)[],
   width: number,
   chartHeight: number,
+  minSpan: number,
 ): Point[][] {
   const present = values.filter((v): v is number => v !== null);
-  const min = Math.min(...present);
-  const max = Math.max(...present);
-  const span = max - min;
+  const low = Math.min(...present);
+  const high = Math.max(...present);
+  // Faixa mínima: a variação de 1 °C de um motor estável não vira uma montanha no desenho.
+  const span = Math.max(high - low, minSpan);
+  const min = (low + high - span) / 2;
   const step = values.length > 1 ? (width - 2 * PAD) / (values.length - 1) : 0;
   const out: Point[][] = [];
   let current: Point[] = [];
@@ -52,12 +55,15 @@ export function Sparkline({
   testID,
   color,
   height = HEIGHT,
+  minSpan = 0,
 }: {
   values: readonly (number | null)[];
   testID?: string;
   /** Cor da linha (padrão: roxo claro). */
   color?: string;
   height?: number;
+  /** Menor faixa do eixo, na unidade do sensor (padrão: a dos próprios valores). */
+  minSpan?: number;
 }) {
   const { colors } = useTheme();
   const stroke = color ?? colors.accent;
@@ -65,7 +71,7 @@ export function Sparkline({
   const [width, setWidth] = useState(0);
   const present = values.filter((v): v is number => v !== null);
   if (present.length < 2) return null;
-  const parts = width > 0 ? segments(values, width, height) : [];
+  const parts = width > 0 ? segments(values, width, height, minSpan) : [];
   const last = parts.at(-1)?.at(-1);
   return (
     <View

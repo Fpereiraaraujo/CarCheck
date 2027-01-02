@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { copy } from '@/copy/pt-BR';
 import { ThemeProvider } from '@/design-system/theme';
 import { Conversation } from '@/features/ai/Conversation';
-import { askIntelligence, sendFeedback, type AiAnswer } from '@/intelligence/client';
+import { askIntelligence, reportAnswer, sendFeedback, type AiAnswer } from '@/intelligence/client';
 import type { VehicleContext } from '@/intelligence/context';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
@@ -11,6 +11,7 @@ jest.mock('@/intelligence/client', () => ({
   gatewayUrl: () => 'https://servidor.example',
   askIntelligence: jest.fn(),
   sendFeedback: jest.fn(() => Promise.resolve()),
+  reportAnswer: jest.fn(() => Promise.resolve()),
 }));
 
 const asked = jest.mocked(askIntelligence);
@@ -97,6 +98,23 @@ it('mostra a resposta, os dados usados e segue a conversa com os turnos anterior
   await fireEvent.press(screen.getAllByRole('button', { name: a.chat.good })[0]!);
   expect(await screen.findByText(a.feedbackSaved)).toBeTruthy();
   expect(jest.mocked(sendFeedback)).toHaveBeenCalledWith('https://servidor.example', 'r1', true);
+});
+
+it('denuncia a resposta sem sair do app e só depois de escolher o motivo', async () => {
+  asked.mockResolvedValueOnce(answer());
+  await show();
+  await ask('A bateria está boa?');
+  await fireEvent.press(await screen.findByRole('button', { name: a.report.action }));
+  expect(screen.getByText(a.report.privacy)).toBeTruthy();
+  expect(jest.mocked(reportAnswer)).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: a.report.reasons.DANGEROUS }));
+  expect(await screen.findByText(a.report.sent)).toBeTruthy();
+  expect(jest.mocked(reportAnswer)).toHaveBeenCalledWith(
+    'https://servidor.example',
+    'r1',
+    'DANGEROUS',
+    'A bateria marcou 12,6 V.',
+  );
 });
 
 it('sem resposta mantém a pergunta e deixa tentar de novo', async () => {

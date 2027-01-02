@@ -3,16 +3,21 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { makeStyles, useTheme } from '../theme';
-import { spacing } from '../tokens';
+import { spacing, type IconName } from '../tokens';
 import { AppText } from './AppText';
 
 /** Linha de RowList que abre a explicação ao tocar. Só para apoio: aviso de segurança fica à vista. */
 export function ExpandRow({
   title,
+  subtitle,
+  icon,
   children,
   testID,
 }: {
   title: string;
+  /** Resumo de uma linha, sempre à vista. */
+  subtitle?: string;
+  icon?: IconName;
   /** Texto ou conteúdo que aparece aberto. */
   children: ReactNode;
   testID?: string;
@@ -24,15 +29,28 @@ export function ExpandRow({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={title}
+        accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
         testID={testID}
         style={({ pressed }) => [styles.head, pressed && styles.pressed]}
       >
-        <AppText variant="bodyStrong" style={styles.title}>
-          {title}
-        </AppText>
+        {icon ? (
+          <Ionicons
+            name={icon}
+            size={24}
+            color={colors.textSecondary}
+            importantForAccessibility="no"
+          />
+        ) : null}
+        <View style={styles.title}>
+          <AppText variant="bodyStrong">{title}</AppText>
+          {subtitle ? (
+            <AppText variant="caption" color={colors.textSecondary}>
+              {subtitle}
+            </AppText>
+          ) : null}
+        </View>
         <Ionicons
           name={open ? 'chevron-up' : 'chevron-down'}
           size={18}

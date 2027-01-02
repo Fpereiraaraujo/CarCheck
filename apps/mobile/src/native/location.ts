@@ -3,7 +3,7 @@ import { hasNativeModule } from './optionalModules';
 /**
  * A versão da loja sai sem o traçado por GPS: o Google exige justificar a localização precisa, e
  * o traçado é opcional. Os traçados já gravados continuam no celular. Para religar, tire esta
- * condição e a remoção das permissões em plugins/withStoreRelease.js.
+ * condição e a exclusão do expo-location e das permissões em plugins/withStoreRelease.js.
  */
 export const gpsAvailable = (): boolean => process.env.EXPO_PUBLIC_CARCHECK_STORE !== '1';
 

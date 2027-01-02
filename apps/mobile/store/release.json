@@ -1,0 +1,9 @@
+{
+  "package": "br.com.raioxmotor.app",
+  "env": {
+    "EXPO_PUBLIC_CARCHECK_AI_URL": "https://raiox-servidor.raiox-motor.workers.dev",
+    "EXPO_PUBLIC_CARCHECK_FIPE_ENABLED": "1",
+    "EXPO_PUBLIC_CARCHECK_FIPE_STORE_AUTHORIZED": "1",
+    "EXPO_PUBLIC_CARCHECK_FIPE_EXPORT_AUTHORIZED": "1"
+  }
+}

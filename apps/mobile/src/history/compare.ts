@@ -11,7 +11,7 @@ export interface Comparison {
 }
 
 /** Os modos 03 e 07 responderam: só assim a lista de códigos é comparável. */
-function codesRead(result: DiagnosticResult): boolean {
+export function codesRead(result: DiagnosticResult): boolean {
   const answered = (r: string) =>
     result.queries.some((q) => q.request === r && q.status === 'ANSWERED');
   return answered('STORED_DTCS') && answered('PENDING_DTCS');

@@ -83,8 +83,14 @@ test('gateway isola veículos, exige consentimento, deduplica e aplica cota', as
   );
   const first = await post('/v1/analyze', input);
   assert.equal(first.status, 200);
-  assert.equal((await first.json()).summary, answer.summary);
+  const firstBody = await first.json();
+  assert.equal(firstBody.summary, answer.summary);
   assert.equal((await post('/v1/analyze', input)).status, 200);
+  const report = { requestId: firstBody.requestId, reason: 'DANGEROUS' };
+  assert.equal((await post('/v1/report', { ...report, answer: 'Texto' })).status, 200);
+  assert.equal((await post('/v1/report', { ...report, answer: 'Texto' }, 'beta')).status, 404);
+  assert.equal((await post('/v1/report', report)).status, 400);
+  assert.equal((await post('/v1/report', { ...report, reason: 'X', answer: 'a' })).status, 400);
   assert.equal(calls, 1);
   assert.equal((await post('/v1/analyze', { ...input, question: 'Outra pergunta' })).status, 429);
 });

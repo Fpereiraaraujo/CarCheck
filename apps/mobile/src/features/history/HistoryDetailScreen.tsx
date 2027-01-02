@@ -9,6 +9,7 @@ import { formatDateTime } from '@/design-system/format';
 import { compareWithPrevious, eligibleComparisonEntries } from '@/history/compare';
 import { useHistory } from '@/history/HistoryProvider';
 
+import { RepairEntry } from '../repair/RepairEntry';
 import { ResultBody } from '../result/ResultScreen';
 import { useGoBack } from '../shared/navigation';
 import { diagnosticDocument } from './diagnosticDocument';
@@ -94,6 +95,7 @@ export function HistoryDetailScreen() {
       <ResultBody
         result={result}
         past
+        repair={<RepairEntry result={result} />}
         comparison={compareWithPrevious(result, baseline ? [baseline] : [])}
         onOpenFault={(codigo) =>
           router.push({ pathname: '/falha/[codigo]', params: { codigo, verificacao: entry.id } })

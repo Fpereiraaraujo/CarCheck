@@ -20,6 +20,7 @@ import { radius, spacing } from '@/design-system/tokens';
 import { makeStyles, useTheme } from '@/design-system/theme';
 import { entriesForCar, useCheckCars } from '@/history/checkCars';
 import { codeTrack } from '@/history/compare';
+import { frameOf, useFreezes } from '@/history/freezeLog';
 import { useHistory } from '@/history/HistoryProvider';
 import { useObd } from '@/obd/ObdProvider';
 import { useGarage } from '@/vehicle/vehicle';
@@ -50,6 +51,7 @@ export function FaultScreen() {
   const [showTechnical, setShowTechnical] = useState(false);
   const garage = useGarage();
   const checkCars = useCheckCars();
+  const freezes = useFreezes();
   const mine = entriesForCar(entries, garage.activeId, checkCars);
   const inSession = state.lastResult?.dtcs.some((d) => d.code === codigo) ? state.lastResult : null;
   // Vindo do histórico, o código é procurado naquela verificação; senão, na última. Um aviso
@@ -74,6 +76,15 @@ export function FaultScreen() {
   const sameCar =
     result.context?.purchaseRequestAt == null &&
     (result.context?.vehicleId ?? checkCars[result.id] ?? null) === garage.activeId;
+  // A foto é de um código só: oferece ler (nesta conexão) ou abrir a que já é deste código.
+  const frame = frameOf(result, freezes);
+  const showMoment = frame
+    ? frame.dtc === dtc.code
+    : dtc.states.includes('STORED') &&
+      state.lastResult?.id === result.id &&
+      state.connection.step === 'READY' &&
+      !state.purchaseInspection &&
+      result.context?.purchaseRequestAt == null;
   const track = sameCar ? codeTrack(dtc.code, result, mine) : null;
   return (
     <Screen
@@ -129,6 +140,17 @@ export function FaultScreen() {
               })
             }
             testID="fault-xray"
+          />
+        ) : null}
+        {showMoment ? (
+          <Button
+            label={copy.moment.open}
+            icon="play-circle-outline"
+            variant="secondary"
+            onPress={() =>
+              router.push({ pathname: '/momento', params: { verificacao: result.id } })
+            }
+            testID="fault-moment"
           />
         ) : null}
       </View>

@@ -54,10 +54,46 @@ export const copy = {
       'O scanner informa quais parâmetros oferece. Suporte declarado não significa que o sensor já foi lido ou validado.',
     review:
       'Esta tela mostra só o que a central do seu carro diz oferecer. O app ainda não lê o valor destes 17 parâmetros neste carro: por enquanto a leitura só está liberada nos carros de teste.',
+    /** Uma linha no alto; o texto inteiro fica no "ⓘ" da tela. */
+    short: {
+      offline: 'Conecte o scanner para ver o que o seu carro oferece',
+      simulated: 'Laboratório: valores fictícios, não são do seu carro',
+      ready: 'Leitura liberada neste carro, com ele parado',
+      review: 'A leitura dos valores ainda não está liberada neste carro',
+    },
+    gauge: { none: 'sem mapa', of: (total: number) => `de ${total}`, caption: 'oferecidos' },
+    safetySteps: {
+      place: 'Local aberto e ventilado',
+      gear: 'Câmbio em P, ou ponto morto no manual',
+      brake: 'Freio de mão puxado',
+      stop: 'Algo estranho no painel? Desconecte o scanner',
+    },
+    safetyCheck:
+      'O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema.',
+    sensors: 'Os 17 sensores',
+    sensorsHint: 'Toque em um sensor para ver os detalhes',
+    groups: {
+      engine: 'Motor',
+      fuel: 'Combustível',
+      oxygen: 'Sondas',
+      catalyst: 'Catalisador',
+      hybrid: 'Híbrido',
+    },
+    groupCount: (n: number, total: number) => `${n} de ${total}`,
+    groupLabel: (name: string, n: number, total: number) =>
+      `${name}: ${n} de ${total} oferecidos pela central`,
+    shortStatus: {
+      ADVERTISED: 'Oferecido',
+      NOT_ADVERTISED: 'Não oferecido',
+      UNKNOWN: 'Sem mapa',
+    },
+    notRead: 'Não lido',
+    readingStep: (n: number, total: number) => `Lendo ${n} de ${total}`,
+    details: 'Detalhes técnicos',
+    compatibility: 'Compatibilidade deste carro',
+    compatibilityHint: 'Protocolo e último mapa salvo',
     realReady:
       'Teste no carro liberado: o app lê só o que a central diz oferecer, com o carro parado.',
-    realSafety:
-      'Estacione em local aberto e ventilado, câmbio em P (ou ponto morto, no manual) e freio de mão puxado. O app confere velocidade zero antes e depois de cada leitura e para no primeiro problema. Se algo estranho aparecer no painel, desconecte o scanner.',
     confirmCarTitle: (car: string) => `O scanner está no ${car}?`,
     confirmCarBody:
       'O app não sabe em que carro o scanner está. Se for outro carro, não continue: esta leitura só está liberada para o carro acima.',
@@ -123,6 +159,26 @@ export const copy = {
       HYBRID_REMAINING_LIFE: 'Indicação de vida restante do conjunto híbrido',
       ENGINE_FUEL_RATE: 'Vazão de combustível do motor',
     },
+    /** Nome curto do bloco; o nome completo aparece ao tocar. */
+    shortLabels: {
+      ENGINE_OIL_TEMP: 'Óleo do motor',
+      FUEL_PRESSURE_GAUGE: 'Pressão da linha',
+      FUEL_RAIL_RELATIVE: 'Flauta, relativa',
+      FUEL_RAIL_GAUGE: 'Flauta, manométrica',
+      OXYGEN_VOLTAGE_1: 'Convencional 1',
+      OXYGEN_VOLTAGE_2: 'Convencional 2',
+      OXYGEN_WIDE_VOLTAGE_RATIO_1: 'Larga 1',
+      OXYGEN_WIDE_VOLTAGE_RATIO_2: 'Larga 2',
+      OXYGEN_WIDE_CURRENT_RATIO_1: 'Larga 1, corrente',
+      OXYGEN_WIDE_CURRENT_RATIO_2: 'Larga 2, corrente',
+      CATALYST_B1S1_TEMP: 'Banco 1, sensor 1',
+      CATALYST_B2S1_TEMP: 'Banco 2, sensor 1',
+      CATALYST_B1S2_TEMP: 'Banco 1, sensor 2',
+      CATALYST_B2S2_TEMP: 'Banco 2, sensor 2',
+      ETHANOL_PERCENT: 'Etanol',
+      HYBRID_REMAINING_LIFE: 'Vida restante',
+      ENGINE_FUEL_RATE: 'Vazão',
+    },
     hybridNote:
       'A indicação do conjunto híbrido é informada pela central: não equivale a SOC, SOH ou diagnóstico de bateria.',
     test: 'Ensaiar leitura simulada',
@@ -138,7 +194,6 @@ export const copy = {
       CANCELLED: 'Consulta cancelada.',
       CONNECTION_LOST: 'Conexão encerrada.',
     },
-    otherTitle: 'Cobertura além dos PIDs padronizados',
     other:
       'Temperatura do câmbio, pressão individual dos pneus, contadores de combustão detalhados, parâmetros diesel avançados e baterias EV exigem perfis autorizados por fabricante. Não há perfis OEM verificados nesta versão.',
     tests: 'Autotestes já disponíveis',
@@ -152,6 +207,11 @@ export const copy = {
     noCar: 'Cadastre o veículo com marca, modelo, ano e motor para registrar observações.',
     unsupported:
       'Não temos uma sondagem específica documentada para a marca cadastrada. As leituras OBD2 genéricas continuam disponíveis conforme a central.',
+    short: {
+      none: 'Nenhum módulo registrado ainda',
+      some: 'Freio ABS, airbag e câmbio',
+      off: 'Sem busca específica para este carro',
+    },
     noRecords: 'Nenhuma observação de módulos registrada para esta versão do veículo.',
     storeBlocked:
       'A busca de módulos está bloqueada nesta versão por segurança. Os registros anteriores são apenas históricos.',
@@ -346,15 +406,14 @@ export const copy = {
     statusLive: 'Ao vivo',
     statusStopped: 'Parado',
     statusOffline: 'Desconectado',
-    rpmCaption: 'Rotação do motor',
-    rpmUnitLong: 'rotações por minuto',
     speedUnit: 'km/h',
-    rpmShort: (value: string) => `${value} rpm`,
     /** Referência genérica (não é do fabricante), a mesma dos alertas. */
-    normalRange: {
-      COOLANT_TEMP: 'Alerta a partir de 112 °C',
-      CONTROL_MODULE_VOLTAGE: 'Referência: 12 a 15 V',
-    },
+    normalNote:
+      '"Normal" é uma referência geral, não do fabricante: temperatura abaixo de 112 °C e tensão de 12 a 15 V.',
+    /** Fim da escala dos mostradores; ilustrativo, não é o limite do motor nem do carro. */
+    rpmMax: '7 mil',
+    speedMax: '220',
+    rpmUnit: 'rpm',
     toolsTitle: 'Ao volante',
     scannerLabel: 'Scanner',
     scannerState: (name: string, demo: boolean) =>
@@ -370,7 +429,7 @@ export const copy = {
     source: 'Central do motor',
     categories: { ALL: 'Todos', ENGINE: 'Motor', ELECTRIC: 'Elétrico', EMISSIONS: 'Emissões' },
     droppedExtra: 'Parou de responder; volta a ser lido na próxima conexão',
-    chartHint: 'Últimos segundos · toque num sensor para ver o gráfico',
+    chartHint: 'Último minuto · toque num sensor para ver o gráfico',
     unsupported: 'Não informado por este carro',
     sportPick: 'Para escolher os indicadores daqui, fixe até 4 sensores com a estrela em Sensores.',
     tiles: {
@@ -590,8 +649,8 @@ export const copy = {
       START_FAILED: 'O Android não deixou começar o monitoramento em segundo plano.',
     },
     notification: {
-      title: 'RaioX Motor monitorando seu carro',
-      titleDemo: 'RaioX Motor: demonstração em andamento',
+      title: 'Monitorando seu carro',
+      titleDemo: 'Demonstração em andamento',
       text: (car: string) => (car ? `${car} · alertas ligados` : 'Alertas ligados'),
       textAt: (car: string, time: string) =>
         car ? `${car} · última leitura às ${time}` : `Última leitura às ${time}`,
@@ -608,14 +667,18 @@ export const copy = {
     filters: {
       all: 'Todas',
       unread: 'Não lidas',
-      warning: 'Atenção',
       critical: 'Críticas',
       archived: 'Arquivadas',
     },
-    categoryFilter: 'Tipo',
+    attention: 'Pedem atenção',
+    openCount: (n: number) =>
+      n === 0 ? 'Nenhum alerta aberto' : `${n} ${n === 1 ? 'alerta aberto' : 'alertas abertos'}`,
+    unreadSummary: (n: number) =>
+      n === 0 ? 'Tudo lido' : `${n} ${n === 1 ? 'não lida' : 'não lidas'}`,
     carFilter: 'Carro',
     allCars: 'Todos',
     markAllRead: 'Marcar todas como lidas',
+    markAllShort: 'Marcar lidas',
     settings: 'Configurar alertas',
     empty: 'Nenhuma notificação por aqui.',
     emptyHint:
@@ -659,19 +722,29 @@ export const copy = {
     noCar: 'Sem carro cadastrado',
     detail: {
       title: 'Detalhes do alerta',
-      observedAt: (when: string) => `Leitura de ${when}`,
-      createdAt: (when: string) => `Alerta criado em ${when}`,
-      resolvedAt: (when: string) => `Encerrado em ${when}`,
       occurrences: (n: number) => `Aconteceu ${n} vezes`,
       car: 'Veículo',
       status: 'Situação',
       source: 'Origem do dado',
+      observedLabel: 'Lido em',
+      createdLabel: 'Avisado em',
+      resolvedLabel: 'Encerrado em',
+      occurrencesLabel: 'Repetições',
+      facts: 'Sobre este alerta',
       causes: 'Possíveis causas',
       limitations: 'Limitações',
       open: 'Ver detalhes',
+      openTarget: {
+        sensor: 'Ver o sensor',
+        bateria: 'Testar a bateria',
+        documentos: 'Abrir vencimentos',
+        resultado: 'Ver o resultado',
+        falha: 'Entender a falha',
+        manutencao: 'Abrir manutenção',
+        conexao: 'Conectar o scanner',
+        diagnostico: 'Fazer uma verificação',
+      } as Record<string, string>,
       ai: 'Analisar com Mecânico IA',
-      aiSoon:
-        'O Mecânico IA ainda não está disponível. O alerta já guarda o que ele vai precisar: leitura, horário, carro e limitações.',
       archive: 'Arquivar',
       unarchive: 'Tirar do arquivo',
       markUnread: 'Marcar como não lida',
@@ -680,7 +753,7 @@ export const copy = {
         'Ler a notificação não resolve o problema: a situação acima vem das leituras.',
     },
     banner: {
-      see: 'Ver',
+      see: 'Ver detalhes',
       dismiss: 'Dispensar',
       dismissLabel: 'Dispensar aviso',
       more: (n: number) => `+${n} ${n === 1 ? 'aviso' : 'avisos'}`,
@@ -803,7 +876,7 @@ export const copy = {
     },
     native: {
       channel: 'Alertas do carro',
-      body: (car: string, body: string) => (car ? `${car}: ${body}` : body),
+      seeInCar: 'Ver no carro',
     },
     settingsScreen: {
       title: 'Configurar alertas',
@@ -1101,6 +1174,18 @@ export const copy = {
       sources: 'Dados utilizados',
       feedbackSaved: 'Obrigado pela avaliação.',
       feedbackFailed: 'Não deu para registrar a avaliação agora.',
+      report: {
+        action: 'Denunciar resposta',
+        title: 'O que há de errado nesta resposta?',
+        privacy: 'O texto da resposta vai para a equipe do RaioX Motor e é apagado em 90 dias.',
+        reasons: {
+          OFFENSIVE: 'É ofensiva',
+          DANGEROUS: 'Pode causar um acidente',
+          OTHER: 'Outro problema',
+        },
+        sent: 'Denúncia enviada. Obrigado por avisar.',
+        failed: 'Não deu para enviar a denúncia agora. Tente de novo mais tarde.',
+      },
     },
   },
 
@@ -1742,6 +1827,7 @@ export const copy = {
     diagnostic: 'raiox-motor-verificacao',
     purchase: 'raiox-motor-laudo',
     carRecord: 'raiox-motor-caderneta',
+    repair: 'raiox-motor-conserto',
   },
 
   battery: {
@@ -1899,7 +1985,7 @@ export const copy = {
     expand: 'Ver detalhes',
     evidence: 'Evidências do laudo',
     aiPanel: 'Análise e conversa',
-    review: 'Revisar avaliação',
+    review: 'Ver o laudo',
     draftLabel: 'Rascunho sem verificações. Complete uma etapa antes de emitir o laudo.',
     manualHint: 'Confira com o veículo parado. O que você pular fica pendente.',
     groups: ['Antes de ligar', 'Com o motor ligado', 'Estado do carro', 'Documentos e histórico'],
@@ -1914,6 +2000,7 @@ export const copy = {
     priceHint: 'Compare a mesma versão e o mesmo ano-modelo.',
     positivePrice: 'Informe um valor maior que zero.',
     usePrice: 'Avaliar um usado',
+    useQuote: 'Avaliar este carro e gerar o laudo',
     usePriceHint: 'Vistoria guiada, scanner e laudo em PDF',
     askingShort: 'Preço pedido',
     referenceShort: 'Valor na tabela FIPE',
@@ -1921,6 +2008,7 @@ export const copy = {
     priceBelow: 'Abaixo',
     priceAbove: 'Acima',
     priceEmpty: 'Preencha os dois valores para ver a diferença.',
+    askingEmpty: 'Digite o preço pedido para comparar com a tabela.',
     priceGap: {
       above: (percent: string) => `${percent} acima`,
       below: (percent: string) => `${percent} abaixo`,
@@ -1929,7 +2017,8 @@ export const copy = {
       above: (value: string) => `${value} a mais que a referência`,
       below: (value: string) => `${value} a menos que a referência`,
     },
-    priceNotSaved: 'O valor FIPE digitado aqui serve só para comparar e não entra no laudo.',
+    priceManualNote: 'O valor digitado entra no laudo como informado por você.',
+    priceInReport: 'Este valor já está no laudo.',
     priceStep: 'Preço e FIPE',
     priceStepEmpty: 'Compare o pedido com a tabela',
     carStepEmpty: 'Marca, modelo, ano e placa',
@@ -1961,8 +2050,6 @@ export const copy = {
     deleteCandidate: 'Excluir este candidato',
     candidateLimit:
       'Limite de avaliações salvas atingido. Exclua uma avaliação para adicionar outra.',
-    modality: 'Tipo de avaliação',
-    modes: { HISTORY: 'Documental', ELECTRONIC: 'Scanner', INTEGRATED: 'Integrada' },
     nickname: 'Apelido do candidato',
     plate: 'Placa (opcional)',
     badPlate: 'Confira o formato da placa brasileira.',
@@ -2034,6 +2121,7 @@ export const copy = {
     historyKmCount: (n: number) => (n === 1 ? '1 registro de km' : `${n} registros de km`),
     historyAuctionCount: (n: number) =>
       n === 1 ? '1 registro de leilão' : `${n} registros de leilão`,
+    officialTitle: 'Consultas oficiais grátis',
     officialTheft: 'Roubo ou furto',
     officialTheftHint: 'Consulta oficial do Sinesp',
     officialRecall: 'Recall',
@@ -2062,25 +2150,26 @@ export const copy = {
     fipeBack: 'Voltar um passo',
     fipeStage: { brands: 'Marca', models: 'Modelo e versão', years: 'Ano e combustível' },
     fipeSource: 'Fonte de terceiros: FipeAPI (Parallelum)',
-    fipeLast: 'Última cotação obtida',
+    fipeLast: 'Consultado em',
     fipeCode: (code: string) => `Código FIPE ${code}`,
-    fipeConfirm: 'Confirmo que corresponde à versão avaliada',
-    fipeYearMismatch:
-      'O ano-modelo difere do informado no candidato. Revise os dados antes de vincular.',
+    fipeKnownCar: (name: string) => `Ver o valor do ${name}`,
+    fipeChange: 'Procurar outra versão',
+    fipeOtherCar: 'Este valor é de um carro diferente do que está nos dados da avaliação.',
+    fipeUseOther: 'Usar e corrigir os dados do carro',
+    fipeDeclared: (value: string) => `Valor na tabela FIPE informado pelo comprador: ${value}`,
     fipeNoStorage:
       'Referência apresentada apenas nesta consulta. Armazenamento ainda não autorizado.',
     fipeDifference: (value: string, percent: string) =>
       `Diferença para a referência: ${value} (${percent})`,
     fipeError: 'Não foi possível obter a referência FIPE agora.',
-    fipeStale: 'Competência anterior ao mês atual.',
-    fipeCompetenceUnknown: 'Não foi possível confirmar a atualidade da competência.',
+    fipeStale: 'Valor de um mês anterior. Consulte de novo para atualizar.',
+    fipeCompetenceUnknown: 'Não foi possível confirmar se o mês da tabela é o atual.',
     fipeRelative: {
       above: 'Acima da referência',
       below: 'Abaixo da referência',
       equal: 'Igual à referência',
     },
-    fipeUnavailable:
-      'Consulta automática ainda desabilitada. Consulte a referência na página oficial da FIPE.',
+    fipeMissing: 'Valor da tabela FIPE não consultado nesta avaliação.',
     officialFipe: 'Ver o valor no site da FIPE',
     officialFipeHint: 'Abre a consulta oficial no navegador',
     fipeLimit: 'O preço de referência não garante o valor de negociação ou a condição do carro.',
@@ -2246,6 +2335,8 @@ export const copy = {
     simulated:
       'DADOS SIMULADOS: nenhum carro de verdade foi lido. Este laudo serve só para demonstração.',
     summaryTitle: 'Resumo',
+    reviewTitle: 'Laudo de compra',
+    priceMissing: 'Preço e FIPE ainda não comparados',
     summary: (serious: number, attention: number) =>
       serious + attention === 0
         ? 'Nenhum ponto de atenção nas leituras e conferências feitas. Isso não garante o estado do carro.'
@@ -2302,6 +2393,8 @@ export const copy = {
       'Leitura genérica OBD2 do motor e das emissões. ABS, airbag, câmbio, quilometragem gravada nos módulos e histórico de leilão ou sinistro não foram consultados.',
     disclaimer:
       'Este laudo é um indicativo feito com um scanner OBD2 genérico e com o que o comprador conferiu. Não diz que o carro está bom ou seguro e não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
+    disclaimerNoScanner:
+      'Este laudo é um indicativo feito só com o que o comprador conferiu, sem scanner. Não diz que o carro está bom ou seguro e não substitui a vistoria cautelar nem a avaliação de um mecânico de confiança.',
     footer: (id: string) => `RaioX Motor · verificação ${id}`,
     km: (km: string, saturated: boolean) => (saturated ? `${km} km ou mais` : `${km} km`),
     engineTime: (hours: number, minutes: number, saturated: boolean) =>
@@ -2435,10 +2528,9 @@ export const copy = {
     channelName: 'Manutenção',
     reminderTitle: (item: string, days: number) =>
       `${item}: ${days <= 0 ? 'vence hoje' : days === 1 ? 'vence amanhã' : `vence em ${days} dias`}`,
-    reminderBody: (car: string) => `${car}. Abra o RaioX Motor para ver os detalhes.`,
+    reminderBody: 'Toque para ver o que fazer.',
     reminderUsageTitle: (item: string) => `${item}: deve vencer em breve`,
-    reminderUsageBody: (car: string) =>
-      `${car}. Previsão pelo seu ritmo de uso. Confira a quilometragem no painel.`,
+    reminderUsageBody: 'Previsão pelo seu ritmo de uso. Confira a quilometragem no painel.',
     forecast: (when: string) => `Pelo seu ritmo de uso, deve vencer por volta de ${when}`,
     forecastNow: 'Pelo seu ritmo de uso, já pode ter vencido. Confira a quilometragem no painel.',
   },
@@ -2914,7 +3006,136 @@ export const copy = {
       monitor: 'Monitorar',
       help: 'Ajuda',
       xray: 'Raio-X',
+      repairs: 'Prova do conserto',
     },
+  },
+
+  /** Antes e depois da oficina (ADR 0033). Nunca diz que o defeito acabou. */
+  repair: {
+    title: 'Prova do conserto',
+    intro: 'Compara a verificação de antes da oficina com as de depois. Fica só neste celular.',
+    start: 'Vou levar para consertar',
+    startHint: 'Guarde o antes e compare depois da oficina',
+    notFound: 'Este conserto não está mais guardado.',
+    emptyTitle: 'Nenhum conserto acompanhado',
+    emptyBody:
+      'Quando uma verificação achar uma falha, toque em "Vou levar para consertar". Depois da oficina, o app mostra se o código voltou.',
+    row: (when: string, status: string, simulated: boolean) =>
+      `${when} · ${status}${simulated ? ' · simulado' : ''}`,
+    steps: {
+      before: 'Verificação de antes guardada',
+      service: 'Conserto feito',
+      after: 'Verificação depois do conserto',
+    },
+    status: {
+      OPEN: {
+        badge: 'Conserto pendente',
+        title: 'O antes está guardado',
+        body: 'Leve o carro à oficina. Quando ele voltar, toque em "O conserto foi feito" e verifique de novo.',
+      },
+      WAITING: {
+        badge: 'Falta verificar',
+        title: 'Agora verifique o carro',
+        body: 'Conecte o scanner e faça uma verificação para comparar com a de antes.',
+      },
+      RETURNED: {
+        badge: 'O código está no carro',
+        title: 'O código continua ou voltou',
+        body: 'Mostre este resultado à oficina. Se o código de antes não foi apagado depois do serviço, ele pode ser o antigo: pergunte se apagaram.',
+      },
+      TESTING: {
+        badge: 'Ainda não dá para dizer',
+        title: 'O código não apareceu, mas é cedo',
+        body: 'A central ainda não confirmou tudo sozinha. Use o carro normalmente por alguns dias e verifique de novo.',
+      },
+      PASSED: {
+        badge: 'O código não voltou',
+        title: 'O código não voltou até agora',
+        body: 'A central terminou os autotestes que informa e o código não apareceu. É um bom sinal, não uma garantia.',
+      },
+    },
+    markDone: 'O conserto foi feito',
+    checkNow: 'Verificar agora',
+    checkAgain: 'Verificar de novo',
+    beforeTitle: (when: string) => `Antes, em ${when}`,
+    serviceTitle: 'Conserto',
+    serviceAt: (when: string) => `Conserto informado em ${when}`,
+    serviceLabel: 'O que a oficina fez',
+    serviceHint: 'Opcional. Por exemplo: troca da bobina do cilindro 1',
+    noService: 'Não informado',
+    afterTitle: (when: string) => `Depois, em ${when}`,
+    afterNone: 'Depois',
+    noCheckAfter: 'Ainda sem verificação depois do conserto.',
+    absent: 'não apareceu nesta verificação',
+    present: (states: string) => `está no carro (${states})`,
+    tests: (done: number, total: number) => `Autotestes da central prontos: ${done} de ${total}`,
+    testsUnknown: 'A central não informou os autotestes.',
+    newCodes: (codes: string) => `Códigos que não existiam antes: ${codes}`,
+    resultTitle: 'Resultado',
+    documentTitle: 'Antes e depois do conserto',
+    generated: (when: string) => `Gerado em ${when}`,
+    pdf: 'Gerar PDF do antes e depois',
+    disclaimer:
+      'O serviço foi informado pelo dono e não foi conferido. As verificações mostram só o que o carro respondeu ao scanner no dia. Não é laudo, garantia nem prova de qual peça foi trocada.',
+    remove: 'Parar de acompanhar',
+    removeTitle: 'Parar de acompanhar este conserto?',
+    removeBody:
+      'O antes e o que você escreveu saem deste celular. As verificações continuam no histórico.',
+  },
+
+  /** Foto da falha (modo 02) contada em cenas no carro em 3D (ADR 0033). */
+  moment: {
+    title: 'Momento da falha',
+    open: 'Ver o momento da falha em 3D',
+    entry: 'O momento da falha',
+    entryHint: 'Velocidade, giro e temperatura quando a luz acendeu, em 3D',
+    intro:
+      'A central costuma guardar como o carro estava quando a luz acendeu. O app lê essa foto e mostra a cena no carro em 3D.',
+    unreadTitle: 'Veja como o carro estava na hora da falha',
+    noCheck: 'Verifique o carro para ver o momento da falha',
+    tooLate:
+      'A foto desta verificação não foi lida. Ela só pode ser lida logo depois de verificar, com o scanner ainda conectado.',
+    read: 'Ler a foto da falha',
+    otherCode: (code: string) =>
+      `A foto guardada na central é do código ${code}, que não está nesta verificação. Verifique o carro de novo.`,
+    movingTitle: 'Carro andando',
+    movingBody: 'Pare o carro em um lugar seguro para ver a cena.',
+    speed: (kmh: string) => `${kmh} km/h`,
+    stopped: 'Carro parado',
+    speedLabel: 'Velocidade na hora da falha',
+    rpm: (rpm: string) => `${rpm} rpm`,
+    engineOff: 'Motor sem girar',
+    engineLabel: 'Giro do motor na hora da falha',
+    load: (pct: string) => `Giro do motor, com ${pct}% de carga`,
+    temperature: (state: string) => `Temperatura do motor: ${state}`,
+    cold: 'ainda frio',
+    warming: 'esquentando',
+    warm: 'já quente',
+    faultTitle: (code: string) => `Código ${code} gravado`,
+    region: (part: string) => `Região para investigar: ${part}`,
+    noRegion: 'O desenho não tem a região deste código.',
+    goTo: (n: number, total: number, title: string) => `Cena ${n} de ${total}: ${title}`,
+    play: 'Continuar',
+    pause: 'Pausar',
+    again: 'Ver de novo',
+    soundOn: 'Ligar som',
+    soundOff: 'Tirar som',
+    motion: 'Motor no giro da foto, 20× mais lento. Desenho e som ilustrativos.',
+    summaryTitle: 'Em uma frase',
+    sStopped: 'parado',
+    sSpeed: (kmh: string) => `a ${kmh} km/h`,
+    sEngineOff: 'com o motor sem girar',
+    sRpm: (rpm: string) => `com o motor a ${rpm}`,
+    sTemp: (state: string, celsius: string, afterEngine: boolean) =>
+      `${afterEngine ? '' : 'com o motor '}${state} (${celsius} °C)`,
+    sentence: (what: string) => `Quando a luz acendeu, o carro estava ${what}.`,
+    noSentence: 'A central guardou o código, mas não a velocidade, o giro nem a temperatura.',
+    caveat:
+      'É um instante só. Mostra a situação em que a falha apareceu e não diz a causa nem qual peça trocar.',
+    share: 'Enviar para o mecânico',
+    shareTitle: (code: string) => `Momento da falha ${code}, pelo RaioX Motor`,
+    readAt: (when: string) => `Verificação de ${when}`,
+    openXray: 'Girar e explorar no Raio-X',
   },
 
   /** Carro em 3D ligado às leituras e aos códigos (ADR 0023). */
@@ -2929,12 +3150,8 @@ export const copy = {
     connected: 'Conectado',
     disconnected: 'Sem scanner',
     modesLabel: 'Modos do Raio-X',
-    modes: {
-      diagnostic: 'Diagnóstico',
-      live: 'Ao vivo',
-      explore: 'Explorar',
-      simulate: 'Simulação',
-    },
+    modes: { car: 'Meu carro', simulate: 'Simular defeito' },
+    liveToggle: 'Ao vivo',
     simulationBanner: 'SIMULAÇÃO — DADOS FICTÍCIOS',
     stageLabel:
       'Carro em 3D. Arraste para girar e toque em uma peça. A lista mostra as mesmas peças.',
@@ -2955,6 +3172,15 @@ export const copy = {
       sound: 'Som',
       list: 'Lista de peças',
       settings: 'Ajustes do desenho',
+      /** Nome curto embaixo do ícone. */
+      short: {
+        recenter: 'Centrar',
+        shell: 'Lataria',
+        explode: 'Desmontar',
+        engine: 'Motor',
+        sound: 'Som',
+        list: 'Peças',
+      },
     },
     allSystems: 'Tudo',
     wideBack: 'Todos os sistemas',
@@ -3100,7 +3326,7 @@ export const copy = {
     check: 'O que conferir',
     causes: 'O que costuma causar',
     seeSystem: (name: string) => `Isolar ${name.toLowerCase()}`,
-    closePart: 'Fechar peça',
+    closePanel: 'Fechar painel',
     expand: 'Mostrar mais',
     collapse: 'Mostrar menos',
     live: {

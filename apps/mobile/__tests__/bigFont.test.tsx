@@ -39,7 +39,7 @@ const show = () =>
         request="CONTROL_MODULE_VOLTAGE"
         reading={undefined}
         trend={[]}
-        graph="bar"
+
         onOpen={() => undefined}
       />
     </>,

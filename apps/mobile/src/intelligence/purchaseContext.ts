@@ -46,6 +46,14 @@ export function buildPurchaseContext(report: PurchaseReport): VehicleContext {
     report.car.askingPriceMinor ?? null,
     'USER',
   );
+  const quote = report.car.fipeReference;
+  add(
+    'reference:fipe',
+    `Valor na tabela FIPE (centavos BRL)${quote ? `, ${quote.referenceMonth}` : ''}`,
+    quote?.valueMinor ?? report.car.declaredReferenceMinor ?? null,
+    quote ? 'CATALOG' : 'USER',
+    quote?.retrievedAt ?? null,
+  );
   for (const id of PURCHASE_CHECKS) {
     const answer = report.answers[id];
     const item = copy.purchase.checks[id];

@@ -2,12 +2,13 @@
 # A chave de envio e a senha ficam só no PC: nunca no git, no chat ou em print.
 # Guarde uma cópia da chave fora do PC antes de publicar.
 param(
-    [string]$Keystore = (Join-Path $env:USERPROFILE 'carcheck-loja\carcheck-upload.jks'),
-    [string]$Alias = 'carcheck'
+    [string]$Keystore = (Join-Path $env:USERPROFILE 'raiox-loja\raiox-upload.jks'),
+    [string]$Alias = 'raiox'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $mobile = Join-Path $root 'apps\mobile'
+$release = Get-Content (Join-Path $mobile 'store\release.json') -Raw | ConvertFrom-Json
 $keytool = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\keytool.exe' } else { 'keytool' }
 
 if (-not (Test-Path $Keystore)) {
@@ -25,6 +26,7 @@ try {
     $env:CARCHECK_KEYSTORE = (Resolve-Path $Keystore).Path
     $env:CARCHECK_KEY_ALIAS = $Alias
     $env:EXPO_PUBLIC_CARCHECK_STORE = '1'
+    foreach ($item in $release.env.PSObject.Properties) { Set-Item "Env:$($item.Name)" $item.Value }
     # O .env do piloto não entra na versão da loja.
     $env:EXPO_NO_DOTENV = '1'
     Push-Location $mobile
@@ -39,7 +41,7 @@ try {
     } finally { Pop-Location }
 } finally {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
-    'CARCHECK_KEYSTORE_PASSWORD', 'CARCHECK_KEYSTORE', 'CARCHECK_KEY_ALIAS', 'EXPO_PUBLIC_CARCHECK_STORE', 'EXPO_NO_DOTENV' |
+    (@('CARCHECK_KEYSTORE_PASSWORD', 'CARCHECK_KEYSTORE', 'CARCHECK_KEY_ALIAS', 'EXPO_PUBLIC_CARCHECK_STORE', 'EXPO_NO_DOTENV') + $release.env.PSObject.Properties.Name) |
         ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
 }
 $aab = Join-Path $mobile 'android\app\build\outputs\bundle\release\app-release.aab'

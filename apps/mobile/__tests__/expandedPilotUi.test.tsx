@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ExpandedOutcome } from '@carcheck/obd-core';
+import { EXPANDED_PID_IDS, type ExpandedOutcome } from '@carcheck/obd-core';
 import { copy } from '@/copy/pt-BR';
 import { ExpandedScreen } from '@/features/expanded/ExpandedScreen';
+import { GROUPED_IDS } from '@/features/expanded/SensorGroups';
 import type { ObdViewState } from '@/obd/ObdService';
 
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
@@ -48,6 +49,21 @@ beforeEach(() => {
   };
 });
 
+const tap = (id: string) => fireEvent.press(screen.getByTestId(id));
+
+it('os 17 parâmetros aparecem, cada um em um grupo só', () => {
+  expect([...GROUPED_IDS].sort()).toEqual([...EXPANDED_PID_IDS].sort());
+});
+
+it('o resumo conta só o que a central anuncia e não inventa zero sem mapa', async () => {
+  const view = await render(<ExpandedScreen />);
+  expect(screen.getByTestId('expanded-gauge')).toHaveTextContent(/^2/);
+  await view.unmount();
+  mockState = { ...mockState, connection: { step: 'IDLE' } };
+  await render(<ExpandedScreen />);
+  expect(screen.getByTestId('expanded-gauge')).toHaveTextContent(/^—/);
+});
+
 describe('pré-validação dos PIDs no app', () => {
   it('mostra o candidato real sem oferecer leitura física nem acionar o serviço', async () => {
     await render(<ExpandedScreen />);
@@ -55,11 +71,13 @@ describe('pré-validação dos PIDs no app', () => {
       copy.expanded.pilotCount(1, 17),
       { exact: false },
     );
-    expect(screen.getByTestId('expanded-ENGINE_OIL_TEMP')).toHaveTextContent(
+    await tap('expanded-ENGINE_OIL_TEMP');
+    expect(screen.getByTestId('expanded-detail-ENGINE_OIL_TEMP')).toHaveTextContent(
       copy.expanded.pilotCandidate,
       { exact: false },
     );
-    expect(screen.getByTestId('expanded-FUEL_PRESSURE_GAUGE')).toHaveTextContent(
+    await tap('expanded-FUEL_PRESSURE_GAUGE');
+    expect(screen.getByTestId('expanded-detail-FUEL_PRESSURE_GAUGE')).toHaveTextContent(
       copy.expanded.pilotBlocked,
       { exact: false },
     );
@@ -70,6 +88,9 @@ describe('pré-validação dos PIDs no app', () => {
     mockState = { ...mockState, origin: 'SIMULATED' };
     await render(<ExpandedScreen />);
     expect(screen.queryByText(copy.expanded.pilotSafety)).toBeNull();
+    await tap('expanded-FUEL_PRESSURE_GAUGE');
+    expect(screen.queryByRole('button', { name: copy.expanded.test })).toBeNull();
+    await tap('expanded-ENGINE_OIL_TEMP');
     expect(screen.getAllByRole('button', { name: copy.expanded.test })).toHaveLength(1);
     await fireEvent.press(screen.getByRole('button', { name: copy.expanded.test }));
     expect(mockRead).toHaveBeenCalledTimes(1);
@@ -167,6 +188,7 @@ describe('pré-validação dos PIDs no app', () => {
       useCar('Cerato');
       const view = await render(<ExpandedScreen />);
       expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      await tap('expanded-ENGINE_OIL_TEMP');
       expect(screen.queryByRole('button', { name: copy.expanded.readOne })).toBeNull();
       await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
       expect(screen.getByTestId('expanded-read-all')).toBeTruthy();
@@ -184,6 +206,15 @@ describe('pré-validação dos PIDs no app', () => {
       await fireEvent.press(screen.getByTestId('expanded-confirm-car-yes'));
       await fireEvent.press(screen.getByTestId('expanded-read-all'));
       expect(mockRead).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('expanded-detail-ENGINE_OIL_TEMP')).toBeTruthy();
+    });
+
+    it('os cuidados de segurança ficam à vista sem tocar em nada', async () => {
+      useCar('Cerato');
+      await render(<ExpandedScreen />);
+      for (const step of Object.values(copy.expanded.safetySteps))
+        expect(screen.getByText(step)).toBeTruthy();
+      expect(screen.getByText(copy.expanded.safetyCheck)).toBeTruthy();
     });
 
     it('outro carro e a versão da loja não têm botão de leitura', async () => {
@@ -191,6 +222,7 @@ describe('pré-validação dos PIDs no app', () => {
       const first = await render(<ExpandedScreen />);
       expect(screen.queryByTestId('expanded-confirm-car')).toBeNull();
       expect(screen.queryByTestId('expanded-read-all')).toBeNull();
+      await tap('expanded-ENGINE_OIL_TEMP');
       expect(screen.queryByRole('button', { name: copy.expanded.readOne })).toBeNull();
       await first.unmount();
       useCar('Cerato');

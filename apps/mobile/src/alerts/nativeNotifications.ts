@@ -6,7 +6,7 @@ import { CHANNELS, LEGACY_CHANNELS, channelFor, type ChannelSpec } from '@/notif
 import { EMPTY_GATE, gateAllows, type GateState } from '@/notifications/gate';
 
 import { getAlertSettings } from './settings';
-import type { Alert } from './types';
+import type { Alert, AlertSeverity } from './types';
 
 /**
  * Notificações do Android para alertas importantes (expo-notifications). Locais: funcionam sem
@@ -16,8 +16,17 @@ import type { Alert } from './types';
  */
 export const ALERT_NOTIFICATION_PREFIX = 'carcheck-alert-';
 
-/** Coral da marca, no ícone da barra. */
-const NOTIFICATION_COLOR = '#FF5A66';
+/** Cor do ícone na barra: a gravidade aparece antes de ler o texto. */
+const SEVERITY_COLOR: Record<AlertSeverity, string> = {
+  critical: '#E5303F',
+  warning: '#E08A00',
+  info: '#2F6FED',
+  success: '#1E9E6A',
+};
+
+/** Conjunto de botões "Ver no carro" (o Android não aceita "-" nem ":" neste nome). */
+const PART_CATEGORY = 'alertaComPeca';
+export const SEE_IN_CAR_ACTION = 'verNoCarro';
 
 type NotificationsModule = typeof import('expo-notifications');
 
@@ -68,6 +77,13 @@ export async function ensureChannels(sound = true): Promise<boolean> {
         ...(sound && spec.importance !== 'LOW' ? {} : { sound: null }),
       });
     }
+    await N.setNotificationCategoryAsync(PART_CATEGORY, [
+      {
+        identifier: SEE_IN_CAR_ACTION,
+        buttonTitle: copy.alerts.native.seeInCar,
+        options: { opensAppToForeground: true },
+      },
+    ]);
     for (const id of LEGACY_CHANNELS) await N.deleteNotificationChannelAsync(id);
     return true;
   } catch {
@@ -138,6 +154,8 @@ export async function showNativeAlert(
   alert: Alert,
   carName: string,
   sound: boolean,
+  /** Peça do Raio-X ligada ao alerta, só quando ele é do carro em uso. */
+  part: string | null = null,
   now: number = Date.now(),
 ): Promise<boolean> {
   const N = loadNotifications();
@@ -148,14 +166,24 @@ export async function showNativeAlert(
     const pass = gateAllows(gate, alert.severity, now);
     gate = pass.state;
     if (!pass.allowed) return false;
+    // No crítico, a mensagem é parar o carro: sem botão que convide a mexer no 3D.
+    const seeInCar = part !== null && alert.severity !== 'critical';
     await N.scheduleNotificationAsync({
       identifier: alertNotificationId(alert),
       content: {
         title: alert.title,
-        body: copy.alerts.native.body(carName, alert.body),
-        data: { url: `/alertas/${alert.id}`, alertId: alert.id, source: 'local' },
+        // Ao lado do nome do app: o carro, ou o aviso de que os dados são simulados.
+        subtitle: alert.origin === 'REAL' ? carName : copy.alerts.simulated,
+        body: alert.body,
+        data: {
+          url: `/alertas/${alert.id}`,
+          ...(seeInCar ? { carUrl: `/raio-x?peca=${part}` } : {}),
+          alertId: alert.id,
+          source: 'local',
+        },
+        ...(seeInCar ? { categoryIdentifier: PART_CATEGORY } : {}),
         sound,
-        color: NOTIFICATION_COLOR,
+        color: SEVERITY_COLOR[alert.severity],
         priority:
           alert.severity === 'critical'
             ? N.AndroidNotificationPriority.MAX
@@ -205,6 +233,13 @@ export async function dismissSettledAlerts(alerts: readonly Alert[]): Promise<vo
   } catch {
     // idem
   }
+}
+
+/** Rota do toque: o botão "Ver no carro" abre a peça; o resto abre o alerta. */
+export function routeFromResponse(actionIdentifier: string | undefined, data: unknown) {
+  if (actionIdentifier !== SEE_IN_CAR_ACTION) return routeFromNotification(data);
+  const carUrl = (data as { carUrl?: unknown } | null)?.carUrl;
+  return routeFromNotification({ url: carUrl }) ?? routeFromNotification(data);
 }
 
 /** Rota a abrir quando a pessoa toca numa notificação do CarCheck (alerta ou lembrete). */
