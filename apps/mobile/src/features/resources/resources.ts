@@ -41,6 +41,7 @@ export const R: Record<ResourceKey, Resource> = {
   expanded: { key: 'expanded', icon: 'analytics-outline', href: '/diagnostico-expandido' },
   monitor: { key: 'monitor', icon: 'eye-outline', href: '/monitoramento' },
   xray: { key: 'xray', icon: 'cube-outline', href: '/raio-x' },
+  repairs: { key: 'repairs', icon: 'construct-outline', href: '/conserto' },
   help: { key: 'help', icon: 'help-circle-outline', href: '/ajuda' },
 };
 
@@ -57,7 +58,7 @@ export const RESOURCE_GROUPS: readonly { group: ResourceGroup; items: readonly R
   { group: 'live', items: [R.live, R.hud, R.performance] },
   { group: 'travel', items: [R.drives, R.style, R.recordings] },
   { group: 'money', items: [R.fuelup, R.expenses, R.consumption] },
-  { group: 'care', items: [R.maintenance, R.documents, R.alerts, R.monitor] },
+  { group: 'care', items: [R.maintenance, R.repairs, R.documents, R.alerts, R.monitor] },
   { group: 'records', items: [R.fipe, R.purchase, R.history] },
   { group: 'more', items: [R.ai, R.help] },
 ];

@@ -38,13 +38,14 @@ export const lightColors = {
 export type Palette = Record<keyof typeof lightColors, string>;
 
 /**
- * Tema escuro (o visual principal da marca): marinho liso, cartões azul-índigo e destaque coral.
+ * Tema escuro (o visual principal): azul quase preto, cartões discretos e destaque coral, para os
+ * números saltarem (30/12). O marinho da marca (#0E1235) segue no ícone, na abertura e no Raio-X.
  */
 export const darkColors: Palette = {
-  background: '#0E1235',
-  surface: '#20266B',
-  surfaceMuted: '#272E7E',
-  border: '#2F3685',
+  background: '#080A1C',
+  surface: '#12163A',
+  surfaceMuted: '#1A1F4E',
+  border: '#262C62',
 
   text: '#F3F4FF',
   textSecondary: '#9AA1DA',
@@ -53,9 +54,9 @@ export const darkColors: Palette = {
   /** Coral do botão principal (o botão grande usa `ctaGradient`). */
   primary: '#F2475C',
   primaryPressed: '#E0435A',
-  primarySoft: '#2B2A5E',
+  primarySoft: '#211E45',
   accent: '#FF7A7C',
-  heroEnd: '#20266B',
+  heroEnd: '#12163A',
   onPrimarySoft: '#D9DBFF',
   glow: '#FF5A66',
 
@@ -69,8 +70,8 @@ export const brandCoral = '#FF5A66';
 export const ctaGradient = 'linear-gradient(90deg, #FF5A66 0%, #FF5A66 100%)';
 export const arcStart = '#FF5A66';
 export const arcEnd = '#FF5A66';
-/** Fundo da barra de abas (um tom abaixo do fundo). */
-export const tabBarColor = '#11154A';
+/** Fundo da barra de abas (um tom acima do fundo). */
+export const tabBarColor = '#0C0F2A';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -96,12 +97,12 @@ export const lightStatus: Record<StatusTone, StatusStyle> = {
 };
 
 export const darkStatus: Record<StatusTone, StatusStyle> = {
-  ok: { background: '#243D79', foreground: '#3EE0A8', icon: 'checkmark-circle' },
-  attention: { background: '#3E3B6B', foreground: '#FFC266', icon: 'alert-circle' },
-  serious: { background: '#3E316F', foreground: '#FF8290', icon: 'warning' },
-  neutral: { background: '#2A3078', foreground: '#CBD0F5', icon: 'help-circle' },
-  info: { background: '#253B7D', foreground: '#62D6FF', icon: 'information-circle' },
-  simulated: { background: '#33307F', foreground: '#B59BFF', icon: 'flask' },
+  ok: { background: '#15304A', foreground: '#3EE0A8', icon: 'checkmark-circle' },
+  attention: { background: '#332B42', foreground: '#FFC266', icon: 'alert-circle' },
+  serious: { background: '#371F42', foreground: '#FF8290', icon: 'warning' },
+  neutral: { background: '#1D2252', foreground: '#CBD0F5', icon: 'help-circle' },
+  info: { background: '#152E54', foreground: '#62D6FF', icon: 'information-circle' },
+  simulated: { background: '#28245C', foreground: '#B59BFF', icon: 'flask' },
 };
 
 export const spacing = {

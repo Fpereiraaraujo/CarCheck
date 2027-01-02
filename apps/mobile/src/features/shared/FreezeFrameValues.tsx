@@ -10,6 +10,16 @@ import { LIVE_UNITS } from '@/obd/sensorLog';
 
 const f = copy.centralTests.freeze;
 
+export function freezeRows(values: Partial<Record<FreezeFramePid, number>>) {
+  return FREEZE_FRAME_PIDS.flatMap((pid) => {
+    const value = values[pid];
+    if (value === undefined) return [];
+    const unit = LIVE_UNITS[pid];
+    const text = `${formatNumber(value, unit)} ${unitLabel(unit)}`.trim();
+    return [{ pid, label: copy.live.tiles[pid], text }];
+  });
+}
+
 /** Foto da falha: só o que a central mandou; o que ela não guardou fica de fora, nunca zero. */
 export function FreezeFrameValues({
   dtc,
@@ -20,26 +30,21 @@ export function FreezeFrameValues({
 }) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const rows = FREEZE_FRAME_PIDS.flatMap((pid) => {
-    const value = values[pid];
-    return value === undefined ? [] : [{ pid, value }];
-  });
+  const rows = freezeRows(values);
   return (
     <View style={styles.list} testID="freeze-done">
       <AppText variant="bodyStrong">{f.dtc(dtc)}</AppText>
       {rows.length === 0 ? <AppText>{f.empty}</AppText> : null}
-      {rows.map(({ pid, value }) => {
-        const unit = LIVE_UNITS[pid];
-        const text = `${formatNumber(value, unit)} ${unitLabel(unit)}`.trim();
+      {rows.map(({ pid, label, text }) => {
         return (
           <View
             key={pid}
             style={styles.row}
             accessible
-            accessibilityLabel={`${copy.live.tiles[pid]}: ${text}`}
+            accessibilityLabel={`${label}: ${text}`}
             testID={`freeze-${pid}`}
           >
-            <AppText style={styles.flex}>{copy.live.tiles[pid]}</AppText>
+            <AppText style={styles.flex}>{label}</AppText>
             <AppText variant="bodyStrong">{text}</AppText>
           </View>
         );

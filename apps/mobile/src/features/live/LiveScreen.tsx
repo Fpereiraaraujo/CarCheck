@@ -43,7 +43,7 @@ import { ResourceGrid } from '../resources/ResourceGrid';
 import { HeaderIcons } from '../shared/HeaderIcons';
 import { LiveTile, shownValue } from './LiveTile';
 import { RecordingControl } from './RecordingControl';
-import { SpeedCluster } from './SpeedCluster';
+import { dialSize, SpeedCluster } from './SpeedCluster';
 import { Tachometer } from './Tachometer';
 
 /** O que se usa dirigindo, à vista também sem scanner. */
@@ -140,7 +140,9 @@ export function LiveScreen() {
   const vehicle = useVehicle();
   const { live, connection } = state;
   const connected = connection.step === 'READY';
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Multimídia ou tablet deitado: mostradores de um lado, indicadores do outro, sem rolar.
+  const wide = width > height && width >= 640;
   const [mode, setMode] = useState<Mode>('ESSENTIAL');
   const [category, setCategory] = useState<Category>('ALL');
   const [selected, setSelected] = useState<LiveRequest>('ENGINE_RPM');
@@ -184,7 +186,11 @@ export function LiveScreen() {
   const running = live.status === 'RUNNING';
   useKeepAwake('carcheck-live', focused && running);
 
-  const tachSize = Math.min(280, Math.floor(Math.min(width, 640) - 6 * spacing.md));
+  const room = Math.min(width, 640) - 2 * (spacing.md + 4);
+  const tachSize = Math.min(280, room - 4 * spacing.md);
+  const panelDial = wide
+    ? dialSize(((width - 2 * (spacing.md + 4) - spacing.md) * 5) / 9, 340)
+    : dialSize(room, 280);
   const rpm = snapshot?.readings.ENGINE_RPM;
   const rpmShown = shownValue(rpm);
   const speed = snapshot?.readings.VEHICLE_SPEED;
@@ -255,8 +261,8 @@ export function LiveScreen() {
           value={rpmShown?.value ?? null}
           size={size}
           valueText={rpmShown ? formatNumber(rpmShown.value, rpmShown.unit) : '—'}
-          unitText={rpmShown ? copy.live.rpmUnitLong : rpmText}
-          caption={copy.live.rpmCaption}
+          unitText={rpmShown ? copy.live.rpmUnit : rpmText}
+          caption={copy.live.tiles.ENGINE_RPM}
           stale={!running || (rpmShown?.stale ?? false)}
           accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${rpmText}`}
           testID="live-ENGINE_RPM"
@@ -265,22 +271,15 @@ export function LiveScreen() {
     </View>
   );
   const cluster = (
-    <SpeedCluster
-      speed={speed}
-      rpm={rpm}
-      size={tachSize}
-      running={running}
-      onOpen={() => openSensor('ENGINE_RPM')}
-    />
+    <SpeedCluster speed={speed} rpm={rpm} size={panelDial} running={running} onOpen={openSensor} />
   );
-  const card = (r: LiveRequest, graph: 'bar' | 'line', wide = false) => (
+  const card = (r: LiveRequest, full = false) => (
     <LiveTile
       key={r}
       request={r}
       reading={snapshot?.readings[r]}
       trend={history.series[r] ?? []}
-      graph={graph}
-      wide={wide}
+      wide={full}
       dim={!running}
       onOpen={openSensor}
     />
@@ -343,6 +342,16 @@ export function LiveScreen() {
     </View>
   );
 
+  const modeTabs = (
+    <SegmentedTabs
+      label={copy.live.modesLabel}
+      options={MODES.map((m) => ({ value: m, label: copy.live.modes[m] }))}
+      value={mode}
+      onChange={setMode}
+      testID="live-modes"
+    />
+  );
+
   let body;
   if (live.status === 'FAILED') {
     body = <ErrorState situation={live.code} onAction={() => router.push('/conexao')} />;
@@ -351,16 +360,12 @@ export function LiveScreen() {
     // que vai aparecer e tem um passo só, conectar.
     body = (
       <View style={styles.idle} testID="live-idle">
-        <Tachometer
-          value={null}
-          size={tachSize}
-          valueText="—"
-          unitText={copy.live.speedUnit}
-          subText={copy.live.rpmShort('—')}
-          caption={copy.live.rpmCaption}
-          stale
-          accessibilityLabel={`${copy.result.readings.ENGINE_RPM}: ${copy.common.notRequested}`}
-          testID="live-idle-rpm"
+        <SpeedCluster
+          speed={undefined}
+          rpm={undefined}
+          size={panelDial}
+          running={false}
+          onOpen={openSensor}
         />
         <AppText color={colors.textSecondary} style={styles.idleText}>
           {copy.live.notConnected}
@@ -373,7 +378,7 @@ export function LiveScreen() {
         />
         <View style={styles.grid}>
           {(['COOLANT_TEMP', 'CONTROL_MODULE_VOLTAGE', 'ENGINE_LOAD', 'THROTTLE_POS'] as const).map(
-            (r) => card(r, 'bar'),
+            (r) => card(r),
           )}
         </View>
         {tools}
@@ -382,13 +387,7 @@ export function LiveScreen() {
   } else {
     body = (
       <>
-        <SegmentedTabs
-          label={copy.live.modesLabel}
-          options={MODES.map((m) => ({ value: m, label: copy.live.modes[m] }))}
-          value={mode}
-          onChange={setMode}
-          testID="live-modes"
-        />
+        {wide ? null : modeTabs}
         {alerts.map((a) => (
           <Card
             key={a.id}
@@ -411,18 +410,23 @@ export function LiveScreen() {
           <>
             {mode === 'ESSENTIAL' ? (
               <>
-                {cluster}
-                <View style={styles.grid} testID="live-grid">
-                  {panelTiles.map((r) => card(r, 'bar'))}
+                <View style={wide ? styles.split : styles.stack}>
+                  <View style={wide ? styles.splitDials : undefined}>{cluster}</View>
+                  <View style={[styles.grid, wide && styles.splitTiles]} testID="live-grid">
+                    {panelTiles.map((r) => card(r))}
+                  </View>
                 </View>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {copy.live.normalNote}
+                </AppText>
               </>
             ) : null}
             {mode === 'SPORT' ? (
               <>
                 {tach(Math.min(tachSize + 20, 300))}
                 <View style={styles.grid} testID="live-grid">
-                  {card('VEHICLE_SPEED', 'line', true)}
-                  {sportTiles.map((r) => card(r, 'line'))}
+                  {card('VEHICLE_SPEED', true)}
+                  {sportTiles.map((r) => card(r))}
                 </View>
                 <AppText variant="caption" color={colors.textSecondary}>
                   {copy.live.sportPick}
@@ -671,9 +675,12 @@ export function LiveScreen() {
   }
 
   return (
-    <Screen origin={state.origin} inTabs testID="live-screen">
+    <Screen origin={state.origin} inTabs fullWidth={wide} testID="live-screen">
       <View style={styles.topBar}>
         <HeaderIcons testID="live-ai" />
+        {wide && connected && live.status !== 'FAILED' ? (
+          <View style={styles.topTabs}>{modeTabs}</View>
+        ) : null}
         <RoundIconButton
           icon="car-sport-outline"
           label={
@@ -683,9 +690,11 @@ export function LiveScreen() {
           testID="live-car"
         />
       </View>
-      <AppText variant="title" accessibilityRole="header" style={styles.title}>
-        {copy.tabs.live}
-      </AppText>
+      {wide ? null : (
+        <AppText variant="title" accessibilityRole="header" style={styles.title}>
+          {copy.tabs.live}
+        </AppText>
+      )}
       {body}
       <View style={styles.more}>
         <AppText variant="subtitle" accessibilityRole="header">
@@ -712,6 +721,11 @@ export function LiveScreen() {
 
 const useStyles = makeStyles(({ colors, statusPalette }) => ({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topTabs: { flex: 1, maxWidth: 420, marginHorizontal: spacing.md },
+  stack: { gap: spacing.sm },
+  split: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
+  splitDials: { flex: 5, justifyContent: 'flex-start' },
+  splitTiles: { flex: 4 },
   title: { textAlign: 'center', fontSize: 22, letterSpacing: 2 },
   idle: { gap: spacing.md, alignItems: 'stretch' },
   idleText: { textAlign: 'center' },
