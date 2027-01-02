@@ -1,4 +1,4 @@
-import { plateLookupReady } from '@/intelligence/client';
+import { lookupPlateFipe, plateLookupReady } from '@/intelligence/client';
 import { MemoryPreferences, setPreferencesForTests } from '@/preferences/preferences';
 
 const env = { ...process.env };
@@ -24,4 +24,9 @@ it('só oferece a placa quando o servidor tem a chave, e pergunta sem mandar pla
   expect(fetchMock.mock.calls.map(([, init]) => init?.body)).toEqual(
     Array(3).fill('{"consent":false}'),
   );
+  // Versão da loja: nem com a chave no servidor a placa aparece ou sai do celular.
+  process.env.EXPO_PUBLIC_CARCHECK_STORE = '1';
+  expect(await plateLookupReady(signal)).toBe(false);
+  await expect(lookupPlateFipe('ABC1D23', signal)).rejects.toThrow('UNAVAILABLE');
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });

@@ -23,3 +23,7 @@ Achar a versão certa entre dezenas de nomes parecidos é a parte difícil da FI
 ## Consequências
 
 Um fornecedor a mais recebe a placa e informa guardar o resultado por 30 dias; a política de privacidade diz isso. Antes de publicar na loja, a ficha de segurança dos dados precisa declarar a placa e a conversa com a IA. Vinte consultas servem para teste, não para clientes.
+
+## Atualização (02/01/2027)
+
+O Fernando não quer cobrar pela FIPE, que outros apps dão de graça, e aceitou no chat: as 20 consultas grátis ficam só para teste no celular dele e a busca por placa fica fora da primeira versão pública. A versão da loja (`EXPO_PUBLIC_CARCHECK_STORE=1`) não mostra o campo nem faz o pedido, mesmo com a chave no servidor. A busca por marca e modelo segue grátis.

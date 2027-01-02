@@ -147,6 +147,11 @@ export function queryMarketPrices(
 
 let plateReady = false;
 
+/** A primeira versão pública sai sem placa: cada consulta tem custo (ADR 0031, 02/01/2027). */
+const plateInThisBuild = () =>
+  process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED === '1' &&
+  process.env.EXPO_PUBLIC_CARCHECK_STORE !== '1';
+
 /**
  * O servidor tem fornecedor de placa? Pergunta sem placa e sem autorização: ele recusa antes de
  * gastar uma consulta, e só diz "desligado" quando falta a chave. Assim o botão aparece sozinho
@@ -154,8 +159,8 @@ let plateReady = false;
  */
 export async function plateLookupReady(signal: AbortSignal): Promise<boolean> {
   const url = gatewayUrl();
+  if (!url || !plateInThisBuild()) return false;
   if (plateReady) return true;
-  if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') return false;
   try {
     const response = await postAsDevice(url, '/v1/plate-fipe', { consent: false }, signal);
     plateReady = response.status === 400;
@@ -171,7 +176,7 @@ export async function plateLookupReady(signal: AbortSignal): Promise<boolean> {
  */
 export async function lookupPlateFipe(plate: string, signal: AbortSignal): Promise<unknown> {
   const url = gatewayUrl();
-  if (!url || process.env.EXPO_PUBLIC_CARCHECK_FIPE_ENABLED !== '1') throw new Error('UNAVAILABLE');
+  if (!url || !plateInThisBuild()) throw new Error('UNAVAILABLE');
   const response = await postAsDevice(url, '/v1/plate-fipe', { plate, consent: true }, signal);
   if (response.ok) return response.json();
   const reasons: Record<number, string> = {
